@@ -2,7 +2,7 @@
 
 *Sixteen echoes you can draw*
 
-**43** presets · **16** echoes · **4.0.0** current version · **Key** one-time, works offline
+**43** presets · **16** echoes · **4.2.0** current version · **Key** one-time, works offline
 
 ## What it is
 
@@ -18,12 +18,12 @@ A delay of up to sixteen separate echoes. Draw when each one comes, how loud it 
 
 1. Put it on a track with sound.
 2. Try the presets Sixteen Stones and Skipping Stone.
-3. Drag across the echoes in a lane.
+3. Drag across the echoes in a lane, or switch to TERRAIN and throw the stone.
 
 ## Good to know
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
-- Version 4.0.0.
+- Version 4.2.0.
 
 ## More
 

@@ -33,14 +33,14 @@ namespace prm
             v.push_back (drawnPreset ("Sixteen Stones", sBounce, 1, {}));   // the plugin as it opens
 
             // ---- the ground
-            v.push_back (stonePreset ("Skipping Stone", gHills, 3, { { pSurface, 1 }, { pSurfAmt, 45 }, { pBounce, 80 }, { pLaunch, 2.4f }, { pShatter, 18 }, { pPieces, 3 }, { pHuman, 25 } }));
-            v.push_back (stonePreset ("Dropped Coin", gFlat, 1, { { pSurface, 2 }, { pSurfAmt, 70 }, { pSize, 8 }, { pBounce, 83 }, { pGravity, 1.4f }, { pStartX, 40 }, { pStartY, 55 }, { pLaunch, 0.5f }, { pHuman, 30 } }, [=] (Lanes& l, Roll&) { line (l.semi, 0, 3); }));
-            v.push_back (stonePreset ("Boulder On The Stairs", gSteps, 1, { { pSurface, 1 }, { pSurfAmt, 65 }, { pSize, 95 }, { pHard, 62 }, { pBounce, 42 }, { pGravity, 0.8f }, { pStartX, 4 }, { pStartY, 78 }, { pLaunch, 1.9f }, { pPitch, -7 }, { pShatter, 45 }, { pPieces, 5 }, { pScatter, 220 }, { pShards, 14 }, { pHuman, 35 } }));
-            v.push_back (stonePreset ("Bone Dice", gRubble, 5, { { pSurface, 3 }, { pSurfAmt, 80 }, { pSize, 12 }, { pBounce, 66 }, { pGravity, 2.2f }, { pLaunch, 2.8f }, { pHuman, 60 } }, [=] (Lanes& l, Roll& r) { for (auto& s : l.semi) s = (float) (4 * r.bip()); }));
-            v.push_back (stonePreset ("Into The Pit", gPit, 1, { { pSurface, 5 }, { pSurfAmt, 40 }, { pBounce, 74 }, { pStartX, 8 }, { pStartY, 100 }, { pSize, 60 }, { pLaunch, 1.2f }, { pHard, 80 }, { pRepeat, 25 } }, [=] (Lanes& l, Roll&) { line (l.semi, 0, -14); sweep (l.cut, 17000, 1400); }));
-            v.push_back (stonePreset ("Marbles On Ice", gFlat, 2, { { pSurface, 4 }, { pSurfAmt, 75 }, { pSize, 5 }, { pBounce, 88 }, { pGravity, 2.6f }, { pStartX, 10 }, { pLaunch, 3.2f }, { pShatter, 35 }, { pPieces, 3 }, { pScatter, 160 }, { pShards, 5 }, { pHuman, 45 } }));
-            v.push_back (stonePreset ("Moon Rocks", gCanyon, 1, { { pSurface, 1 }, { pSurfAmt, 35 }, { pGravity, 0.17f }, { pBounce, 70 }, { pStartX, 6 }, { pLaunch, 1.1f }, { pHard, 55 }, { pSize, 70 }, { pPitch, -5 }, { pSpread, 160 }, { pHuman, 20 } }));
-            v.push_back (stonePreset ("Pinball Crypt", gCanyon, 2, { { pSurface, 2 }, { pSurfAmt, 50 }, { pSize, 20 }, { pGravity, 0.9f }, { pBounce, 92 }, { pStartX, 45 }, { pStartY, 60 }, { pLaunch, 9 }, { pAngle, -28 }, { pSet, 4 }, { pHuman, 15 } }, [=] (Lanes& l, Roll& r) { for (auto& s : l.semi) s = (float) (12 * r.uni()); }));
+            v.push_back (stonePreset ("Skipping Stone", gHills, 3, { { pSurface, 1 }, { pSurfAmt, 45 }, { pBounce, 88 }, { pShape, 40 }, { pLaunch, 2.4f }, { pShatter, 18 }, { pPieces, 3 }, { pHuman, 25 } }));
+            v.push_back (stonePreset ("Dropped Coin", gFlat, 1, { { pSurface, 2 }, { pSurfAmt, 70 }, { pSize, 8 }, { pBounce, 95 }, { pShape, 10 }, { pGravity, 1.4f }, { pStartX, 40 }, { pStartY, 55 }, { pLaunch, 0.5f }, { pHuman, 30 } }, [=] (Lanes& l, Roll&) { line (l.semi, 0, 3); }));
+            v.push_back (stonePreset ("Boulder On The Stairs", gSteps, 1, { { pSurface, 1 }, { pSurfAmt, 65 }, { pSize, 95 }, { pHard, 62 }, { pBounce, 78 }, { pShape, 70 }, { pGravity, 0.8f }, { pStartX, 4 }, { pStartY, 78 }, { pLaunch, 1.9f }, { pPitch, -7 }, { pShatter, 45 }, { pPieces, 5 }, { pScatter, 220 }, { pShards, 14 }, { pHuman, 35 } }));
+            v.push_back (stonePreset ("Bone Dice", gRubble, 5, { { pSurface, 3 }, { pSurfAmt, 80 }, { pSize, 12 }, { pBounce, 92 }, { pShape, 90 }, { pGravity, 2.2f }, { pLaunch, 2.8f }, { pHuman, 60 } }, [=] (Lanes& l, Roll& r) { for (auto& s : l.semi) s = (float) (4 * r.bip()); }));
+            v.push_back (stonePreset ("Into The Pit", gPit, 1, { { pSurface, 1 }, { pSurfAmt, 30 }, { pBounce, 92 }, { pShape, 35 }, { pStartX, 8 }, { pStartY, 100 }, { pSize, 60 }, { pLaunch, 1.2f }, { pHard, 60 }, { pRepeat, 25 } }, [=] (Lanes& l, Roll&) { line (l.semi, 0, -14); sweep (l.cut, 17000, 1400); }));
+            v.push_back (stonePreset ("Marbles On Ice", gFlat, 2, { { pSurface, 4 }, { pSurfAmt, 75 }, { pSize, 5 }, { pBounce, 95 }, { pShape, 0 }, { pGravity, 2.6f }, { pStartX, 10 }, { pLaunch, 3.2f }, { pShatter, 35 }, { pPieces, 3 }, { pScatter, 160 }, { pShards, 5 }, { pHuman, 45 } }));
+            v.push_back (stonePreset ("Moon Rocks", gCanyon, 1, { { pSurface, 1 }, { pSurfAmt, 35 }, { pGravity, 0.17f }, { pBounce, 88 }, { pShape, 50 }, { pStartX, 6 }, { pLaunch, 1.1f }, { pHard, 55 }, { pSize, 70 }, { pPitch, -5 }, { pSpread, 160 }, { pHuman, 20 } }));
+            v.push_back (stonePreset ("Pinball Crypt", gCanyon, 2, { { pSurface, 2 }, { pSurfAmt, 50 }, { pSize, 20 }, { pGravity, 0.9f }, { pBounce, 96 }, { pShape, 0 }, { pStartX, 45 }, { pStartY, 60 }, { pLaunch, 9 }, { pAngle, -28 }, { pSet, 4 }, { pHuman, 15 } }, [=] (Lanes& l, Roll& r) { for (auto& s : l.semi) s = (float) (12 * r.uni()); }));
 
             // ---- shatter
             v.push_back (drawnPreset ("Glass Rain", sScatter, 4, { { pLength, 1500 }, { pSurface, 4 }, { pSurfAmt, 55 }, { pSize, 10 }, { pShatter, 80 }, { pPieces, 7 }, { pScatter, 260 }, { pShards, 16 }, { pHuman, 50 }, { pFilter, 0 } }, [=] (Lanes& l, Roll& r) { for (int i = 0; i < kEchoes; ++i) { l.semi[i] = (float) (12 * r.uni()); l.type[i] = 2; l.cut[i] = 500; } }));
@@ -78,7 +78,7 @@ namespace prm
             v.push_back (drawnPreset ("Hailstorm", sScatter, 30, { { pLength, 480 }, { pRepeat, 70 }, { pSurface, 4 }, { pSurfAmt, 45 }, { pSize, 0 }, { pShatter, 50 }, { pPieces, 4 }, { pScatter, 300 }, { pShards, 9 }, { pSpread, 180 }, { pHuman, 80 }, { pDuck, 3 } }, [=] (Lanes& l, Roll& r) { for (int i = 0; i < kEchoes; ++i) { l.semi[i] = (float) (12 * r.uni()); l.type[i] = 2; l.cut[i] = 700; } }));
 
             // Echo Level, so that on hits the echoes carry about as much as the dry sound (measured by tests/t_presets.cpp), in the order above
-            const float level[] = { 0, 0.5f, 0.5f, 0.5f, 2, -2.5f, 2, 4.5f, 2, 13, 6, 7.5f, 2.5f, 1.5f, 11, 7, 10.5f, 0, 9, 7, 6, 4, -6, 2, 1, 1, 0, 0, -2, 3.5f, -7, 5.5f, 1, 12 };
+            const float level[] = { 0, -1.7f, -0.2f, 0.5f, 0.8f, -1.3f, 4.4f, 2.5f, 1.3f, 13, 6, 7.5f, 2.5f, 1.5f, 11, 7, 10.5f, 0, 9, 7, 6, 4, -6, 2, 1, 1, 0, 0, -2, 3.5f, -7, 5.5f, 1, 12 };
             static_assert (sizeof (level) / sizeof (float) == 34, "a level for every preset");
             for (size_t i = 0; i < v.size() && i < 34; ++i) v[i].values.push_back ({ pEcho, level[i] });
 

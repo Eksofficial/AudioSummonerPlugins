@@ -21,7 +21,22 @@ namespace prm
         Echo e[kEchoes];
         double period = 1.0;      // the Repeat's: seconds
         double fly[kEchoes] = {};  // terrain: the moment of the flight each echo is (the drawn stone follows the sound through it)
+        double raw[kEchoes] = {};  // when each echo would come without Grid, Tighten and the 5 ms floor (the window marks the landings a Grid has moved)
         double fallSkipped = 0.0; // terrain: the time of the landing the sound itself stands for (to draw the stone)
+    };
+
+    // The landings that are heard: the loudest, as many as there are echoes, in the order they come.
+    struct Landings
+    {
+        Impact hit[kEchoes]; int n = 0, all = 0;       // all: how many there were after the one that is skipped
+        double skipped = 0.0; Impact first;             // the landing the sound itself stands for (Skip The Fall)
+        void choose (const Flyer& f, int count, bool skip)
+        {
+            const int from = skip && f.hits > 0 ? 1 : 0; first = f.hits > 0 ? f.hit[0] : Impact(); skipped = from ? first.t : 0.0; all = f.hits - from; n = 0;
+            bool keep[Flyer::kBlows] = {};
+            for (int k = 0; k < std::min (count, kEchoes); ++k) { int b = -1; for (int i = from; i < f.hits; ++i) if (! keep[i] && (b < 0 || f.hit[i].v > f.hit[b].v)) b = i; if (b < 0) break; keep[b] = true; }
+            for (int i = from; i < f.hits; ++i) if (keep[i]) hit[n++] = f.hit[i];
+        }
     };
 
     inline double snapSemis (double s, int set)
@@ -57,13 +72,32 @@ namespace prm
         return th;
     }
 
+    inline bool newStone (const float* p) { return p[pSource] > 0.5f && p[pOldStone] < 0.5f; }
+    inline int echoCount (const float* p) { return std::max (1, std::min (kEchoes, (int) (p[pCount] + 0.5f))); }
+
+    // the new stone's throw: Humanise turns the stone in the hand too, and leaves Bounce to the surface
+    inline StoneThrow stoneThrowOf (const float* p, Roll& r, double hum)
+    {
+        StoneThrow t; static_cast<Throw&> (t) = throwOf (p, r, hum); t.bounce = std::max (0.0, std::min (0.96, p[pBounce] * 0.01));
+        t.size = p[pSize] * 0.01; t.shape = p[pShape] * 0.01; t.surface = (int) (p[pSurface] + 0.5f); t.turn = 3.14159265358979 * std::min (1.0, 1.5 * hum) * r.bip();
+        t.need = echoCount (p) + 1; return t;
+    }
+    inline Roll patternRoll (uint32_t seed, uint32_t variation) { return Roll (seed * 7919u + variation * 104729u + 17u); }
+    inline StoneThrow stoneThrow (const float* p, uint32_t seed, uint32_t variation) { Roll r = patternRoll (seed, variation); return stoneThrowOf (p, r, p[pHuman] * 0.01); }
+    // does the stone fall another way with these settings?
+    inline bool sameThrow (const float* a, const float* b)
+    {
+        for (int i : { (int) pSource, (int) pOldStone, (int) pCount, (int) pSkip, (int) pStartX, (int) pStartY, (int) pLaunch, (int) pAngle, (int) pGravity, (int) pBounce, (int) pSize, (int) pWalls, (int) pSurface, (int) pShape, (int) pHuman }) if (a[i] != b[i]) return false;
+        return std::equal (a + pGround0, a + pGround0 + kGround, b + pGround0);
+    }
+
     // variation 0 is the pattern as set when Humanise is 0; with Humanise every variation is its own (the same seed and number: the same one)
-    inline void makePattern (const float* p, double bpm, uint32_t seed, uint32_t variation, Pattern& out, Flight& f)
+    inline void makePattern (const float* p, double bpm, uint32_t seed, uint32_t variation, Pattern& out, Flight& f, const Landings* ready = nullptr)   // ready: the new stone's landings, when they are already worked out
     {
         constexpr double rad = 3.14159265358979323846 / 180.0;
         const double hum = p[pHuman] * 0.01;
-        Roll r (seed * 7919u + variation * 104729u + 17u);
-        const int count = std::max (1, std::min (kEchoes, (int) (p[pCount] + 0.5f)));
+        Roll r = patternRoll (seed, variation);
+        const int count = echoCount (p);
         const double len = lengthSeconds (p, bpm), spread = p[pSpread] * 0.01, rot = p[pRotate] * rad, ds = p[pDistance] * 0.01;
         const double hard = p[pHard] * 0.01, size = p[pSize] * 0.01, base = 700.0 * std::pow (30.0, hard) * std::pow (2.0, -1.6 * (size - 0.35));
         const bool terrain = p[pSource] > 0.5f;
@@ -71,7 +105,25 @@ namespace prm
 
         double t[kEchoes] = {}, vel[kEchoes]; bool on[kEchoes] = {};
         for (auto& v : vel) v = 1.0;
-        if (terrain)
+        if (newStone (p))
+        {
+            const StoneThrow th = stoneThrowOf (p, r, hum); Landings own;
+            if (ready == nullptr) { Flyer fl; fl.start (th); fl.finish(); own.choose (fl, count, p[pSkip] > 0.5f); ready = &own; }
+            const auto& l = *ready; out.fallSkipped = l.skipped;
+            double vmax = 1.0e-3; for (int i = 0; i < l.n; ++i) vmax = std::max (vmax, l.hit[i].v);
+            const double last = l.n > 0 ? l.hit[l.n - 1].t - l.skipped : 0.0, k = p[pSync] > 0.5f && last > 0.0 ? len / last : 1.0;   // in sync: the last landing heard falls on the length
+            for (int i = 0; i < l.n; ++i)
+            {
+                const auto& h = l.hit[i]; auto& e = out.e[i];
+                on[i] = true; out.fly[i] = h.t; t[i] = (h.t - l.skipped) * k; vel[i] = h.v / vmax;
+                e.gain = std::max (0.004, std::pow (vel[i], 0.85));
+                if (l.all > l.n && i >= l.n - 4) e.gain *= std::pow (0.72, i - (l.n - 5));   // more landings than echoes: the last ones run out instead of stopping dead
+                e.az = (h.x / kWorldW - 0.5) * 200.0 * rad; e.dist = 1.0 + 3.0 * std::abs (h.x / kWorldW - 0.5); e.el = 0.5 * h.y / kSkyH;
+                e.bright = base * std::pow (std::max (0.05, h.v / 5.0), 0.45);
+            }
+            out.period = std::max (0.05, std::min (kMaxSeconds, last * k * 1.06));
+        }
+        else if (terrain)
         {
             const Throw th = throwOf (p, r, hum);
             fly (th, f);
@@ -115,6 +167,7 @@ namespace prm
             e.on = on[i];
             const double r1 = r.bip(), r2 = r.bip(), r3 = r.bip(), r4 = r.bip(), r5 = r.uni();   // always drawn, so a setting does not shift the others' luck
             if (! e.on) { e.gain = 0.0; continue; }
+            out.raw[i] = t[i];
             if (q > 0.0) t[i] = std::max (1.0, std::round (t[i] / q)) * q;
             if (! terrain) t[i] *= 1.0 + 0.14 * hum * r1; else (void) r1;
             t[i] = std::max (kMinDelay, std::min (kMaxSeconds, t[i]));

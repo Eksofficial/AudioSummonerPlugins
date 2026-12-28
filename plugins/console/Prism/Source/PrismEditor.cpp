@@ -93,7 +93,6 @@ PrismConsole::PrismConsole (PrismProcessor& p)
       })
 {
     lane = juce::jlimit (0, (int) kLanes - 1, (int) typed.state->state.getProperty ("prismLane", (int) lLevel));
-    ground = juce::jlimit (0, 1, (int) typed.state->state.getProperty ("prismGround", (int) gTerrain));
     castName = typed.state->state.getProperty ("castName", "").toString();
     sound.refresh();
     refreshPattern();
@@ -121,6 +120,11 @@ void PrismConsole::buildMain()
     {
         auto length = [this] { return par (pSync) > 0.5f ? (int) pDiv : (int) pLength; };
         valueCell (cellRect (G, false, 1, 4), "LENGTH", length, [this] { return terrain() && par (pSync) < 0.5f; });
+        glassCells.back().big = [this, length]                                     // the fall is as long as it is: it says how long
+        {
+            if (terrain() && par (pSync) < 0.5f) { double l = 0.0; for (auto& e : pat.e) if (e.on) l = juce::jmax (l, e.t); return juce::String (juce::roundToInt (l * 1000.0)) + " MS"; }
+            const int i = length(); return skc::formatValue (typed.info (i), typed.getParam (i)).toUpperCase();
+        };
     }
     toggleCell (cellRect (G, false, 2, 4), "TEMPO SYNC", pSync);
     toggleCell (cellRect (G, false, 3, 4), "FREEZE", pHold);
@@ -133,25 +137,33 @@ void PrismConsole::buildMain()
     {
         auto h = std::make_unique<Pad>(); auto* pd = h.get();
         pd->setMouseCursor (juce::MouseCursor::CrosshairCursor);
-        pd->setTooltip ("Top: the echoes in time; drag a stone for one echo's time and level. Below: the lane chosen by the keys underneath; drag across to draw all sixteen, double-click puts one back. Alt: pitch between semitones.");
+        pd->setTooltip ("Top: the echoes in time; drag a stone for one echo's time and level. Below: the lane chosen by the keys underneath; drag across to draw all sixteen, double-click puts one back. Alt: pitch between semitones. In Terrain: draw the ground, drag the stone, drag the arrow to throw it.");
         pd->down = [this, pd] (const juce::MouseEvent& e) { mainDown (e.position, pd->getLocalBounds().toFloat()); };
         pd->drag = [this, pd] (const juce::MouseEvent& e) { mainDrag (e.position, pd->getLocalBounds().toFloat(), e.mods.isAltDown(), (float) e.getDistanceFromDragStartY()); mainMove (e.position, pd->getLocalBounds().toFloat()); };
         pd->up = [this] (const juce::MouseEvent&) { release(); };
         pd->move = [this, pd] (const juce::MouseEvent& e) { mainMove (e.position, pd->getLocalBounds().toFloat()); };
-        pd->leave = [this] { hover = { -1.0f, -1.0f }; hoverText = {}; };
+        pd->leave = [this] { hover = groundHover = { -1.0f, -1.0f }; hoverText = {}; };
         pd->twice = [this, pd] (const juce::MouseEvent& e) { mainDouble (e.position, pd->getLocalBounds().toFloat()); };
         pd->setBounds (padRect (G)); addAndMakeVisible (*pd); reg (*pd); pads.push_back (std::move (h));
     }
 
     panel ({ 20, 368, 860, 36 }, true);
     static const char* const names[kLanes] = { "TIME", "LEVEL", "PITCH", "FILTER", "PLACE" };
+    sourceSwitch();
     for (int i = 0; i < kLanes; ++i)
-        key (names[i], { 28 + i * 68, 374, 64, 24 }, 10.0f, [this, i] { return lane == i; }, [this, i] { lane = i; typed.state->state.setProperty ("prismLane", i, nullptr); hoverText = {}; },
-             "Show the " + juce::String (names[i]).toLowerCase() + " of every echo on the glass, to draw.");
-    label ("SHAPE", { 370.0f, 374.0f, 44.0f, 24.0f }, false, juce::Justification::centredRight);
-    for (int i = 0; i < 6; ++i)
-        shapeKeys[(size_t) i] = key ({}, { 418 + i * 76, 374, 72, 24 }, 9.0f, [] { return false; }, [this, i] { shape (i); },
-                                     "A shape to start the lane from. Click again for another of the same kind. On the lanes other than TIME the last key puts the lane back.");
+    {
+        laneKeys[(size_t) i] = key (names[i], { 196 + i * 56, 374, 53, 24 }, 9.0f,
+             [this, i] { return i == lTime && terrain() ? groundOnMain() : lane == i && ! (terrain() && (i == lLevel || i == lPlace)); },
+             [this, i] { lane = i; typed.state->state.setProperty ("prismLane", i, nullptr); hoverText = {}; },
+             i == lTime ? juce::String ("Show the time of every echo on the glass, to draw. In Terrain: the ground and the stone.")
+                        : "Show the " + juce::String (names[i]).toLowerCase() + " of every echo on the glass, to draw." + (i == lLevel || i == lPlace ? " In Terrain the stone sets it." : ""));
+        if (i == lLevel || i == lPlace) laneKeys[(size_t) i]->enabledIf = [this] { return ! terrain(); };
+    }
+    for (int i = 0; i < 7; ++i)
+        shapeKeys[(size_t) i] = key ({}, { 486 + i * 55, 374, 52, 24 }, 8.5f, [] { return false; }, [this, i] { shape (i); },
+                                     i < 6 ? "A shape to start the lane from, or a ground. Click again for another of the same kind. On the lanes other than TIME the last of the six puts the lane back."
+                                           : "Drawn: Cast, on EXTRAS, fills the drawing in from a recording's rhythm. Terrain: rubble.");
+    shapeKeys[6]->enabledIf = [this] { return ! terrain() || groundOnMain(); };
 
     card ({ 20, 410, 252, 130 }, "GRID AND TIGHTEN");
     dial (pGrid, "Grid", { 26, 428, 80, 106 }); dial (pTighten, "Tighten", { 106, 428, 80, 106 }); dial (pTone, "Tone", { 186, 428, 80, 106 });
@@ -172,26 +184,32 @@ void PrismConsole::buildMain()
 
 //==============================================================================
 // EXTRAS
+void PrismConsole::sourceSwitch()
+{
+    for (int i = 0; i < 2; ++i)
+        key (i == 0 ? "DRAWN" : "TERRAIN", { 28 + i * 80, 374, 76, 24 }, 11.0f, [this, i] { return terrain() == (i == 1); }, [this, i] { set (pSource, (float) i); hoverText = {}; },
+             i == 0 ? "The echoes come when and where you drew them. The stone does nothing." : "Every landing of the falling stone is an echo. Your drawing waits: it comes back with DRAWN. Pitch and Filter stay yours.");
+}
 void PrismConsole::buildExtras()
 {
     const juce::Rectangle<int> G (30, 72, 840, 282);
     panel ({ 20, 64, 860, 298 });
-    glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { paintGround (g, pad); });
+    glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { if (terrain()) paintTerrain (g, pad); else paintCast (g, pad); });
 
     auto drawn = [this] { return ! terrain(); };
-    choiceCell (cellRect (G, false, 0, 4), "TIMES FROM", pSource);
+    valueCell (cellRect (G, false, 0, 4), "SHAPE", pShape, [this] { return ! terrain() || oldStone(); });
     valueCell (cellRect (G, false, 1, 4), "GRAVITY", pGravity, drawn);
     valueCell (cellRect (G, false, 2, 4), "BOUNCE", pBounce, drawn);
     valueCell (cellRect (G, false, 3, 4), "STONE SIZE", pSize);
     valueCell (cellRect (G, true, 0, 4), "HARDNESS", pHard);
-    toggleCell (cellRect (G, true, 1, 4), "WALLS", pWalls);
-    toggleCell (cellRect (G, true, 2, 4), "SKIP THE FALL", pSkip);
+    toggleCell (cellRect (G, true, 1, 4), "WALLS", pWalls); glassCells.back().grey = drawn; glassCells.back().lit = [this] { return terrain() && par (pWalls) > 0.5f; };
+    toggleCell (cellRect (G, true, 2, 4), "SKIP THE FALL", pSkip); glassCells.back().grey = drawn; glassCells.back().lit = [this] { return terrain() && par (pSkip) > 0.5f; };
     valueCell (cellRect (G, true, 3, 4), "LAUNCH", pLaunch, drawn);
 
     {
         auto h = std::make_unique<Pad>(); auto* pd = h.get();
         pd->setMouseCursor (juce::MouseCursor::CrosshairCursor);
-        pd->setTooltip ("Terrain: draw the ground, drag the stone, drag the arrow to throw it; with Times From on Terrain every landing is an echo. Cast: drop or choose a recording and its hits become the echoes.");
+        pd->setTooltip ("Terrain: draw the ground, drag the stone, drag the arrow to throw it; every landing is an echo. Drawn: Cast. Drop or choose a recording and its hits fill your drawing in.");
         pd->down = [this, pd] (const juce::MouseEvent& e) { groundDown (e.position, pd->getLocalBounds().toFloat()); };
         pd->drag = [this, pd] (const juce::MouseEvent& e) { groundDrag (e.position, pd->getLocalBounds().toFloat()); groundMove (e.position, pd->getLocalBounds().toFloat()); };
         pd->up = [this] (const juce::MouseEvent&) { release(); };
@@ -201,16 +219,12 @@ void PrismConsole::buildExtras()
     }
 
     panel ({ 20, 368, 860, 36 }, true);
-    for (int i = 0; i < 2; ++i)
-        key (i == 0 ? "TERRAIN" : "CAST", { 28 + i * 80, 374, 76, 24 }, 10.0f, [this, i] { return ground == i; },
-             [this, i] { ground = i; typed.state->state.setProperty ("prismGround", i, nullptr); hoverText = {}; },
-             i == 0 ? "The ground and the stone. To hear every landing as an echo, set Times From to Terrain."
-                    : "Take the rhythm of a recording, of the input or of your taps.");
+    sourceSwitch();
     for (int i = 0; i < 7; ++i)
         groundKeys[(size_t) i] = key ({}, { 196 + i * 98, 374, 94, 24 }, 9.0f,
-                                      [this, i] { return ground == gCast && ((i == 1 && haveView && view.castState != Dsp::castIdle) || (i == 2 && ! taps.isEmpty())); },
-                                      [this, i] { groundKey (i); }, "A ground to start from, or (in Cast) where the rhythm comes from.");
-    for (int i = 5; i < 7; ++i) groundKeys[(size_t) i]->enabledIf = [this] { return ground == gTerrain; };
+                                      [this, i] { return ! terrain() && ((i == 1 && haveView && view.castState != Dsp::castIdle) || (i == 2 && ! taps.isEmpty())); },
+                                      [this, i] { if (terrain()) setGround (i); else castKey (i); }, "Terrain: a ground to start from. Drawn: where the rhythm to cast comes from.");
+    for (int i = 5; i < 7; ++i) groundKeys[(size_t) i]->enabledIf = [this] { return terrain(); };
 
     card ({ 20, 410, 300, 130 }, "SHATTER");
     auto whole = [this] { return par (pShatter) <= 0.0f; };
@@ -367,17 +381,45 @@ void PrismConsole::setLanes (const Lanes& l, bool time, bool level, bool pitch, 
     }
 }
 
+void PrismConsole::Seen::work (const float* v, double bpm, juce::uint32 sd, juce::uint32 variation)
+{
+    const bool isReal = newStone (v);
+    if (isReal && (! have || ! real || sd != seed || variation != var || ! sameThrow (v, of.data())))   // (the fall is only worked out again when it is another one)
+    {
+        auto t = stoneThrow (v, sd, variation); t.need = 0;                                            // the whole way, to the end of the last roll
+        flyer.start (t, &way); flyer.finish(); l.choose (flyer, echoCount (v), v[pSkip] > 0.5f); have = true;
+    }
+    real = isReal; seed = sd; var = variation; std::copy (v, v + kNumParams, of.begin());
+    makePattern (v, bpm, sd, variation, p, old, isReal ? &l : nullptr);
+}
+bool PrismConsole::Seen::at (double t, double& x, double& y, double& turn) const
+{
+    if (real) return way.at (t, x, y, turn);
+    const bool ok = old.at (t, x, y); turn = -x * 4.0; return ok;
+}
+const Impact* PrismConsole::Seen::landing (int e) const
+{
+    if (! juce::isPositiveAndBelow (e, kEchoes) || ! p.e[e].on) return nullptr;
+    if (real) return e < l.n ? &l.hit[e] : nullptr;
+    const int i = e + (of[(size_t) pSkip] > 0.5f ? 1 : 0); return i < old.hits ? &old.hit[i] : nullptr;
+}
+const Impact* PrismConsole::Seen::fall() const
+{
+    if (of[(size_t) pSkip] < 0.5f) return nullptr;
+    return real ? (flyer.hits > 0 ? &l.first : nullptr) : (old.hits > 0 ? &old.hit[0] : nullptr);
+}
+
 void PrismConsole::refreshPattern()
 {
     for (int i = 0; i < kNumParams; ++i) now[(size_t) i] = par (i);
-    auto flat = now; flat[pHuman] = 0.0f;
     const double bpm = haveView ? view.bpm : 120.0; const auto seed = haveView ? view.seed : typed.currentSeed();
-    makePattern (flat.data(), bpm, seed, 0, pat, flight);
+    if (terrain()) seen.work (now.data(), bpm, seed, haveView && now[pHuman] > 0.0f ? view.variation : 0u);   // what is drawn is what was heard
+    else { auto flat = now; flat[pHuman] = 0.0f; seen.work (flat.data(), bpm, seed, 0); }
     for (size_t k = 0; k < flying.size(); ++k)
     {
         auto& f = flying[k]; f.ok = false; f.age = -1.0f;
         if (! haveView || view.hit[k].age < 0.0f) continue;
-        f.age = view.hit[k].age; makePattern (now.data(), bpm, seed, now[pHuman] > 0.0f ? view.hit[k].variation : 0u, f.p, f.f); f.ok = true;
+        f.age = view.hit[k].age; f.f.work (now.data(), bpm, seed, now[pHuman] > 0.0f ? view.hit[k].variation : 0u); f.ok = true;
     }
 }
 
@@ -393,18 +435,15 @@ void PrismConsole::tick()
     static const char* const times[6] = { "EVEN", "BOUNCE", "ACCEL", "SCATTER", "SWARM", "RICOCHET" };
     static const char* const curves[6] = { "FLAT", "RISE", "FALL", "ARCH", "DICE", "RESET" };
     static const char* const places[6] = { "FAN", "CIRCLE", "PING PONG", "FLY AWAY", "DICE", "RESET" };
-    for (int i = 0; i < 6; ++i)
-    {
-        const juce::String t = lane == lTime ? times[i] : lane == lPlace ? places[i] : curves[i];
-        if (shapeKeys[(size_t) i]->text != t) { shapeKeys[(size_t) i]->text = t; shapeKeys[(size_t) i]->repaint(); }
-    }
     static const char* const grounds[7] = { "FLAT", "SLOPE", "STEPS", "PIT", "HILLS", "CANYON", "RUBBLE" };
     static const char* const casts[7] = { "LOAD FILE", "ARM INPUT", "TAP IT", "MORE HITS", "FEWER HITS", "", "" };
+    auto say1 = [] (sk::con::Key* k, const juce::String& t) { if (k->text != t) { k->text = t; k->repaint(); } };
     for (int i = 0; i < 7; ++i)
     {
-        const juce::String t = ground == gTerrain ? grounds[i] : casts[i];
-        if (groundKeys[(size_t) i]->text != t) { groundKeys[(size_t) i]->text = t; groundKeys[(size_t) i]->repaint(); }
+        say1 (shapeKeys[(size_t) i], groundOnMain() ? grounds[i] : i == 6 ? (terrain() ? "" : "CAST") : lane == lTime ? times[i] : lane == lPlace ? places[i] : curves[i]);
+        say1 (groundKeys[(size_t) i], terrain() ? grounds[i] : casts[i]);
     }
+    say1 (laneKeys[0], terrain() ? "GROUND" : "TIME");
 
     // a sound recorded into the plugin or brought back with the session, a rhythm heard on the input
     if (haveView)
@@ -447,14 +486,23 @@ PrismConsole::MainGeom PrismConsole::mainGeom (juce::Rectangle<float> pad) const
 {
     MainGeom m; auto a = pad.reduced (6.0f, 2.0f);
     m.title = a.removeFromTop (18.0f);
-    m.strip = a.removeFromTop (74.0f); a.removeFromTop (4.0f);
+    m.strip = a.removeFromTop (groundOnMain() ? 46.0f : 74.0f); a.removeFromTop (4.0f);
     m.foot = a.removeFromBottom (15.0f);
-    if (lane == lPlace) { m.radar = a.removeFromLeft (a.getHeight()); a.removeFromLeft (10.0f); }
+    if (lane == lPlace && ! terrain()) { m.radar = a.removeFromLeft (a.getHeight()); a.removeFromLeft (10.0f); }
     m.lane = a;
     return m;
 }
 float PrismConsole::timeX (const MainGeom& m, double t) const { return m.strip.getX() + 10.0f + (float) (t / juce::jmax (0.03, secs)) * (m.strip.getWidth() - 20.0f); }
-juce::Rectangle<float> PrismConsole::overKey (const MainGeom& m, int i) const { return juce::Rectangle<float> (182.0f, 24.0f).withCentre ({ m.lane.getCentreX() + (i == 0 ? -96.0f : 96.0f), m.lane.getCentreY() + 14.0f }); }
+juce::Rectangle<float> PrismConsole::cornerKey (juce::Rectangle<float> pad, int i) const
+{
+    const float w0 = 134.0f, w1 = 176.0f, y = pad.getY() + (pad.getHeight() < 230.0f ? 4.0f : 24.0f);
+    return i == 0 ? juce::Rectangle<float> (pad.getRight() - w0 - 8.0f, y, w0, 17.0f) : juce::Rectangle<float> (pad.getRight() - w0 - w1 - 14.0f, y, w1, 17.0f);
+}
+juce::String PrismConsole::stoneKeyText() const
+{
+    if (oldStone()) return "OLD STONE: TRY THE NEW ONE";
+    return (bool) typed.state->state.getProperty (PrismTraits::hadOldStone(), false) ? juce::String ("BACK TO THE OLD STONE") : juce::String();
+}
 int PrismConsole::part (const MainGeom& m, juce::Point<float> p) const
 {
     const float u = (p.y - m.lane.getY()) / m.lane.getHeight();
@@ -477,6 +525,16 @@ void PrismConsole::stone (juce::Graphics& g, juce::Point<float> p, float r, floa
     g.setColour (juce::Colours::black.withAlpha (0.6f)); g.strokePath (s, juce::PathStrokeType (0.8f));
 }
 
+void PrismConsole::body (juce::Graphics& g, juce::Point<float> p, float r, double turn, float glow, juce::Colour tint)
+{
+    const Body b (1.0, now[pShape] * 0.01); juce::Path s;                        // its outline, from how far it reaches each way
+    for (int j = 0; j < 56; ++j) { const double u = j * 0.11219973762820691; double h, d; b.reach (turn, std::cos (u), std::sin (u), h, d); const auto v = p + juce::Point<float> ((float) (h * std::cos (u) - d * std::sin (u)), -(float) (h * std::sin (u) + d * std::cos (u))) * r; if (j == 0) s.startNewSubPath (v); else s.lineTo (v); }
+    s.closeSubPath();
+    if (glow > 0.02f) sk::slate::halo (g, p, r + 14.0f, tint, 0.6f * glow);
+    g.setGradientFill (juce::ColourGradient (juce::Colours::white, p.x - r * 0.5f, p.y - r * 0.6f, tint.withMultipliedBrightness (0.75f), p.x + r, p.y + r, false)); g.fillPath (s);
+    g.setColour (juce::Colours::black.withAlpha (0.65f)); g.strokePath (s, juce::PathStrokeType (0.9f));
+}
+
 juce::String PrismConsole::describe (int i) const
 {
     const auto& x = pat.e[i];
@@ -491,16 +549,17 @@ void PrismConsole::paintMain (juce::Graphics& g, juce::Rectangle<float> pad)
 {
     const auto m = mainGeom (pad);
     static const char* const names[kLanes] = { "TIME", "LEVEL", "PITCH", "FILTER", "PLACE" };
-    const int n = juce::roundToInt (now[pCount]);
+    int n = 0; for (auto& e : pat.e) n += e.on ? 1 : 0;
     double longest = 0.0; for (auto& e : pat.e) if (e.on) longest = juce::jmax (longest, e.t);
     g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> " + juce::String (n) + (n == 1 ? " ECHO . " : " ECHOES . ") + names[lane], m.title, juce::Justification::centredLeft, false);
+    g.drawText (groundOnMain() ? juce::String (">> THE TERRAIN MAKES THE ECHOES") : juce::String (terrain() ? ">> THE TERRAIN MAKES THE ECHOES . " : ">> YOUR DRAWING MAKES THE ECHOES . ") + names[lane], m.title, juce::Justification::centredLeft, false);
     g.setColour (kTextDim); g.setFont (mono (9.0f));
     const juce::String right = now[pHold] > 0.5f ? juce::String ("FROZEN")
-                             : juce::String (terrain() ? "THE STONE . " : "DRAWN . ") + juce::String (juce::roundToInt (longest * 1000.0)) + " MS" + (now[pFeedback] > 0.0f ? " . FEEDBACK " + juce::String (juce::roundToInt (now[pFeedback])) + " %" : juce::String());
+                             : juce::String (n) + (n == 1 ? " ECHO . " : " ECHOES . ") + juce::String (juce::roundToInt (longest * 1000.0)) + " MS" + (now[pFeedback] > 0.0f ? " . FEEDBACK " + juce::String (juce::roundToInt (now[pFeedback])) + " %" : juce::String());
     g.drawText (right, m.title, juce::Justification::centredRight, false);
     paintStrip (g, m);
-    paintLane (g, m);
+    if (! groundOnMain()) { paintLane (g, m); return; }
+    juce::Graphics::ScopedSaveState ss (g); g.reduceClipRegion (groundRect (m).toNearestInt()); paintTerrain (g, groundRect (m));
 }
 
 void PrismConsole::paintStrip (juce::Graphics& g, const MainGeom& m)
@@ -518,6 +577,12 @@ void PrismConsole::paintStrip (juce::Graphics& g, const MainGeom& m)
     }
     g.setColour (kTextDim.withAlpha (0.5f)); g.fillRect (s.getX() + 6.0f, base, s.getWidth() - 12.0f, 1.0f);
     g.setColour (kText.withAlpha (0.7f)); g.fillRect (timeX (m, 0) - 1.0f, topY, 2.0f, base - topY);
+    if (bent()) for (int i = 0; i < kEchoes; ++i) if (pat.e[i].on)              // where the stone landed, and where Grid or Tighten took the echo
+    {
+        const float x0 = timeX (m, pat.raw[i]), x1 = timeX (m, pat.e[i].t); if (x0 > s.getRight() - 6.0f) continue;
+        g.setColour (kWarm.withAlpha (0.9f)); g.drawEllipse (x0 - 2.5f, base - 2.5f, 5.0f, 5.0f, 1.2f);
+        juce::Path q; q.startNewSubPath (x0, base - 3.0f); q.quadraticTo ((x0 + x1) * 0.5f, base - 14.0f, x1, base - 1.0f); g.setColour (kWarm.withAlpha (0.55f)); g.strokePath (q, juce::PathStrokeType (1.0f));
+    }
     for (int i = 0; i < kEchoes; ++i)
     {
         const auto& e = pat.e[i]; if (! e.on) continue;
@@ -529,7 +594,7 @@ void PrismConsole::paintStrip (juce::Graphics& g, const MainGeom& m)
     for (auto& f : flying)
     {
         if (! f.ok || f.age > span * 1.02) continue;
-        double a = 0.0, b = -1.0; for (auto& e : f.p.e) if (e.on) { if (e.t <= f.age) a = juce::jmax (a, e.t); else if (b < 0.0 || e.t < b) b = e.t; }
+        double a = 0.0, b = -1.0; for (auto& e : f.f.p.e) if (e.on) { if (e.t <= f.age) a = juce::jmax (a, e.t); else if (b < 0.0 || e.t < b) b = e.t; }
         if (b < 0.0) continue;
         const float u = (float) ((f.age - a) / juce::jmax (1.0e-4, b - a)), h = juce::jmin (base - topY, 8.0f + 90.0f * (float) ((b - a) / span));
         g.setColour (kWarm); g.fillEllipse (timeX (m, f.age) - 3.0f, base - 4.0f * u * (1.0f - u) * h - 3.0f, 6.0f, 6.0f);
@@ -545,14 +610,13 @@ void PrismConsole::paintStrip (juce::Graphics& g, const MainGeom& m)
 void PrismConsole::paintLane (juce::Graphics& g, const MainGeom& m)
 {
     const auto l = m.lane; const float cw = l.getWidth() / kEchoes; const int count = juce::roundToInt (now[pCount]);
-    const bool taken = laneTaken();
     g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (l, 4.0f);
     auto band = [&] (float a, float b) { return juce::Rectangle<float> (l.getX(), l.getY() + l.getHeight() * a, l.getWidth(), l.getHeight() * (b - a)); };
     auto col = [&] (const juce::Rectangle<float>& r, int i) { return juce::Rectangle<float> (r.getX() + cw * (float) i + 2.0f, r.getY() + 2.0f, cw - 4.0f, r.getHeight() - 4.0f); };
     const int hot = l.contains (hover) ? juce::jlimit (0, kEchoes - 1, (int) ((hover.x - l.getX()) / cw)) : -1;
     auto bar = [&] (juce::Rectangle<float> c, float u, int i, float zero = 0.0f)   // u and zero: 0 at the foot, 1 at the top
     {
-        const float a = c.getBottom() - juce::jmax (u, zero) * c.getHeight(), b = c.getBottom() - juce::jmin (u, zero) * c.getHeight(), dim = (i >= count || taken) ? 0.26f : 1.0f, lit = haveView ? view.land[i] : 0.0f;
+        const float a = c.getBottom() - juce::jmax (u, zero) * c.getHeight(), b = c.getBottom() - juce::jmin (u, zero) * c.getHeight(), dim = i >= count ? 0.26f : 1.0f, lit = haveView ? view.land[i] : 0.0f;
         const auto k = echoCol (i);
         g.setColour (kTextDim.withAlpha (i == hot ? 0.18f : 0.07f)); g.fillRect (c);
         g.setGradientFill (juce::ColourGradient (k.withAlpha ((0.75f + 0.25f * lit) * dim), 0.0f, a, k.withAlpha (0.25f * dim), 0.0f, juce::jmax (b, a + 8.0f), false)); g.fillRect (c.getX(), a, c.getWidth(), juce::jmax (1.5f, b - a));
@@ -604,13 +668,6 @@ void PrismConsole::paintLane (juce::Graphics& g, const MainGeom& m)
             stone (g, { c.x + d * (float) std::sin (e.az), c.y - d * (float) std::cos (e.az) }, 3.4f + 2.5f * lit + (grab == gRadar && grabEcho == i ? 2.0f : 0.0f), lit, (float) i, echoCol (i));
         }
     }
-    if (taken)
-    {
-        g.setColour (juce::Colour (0xff0a0e12).withAlpha (0.75f)); g.fillRoundedRectangle (l, 4.0f);
-        g.setColour (kText); g.setFont (mono (10.0f)); g.drawFittedText ("THE FALLING STONE SETS TIME, LEVEL AND PLACE NOW (EXTRAS). PITCH AND FILTER ARE STILL YOURS.", l.withHeight (l.getHeight() * 0.48f).reduced (10.0f, 0.0f).toNearestInt(), juce::Justification::centred, 2, 0.85f);
-        glassKey (g, overKey (m, 0), "DRAW MY OWN TIMES", overKey (m, 0).contains (hover));
-        glassKey (g, overKey (m, 1), "COPY THE STONE'S HERE", overKey (m, 1).contains (hover));
-    }
     static const char* const hint[kLanes] = { "DRAG ACROSS: WHEN EACH ECHO COMES", "DRAG ACROSS: HOW LOUD. AT THE VERY BOTTOM AN ECHO IS OFF", "DRAG ACROSS: PITCH. A WHITE DOT IS WHAT YOU HEAR", "CUTOFF AND RESONANCE. CLICK A SIGN: LOW, BAND, HIGH PASS", "ANGLE AND DISTANCE, OR DRAG THE STONES ROUND YOU" };
     g.setColour (hoverText.isNotEmpty() ? kText : kTextDim); g.setFont (mono (8.5f));
     g.drawFittedText (msgTicks > 0 ? msg : hoverText.isNotEmpty() ? hoverText : juce::String (hint[lane]), m.foot.toNearestInt(), juce::Justification::centred, 1, 0.8f);
@@ -641,7 +698,7 @@ void PrismConsole::mainDown (juce::Point<float> p, juce::Rectangle<float> pad)
 {
     release(); last = p;
     const auto m = mainGeom (pad);
-    if (laneTaken() && m.lane.contains (p)) { if (overKey (m, 0).contains (p)) set (pSource, 0.0f); else if (overKey (m, 1).contains (p)) bakeTerrain(); return; }
+    if (groundOnMain()) { if (groundRect (m).contains (p)) groundDown (p, groundRect (m)); return; }
     if (m.strip.contains (p) && ! terrain())
     {
         float best = 14.0f;
@@ -677,6 +734,7 @@ void PrismConsole::mainDown (juce::Point<float> p, juce::Rectangle<float> pad)
 void PrismConsole::mainDrag (juce::Point<float> p, juce::Rectangle<float> pad, bool fine, float dy)
 {
     const auto m = mainGeom (pad); hover = p;
+    if (grab == gGround || grab == gStone || grab == gArrow) { groundDrag (p, groundRect (m)); return; }
     if (grab == gLaneGrab)
     {
         if (lane == lFilter && grabPart == 2) { if (m.lane.contains (p) && part (m, p) == 2) set (pType0 + juce::jlimit (0, kEchoes - 1, (int) ((p.x - m.lane.getX()) / (m.lane.getWidth() / kEchoes))), (float) grabEcho); }
@@ -702,8 +760,9 @@ void PrismConsole::mainDrag (juce::Point<float> p, juce::Rectangle<float> pad, b
 void PrismConsole::mainMove (juce::Point<float> p, juce::Rectangle<float> pad)
 {
     hover = p; hoverText = {};
-    const auto m = mainGeom (pad);
-    if (! laneTaken() && m.lane.contains (p)) hoverText = describe (juce::jlimit (0, kEchoes - 1, (int) ((p.x - m.lane.getX()) / (m.lane.getWidth() / kEchoes))));
+    const auto m = mainGeom (pad); groundHover = { -1.0f, -1.0f };
+    if (groundOnMain() && groundRect (m).contains (p)) { groundMove (p, groundRect (m)); return; }
+    if (! groundOnMain() && m.lane.contains (p)) hoverText = describe (juce::jlimit (0, kEchoes - 1, (int) ((p.x - m.lane.getX()) / (m.lane.getWidth() / kEchoes))));
     else if (m.strip.contains (p))
     {
         float best = 12.0f; int k = -1;
@@ -715,7 +774,7 @@ void PrismConsole::mainMove (juce::Point<float> p, juce::Rectangle<float> pad)
 void PrismConsole::mainDouble (juce::Point<float> p, juce::Rectangle<float> pad)
 {
     const auto m = mainGeom (pad);
-    if (laneTaken() || ! m.lane.contains (p)) return;
+    if (groundOnMain() || ! m.lane.contains (p)) return;
     const int i = juce::jlimit (0, kEchoes - 1, (int) ((p.x - m.lane.getX()) / (m.lane.getWidth() / kEchoes))), q = part (m, p);
     const int base[kLanes] = { pTime0, pLevel0, pSemi0, q == 0 ? (int) pCut0 : q == 1 ? (int) pRes0 : -1, q == 0 ? (int) pAz0 : (int) pDist0 };
     if (base[lane] >= 0) set (base[lane] + i, typed.info (base[lane] + i).def);
@@ -723,7 +782,8 @@ void PrismConsole::mainDouble (juce::Point<float> p, juce::Rectangle<float> pad)
 
 void PrismConsole::shape (int i)
 {
-    if (laneTaken()) { say ("THE STONE SETS THIS LANE: DRAW YOUR OWN TIMES FIRST"); return; }
+    if (groundOnMain()) { setGround (i); return; }
+    if (i == 6) { if (! terrain()) setPage (1); return; }                         // CAST is on EXTRAS
     ++shapeSeed; const auto seed = (uint32_t) (typed.currentSeed() % 1000u) + shapeSeed * 13u; Lanes l = lanes(); Roll r (seed);
     if (lane == lTime) { if (i < kShapes) { shapePattern (i, seed, l); setLanes (l, true, true, false, false, true); } return; }
     if (i == 5)                                                                 // RESET: the lane shown, as it started
@@ -776,11 +836,12 @@ void PrismConsole::bakeTerrain()
 juce::Point<float> PrismConsole::world (juce::Rectangle<float> pad, double x, double y) const
 {
     const auto c = pad.reduced (8.0f, 4.0f);
-    return { c.getX() + (float) (x / kWorldW) * c.getWidth(), c.getBottom() - 16.0f - (float) (y / (kSkyH * 1.04)) * (c.getHeight() - 34.0f) };
+    return { c.getX() + (float) (x / kWorldW) * c.getWidth(), c.getBottom() - 16.0f - (float) (y / (kSkyH * 1.04)) * (c.getHeight() - (pad.getHeight() < 230.0f ? 18.0f : 34.0f)) };   // (MAIN's is lower and has no title)
 }
 // The stone is drawn where the sound is: a moment of the sound becomes a moment of the flight through the echoes on either side of it.
-double PrismConsole::flightTime (double age, const Pattern& q, const Flight& f) const
+double PrismConsole::flightTime (double age, const Seen& f) const
 {
+    const auto& q = f.p;
     double a0 = 0.0, f0 = q.fallSkipped;
     for (int i = 0; i < kEchoes; ++i)
     {
@@ -788,25 +849,18 @@ double PrismConsole::flightTime (double age, const Pattern& q, const Flight& f) 
         if (age < q.e[i].t) return f0 + (q.fly[i] - f0) * (q.e[i].t > a0 ? (age - a0) / (q.e[i].t - a0) : 1.0);
         a0 = q.e[i].t; f0 = q.fly[i];
     }
-    return f0 + (age - a0) + (f.end < f0 ? 1.0 : 0.0);
-}
-
-void PrismConsole::paintGround (juce::Graphics& g, juce::Rectangle<float> pad)
-{
-    if (ground == gCast) paintCast (g, pad); else paintTerrain (g, pad);
+    return f0 + (age - a0) + (f.end() < f0 ? 1.0 : 0.0);
 }
 
 void PrismConsole::paintTerrain (juce::Graphics& g, juce::Rectangle<float> pad)
 {
     const auto c = pad;
-    const int s = juce::roundToInt (now[pSurface]); const auto k = surfaceColour (s); const float size = now[pSize] * 0.01f, alive = terrain() ? 1.0f : 0.45f;
+    const int s = juce::roundToInt (now[pSurface]); const auto k = surfaceColour (s); const float size = now[pSize] * 0.01f, alive = 1.0f; const bool real = seen.real, small = pad.getHeight() < 230.0f;
     // the ground
     juce::Path top, body;
-    for (int i = 0; i < kGround; ++i)
-    {
-        const auto p = world (pad, groundX (i), kGroundH * now[(size_t) (pGround0 + i)] * 0.01);
-        if (i == 0) top.startNewSubPath (p.withX (c.getX())); top.lineTo (p); if (i == kGround - 1) top.lineTo (p.withX (c.getRight()));
-    }
+    auto line = [&] (int i, int n, double x, double y) { const auto p = world (pad, x, y); if (i == 0) top.startNewSubPath (p.withX (c.getX())); top.lineTo (p); if (i == n) top.lineTo (p.withX (c.getRight())); };
+    if (real) { double gy[kGround]; for (int i = 0; i < kGround; ++i) gy[i] = juce::jlimit (0.0f, 1.0f, now[(size_t) (pGround0 + i)] * 0.01f); Land land; land.set (gy); for (int i = 0; i <= Land::kSeg; ++i) line (i, Land::kSeg, i * Land::dx, land.y[i]); }
+    else for (int i = 0; i < kGround; ++i) line (i, kGround - 1, groundX (i), kGroundH * now[(size_t) (pGround0 + i)] * 0.01);
     body = top; body.lineTo (c.getRight(), c.getBottom()); body.lineTo (c.getX(), c.getBottom()); body.closeSubPath();
     g.setGradientFill (juce::ColourGradient (k.withMultipliedBrightness (0.7f).withAlpha (alive), 0, c.getCentreY(), k.withMultipliedBrightness (0.2f).withAlpha (alive), 0, c.getBottom(), false)); g.fillPath (body);
     {
@@ -823,53 +877,64 @@ void PrismConsole::paintTerrain (juce::Graphics& g, juce::Rectangle<float> pad)
     auto way = [&] (double from, double to, juce::Colour col, float w)
     {
         juce::Path p; bool on = false;
-        for (double t = from; t < to; t += 0.012) { double x = 0, y = 0; flight.at (t, x, y); const auto q = world (pad, x, y); if (! on) p.startNewSubPath (q); else p.lineTo (q); on = true; }
+        for (double t = from; t < to; t += 0.008) { double x = 0, y = 0, th = 0; seen.at (t, x, y, th); const auto q = world (pad, x, y); if (! on) p.startNewSubPath (q); else p.lineTo (q); on = true; }
         if (on) { juce::Path d; const float dash[2] = { 3.0f, 4.0f }; juce::PathStrokeType (w).createDashedStroke (d, p, dash, 2); g.setColour (col); g.fillPath (d); }
     };
-    const int first = now[pSkip] > 0.5f ? 1 : 0;
-    if (terrain())
+    const float px = c.getWidth() / (float) kWorldW, rr = real ? juce::jmax (4.0f, (float) stoneRadius (size) * px) : 5.0f + 8.0f * size;
     {
-        const double heardTo = flight.hits > 0 ? flight.hit[flight.hits - 1].t : flight.end;
+        double heardTo = seen.end(), vmax = 0.01; for (int e = 0; e < kEchoes; ++e) if (auto* h = seen.landing (e)) { heardTo = h->t; vmax = juce::jmax (vmax, h->v); }
         if (pat.fallSkipped > 0.0) way (0.0, pat.fallSkipped, kTextDim.withAlpha (0.45f), 1.2f);
         way (pat.fallSkipped, heardTo, kLit.withAlpha (0.55f), 1.4f);
-        double vmax = 0.01; for (int i = 0; i < flight.hits; ++i) vmax = juce::jmax (vmax, flight.hit[i].v);
-        for (int i = flight.hits; --i >= 0;)
+        if (real) for (int i = 0; i < seen.flyer.hits; ++i) { const auto p = world (pad, seen.flyer.hit[i].x, seen.flyer.hit[i].y); g.setColour (kTextDim.withAlpha (0.35f)); g.fillEllipse (p.x - 1.0f, p.y - 1.0f, 2.0f, 2.0f); }   // too quiet to be one of the echoes
+        if (auto* h = seen.fall())   // the sound itself
         {
-            const auto& h = flight.hit[i]; const auto p = world (pad, h.x, h.y); const int e = i - first; const float q = 2.0f + 6.0f * (float) (h.v / vmax);
-            if (e < 0) { g.setColour (kWarm); g.drawEllipse (p.x - q - 2, p.y - q - 2, 2 * q + 4, 2 * q + 4, 1.5f); continue; }   // the sound itself
-            const float lit = haveView && e < kEchoes ? view.land[e] : 0.0f; const bool heard = e < juce::roundToInt (now[pCount]);
+            const auto p = world (pad, h->x, h->y); g.setColour (kWarm); g.drawEllipse (p.x - 7.0f, p.y - 7.0f, 14.0f, 14.0f, 1.5f);
+            g.setFont (mono (8.0f)); g.drawText ("YOUR SOUND", juce::Rectangle<float> (80.0f, 10.0f).withCentre ({ juce::jlimit (c.getX() + 42.0f, c.getRight() - 42.0f, p.x), juce::jmin (p.y + 14.0f, c.getBottom() - 21.0f) }), juce::Justification::centred, false);
+        }
+        for (int e = kEchoes; --e >= 0;)
+        {
+            const auto* h = seen.landing (e); if (h == nullptr) continue;
+            const auto p = world (pad, h->x, h->y); const float q = 3.0f + 5.0f * (float) (h->v / vmax), lit = haveView ? view.land[e] : 0.0f;
             if (lit > 0.03f) { const float z = q + 16.0f * (1.0f - lit); g.setColour (kText.withAlpha (lit)); g.drawEllipse (p.x - z, p.y - z * 0.5f, 2 * z, z, 1.4f); }
-            g.setColour (echoCol (juce::jmin (e, kEchoes - 1)).withAlpha (heard ? 0.95f : 0.25f)); g.fillEllipse (p.x - q * 0.5f, p.y - q * 0.5f, q, q);
+            g.setColour (echoCol (e)); g.fillEllipse (p.x - q * 0.5f, p.y - q * 0.5f, q, q);
         }
     }
     // the stone in your hand, and the arrow of the throw
-    const float sr = 5.0f + 8.0f * size; const auto hand = world (pad, now[pStartX] * 0.01 * kWorldW, now[pStartY] * 0.01 * kSkyH);
-    const float an = now[pAngle] * 0.0174533f; const auto tip = hand + juce::Point<float> (std::cos (an), -std::sin (an)) * (16.0f + 7.0f * now[pLaunch]);
+    const auto hand = world (pad, now[pStartX] * 0.01 * kWorldW, now[pStartY] * 0.01 * kSkyH);
+    const float an = now[pAngle] * 0.0174533f; const auto tip = hand + juce::Point<float> (std::cos (an), -std::sin (an)) * (handRoom() + 7.0f * now[pLaunch]);
     { juce::Path a; a.addArrow ({ hand, tip }, 1.6f, 8.0f, 9.0f); g.setColour (kWarm.withAlpha (grab == gArrow || tip.getDistanceFrom (groundHover) < 12.0f ? 1.0f : 0.8f)); g.fillPath (a); }
-    stone (g, hand, sr, hand.getDistanceFrom (groundHover) < sr + 5.0f || grab == gStone ? 0.6f : 0.0f, 0.4f, kLit);
+    const float held = hand.getDistanceFrom (groundHover) < rr + 5.0f || grab == gStone ? 0.6f : 0.0f;
+    if (real) this->body (g, hand, rr, 0.0, held, kLit); else stone (g, hand, rr, held, 0.4f, kLit);
     // the stones that are falling now, and their debris
-    if (terrain())
+    for (auto& f : flying)
     {
-        for (auto& f : flying)
-        {
-            if (! f.ok || f.f.legs == 0) continue;
-            const double t = flightTime (f.age, f.p, f.f), end = f.f.hits > 0 ? f.f.hit[f.f.hits - 1].t : 0.0; if (t > end + 0.4) continue;
-            double x = 0, y = 0; f.f.at (t, x, y); const float fade = (float) juce::jlimit (0.0, 1.0, 1.0 - (t - end) / 0.4);
-            for (int q = 4; q >= 1; --q) { double tx = 0, ty = 0; f.f.at (juce::jmax (0.0, t - 0.014 * q), tx, ty); const auto p = world (pad, tx, ty); const float z = sr * (0.75f - 0.12f * (float) q); g.setColour (kLit.withAlpha (0.16f * fade)); g.fillEllipse (p.x - z, p.y - z, 2 * z, 2 * z); }
-            if (fade > 0.3f) stone (g, world (pad, x, y), sr * 0.8f, 0.5f * fade, (float) (x * 4.0), kLit);
-        }
-        if (haveView) for (auto& q : view.shard) if (q.echo >= 0 && q.echo + first < flight.hits)
-        {
-            const auto& h = flight.hit[q.echo + first]; const float u = q.age / 0.5f; if (u > 1.0f) continue;
-            const float side = std::sin (q.az * 7.0f + (float) q.echo * 1.3f), up = 0.5f + 0.5f * std::cos (q.az * 11.0f);
-            const auto p = world (pad, h.x, h.y) + juce::Point<float> (side * 60.0f * u, -(36.0f + 40.0f * up) * u * (1.0f - u) * 1.8f); const float z = 1.4f + 2.0f * q.level;
-            g.setColour (echoCol (q.echo).withAlpha (1.0f - u)); juce::Path t; t.addTriangle (p.x - z, p.y + z, p.x + z, p.y + z * 0.4f, p.x, p.y - z * 1.2f); g.fillPath (t);
-        }
+        if (! f.ok || f.f.end() <= 0.0) continue;
+        double last = 0.0; for (int e = 0; e < kEchoes; ++e) if (auto* h = f.f.landing (e)) last = h->t;
+        const double t = flightTime (f.age, f.f), stay = real ? juce::jmin (f.f.end(), last + 0.8) : last; if (t > stay + 0.4) continue;
+        double x = 0, y = 0, th = 0; f.f.at (t, x, y, th); const float fade = (float) juce::jlimit (0.0, 1.0, 1.0 - (t - stay) / 0.4);
+        for (int q = 4; q >= 1; --q) { double tx = 0, ty = 0, tt = 0; f.f.at (juce::jmax (0.0, t - 0.014 * q), tx, ty, tt); const auto p = world (pad, tx, ty); const float z = rr * (0.8f - 0.12f * (float) q); g.setColour (kLit.withAlpha (0.16f * fade)); g.fillEllipse (p.x - z, p.y - z, 2 * z, 2 * z); }
+        if (fade <= 0.3f) continue;
+        if (real) this->body (g, world (pad, x, y), rr, th, 0.5f * fade, kLit); else stone (g, world (pad, x, y), rr * 0.8f, 0.5f * fade, (float) (x * 4.0), kLit);
     }
-    g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> THE GROUND . " + juce::String (terrain() ? juce::String (juce::jmax (0, flight.hits - first)) + " LANDINGS" : juce::String ("NOT IN USE: TIMES ARE DRAWN")), c.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
+    if (haveView) for (auto& q : view.shard) if (const auto* h = seen.landing (q.echo))
+    {
+        const float u = q.age / 0.5f; if (u > 1.0f) continue;
+        const float side = std::sin (q.az * 7.0f + (float) q.echo * 1.3f), up = 0.5f + 0.5f * std::cos (q.az * 11.0f);
+        const auto p = world (pad, h->x, h->y) + juce::Point<float> (side * 60.0f * u, -(36.0f + 40.0f * up) * u * (1.0f - u) * 1.8f); const float z = 1.4f + 2.0f * q.level;
+        g.setColour (echoCol (q.echo).withAlpha (1.0f - u)); juce::Path t; t.addTriangle (p.x - z, p.y + z, p.x + z, p.y + z * 0.4f, p.x, p.y - z * 1.2f); g.fillPath (t);
+    }
+    glassKey (g, cornerKey (pad, 0), "COPY TO MY DRAWING", cornerKey (pad, 0).contains (groundHover));
+    if (const auto old = stoneKeyText(); old.isNotEmpty()) glassKey (g, cornerKey (pad, 1), old, cornerKey (pad, 1).contains (groundHover));
+    if (! small)
+    {
+        const int all = seen.landings(), heard = [this] { int n = 0; for (auto& e : pat.e) n += e.on ? 1 : 0; return n; }();
+        g.setColour (kText); g.setFont (mono (11.0f));
+        g.drawText (">> THE TERRAIN MAKES THE ECHOES . " + juce::String (all) + (all == 1 ? " LANDING" : " LANDINGS") + (real && all > heard ? ", THE LOUDEST " + juce::String (heard) + " ARE HEARD" : juce::String()), c.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
+    }
     juce::String t = msgTicks > 0 ? msg : hoverText;
-    if (t.isEmpty()) t = ! terrain() ? juce::String ("TO HEAR THE STONE, SET TIMES FROM TO TERRAIN") : pat.e[0].on ? juce::String ("DRAW THE GROUND. DRAG THE STONE, AND THE ARROW TO THROW IT") : juce::String ("THIS THROW NEVER LANDS TWICE: MORE BOUNCE, MORE HEIGHT, OR WALLS");
+    if (t.isEmpty()) t = ! pat.e[0].on ? juce::String ("THIS THROW NEVER LANDS TWICE: MORE BOUNCE, MORE HEIGHT, OR WALLS")
+                       : bent() ? juce::String (now[pGrid] > 0.5f ? "GRID" : "TIGHTEN") + " MOVES THE ECHOES OFF THE LANDINGS" + (small ? ": THE RINGS ARE WHERE THE STONE LANDED" : "")
+                       : juce::String ("DRAW THE GROUND. DRAG THE STONE, AND THE ARROW TO THROW IT");
     const auto foot = c.withTop (c.getBottom() - 15.0f);
     g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRect (foot);
     g.setColour (kText); g.setFont (mono (8.5f)); g.drawFittedText (t, foot.reduced (8.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
@@ -879,7 +944,7 @@ void PrismConsole::paintCast (juce::Graphics& g, juce::Rectangle<float> pad)
 {
     auto r = pad.reduced (6.0f, 2.0f);
     g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> CAST . THE RHYTHM OF A RECORDING", r.removeFromTop (18.0f), juce::Justification::centredLeft, false);
+    g.drawText (">> YOUR DRAWING MAKES THE ECHOES . CAST FILLS IT IN", r.removeFromTop (18.0f), juce::Justification::centredLeft, false);
     const auto foot = r.removeFromBottom (15.0f);
     g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (r, 4.0f);
     const bool rec = haveView && view.castState == Dsp::castRecording, armed = haveView && view.castState == Dsp::castArmed;
@@ -914,10 +979,16 @@ void PrismConsole::paintCast (juce::Graphics& g, juce::Rectangle<float> pad)
 void PrismConsole::groundDown (juce::Point<float> p, juce::Rectangle<float> pad)
 {
     release(); last = p;
-    if (ground == gCast) { if (castPeaks.empty() && castHitList.empty()) openFile (true); return; }
+    if (! terrain()) { if (castPeaks.empty() && castHitList.empty()) openFile (true); return; }
+    if (cornerKey (pad, 0).contains (p)) { bakeTerrain(); return; }
+    if (cornerKey (pad, 1).contains (p) && stoneKeyText().isNotEmpty())
+    {
+        typed.state->state.setProperty (PrismTraits::hadOldStone(), true, nullptr);
+        const bool back = ! oldStone(); set (pOldStone, back ? 1.0f : 0.0f); say (back ? "THE OLD STONE IS BACK" : "THE NEW STONE: BOUNCE MAY WANT TO GO UP"); return;
+    }
     const auto hand = world (pad, now[pStartX] * 0.01 * kWorldW, now[pStartY] * 0.01 * kSkyH); const float an = now[pAngle] * 0.0174533f;
-    const auto tip = hand + juce::Point<float> (std::cos (an), -std::sin (an)) * (16.0f + 7.0f * now[pLaunch]);
-    grab = tip.getDistanceFrom (p) < 11.0f ? gArrow : hand.getDistanceFrom (p) < 15.0f ? gStone : gGround;
+    const auto tip = hand + juce::Point<float> (std::cos (an), -std::sin (an)) * (handRoom() + 7.0f * now[pLaunch]);
+    grab = tip.getDistanceFrom (p) < 11.0f ? gArrow : hand.getDistanceFrom (p) < juce::jmax (15.0f, handRoom()) ? gStone : gGround;
     if (grab == gGround) groundDrag (p, pad);
 }
 
@@ -940,7 +1011,7 @@ void PrismConsole::groundDrag (juce::Point<float> p, juce::Rectangle<float> pad)
     else if (grab == gArrow)
     {
         const auto hand = world (pad, par (pStartX) * 0.01 * kWorldW, par (pStartY) * 0.01 * kSkyH); const auto d = p - hand;
-        set (pLaunch, (d.getDistanceFromOrigin() - 16.0f) / 7.0f); if (d.getDistanceFromOrigin() > 8.0f) set (pAngle, std::atan2 (-d.y, d.x) * 57.29578f);
+        set (pLaunch, (d.getDistanceFromOrigin() - handRoom()) / 7.0f); if (d.getDistanceFromOrigin() > 8.0f) set (pAngle, std::atan2 (-d.y, d.x) * 57.29578f);
     }
     last = p; refreshPattern();
 }
@@ -948,20 +1019,20 @@ void PrismConsole::groundDrag (juce::Point<float> p, juce::Rectangle<float> pad)
 void PrismConsole::groundMove (juce::Point<float> p, juce::Rectangle<float> pad)
 {
     groundHover = p; hoverText = {};
-    if (ground != gTerrain || ! terrain()) return;
-    float best = 9.0f; const int first = now[pSkip] > 0.5f ? 1 : 0; int k = -1;
-    for (int i = first; i < flight.hits; ++i) { const float d = world (pad, flight.hit[i].x, flight.hit[i].y).getDistanceFrom (p); if (d < best) { best = d; k = i - first; } }
-    if (k >= 0 && k < kEchoes) hoverText = describe (k);
+    if (! terrain()) return;
+    float best = 9.0f; int k = -1;
+    for (int e = 0; e < kEchoes; ++e) if (auto* q = seen.landing (e)) { const float d = world (pad, q->x, q->y).getDistanceFrom (p); if (d < best) { best = d; k = e; } }
+    if (k >= 0) hoverText = describe (k);
 }
 
-void PrismConsole::groundKey (int i)
+void PrismConsole::setGround (int i)
 {
     ++shapeSeed; const auto seed = (uint32_t) (typed.currentSeed() % 1000u) + shapeSeed * 13u;
-    if (ground == gTerrain)
-    {
-        float g[kGround]; shapeGround (i, seed, g); for (int k = 0; k < kGround; ++k) set (pGround0 + k, g[k]);
-        return;                                                                  // only Times From hands the times to the stone
-    }
+    float g[kGround]; shapeGround (i, seed, g); for (int k = 0; k < kGround; ++k) set (pGround0 + k, g[k]);
+}
+
+void PrismConsole::castKey (int i)
+{
     if (i == 0) openFile (true);
     else if (i == 1) typed.sendCommand (Dsp::cmdCastArm);
     else if (i == 2) tap();
@@ -985,7 +1056,7 @@ void PrismConsole::castFrom (std::vector<float> l, std::vector<float> r, double 
     castL = std::move (l); castR = std::move (r); castRate = rate; castName = name; castPeaks.assign (300, 0.0f); float top = 1e-6f;
     for (size_t i = 0; i < castL.size(); ++i) { auto& q = castPeaks[juce::jmin ((size_t) 299, i * 300 / juce::jmax ((size_t) 1, castL.size()))]; q = juce::jmax (q, std::abs (castL[i]), std::abs (castR[i])); top = juce::jmax (top, q); }
     for (auto& q : castPeaks) q /= top;
-    castHitList = castHits (castL, castR, castRate, castSens); ground = gCast; typed.state->state.setProperty ("prismGround", ground, nullptr); applyCast();
+    castHitList = castHits (castL, castR, castRate, castSens); applyCast();
 }
 void PrismConsole::castFile (const juce::File& f)
 {

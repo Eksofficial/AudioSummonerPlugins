@@ -11,7 +11,7 @@
    "echoes"
   ],
   [
-   "4.0.0",
+   "4.2.0",
    "current version"
   ],
   [
@@ -38,7 +38,8 @@
     "Rescan plugins in your DAW.",
     "Put it on a track that has sound playing: it is an effect and needs audio.",
     "It opens on **Sixteen Stones**. Try **Skipping Stone**, **Glass Rain** and **Fifths For Ever** from the preset menu.",
-    "Pick a lane under the glass and drag across the echoes. **EXTRAS** has the ground, Cast, Shatter and the surfaces; **GAME** has your sound and its variations."
+    "**DRAWN** and **TERRAIN**, under the glass on MAIN and EXTRAS, choose what makes the echoes. Drawn: pick a lane and drag across the echoes. Terrain: draw the ground and throw the stone.",
+    "**EXTRAS** has the stone's controls (or Cast, in Drawn), Shatter and the surfaces; **GAME** has your sound and its variations."
    ]
   },
   {
@@ -58,7 +59,7 @@
      [
       "Length",
       "30 to 6000 ms",
-      "The time of the last echo: stretches or squeezes the pattern. In Terrain it counts only with Tempo Sync."
+      "The time of the last echo: stretches or squeezes the pattern. In Terrain it shows how long the fall is, and Tempo Sync fits the fall to the song."
      ],
      [
       "Tempo Sync",
@@ -123,7 +124,7 @@
      [
       "Grid",
       "Off / 4 to 32 steps",
-      "Pulls every echo to the nearest of this many equal steps."
+      "Pulls every echo to the nearest of this many equal steps. In Terrain, small rings mark where the stone really landed."
      ],
      [
       "Tighten",
@@ -181,9 +182,9 @@
       "How fast the wobble moves."
      ],
      [
-      "Times From",
       "Drawn / Terrain",
-      "Drawn: the echoes you draw. Terrain: a stone thrown over your ground, where every landing is an echo."
+      "switch",
+      "What makes the echoes: your drawing, or a stone thrown over your ground, where every landing is an echo. The glass only shows the one in charge."
      ],
      [
       "Ground",
@@ -193,7 +194,7 @@
      [
       "Cast",
       "file, input or taps",
-      "Takes the rhythm of a recording, of the input or of your taps and makes the echoes from it. The recording itself is never heard."
+      "In Drawn, on EXTRAS: fills the drawing in from the rhythm of a recording, of the input or of your taps. The recording itself is never heard."
      ],
      [
       "Gravity",
@@ -203,12 +204,17 @@
      [
       "Bounce",
       "0 to 96 %",
-      "How much speed the stone keeps when it lands."
+      "How much speed the stone keeps when it lands. About 85 % is lifelike, and the surface does the rest."
+     ],
+     [
+      "Shape",
+      "0 to 100 %",
+      "0 is a round stone that bounces evenly. Higher: corners kick it up or drop it flat, and it spins and clatters."
      ],
      [
       "Stone Size",
-      "0 to 100 %",
-      "Big stones land duller and ring lower."
+      "2 to 20 cm",
+      "Big stones skip small dips and strike edges, land duller and ring lower."
      ],
      [
       "Hardness",
@@ -233,7 +239,7 @@
      [
       "Surface",
       "Bare / Stone / Metal / Wood / Ice / Mud",
-      "What the echoes land on: it rings with your sound."
+      "What the echoes land on: it rings with your sound. In Terrain it also decides how the stone bounces, grips and slides."
      ],
      [
       "Ring",
@@ -354,6 +360,21 @@
    }
   },
   {
+   "title": "New in 4.2.0",
+   "bullets": [
+    "**One switch, Drawn or Terrain**, in the same place on MAIN and EXTRAS. Terrain puts the ground and the falling stone on MAIN; Drawn takes them off both pages.",
+    "**A truer stone** with a size, a shape and a spin. Metal keeps bouncing, wood dies sooner, mud stops it, ice lets it slide.",
+    "The window shows **the throw you heard last**, also with Humanise on. When Grid or Tighten move an echo off its landing, it says so.",
+    "Projects and your own presets from 4.0 and 4.1 keep the old stone and sound the same. A key on the ground changes them to the new one, and back."
+   ],
+   "figures": [
+    {
+     "src": "Prism/terrain.png",
+     "caption": "Terrain on MAIN, with the Skipping Stone preset"
+    }
+   ]
+  },
+  {
    "title": "New in 4.0.0",
    "bullets": [
     "**Sixteen echoes** with drawn lanes, in place of the network of eight.",
@@ -364,9 +385,9 @@
    ]
   },
   {
-   "title": "Presets and version 4.0.0",
+   "title": "Presets and version 4.2.0",
    "paras": [
-    "**43 presets** ship with Prism 4.0.0."
+    "**43 presets** ship with Prism 4.2.0."
    ],
    "bullets": [
     "Sixteen Stones",
@@ -417,7 +438,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Prism is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 4.0.0."
+    "Prism is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 4.2.0."
    ]
   }
  ],
@@ -430,11 +451,11 @@
   "quickstart": [
    "Put it on a track with sound.",
    "Try the presets Sixteen Stones and Skipping Stone.",
-   "Drag across the echoes in a lane."
+   "Drag across the echoes in a lane, or switch to TERRAIN and throw the stone."
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 4.0.0."
+   "Version 4.2.0."
   ]
  }
 }

@@ -64,11 +64,11 @@ int main()
         CHECK (worstT < 0.7, "pitched attacks: worst %.3f ms off the set time (7 noise hits x 6 shifts)", worstT);
     }
     {   // terrain: the click lands when the independent solution says (flat ground, closed form)
-        const double sr = 48000; P p = defaults(); p[pSource] = 1; p[pSkip] = 0; p[pStartX] = 50; p[pStartY] = 100; p[pLaunch] = 0; p[pBounce] = 70; p[pMix] = 100; p[pSpread] = 0; p[pDistance] = 0; for (int i = 0; i < kGround; ++i) p[(size_t) (pGround0 + i)] = 0;
+        const double sr = 48000; P p = defaults(); p[pSource] = 1; p[pOldStone] = 1; p[pSkip] = 0; p[pStartX] = 50; p[pStartY] = 100; p[pLaunch] = 0; p[pBounce] = 70; p[pMix] = 100; p[pSpread] = 0; p[pDistance] = 0; for (int i = 0; i < kGround; ++i) p[(size_t) (pGround0 + i)] = 0;
         auto dp = std::make_unique<Dsp>(); auto& d = *dp; d.prepare (sr); std::vector<double> in ((size_t) (sr * 4), 0.0); in[1000] = 0.8; auto o = run (d, p, in);
         double t = std::sqrt (2 * 1.5 / 9.81), v = std::sqrt (2 * 9.81 * 1.5), worst = 0; int n = 0;
         for (int i = 0; i < 9; ++i) { const int k = 1000 + d.getLatencySamples() + (int) std::lround (t * sr); int bj = 0; double b = 0; for (int j = -200; j <= 200; ++j) if (std::abs (o.c[0][(size_t) (k + j)]) > b) { b = std::abs (o.c[0][(size_t) (k + j)]); bj = j; } if (b > 1e-3) ++n; worst = std::max (worst, std::abs (bj) / sr * 1000); v *= 0.7; t += 2 * v / 9.81; }
-        CHECK (n == 9 && worst <= 0.05, "terrain in the sound: %d landings, worst %.3f ms from the closed form", n, worst);
+        CHECK (n == 9 && worst <= 0.05, "the old stone in the sound: %d landings, worst %.3f ms from the closed form", n, worst);
     }
     {   // place
         const double sr = 48000; struct T { float az; int spk; const char* n; }; bool all = true;
