@@ -10,17 +10,18 @@
 //             summed). Speech = a frame 8 dB over the noise floor (minimum
 //             statistics over 4 s) and over -62 LUFS. Pauses never count.
 //   Loudness- the power mean of the speech frames in the coming Look-ahead,
-//             blended (by Speed) with a one second memory of the phrase so far.
+//             blended (by Speed) with a one second memory of the phrase so far (dropped
+//             when the level jumps after a short gap: another speaker), plus a small fixed
+//             correction so a whole take reads Level on a BS.1770 meter.
 //             Fewer than a fifth of the window being speech (a breath, the
 //             tail of a word) changes nothing: the gain holds.
 //   Gain    - Strength x (Level - loudness), limited to +-Range, in dB. It cuts
 //             quickly (a loud phrase is already turned down as it arrives) and
 //             lifts slowly while speech is playing, but in a pause it moves at
 //             once, so the level is set before the next phrase and never swells
-//             under a word.
+//             under a word. A pause never sits higher than the whole line before it asked for.
 //   Output  - gain, Output, then a look-ahead limiter at the Ceiling. With
-//             Strength 0 (or a voice already at Level) the output is the input
-//             delayed, bit for bit.
+//             Strength 0 the output is the input delayed, bit for bit.
 //   Hear Original - the delayed input, for comparing (10 ms crossfade).
 //
 // Latency = Look-ahead + the limiter's 1.5 ms (changing Look-ahead restarts the
@@ -75,6 +76,7 @@ namespace lyl
             float floorDb = -120;  // the noise floor it has measured
             float lookMs = 300;
             int   speech = 0;      // 1 while speech is playing
+            float shortBy = 0;     // dB Range keeps the coming audio away from Level (0: none)
             int   hearing = 0;     // 1 while a phrase is in the look-ahead window
         };
 
@@ -102,7 +104,7 @@ namespace lyl
             limiter.reset();
             acc = 0.0; accN = 0;
             frame = 0;
-            pw.fill (0.0); act.fill (0);
+            pw.fill (0.0); act.fill (0); es.fill (-120.0); lineP = 0.0; lineN = 0; turnAt = 0; shortBy = 0.0; quietAt = frame; soundLen = 0; wasSound = false;
             p1 = p2 = 0.0; filled = false; phraseStart = 0;
             blockMin.fill (0.0); curMin = 1.0e9; blockCount = 0; blockPos = 0;
             floorDb = 0.0;
@@ -139,6 +141,11 @@ namespace lyl
             cLift = sk::timeCoef (0.150 * scale, sr);
             cPause = sk::timeCoef (0.035, sr);
             mixNow = 0.3 + 0.7 * speed;   // how much the coming window counts against the phrase so far
+            {   // the engine's measure against a BS.1770 meter on speech, by Look-ahead and Speed (0, 25, 50, 75, 100 %)
+                static constexpr double kT[3][5] = { { -0.29, -0.75, -1.06, -1.22, -1.11 }, { -0.11, -0.43, -0.62, -0.65, -0.48 }, { 0.03, -0.14, -0.22, -0.20, -0.06 } };
+                const double q = std::max (0.0, std::min (4.0, speed * 4.0)); const int a = std::min (3, (int) q);
+                trim = kT[curLook][a] + (q - a) * (kT[curLook][a + 1] - kT[curLook][a]);
+            }
             tOut = sk::dbToLin (v[pOutput]);
             tOrig = v[pOriginal] > 0.5f ? 1.0 : 0.0;
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
@@ -203,13 +210,18 @@ namespace lyl
             vw.lookMs = (float) (1000.0 * la / sr);
             vw.speech = playActive ? 1 : 0;
             vw.hearing = haveWindow ? 1 : 0;
+            vw.shortBy = (float) shortBy;
         }
 
     private:
         static constexpr int HF = 128;   // frames kept (a power of two; the longest look-ahead is 60)
         static constexpr int kBlocks = 8, kBlockFrames = 50;
+        static constexpr int kShortGap = 10;             // frames of pause (0.1 s) after which a level jump is another speaker
+        static constexpr double kNewVoiceDb = 5.0;       // and how big that jump is
 
         static double dbOf (double p) { return 10.0 * std::log10 (p + 1.0e-12) - 0.691; }
+
+        double gainFor (double loudness) const { return std::max (-range, std::min (range, strength * (level - loudness))); }
 
         void setLook (int look)
         {
@@ -220,7 +232,7 @@ namespace lyl
         void resetDelay()
         {
             std::fill (dl.begin(), dl.end(), 0.0); std::fill (dr.begin(), dr.end(), 0.0);
-            pw.fill (0.0); act.fill (0);
+            pw.fill (0.0); act.fill (0); es.fill (-120.0); lineP = 0.0; lineN = 0; turnAt = 0; shortBy = 0.0; quietAt = frame; soundLen = 0; wasSound = false;
             memValid = false; haveWindow = false; playActive = false; inGap = 1000000; phraseStart = frame;
         }
 
@@ -255,11 +267,29 @@ namespace lyl
                 if (filled || b < blockPos) fl = std::min (fl, blockMin[(size_t) b]);
             floorDb = std::max (-100.0, fl);
 
-            const bool a = eS > floorDb + 8.0 && eS > -62.0;
+            es[(size_t) (frame & (HF - 1))] = eS;
+            const double gate = std::max (-62.0, floorDb + 8.0);
+            const bool a = eS > gate;
             act[(size_t) (frame & (HF - 1))] = a ? 1 : 0;
+            // a file cut tight on the sound has no pause before it, so its first frames passed for the floor; the silence after it is in the
+            // look-ahead before they play, so frames that now stand well clear of the floor (6 dB over the gate) count after all. Only in the
+            // first second of a sound: room tone that has run longer and is cut to silence is not a word
+            bool late = false;
+            if (eS <= -62.0) { if (wasSound) soundLen = frame - quietAt; wasSound = false; quietAt = frame; }
+            else { wasSound = true; soundLen = frame - quietAt; }
+            for (int i = 1; i < laFrames && soundLen <= 100; ++i)
+            {
+                const size_t k = (size_t) ((frame - i) & (HF - 1));
+                if (! act[k] && es[k] > gate + 6.0) { act[k] = 1; late = true; }
+            }
 
             // a new phrase after a pause: forget the phrase before it
-            if (a) { if (inGap >= 50) { memValid = false; phraseStart = frame; } inGap = 0; }
+            if (a)
+            {
+                if (inGap >= 50) { memValid = false; phraseStart = frame; lineP = 0.0; lineN = 0; }
+                if (inGap >= kShortGap) turnAt = frame;
+                inGap = 0;
+            }
             else if (inGap < 1000000) ++inGap;
 
             // the frame that has just reached the output joins the phrase memory
@@ -268,6 +298,7 @@ namespace lyl
             {
                 const double pm = pw[(size_t) (m & (HF - 1))];
                 if (memValid) memP += (pm - memP) * frameDtCoefMem; else { memP = pm; memValid = true; }
+                lineP += pm; ++lineN;
             }
             playActive = m > 0 && act[(size_t) (m & (HF - 1))] != 0;
 
@@ -279,14 +310,21 @@ namespace lyl
                 if (act[k]) { ++nA; sum += pw[k]; }
             }
             haveWindow = nA >= std::max (3, laFrames / 5);
-            if (haveWindow)
+            if (haveWindow && (inGap < kShortGap || late))   // (a phrase that is running out is set already: its fading end must not raise the pause)
             {
                 const double pf = sum / nA;
+                // the level jumps after a short break: someone else speaks, the one before is forgotten
+                if (memValid && turnAt > m && std::abs (dbOf (pf) - dbOf (memP)) > kNewVoiceDb) { memP = pf; lineP = 0.0; lineN = 0; phraseStart = turnAt; }
                 const double P = memValid ? mixNow * pf + (1.0 - mixNow) * memP : pf;
-                aheadDb = dbOf (P);
-                tg = std::max (-range, std::min (range, strength * (level - aheadDb)));
+                aheadDb = dbOf (P) + trim;
+                tg = gainFor (aheadDb);
+                shortBy = std::max (0.0, std::abs (strength * (level - aheadDb)) - range);
             }
-            else aheadDb = -120.0;   // (the gain holds)
+            else if (! haveWindow)
+            {
+                aheadDb = -120.0;   // (the gain holds; in a pause at most at the whole line's gain, not at what its last fading word asked for)
+                if (! playActive && lineN > 0) tg = std::min (tg, gainFor (dbOf (lineP / (double) lineN) + trim));
+            }
         }
 
         double sr = 48000.0;
@@ -299,6 +337,10 @@ namespace lyl
         long long frame = 0;
         std::array<double, HF> pw {};
         std::array<unsigned char, HF> act {};
+        std::array<double, HF> es {};                              // the smoothed level each frame was judged by
+        double lineP = 0.0; long long lineN = 0, turnAt = 0;       // the line playing: its power summed, its frames; where the last short gap ended
+        long long quietAt = 0, soundLen = 0; bool wasSound = false;   // the last silent frame; how long the sound after it is or was
+        double trim = 0.0, shortBy = 0.0;
         double p1 = 0.0, p2 = 0.0;
         std::array<double, kBlocks> blockMin {};
         double curMin = 1.0e9; int blockCount = 0, blockPos = 0; bool filled = false;
@@ -318,6 +360,7 @@ namespace lyl
     {
     public:
         using View = Dsp::View;
+        static constexpr bool kMonoAsStereo = true;   // (SkProcessor.h asks this class, not Dsp) a mono track plays on both sides
         static constexpr int kPairs = 5;   // (L R) (C) (LFE) (Ls Rs) (Lsr Rsr)
 
         void prepare (double sr) { for (auto& e : eng) e.prepare (sr); }
@@ -338,7 +381,7 @@ namespace lyl
             double o[8] = {}, ev[sk::MaxOut];
             double extra = 0.0;
             for (int p = 1; p < pairs; ++p)
-                if (p != 2) extra += eng[(size_t) p].detectPower (in[a[p]], b[p] >= 0 ? in[b[p]] : 0.0);   // (a mono slot counts once; the LFE is not measured)
+                if (p != 2) extra += (p == 3 ? 1.41 : 1.0) * eng[(size_t) p].detectPower (in[a[p]], b[p] >= 0 ? in[b[p]] : 0.0);   // (a mono slot counts once; the sides count 1.41 as in BS.1770; the LFE is not measured)
             eng[0].extraPower = extra;
             eng[0].process (in[0], n >= 2 ? in[1] : in[0], ev);
             o[0] = ev[0]; if (n >= 2) o[1] = ev[1];

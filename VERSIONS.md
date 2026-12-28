@@ -65,7 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Revenant | 2.8.1 |
 | | | Slumber | 0.20.0 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.10.0 |
+| | | Leyline | 1.11.0 |
 | | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
@@ -121,7 +121,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.3.1 |
 | | | Tank | 0.2.2 |
-| | | Forsaken | 0.3.2 |
+| | | Forsaken | 0.4.0 |
 | | | Deadfall | 0.12.2 |
 | | | Caltrop | 0.10.2 |
 | | | Springald | 0.10.2 |
@@ -171,11 +171,29 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Sessions saved before this sound the same (63 old presets compared, bit for bit, offline).
 - Kit, opt-in, nothing else changes: `kExtraLive`, `startPreset`, `presetGroupTitle` (`docs/KIT.md`).
 
+### Forsaken 0.4.0 (2026-12-28): it chooses where to cut
+From the first review round ("a lookahead in live mode so it automatically chooses where to cut").
+- **Three ways to cut, on the live screen.** Exact: on the very next sample, as before. **Best spot**: you ask, and the cut goes to the best place just before that, never later. **By itself**: every new sound is let through for a while (0.60 s, drag it) and then cut once, with nobody pressing anything; 0.4 s of quiet lies between two sounds.
+- **Look-ahead** (gear): 60, 120 or 250 ms, reported to the host. A good place is loud next to the last 0.4 s, not in the attack of a hit, steady for 0.1 s and close to where it was asked for. Settings and automation travel with the sound; a cut has the settings of the moment it was asked for.
+- **A close-up of the last cut**: where it was asked for (gold), where it cut (white) and how far apart they are. The footer shows the latency there is.
+- **Points > Move to the best spots** does the same for the exit points of a kept sound.
+- A new Forsaken starts on Best spot with 120 ms. A session from before opens in Exact and sounds the same, sample for sample; presets leave the three new parameters (at the end of the list) alone.
+- Kit, opt-in, only Forsaken uses it: `SkCutSpot.h` (the chooser), `kLatencyFromParams` / `latencyFor` (the host knows the latency before audio runs), `kLinkKeepFirst` / `kLinkKeepLast` (parameters Puppeteer leaves alone).
+- Checked with generated sounds (`tests/t_look.cpp`) and in the real window on Linux: passing and bypass exact, playback and render on the same sample, 7.1, quick notes, room tone, jumps, changes while playing. In generated words, cuts with little left to end went from 49 % to 23 % (120 ms) and 5 % (250 ms). They do not say that it sounds better.
+
 ### Masonry 1.28.0, Hollow 1.27.0 (2026-12-28): Room is 10 dB quieter
 - **Masonry:** Room's reflections and its Bass Modes are 10 dB lower in new instances: over 47 presets they stood about 5 dB above the dry sound in 7.1 and 8 dB above it on headphones (synthetic voice, loudness weighted). Slapback, the dry sound, Mix and Reflect are unchanged; Mix 100 on a send is 10 dB lower too.
 - **Room Level** (Masonry's options menu, new parameter `roomLevel`): Normal, or As before 1.28. A session from before this version opens with the old level, bit for bit the old sound. Presets leave it alone.
 - **Hollow:** After Masonry follows Masonry's Room Level. A linked Masonry tells it which one it plays (`SkRoomLevel.h`, the spare word of `SkRoomLink.h`) and Hollow keeps the last answer with the session; not linked, a new Hollow expects the quieter Room and an older session the louder one. The tail stays within 1 dB of its level in the six rooms tested; without this it came out up to 8 dB too quiet.
 - Tests: `Masonry/tests/level_test.cpp`, `Hollow/tests/pair_test.cpp`; the session cases in `Hollow/tests/link_test.cpp` need JUCE.
+
+### Leyline 1.11.0 (2026-12-28): it lands closer to the Level
+- **Whole takes** read about 0.3 dB under the Level on a loudness meter, not 0.75: a small fixed correction by Look-ahead and Speed, measured on 25 takes (18 real recordings, 7 computer voices). At the new default Speed 23 of them are within 1 dB.
+- **A quiet voice right after a loud one** is no longer kept down: a jump in level after a gap of 0.1 s or more is a new speaker (20 dB apart with 0.3 s between them: 0.4 dB low on average, 3.8 before).
+- **Pauses** get the gain of the whole line, not of its fading last word, so room noise rises no more than the voice. **Files cut tight** on a short sound are levelled (they could keep their own level).
+- **A mono track** plays on both sides: the 2026-12-22 fix sat on the inner engine, where the kit does not look. **Surround:** the side speakers count 1.41, as on a meter.
+- **Speed starts at 75** in new copies (50 before), and Streaming -16, Broadcast -23 and Game Dialogue -24 use Strength 100, so they reach their numbers. Saved sessions keep their settings; their lines come out about 0.5 dB louder.
+- The line at the bottom adds "held by Range" when Range keeps a take away from the Level. The help says "usually within 1 dB", not "exactly", and explains mono files.
 
 ### Chisel 1.29.0 (2026-12-28): one window that shows everything that acts on the sound
 - **The graph tells the whole story:** the EQ as you set it (dashed) and the EQ right now (white), with the nodes, the auto cuts (squares A1 to A8: click, drag, remove), the Loud EQ and the room given to another track drawn on it. The cuts Learn adds used to be hidden from the main page.

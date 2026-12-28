@@ -15,6 +15,8 @@ static void check (bool ok, const char* what, int set) { ++checks; if (! ok) { +
 static unsigned rs = 99u;
 static double rnd() { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return (double) (rs & 0xFFFFFF) / 8388608.0 - 1.0; }
 
+static_assert (Multi::kMonoAsStereo, "SkProcessor.h reads this flag on the Traits' Dsp (Multi): without it a mono track is silent on the right");
+
 int main()
 {
     const double sr = 48000.0; const int n = (int) (sr * 6.0);
@@ -92,6 +94,17 @@ int main()
             for (int i = 0; i < n; ++i) { for (int k = 0; k < 8; ++k) x[k] = (0.3 + 0.1 * k) * s[(size_t) i]; m->processMulti (x, 8, o); }
             std::printf ("Leyline: 7.1 uses %.1f %% of one core\n", 100.0 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / 6.0);
         }
+    }
+    // the sides count 1.41 as on a BS.1770 meter: the same voice in the sides alone gets 1.5 dB less gain than in the front pair alone
+    {
+        double g[2] = {}; auto w24 = sets[0]; w24[pRange] = 24.0f; w24[pLevel] = -36.0f;
+        for (int w = 0; w < 2; ++w)
+        {
+            auto m = std::make_unique<Multi>(); m->prepare (sr); m->setParams (w24.data()); m->reset(); double o[8], x[8];
+            for (int i = 0; i < n; ++i) { for (double& q : x) q = 0.0; x[w ? 4 : 0] = x[w ? 5 : 1] = 4.0 * s[(size_t) i]; m->processMulti (x, 6, o); if (i == n / 4) g[w] = m->engine (0).lastGain; }
+        }
+        const double d = 20.0 * std::log10 (g[0] / g[1]);
+        check (std::abs (d - 1.492) < 0.05, "the side speakers are not weighted 1.41", 0);
     }
     std::printf ("Leyline: %d checks, %s\n", checks, fails == 0 ? "all passed" : "FAILED");
     return fails == 0 ? 0 : 1;

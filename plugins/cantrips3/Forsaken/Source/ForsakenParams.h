@@ -33,17 +33,26 @@ namespace fsk
         pPoints,       // how many exit points
         pExit1,        // where they are, in % of the sound
         pExitLast = pExit1 + kMaxPoints - 1,
+        pWay,          // live: cut exactly where asked, at the best spot just before it, or by itself
+        pLook,         // how far ahead it hears the track for the last two
+        pThrough,      // By itself: how much of a sound is let through first
         kNumParams
     };
 
     enum Ending { eFizzle = 0, eChoke, eDrop, eSnapBack, eShatter, eGutter, eSmother, eBackfire, eDispel, eJam, kNumEndings };
     enum Rearm { raReleased = 0, raNextSound, raEnding, kNumRearm };
-    enum Command { cmdNone = 0, cmdArm = 1, cmdStop = 2, cmdCancel = 3, cmdTap = 4 };   // Tap: cut, and back by itself after the ending
+    enum Way { wayExact = 0, wayBest, wayItself, kNumWays };
+    enum Command { cmdNone = 0, cmdArm = 1, cmdStop = 2, cmdCancel = 3, cmdTap = 4, cmdOpen = 5 };   // Tap: cut, and back by itself after the ending. Open: ends a wait for quiet (By itself)
     enum Event { evAudition = 1 };   // a = where the cut is (0..1 of the sound), b = seconds of run-up before it (below 0: from the start)
 
     inline const char* const kEndingNames[kNumEndings] = { "Fizzle", "Choke", "Drop", "Snap Back", "Shatter", "Gutter", "Smother", "Backfire", "Dispel", "Jam" };
     inline const char* const kExportNames[2] = { "Ending only", "Start + ending" };
     inline const char* const kRearmNames[kNumRearm] = { "When released", "On the next sound", "After the ending" };
+
+    inline const char* const kWayNames[kNumWays] = { "Exact", "Best spot", "By itself" };
+    inline const char* const kLookNames[3] = { "60 ms", "120 ms", "250 ms" };
+    constexpr double kLooks[3] = { 0.060, 0.120, 0.250 };   // seconds
+    inline sk::ParamInfo byHand (sk::ParamInfo p) { p.automatable = false; return p; }   // (they change the latency, or how the plugin is used)
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -74,6 +83,9 @@ namespace fsk
         { "exit6", "Exit 6", 0.0f, 100.0f, 0.001f, 90.0f, 2, "%", 0, nullptr, 0, 0.0f, false, false },
         { "exit7", "Exit 7", 0.0f, 100.0f, 0.001f, 10.0f, 2, "%", 0, nullptr, 0, 0.0f, false, false },
         { "exit8", "Exit 8", 0.0f, 100.0f, 0.001f, 73.0f, 2, "%", 0, nullptr, 0, 0.0f, false, false },
+        byHand (sk::choice ("way", "Cut At", kWayNames, wayBest)),        // (a session from before 0.4.0 opens in Exact: ForsakenTraits::upgradeState)
+        byHand (sk::choice ("look", "Look-ahead", kLookNames, 1)),
+        byHand (sk::cont ("through", "Let Through", 0.05f, 10.0f, 0.01f, 0.60f, 2, "s", 1.0f)),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -128,6 +140,9 @@ namespace fsk
             case pMidi:    return "Any MIDI note cancels; the note's end releases it.";
             case pReturn:  return "How fast the sound fades back in after a cancel.";
             case pCancel:  return "Cuts whatever is passing at this instant and ends it, then stays silent. Automate it, click it, or play a MIDI note.";
+            case pWay:     return "Live: where the cut lands. Exact: on the very next sample. Best spot: you ask, and it lands on the best place just before that, never later. By itself: every new sound is let through for a while and then cut once.";
+            case pLook:    return "How far ahead Best spot and By itself hear the track. Longer finds better places and delays the sound by that much: the host makes up for it in playback, your hands feel it.";
+            case pThrough: return "By itself: how long a new sound is heard before it is cut at the first good place. A shorter sound plays whole. 0.4 s of quiet separates two sounds.";
             case pPoints:  return "How many places the sound can be cut at.";
             default:       return i >= pExit1 && i <= pExitLast ? "Where this exit point is, in percent of the sound." : "";
         }
