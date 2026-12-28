@@ -119,7 +119,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Trim | 0.5.1 |
 | | | Scour | 0.7.1 |
 | | | Effigy (retired) | 0.4.0 |
-| | | Gradient | 0.2.1 |
+| | | Gradient | 0.3.0 |
 | | | Tank | 0.2.1 |
 | | | Forsaken | 0.3.1 |
 | | | Deadfall | 0.12.1 |
@@ -144,6 +144,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Gradient 0.3.0 (2026-12-28): the layer you hear stands out
+- **Cards:** the layer you hear is a solid pale card with dark words. A bar on each card shows how much of the sound it is, levels included; a layer that fades in or out has a pale outline, and two about equal ones are both solid. The others step back. Stopped, the nearest layer has only the outline. Before, only a thin outline changed, and a single sound was never marked.
+- **Ladder:** the same layers have a pale diamond with their number, and the curves that sound turn pale.
+- **Fast moves:** the bars and outlines are eased, and with more than about three changes a second (Auto Sweep under about 3 s) no card turns solid, so nothing flashes.
+- A tile you are about to drop on has an amber outline. Sound, controls and exported files unchanged.
+- `tests/t_share.cpp` checks the shares against the player's own gains. Drawn as a real window on Linux in Dark and Light.
+
 ### Masquerade retired (2026-12-28)
 Moved to `retired/Masquerade`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags and catalog, `build-alternative.yml` and Build Set 2. Last version 2.5.1. Its licence product stays in `SkLicense.h` and `tools/keygen.py`, so sold keys keep working.
 

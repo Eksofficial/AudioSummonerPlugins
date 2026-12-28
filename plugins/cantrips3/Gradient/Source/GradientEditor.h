@@ -9,8 +9,8 @@
 
 //==============================================================================
 // The screen. Above, the ladder: left to right is the Intensity, bottom to top the spectrum of what is heard there, from cold to hot;
-// over it the crossfades, a mark for each loop (a diamond for a layer, a dot for a made step), the pitch curve and the playhead, which
-// throws sparks. Drag anywhere on it to move the Intensity. Below, the five layers: drop or click to load, drag one sideways to move it,
+// over it the crossfades, a mark for each loop (a diamond for a layer, with its number while it is heard; a dot for a made step), the pitch curve and the playhead, which
+// throws sparks. Drag anywhere on it to move the Intensity. Below, the five layers; the ones you hear are lit (solid, with a bar for their share). Drop or click to load, drag one sideways to move it,
 // the dots (or a right-click) open its menu.
 class GradientStage : public juce::Component, public juce::SettableTooltipClient, public juce::FileDragAndDropTarget
 {
@@ -55,6 +55,9 @@ private:
     juce::Image picture;
     juce::uint64 pictureKey = 0;
     grd::Ladder ladder;
+    grd::Heard heard;
+    grd::Marks marks;                                                  // which cards are lit (GradientDsp.h)
+    int marksFor = -1;                                                 // the sounds the set was made of
     std::array<Spark, 90> sparks {};
     int hover = -1, held = -1, dropAt = -1;
     juce::Point<float> grab;

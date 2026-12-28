@@ -51,6 +51,8 @@ public:
     // The sounds were changed from the window: the builder looks at them again (without waiting for the audio to run).
     void soundsChanged() { edits.fetch_add (1); }
 
+    int soundsVersion() const { return edits.load() * 65536 + engineForUi().memoryVersion(); }   // changes whenever a layer's sound does
+
     bool settled() const { return ! ready.load() || builtKey.load() == keyNow(); }
     float progress() const { return worker.builder.progress.load(); }
     std::shared_ptr<const grd::Set> latestSet() const { const juce::ScopedLock sl (setLock); return latest; }
