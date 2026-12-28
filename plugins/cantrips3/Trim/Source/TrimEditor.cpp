@@ -143,7 +143,7 @@ void TrimStage::paint (juce::Graphics& g)
     meters (g, { r.getRight() - 44.0f, 10.0f, 34.0f, 220.0f }, true);
     const bool pair = hasSlot (0) && hasSlot (1);
    #ifdef SK_GRIMOIRE
-    const auto mid = juce::Rectangle<float> (52.0f, 8.0f, r.getWidth() - 104.0f, 196.0f);   // on the blot of ink (Editor::paint)
+    const auto mid = juce::Rectangle<float> (52.0f, 8.0f, r.getWidth() - 104.0f, 196.0f);   
    #else
     const auto mid = juce::Rectangle<float> (52.0f, 8.0f, r.getWidth() - 104.0f, 214.0f);
    #endif
@@ -185,7 +185,7 @@ void TrimStage::paint (juce::Graphics& g)
 
 //==============================================================================
 TrimEditor::TrimEditor (TrimProcessor& p)
-    : Editor (p, { "Trim", kAbout, trimMark, "gain, polarity, mid and side", 280.0f, 171.0f, 100.0f }), typed (p), stage (p)
+    : Editor (p, { "Trim", kAbout, trimMark, "gain, polarity, mid and side" }), typed (p), stage (p)
 {
     setStage (stage);
 

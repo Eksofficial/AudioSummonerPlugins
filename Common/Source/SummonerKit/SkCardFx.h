@@ -1091,6 +1091,16 @@ namespace sk::fx
             {
                 const auto r = juce::Rectangle<float> (seg.getX() + sw * (float) k, seg.getY(), sw, seg.getHeight()).reduced (1.5f, 0.0f);
                 const bool on = isOn (k);
+               #ifdef SK_GRIMOIRE_R2
+                // the chosen half is filled with the accent, the other is only a line: they read the same way round on paper and on slate
+                const float la = live ? 1.0f : 0.5f;
+                if (on) { g.setColour (col.accent.withMultipliedAlpha (la)); g.fillRect (r); }
+                g.setColour ((on ? col.accent : col.line).withMultipliedAlpha (la));
+                g.drawRect (r, 1.0f);
+                g.setColour (on ? (col.accent.getPerceivedBrightness() > 0.55f ? juce::Colour (0xff14110c) : juce::Colour (0xfff6efdc)) : col.dim);
+                g.setFont (f (10.0f));
+                g.drawFittedText (name (k), r.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
+               #else
                 g.setColour ((on ? col.accent.withAlpha (0.28f) : col.fill).withMultipliedAlpha (live ? 1.0f : 0.5f));
                 g.fillRoundedRectangle (r, 4.0f);
                 g.setColour ((on ? col.accent : col.line).withMultipliedAlpha (live ? 1.0f : 0.5f));
@@ -1098,6 +1108,7 @@ namespace sk::fx
                 g.setColour ((on ? col.ink : col.dim).withMultipliedAlpha (live ? 1.0f : 0.6f));
                 g.setFont (f (10.0f));
                 g.drawFittedText (name (k), r.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
+               #endif
             }
         }
         void mouseUp (const juce::MouseEvent& e) override

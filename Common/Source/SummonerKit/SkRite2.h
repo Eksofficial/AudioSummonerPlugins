@@ -589,7 +589,7 @@ namespace sk::rite2
     inline void drawWell (juce::Graphics& g, juce::Rectangle<float> r)
     {
        #ifdef SK_GRIMOIRE
-        juce::ignoreUnused (g, r);   // the panel and the blot of ink are under the stage (Editor::paint)
+        juce::ignoreUnused (g, r);   // the panel is under the stage (Editor::paint)
         return;
        #endif
         const auto& P = sk::rite::screenOrPal();
@@ -609,7 +609,6 @@ namespace sk::rite2
         juce::String about;                                                               // shown when you press "?"
         std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)> mark; // the little sigil beside the title
         juce::String sub {};                                                              // the grimoire look: a line under the name
-        float blotX = 280.0f, blotY = 178.0f, blotR = 98.0f;                              // and where its blot of ink falls (blotR 0: none)
     };
 
     //==========================================================================
@@ -809,7 +808,6 @@ namespace sk::rite2
             {
                 const auto sr = screenRect.toFloat();
                 sk::gm::panel (q, sr, 12.0f, juce::Colour (sk::gm::screenTheme().panel), 0.66f, 0.18f);
-                if (spec.blotR > 0.0f) sk::gm::inkBlot (q, { spec.blotX, spec.blotY }, spec.blotR, sk::gm::blotColour(), spec.title.hashCode());
                 for (float y : { sr.getY() + 0.5f, sr.getBottom() - 0.5f }) sk::gm::hollowDiamond (q, { sr.getCentreX(), y }, 4.0f, sk::gm::gold (0.85f), juce::Colour (sk::gm::screenTheme().panel));
             });
             sk::gm::header (g, spec.title, spec.sub, spec.mark, P.accent, (float) (chip.getX() - 65 - 8));

@@ -361,7 +361,7 @@ namespace skc
     inline void softInset (juce::Graphics& g, juce::Rectangle<float> r, float rad = 16.0f)
     {
        #ifdef SK_GRIMOIRE_HAND
-        const auto p = sk::gm::cut (r, juce::jmin (rad, 6.0f));
+        const auto p = sk::gm::cut (r, juce::jmin (rad, sk::gm::hand::kScreenCut));
         g.setColour (sk::gm::day() ? juce::Colour (sk::gm::kSlate.bg) : juce::Colour (0xff0f1112)); g.fillPath (p);
         g.setColour (sk::gm::day() ? juce::Colour (sk::gm::kLight.gold).withAlpha (0.6f) : juce::Colours::black.withAlpha (0.55f)); g.strokePath (p, juce::PathStrokeType (1.0f));
         return;
@@ -1083,7 +1083,11 @@ namespace sk::ui
             setColour (juce::PopupMenu::backgroundColourId, skc::menuBg);
             setColour (juce::PopupMenu::textColourId, skc::text);
             setColour (juce::PopupMenu::highlightedBackgroundColourId, skc::menuHi);
+           #ifdef SK_GRIMOIRE_HAND
+            setColour (juce::PopupMenu::highlightedTextColourId, sk::lightmode::on() ? skc::text : juce::Colours::white);   // (white on parchment could not be read)
+           #else
             setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
+           #endif
             setColour (juce::PopupMenu::headerTextColourId, skc::brass);
             // the save / delete dialogs
             setColour (juce::AlertWindow::backgroundColourId, skc::panel);
@@ -1109,6 +1113,16 @@ namespace sk::ui
         juce::Font getAlertWindowTitleFont() override { return skc::title (15.0f); }
         juce::Font getAlertWindowMessageFont() override { return skc::sans (12.5f); }
         juce::Font getAlertWindowFont() override { return skc::sans (12.5f); }
+       #ifdef SK_GRIMOIRE_HAND
+        // the dialogs (the licence key, save a preset) in the grimoire lettering, with its keys
+        juce::Font getTextButtonFont (juce::TextButton& b, int h) override { return b.findParentComponentOfClass<juce::AlertWindow>() != nullptr ? grimoire::body (14.0f) : juce::LookAndFeel_V4::getTextButtonFont (b, h); }
+        void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour& c, bool over, bool down) override
+        {
+            if (! (b.findParentComponentOfClass<juce::AlertWindow>() != nullptr)) { juce::LookAndFeel_V4::drawButtonBackground (g, b, c, over, down); return; }
+            const auto r = b.getLocalBounds().toFloat().reduced (1.5f);
+            sk::gm::hand::key (g, r, false, over, down);
+        }
+       #endif
 
         void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float sliderPos, float minPos, float,
                                juce::Slider::SliderStyle, juce::Slider& s) override
@@ -1333,8 +1347,13 @@ namespace sk::ui
             {
                 g.setFont (skc::sans (11.5f));
                 g.setColour (skc::dim);
-               #ifdef SK_GRIMOIRE_HAND
-                g.drawFittedText (skc::tr (label), 0, 0, getWidth() - valueW, 15, juce::Justification::centredLeft, 1, 0.8f);   // squeezed, not cut off
+               #if defined (SK_GRIMOIRE_R2) && defined (SK_GRIMOIRE_HAND)
+                // the name gets all the room its value leaves (a short row on a plate has little)
+                const int took = dimmed && note.isNotEmpty() ? valueW + 20
+                    : juce::jmin (valueW, 5 + (int) juce::GlyphArrangement::getStringWidth (skc::sans (11.5f, true), skc::formatValue (info, slider.getValue())));
+                g.drawFittedText (skc::tr (label), 0, 0, getWidth() - took, 15, juce::Justification::centredLeft, 1, sk::gm::hand::kSqueeze);
+               #elif defined (SK_GRIMOIRE_HAND)
+                g.drawFittedText (skc::tr (label), 0, 0, getWidth() - valueW, 15, juce::Justification::centredLeft, 1, sk::gm::hand::kSqueeze);   // squeezed, not cut off
                #else
                 g.drawText (skc::tr (label), 0, 0, getWidth() - valueW, 15, juce::Justification::centredLeft, true);
                #endif
@@ -1355,7 +1374,7 @@ namespace sk::ui
             g.setFont (skc::sans (11.5f));
             g.setColour (skc::dim);
            #ifdef SK_GRIMOIRE_HAND
-            g.drawFittedText (skc::tr (label), 0, 0, labelW - 2, getHeight(), juce::Justification::centredLeft, 1, 0.8f);   // squeezed, not cut off
+            g.drawFittedText (skc::tr (label), 0, 0, labelW - 2, getHeight(), juce::Justification::centredLeft, 1, sk::gm::hand::kSqueeze);   // squeezed, not cut off
            #else
             g.drawText (skc::tr (label), 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
            #endif
@@ -1465,7 +1484,11 @@ namespace sk::ui
         {
             g.setFont (skc::sans (11.5f));
             g.setColour (skc::dim);
+           #if defined (SK_GRIMOIRE_R2) && defined (SK_GRIMOIRE_HAND)
+            g.drawFittedText (skc::tr (label), 0, 0, getWidth() - 49, getHeight(), juce::Justification::centredLeft, 1, sk::gm::hand::kSqueeze);   // squeezed, not cut off
+           #else
             g.drawText (skc::tr (label), 0, 0, getWidth() - 60, getHeight(), juce::Justification::centredLeft, true);
+           #endif
         }
 
     private:
@@ -1598,7 +1621,11 @@ namespace sk::ui
                 const float ov = juce::jlimit (0.0f, 1.0f, 1.0f - std::hypot ((hl.getX() - r.getX()) / juce::jmax (1.0f, r.getWidth()), (hl.getY() - r.getY()) / juce::jmax (1.0f, r.getHeight())) * 1.6f);
                 g.setColour (skc::dim.interpolatedWith (skc::bg, ov));
                 g.setFont (skc::sans (10.5f, i == sel));
+               #if defined (SK_GRIMOIRE_R2) && defined (SK_GRIMOIRE_HAND)
+                g.drawFittedText (skc::tr (proc.info (idx).choices[i]), r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, sk::gm::hand::kSqueeze);
+               #else
                 g.drawFittedText (skc::tr (proc.info (idx).choices[i]), r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.75f);
+               #endif
             }
             if (note.isNotEmpty())
             {
@@ -2108,7 +2135,7 @@ namespace sk::ui
             const auto kept = std::make_tuple (skc::bg, skc::text, skc::dim, skc::brass);
             const juce::ScopeGuard giveBack { [&] { std::tie (skc::bg, skc::text, skc::dim, skc::brass) = kept; } };
             if (sk::lightmode::on()) { skc::bg = skc::screenBg; skc::text = skc::screenText; skc::dim = skc::screenDim; skc::brass = skc::screenBrass; }
-            const auto clip = sk::gm::cut (box.reduced (1.0f), 5.0f);
+            const auto clip = sk::gm::cut (box.reduced (1.0f), sk::gm::hand::kScreenCut - 1.0f);
            #else
             juce::Path clip; clip.addRoundedRectangle (box.reduced (1.0f), ir - 1.0f);
            #endif
@@ -4179,9 +4206,15 @@ namespace sk::ui
                #ifdef SK_GRIMOIRE_HAND
                 rl = sk::gm::hand::titled (rl);
                #endif
-                const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rv) + 1;
+                int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rv) + 1;
                 g.setColour (skc::brass);
+               #if defined (SK_GRIMOIRE_R2) && defined (SK_GRIMOIRE_HAND)
+                // it stops short of the format key
+                vw = juce::jmin (vw, kW - 20 - (locked() ? 726 : 660) - 8 - (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rl));
+                g.drawFittedText (rv, kW - 20 - vw, fy + fo, vw, 22, juce::Justification::centredRight, 1, 0.75f);
+               #else
                 g.drawText (rv, kW - 20 - vw, fy + fo, vw, 22, juce::Justification::centredRight, false);
+               #endif
                 g.setColour (skc::dim);
                 g.drawText (rl, kW - 20 - vw - 126, fy + fo, 120, 22, juce::Justification::centredRight, false);
             }

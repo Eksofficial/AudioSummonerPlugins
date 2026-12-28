@@ -300,7 +300,7 @@ void AetherStage::stageDouble (juce::Point<float> p)
 
 //==============================================================================
 AetherEditor::AetherEditor (AetherProcessor& p)
-    : Editor (p, { "Aether", kAbout, drawMark, 0, 0, {}, {}, false, 0, "pitch and formants, kept clean", 280.0f, 272.0f, 196.0f }), typed (p), stage (p)
+    : Editor (p, { "Aether", kAbout, drawMark, 0, 0, {}, {}, false, 0, "pitch and formants, kept clean" }), typed (p), stage (p)
 {
     setStage (stage);
 

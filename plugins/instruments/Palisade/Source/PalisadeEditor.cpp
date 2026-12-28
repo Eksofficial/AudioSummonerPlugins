@@ -444,7 +444,7 @@ void PalisadeEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area) 
 
 //==============================================================================
 PalisadeEditor::PalisadeEditor (PalisadeProcessor& p)
-    : Editor (p, { "Palisade", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "eight drums on eight stakes", 280.0f, 312.0f, 150.0f, true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
+    : Editor (p, { "Palisade", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "eight drums on eight stakes", true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack(); sel = presetStake (juce::jmax (0, p.getPresetIndex())); single = option ("oneStake", 0) != 0;
@@ -549,7 +549,7 @@ void PalisadeEditor::paint (juce::Graphics& g)
 {
     Editor::paint (g);
    #ifdef SK_GRIMOIRE
-    return;   // (the rings and the blot: SkRite.h groundArt)
+    return;   // (the rings: SkRite.h groundArt)
    #endif
     // the ritual ring, wide enough to stand round the wall; it passes behind the title and the buttons
     juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (6, 54, W - 12, 440);

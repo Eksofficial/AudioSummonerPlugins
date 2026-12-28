@@ -11,3 +11,6 @@ summoner_add_plugin(Leyline Lyln "Dynamics|Tools"
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Leyline PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look (SkCantrip.h): cut corners, fine lines, Cormorant Garamond; dark keeps its own colours
+summoner_grimoire_cantrip(Leyline)

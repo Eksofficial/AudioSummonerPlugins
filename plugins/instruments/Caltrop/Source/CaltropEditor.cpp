@@ -641,7 +641,7 @@ void CaltropEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area) c
 
 //==============================================================================
 CaltropEditor::CaltropEditor (CaltropProcessor& p)
-    : Editor (p, { "Caltrop", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "iron on a drum skin", 280.0f, 312.0f, 150.0f, true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
+    : Editor (p, { "Caltrop", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "iron on a drum skin", true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack();
@@ -754,7 +754,7 @@ void CaltropEditor::paint (juce::Graphics& g)
 {
     Editor::paint (g);
    #ifdef SK_GRIMOIRE
-    return;   // (the rings and the blot: SkRite.h groundArt)
+    return;   // (the rings: SkRite.h groundArt)
    #endif
     // the ritual ring, wide enough to stand round the tower; it passes behind the title and the buttons
     juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (6, 54, W - 12, 440);

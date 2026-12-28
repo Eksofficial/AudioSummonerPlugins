@@ -13,6 +13,14 @@
 
 namespace sk::gm::hand
 {
+    // The card windows that joined on 2026-12-28 (summoner_grimoire_cards): words squeeze further before they are cut off, and the small
+    // screens have smaller cut corners, so what a plugin writes in their corners stays whole.
+   #ifdef SK_GRIMOIRE_R2
+    inline constexpr float kSqueeze = 0.62f, kScreenCut = 3.0f;
+   #else
+    inline constexpr float kSqueeze = 0.8f, kScreenCut = 6.0f;
+   #endif
+
     // the fine lines: gold on parchment, the plugin's own accent in the dark
     inline juce::Colour lineColour (float alpha = 1.0f) { return (day() ? juce::Colour (kLight.gold) : skc::brass.darker (0.2f)).withAlpha (alpha); }
     inline juce::Colour cardLine() { return day() ? juce::Colour (kLight.gold).withAlpha (0.6f) : juce::Colour (0xff44484f); }
@@ -47,17 +55,27 @@ namespace sk::gm::hand
     }
     inline juce::Colour keyInk (bool chosen) { return chosen ? (day() ? juce::Colour (kLight.fillInk) : juce::Colour (0xff14180f)) : skc::text; }
 
-    // "THE PACK", "BYPASS" -> "The Pack", "Bypass"
+    // "THE PACK", "BYPASS" -> "The Pack", "Bypass". Units and short names keep their own letters: "1.9 dB", "LFE"; so does a word that is
+    // already in small and capital letters ("dBTP").
     inline juce::String titled (const juce::String& s)
     {
-        juce::String out;
-        bool start = true;
+        static const juce::StringArray own { "dB", "dBTP", "dBFS", "Hz", "kHz", "ms", "st", "ct", "LFE", "LFO", "LUFS", "RMS", "MIDI", "BPM", "EQ", "WAV", "FX" };
+        juce::String out, word;
+        const auto put = [&]
+        {
+            if (word.isEmpty()) return;
+            for (const auto& o : own) if (word.equalsIgnoreCase (o) && word == word.toUpperCase()) { out << o; word.clear(); return; }
+            const bool mixed = word != word.toUpperCase() && word.substring (1) != word.substring (1).toLowerCase();
+            out << (mixed ? word : word.substring (0, 1).toUpperCase() + word.substring (1).toLowerCase());
+            word.clear();
+        };
         for (auto p = s.getCharPointer(); ! p.isEmpty(); )
         {
             const auto c = p.getAndAdvance();
-            out << juce::String::charToString (start ? juce::CharacterFunctions::toUpperCase (c) : juce::CharacterFunctions::toLowerCase (c));
-            start = c == ' ' || c == '-';
+            if (c == ' ' || c == '-') { put(); out << juce::String::charToString (c); }
+            else word << juce::String::charToString (c);
         }
+        put();
         return out;
     }
 

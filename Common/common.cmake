@@ -54,10 +54,23 @@ function(summoner_grimoire_hand NAME)
     target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_HAND=1 SK_GRIMOIRE_FONTS=1)
 endfunction()
 
+# The Hand windows that joined later (2026-12-28): as _hand, and words squeeze further before they are cut off.
+function(summoner_grimoire_cards NAME)
+    summoner_grimoire_hand(${NAME})
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_R2=1)
+endfunction()
+
 # The same look on a window that keeps its own colours in Dark (the released Rites): only Light takes the parchment.
 function(summoner_grimoire_keep NAME)
     summoner_grimoire(${NAME})
     target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_KEEP=1 SK_GRIMOIRE_FONTS=1)
+endfunction()
+
+# The Rites that joined later (2026-12-28): as _keep, and the preset arrows stand at the ends of the name (over the 22 px that step), and the
+# choice tiles of the wide Rites (SkRiteWide.h) have cut corners.
+function(summoner_grimoire_rite NAME)
+    summoner_grimoire_keep(${NAME})
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_R2=1)
 endfunction()
 
 # The same look for a cantrip (SkCantrip.h): the window round the pixel scene changes; the scene and its pixel readouts stay.
@@ -70,6 +83,12 @@ endfunction()
 function(summoner_grimoire_stand NAME)
     target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_STAND=1 SK_GRIMOIRE_FONTS=1)
     target_link_libraries(${NAME} PRIVATE GrimoireSkinFonts)
+endfunction()
+
+# The windows with their own drawing that joined later (2026-12-28): as _stand, and an empty meter is a pale track in Light.
+function(summoner_grimoire_window NAME)
+    summoner_grimoire_stand(${NAME})
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_R2=1)
 endfunction()
 
 # Plugin descriptions (SUMMONER_DESC_<Name>), used by every plugin.cmake.

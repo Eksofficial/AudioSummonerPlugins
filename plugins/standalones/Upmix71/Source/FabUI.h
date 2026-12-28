@@ -34,6 +34,9 @@ namespace fab
             body = juce::Colour (0xff1f1719); outline = juce::Colour (0xff4a3832);
             dimBody = juce::Colour (0xff160f11); dimText = juce::Colour (0xff5a4b40);
             listenerFill = juce::Colour (0xff2b1d1a); listenerLine = juce::Colour (0xff6b5547); barBg = juce::Colour (0xff241a1a);
+           #if defined (GRIMOIRE_LIGHT) && defined (SK_GRIMOIRE_R2)
+            barBg = gc::lineSoft.withAlpha (0.75f);   // an empty meter is a pale track on paper, not a black block
+           #endif
         }
         else
         {
