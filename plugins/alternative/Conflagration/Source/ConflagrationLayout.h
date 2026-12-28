@@ -43,7 +43,7 @@ namespace cfl::lay
         if (compact (type)) return { isOut ? card.x + w : card.x, card.y + kCompHead + 22.0f };
         const float h = cardH (type, d), top = card.y + h - kPad - (float) stripRows (d) * kStripRow;
         const int r = port / 3, c = port % 3;
-        const float y = top + (float) r * kStripRow + 18.0f;
+        const float y = top + (float) r * kStripRow + 24.0f;
         return { isOut ? card.x + w - 22.0f - (float) c * kJackPitch : card.x + 22.0f + (float) c * kJackPitch, y };
     }
     // the middle of dial k

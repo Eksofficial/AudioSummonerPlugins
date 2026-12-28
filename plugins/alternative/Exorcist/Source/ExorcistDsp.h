@@ -273,6 +273,10 @@ namespace exo
 
         void prepare (double sampleRate)
         {
+            // Some hosts prepare a plugin again before every bounce: at the same rate, what it learned (noise, hum, speech level, room) stays
+            const bool keep = noiseFrames > 0 && sampleRate == sr;
+            const auto keepNz = Nz, keepSm = Sm, keepSm2 = Sm2, keepMin = msMin;
+            const HumMeter keepHum = humIn;
             sr = sampleRate;
             N = sr <= 50000.0 ? 1024 : (sr <= 100000.0 ? 2048 : 4096);
             H = N / 4; K = N / 2 + 1;
@@ -336,7 +340,9 @@ namespace exo
             limRel = 1.0 - std::exp (-1.0 / (0.08 * sr));
             vt = &kVoiceTypes[voiceType]; setBands(); setAir();
             for (int i = 0; i < kNumParams; ++i) last[i] = -1e30f;
-            reset();
+            wSm.assign ((size_t) K + 1, 0.0); wMin = wSm; stSum = wSm;
+            if (keep) { Nz = keepNz; Sm = keepSm; Sm2 = keepSm2; msMin = keepMin; humIn = keepHum; restartKeepLearning(); }
+            else reset();
         }
 
         void reset()
@@ -361,7 +367,7 @@ namespace exo
         void command (int c)
         {
             if (c == cmdResetAnalysis) { an.reset(); an.v.latency = latency; an.v.voiceType = voiceType; }
-            else if (c == cmdRelearnNoise) noiseFrames = 0;
+            else if (c == cmdRelearnNoise) { noiseFrames = 0; startLearning(); }
         }
 
         void setParams (const float* v)
@@ -370,11 +376,8 @@ namespace exo
             for (int i = 0; i < kNumParams; ++i) if (v[i] != last[i]) { changed = true; break; }
             if (! changed) return;
             auto ch = [&] (int i) { return v[i] != last[i]; };
-            if (ch (pMouthClicks)) an.resetRemain (kClicks);
-            if (ch (pBreathReduce) || ch (pBreathNatural)) an.resetRemain (kBreaths);
-            if (ch (pDeEss)) an.resetRemain (kHarshS);
-            if (ch (pDePlosive)) an.resetRemain (kPlosives);
-            if (ch (pVoiceType)) { an.resetRemain (kClicks); an.resetRemain (kBreaths); an.resetRemain (kHarshS); an.resetRemain (kPlosives); }
+            const bool newVoice = ch (pVoiceType), newStrength = ch (pStrength);
+            const bool jC = newStrength || ch (pMouthClicks), jB = newStrength || ch (pBreathReduce) || ch (pBreathNatural), jS = newStrength || ch (pDeEss), jP = newStrength || ch (pDePlosive);
             for (int i = 0; i < kNumParams; ++i) last[i] = v[i];
 
             const double S = std::clamp ((double) v[pStrength] / 100.0, 0.5, 2.0);   // Strength (2.0.0): 1 is the old behaviour
@@ -403,6 +406,16 @@ namespace exo
             setAir();
             an.v.voiceType = voiceType;
             an.v.listening = listen;
+
+            // what is still there, judged again with the new settings (up or down); another voice type hears other things, so it starts afresh
+            if (newVoice) { an.resetRemain (kClicks); an.resetRemain (kBreaths); an.resetRemain (kHarshS); an.resetRemain (kPlosives); }
+            else
+            {
+                if (jC) an.rejudge (kClicks, [this] (float x) { return clickAmt <= 0.0 || std::pow (10.0, x / 20.0) < vt->clickK * (1.5 - 0.6 * clickAmt); });
+                if (jB) an.rejudge (kBreaths, [this] (float x) { return x - std::min (breathDbP, natural ? std::max (0.0, x + 36.0) : 99.0) > VerdictRules::breathLoudRelDb; });
+                if (jS) an.rejudge (kHarshS, [this] (float x) { return x - std::min (18.0, essT * vt->essMul * x) > 3.0; });
+                if (jP) an.rejudge (kPlosives, [this] (float x) { return x - (plosT > 0.0 ? std::min (30.0, plosT * (x + 8.0)) : 0.0) > 2.0; });
+            }
         }
 
         // the kit's stereo entry
@@ -528,7 +541,7 @@ namespace exo
         {
             v = an.v;
             v.sExcessDb = an.recentValue (kHarshS, false);
-            v.plosStrengthDb = an.recentValue (kPlosives, false);
+            v.plosStrengthDb = std::max (0.0f, an.recentValue (kPlosives, true));   // the strongest: a single pop left is one too many
             v.breathRelDb = an.recentValue (kBreaths, true);
         }
 
@@ -545,8 +558,13 @@ namespace exo
                 for (auto& b : notch[c]) b.reset();
             }
             resetAudioState();
+            if (noiseFrames == 0) startLearning();   // nothing learned: not half a look carried over either
             an.reset(); an.v.latency = latency; an.v.voiceType = voiceType;
         }
+
+        // For offline renders: the learned noise, to look at (nullptr while nothing is known or in a gap) and to put back
+        const std::vector<double>* noiseProfile() const { return noiseFrames > 0 && soundRun > 4 ? &Nz : nullptr; }
+        void setNoiseProfile (const std::vector<double>& p) { if (p.size() == Nz.size()) setProfile (p, 1.0, p.data()); }
 
         int fftSize() const { return N; }
         double hopSeconds() const { return hopSec; }
@@ -619,7 +637,7 @@ namespace exo
         {
             std::fill (Nz.begin(), Nz.end(), 0.0); std::fill (Sm.begin(), Sm.end(), 0.0); std::fill (Sm2.begin(), Sm2.end(), 0.0);
             std::fill (msMin.begin(), msMin.end(), 0.0); msCount = 0; msSlot = 0;
-            noiseFrames = 0;
+            noiseFrames = 0; startLearning();
             humIn.reset();
             for (auto& s : hsIn) s = HumStats{};
             humBase = 0; gateFrames = 0;
@@ -848,7 +866,7 @@ namespace exo
         {
             double E = 0, Edb = -120, lfDb = -120, midDb = -120, essDb = -120, brbDb = -120, hfDb = -120, floorE = 0, floorDb = -120;
             double ps = 0, essX = -99, plosX = -99, slAt = -120;
-            bool active = false, quiet = false, voiced = false, breathCand = false;
+            bool active = false, quiet = false, voiced = false, breathCand = false, gap = false;
         };
         struct HumStats { double C[2][8] = {}, S[2][8] = {}, lC[2][8] = {}, lS[2][8] = {}; bool pres[2][8] = {}; int hold[2][8] = {}; long long n = 0; };
 
@@ -930,47 +948,11 @@ namespace exo
                         && F.E > F.floorE * 2.0 && F.Edb < sl + vt->breathRelDb
                         && F.hfDb < F.brbDb - 3.0 && brE > 0.4 * F.E && sinceVoiced >= sinceVoicedMin;
 
-            // 3. noise profile: a tracker that follows the noise where the frame looks like noise, held
-            // under a minimum-statistics bound (the lowest smoothed power of the last 1.5 s), so speech
-            // that never stops (reverberant, rough or whispered voices) cannot pull the profile up.
-            // The first half second after the first sound is learned outright.
-            if (t >= 4 && (noiseFrames > 0 || F.E > 1e-16))
-            {
-                const bool warm = noiseFrames < (long long) (0.5 / hopSec);
-                const double up = warm ? 0.1 : hopSec / 0.5;
-                const double creep = std::pow (10.0, 6.0 * hopSec / 10.0);
-                const bool newSub = ++msCount >= msSubFrames;
-                if (newSub) { msCount = 0; msSlot = (msSlot + 1) % kMsSubs; }
-                for (int k = 0; k < K; ++k)
-                {
-                    double& s = Sm[(size_t) k];
-                    double& s2 = Sm2[(size_t) k];
-                    double& nz = Nz[(size_t) k];
-                    double* mins = &msMin[(size_t) k * kMsSubs];
-                    if (noiseFrames == 0)
-                    {
-                        s = s2 = P[k]; nz = std::max (1e-24, P[k] * kNoiseBias);
-                        for (int q = 0; q < kMsSubs; ++q) mins[q] = P[k];
-                        continue;
-                    }
-                    s = 0.7 * s + 0.3 * P[k];
-                    s2 = 0.85 * s2 + 0.15 * P[k];
-                    if (newSub) mins[msSlot] = s2; else mins[msSlot] = std::min (mins[msSlot], s2);
-                    double mn = mins[0]; for (int q = 1; q < kMsSubs; ++q) mn = std::min (mn, mins[q]);
-                    const double cap = mn * kMinStatBias;
-                    const double est = s * kNoiseBias;
-                    if (warm) nz += up * (est - nz);
-                    else if (est < 0.3 * nz) nz = 0.7 * nz + 0.3 * est;
-                    else if (est < 3.0 * nz) nz += up * (est - nz);
-                    else nz *= creep;
-                    if (! warm && nz > cap) nz = std::max (cap, 0.0);
-                    if (nz < 1e-24) nz = 1e-24;
-                }
-                ++noiseFrames;
-            }
+            // 3. noise profile (see learnNoise)
+            learnNoise (P, F, t);
 
             // 4. hum: statistics in the quiet parts, mains choice, drift, notches
-            humHop (! F.active && sinceActive >= humGateFrames);
+            humHop (! F.active && sinceActive >= humGateFrames && soundRun >= humGateFrames);   // (digital silence says nothing about the hum)
 
             // 5. room decay (input)
             if (learned)
@@ -988,6 +970,96 @@ namespace exo
                 std::copy (o.begin() + H, o.end(), o.begin());
                 std::fill (o.end() - H, o.end(), 0.0);
             }
+        }
+
+        // The noise profile. At the start (and after RELEARN) nothing is taken away until a noise has been heard: a steady stretch
+        // that is not a voice (0.1 s is enough), or, when none comes (a clip that starts on a word, a droning machine), the quietest
+        // moments of the first 1.5 s of sound, bin by bin. From then on a tracker follows the noise where the frame looks like
+        // noise, held under a minimum-statistics bound (the lowest smoothed power of the last 1.5 s), so speech that never stops
+        // (reverberant, rough or whispered voices) cannot pull the profile up.
+        // Silence between clips is not a quieter room: digital silence never counts, and a sudden drop of 20 dB (a gate, dither) is
+        // believed only after 5 s. If the noise then comes back at about its old level,
+        // the first steady stretch of it is learned outright.
+        void startLearning() { wCount = 0; stRun = 0; soundRun = 0; cutRun = 0; afterGap = false; }
+        void setProfile (const std::vector<double>& from, double k, const double* P)
+        {
+            for (int b = 0; b < K; ++b)
+            {
+                const double nz = std::max (1e-24, from[(size_t) b] * k);
+                Nz[(size_t) b] = nz; Sm[(size_t) b] = nz / kNoiseBias; Sm2[(size_t) b] = std::min (nz, P[b]);
+                for (int q = 0; q < kMsSubs; ++q) msMin[(size_t) (b * kMsSubs + q)] = nz / kMinToMean;
+            }
+            noiseFrames = std::max (noiseFrames, 1LL);
+        }
+        void learnNoise (const double* P, Feat& F, long long t)
+        {
+            const bool learned = noiseFrames > 0;
+            const bool dropped = learned && F.E < 0.01 * F.floorE;
+            const bool hits = vt == &kVoiceTypes[5];   // SFX hits
+            if (dropped) { if (++cutRun == 1) lostE = F.floorE; } else if (F.E > 0.1 * F.floorE) cutRun = 0;
+            // SFX hits keep nothing over a gap: there each clip is a sound of its own, often a noisy one
+            F.gap = (F.E < kSilenceE || (dropped && cutRun < (long long) (5.0 / hopSec))) && ! (learned && hits);
+            soundRun = F.gap ? 0 : soundRun + 1;
+            if (dropped && ! F.gap && ! hits) afterGap = true;   // the drop was believed, so the noise it knew is gone
+            if (t < 4 || soundRun <= 4) { stRun = 0; return; }   // the first frames of a sound still hold some of the silence
+
+            // a steady stretch that is not a voice
+            if (! learned || afterGap)
+            {
+                const bool still = stRun > 0 && F.E < 2.5 * stE && F.E > 0.4 * stE;
+                if (F.ps > 0.35) stRun = 0;
+                else
+                {
+                    if (! still) { stRun = 0; stE = F.E; }
+                    ++stRun;
+                    stE += (F.E - stE) / (double) stRun;
+                    for (int k = 0; k < K; ++k) stSum[(size_t) k] = stRun == 1 ? P[k] : stSum[(size_t) k] + P[k];
+                }
+                if (learned && (stE > 4.0 * lostE || stE < 0.25 * lostE)) stRun = 0;   // only the noise that was lost comes back at once
+                if (stRun >= (long long) std::ceil ((learned ? 0.25 : 0.1) / hopSec))
+                {
+                    setProfile (stSum, 1.0 / (double) stRun, P);
+                    afterGap = false; stRun = 0;
+                    return;
+                }
+            }
+            if (! learned)
+            {
+                for (int k = 0; k < K; ++k)
+                {
+                    double& a = wSm[(size_t) k]; double& m = wMin[(size_t) k];
+                    if (wCount == 0) { a = P[k]; m = 1e30; }
+                    a = 0.85 * a + 0.15 * P[k];
+                    if (wCount > 12) m = std::min (m, a);
+                }
+                if (++wCount > (long long) (1.5 / hopSec)) setProfile (wMin, kMinToMean, P);
+                return;
+            }
+
+            const double up = hopSec / 0.5;
+            const double creep = std::pow (10.0, 6.0 * hopSec / 10.0);
+            if (F.gap) return;
+            const bool newSub = ++msCount >= msSubFrames;
+            if (newSub) { msCount = 0; msSlot = (msSlot + 1) % kMsSubs; }
+            for (int k = 0; k < K; ++k)
+            {
+                double& s = Sm[(size_t) k];
+                double& s2 = Sm2[(size_t) k];
+                double& nz = Nz[(size_t) k];
+                double* mins = &msMin[(size_t) k * kMsSubs];
+                s = 0.7 * s + 0.3 * P[k];
+                s2 = 0.85 * s2 + 0.15 * P[k];
+                if (newSub) mins[msSlot] = s2; else mins[msSlot] = std::min (mins[msSlot], s2);
+                double mn = mins[0]; for (int q = 1; q < kMsSubs; ++q) mn = std::min (mn, mins[q]);
+                const double cap = mn * kMinStatBias;
+                const double est = s * kNoiseBias;
+                if (est < 0.3 * nz) nz = 0.7 * nz + 0.3 * est;
+                else if (est < 3.0 * nz) nz += up * (est - nz);
+                else nz *= creep;
+                if (nz > cap) nz = std::max (cap, 0.0);
+                if (nz < 1e-24) nz = 1e-24;
+            }
+            ++noiseFrames;
         }
 
         void humHop (bool gate)
@@ -1128,7 +1200,7 @@ namespace exo
 
             // HISS: decision-directed Wiener on the learned profile
             const double beta = T.nrBeta, alpha = T.nrAlpha, xiMin = 0.0031623;   // -25 dB
-            const double amt = hissA * T.nrMul;
+            const double amt = noiseFrames > 0 ? hissA * T.nrMul : 0.0;   // nothing is known about the noise yet
             for (int k = 0; k < K; ++k)
             {
                 const double gamma = Pu[k] / (beta * Nz[(size_t) k] + 1e-30);
@@ -1248,9 +1320,11 @@ namespace exo
             const double eoDb = dbp (eOut);
             if (F.voiced)
             {
-                if (! evInit) { Ls = Lt = eoDb; evInit = true; }
-                Ls += (1.0 - std::exp (-hopSec / 0.4)) * (eoDb - Ls);
-                Lt += (1.0 - std::exp (-hopSec / 6.0)) * (Ls - Lt);
+                if (! evInit) { Ls = Lt = eoDb; evInit = true; evFrames = 0; }
+                // both averages start as a plain mean of what was said so far: the quiet edge of the first word must not set the level
+                const double first = 1.0 / (double) ++evFrames;
+                Ls += std::max (first, 1.0 - std::exp (-hopSec / 0.4)) * (eoDb - Ls);
+                Lt += std::max (first, 1.0 - std::exp (-hopSec / 6.0)) * (Ls - Lt);
                 evTarget = evenT * std::clamp (Lt - Ls, -9.0, 9.0);
             }
             if (evenT <= 0.0) evTarget = 0.0;
@@ -1281,7 +1355,7 @@ namespace exo
             const double outDb = eoDb + gdb;
             // the hiss floor (300 Hz..10 kHz, so hum is judged on its own), averaged in dB over frames that
             // are only noise (within 1.5 dB of the learned floor: no breath edge or click tail)
-            if (F.E < F.floorE * 1.4 && noiseFrames > 10)
+            if (F.E < F.floorE * 1.4 && noiseFrames > 10 && ! F.gap)
             {
                 const double d = dbp (eFl) + gdb;
                 floorOutDb = floorOutDb < -119.0 ? d : floorOutDb + 0.05 * (d - floorOutDb);
@@ -1371,6 +1445,8 @@ namespace exo
         //======================================================================
         static constexpr double kNoiseBias = 1.3;    // tracker -> mean noise power (fitted offline on white and pink noise: within 0.1 dB)
         static constexpr double kMinStatBias = 4.0;  // 1.5 s minimum of the smoothed power (4.6 dB under the mean) x 4: a bound 1.4 dB over the mean
+        static constexpr double kMinToMean = 2.9;     // ... and back: the mean is 4.6 dB over that minimum
+        static constexpr double kSilenceE = 1e-11;    // -110 dBFS: digital silence, not a room
         static constexpr int kMsSubs = 8;
         int msSubFrames = 35, msCount = 0, msSlot = 0;
         static constexpr double kClickAbs = 5e-4;    // -66 dBFS: nothing quieter is a click
@@ -1396,6 +1472,11 @@ namespace exo
         double redSum = 0.0, gL = 1.0, limRel = 0.0004;
 
         long long now = 0, frameCount = 0, noiseFrames = 0;
+        // learning at the start and after a gap (learnNoise)
+        std::vector<double> wSm, wMin, stSum;
+        long long wCount = 0, stRun = 0, soundRun = 0, cutRun = 0;
+        double stE = 0.0, lostE = 0.0;
+        bool afterGap = false;
         int inPos = 0, hopPos = 0;
         int nch = 2, nPairs = 1;
         sk::Layout lay;
@@ -1419,6 +1500,7 @@ namespace exo
         double bgr = 0, egr = 0, pgr = 0;
         double evGainDb = 0, evTarget = 0, evLin = 1.0, evPrevLin = 1.0, Ls = -120, Lt = -120;
         bool evInit = false;
+        long long evFrames = 0;
 
         // hum
         HumMeter humIn;
@@ -1470,6 +1552,7 @@ namespace exo
     {
         const int nc = (int) in.size();
         if (nc < 1 || nc > MaxCh) return false;
+        const int nIn = nc <= 2 ? nc : (nc <= 6 ? 6 : 8);   // 3 to 5 and 7 channels run with the missing ones silent
         const long long n = (long long) in[0].size();
         auto d = std::make_unique<Dsp>();
         d->prepare (sampleRate);
@@ -1477,21 +1560,37 @@ namespace exo
         for (int i = 0; i < kNumParams; ++i) p[i] = params[i];
         p[pListen] = removed ? 1.0f : 0.0f;
         d->setParams (p);
-        d->setOutput (nc >= 8 ? sk::OutMode::surround71 : (nc >= 6 ? sk::OutMode::surround51 : sk::OutMode::stereo), 0.0);
+        d->setOutput (nIn >= 8 ? sk::OutMode::surround71 : (nIn >= 6 ? sk::OutMode::surround51 : sk::OutMode::stereo), 0.0);
         double x[MaxCh], o[sk::MaxOut];
+        // the noise the second pass starts from: the median of what the first pass knew over 10 s from its first look,
+        // so a take that ends in a fade or in silence does not hand its end to its start
+        std::vector<std::vector<double>> looks;
+        const long long every = (long long) (0.25 * sampleRate);
         for (long long i = 0; i < n; ++i)
         {
+            if (i % every == 0 && looks.size() < 40) if (const auto* np = d->noiseProfile()) looks.push_back (*np);
             for (int c = 0; c < MaxCh; ++c) x[c] = c < nc ? (double) in[(size_t) c][(size_t) i] : 0.0;
-            d->processMulti (x, nc, o);
+            d->processMulti (x, nIn, o);
             if (cancel != nullptr && (i & 65535) == 0 && cancel->load()) return false;
         }
         d->restartKeepLearning();
+        if (! looks.empty())
+        {
+            std::vector<double> mid (looks[0].size()), v (looks.size());
+            for (size_t k = 0; k < mid.size(); ++k)
+            {
+                for (size_t j = 0; j < looks.size(); ++j) v[j] = looks[j][k];
+                std::nth_element (v.begin(), v.begin() + (long) (v.size() / 2), v.end());
+                mid[k] = v[v.size() / 2];
+            }
+            d->setNoiseProfile (mid);
+        }
         const int lat = d->getLatencySamples();
         out.assign ((size_t) nc, std::vector<float> ((size_t) n, 0.0f));
         for (long long i = 0; i < n + lat; ++i)
         {
             for (int c = 0; c < MaxCh; ++c) x[c] = (c < nc && i < n) ? (double) in[(size_t) c][(size_t) i] : 0.0;
-            d->processMulti (x, nc, o);
+            d->processMulti (x, nIn, o);
             const long long j = i - lat;
             if (j >= 0) for (int c = 0; c < nc; ++c) out[(size_t) c][(size_t) j] = (float) o[nc == 1 ? 0 : c];
             if (cancel != nullptr && (i & 65535) == 0 && cancel->load()) return false;

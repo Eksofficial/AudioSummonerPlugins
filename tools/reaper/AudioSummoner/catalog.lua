@@ -765,6 +765,10 @@ return {
     { "Last Echo Level", -24, 6, 0.1, 0, 0, 0, {} },
     { "Repeat While Falling", 0, 1, 1, 1, 0, 1, {} },
     { "Output", -24, 12, 0.1, 0, 0, 0, {} },
+    { "Fall", 0, 1, 1, 0, 0, 1, {} },
+    { "Fall Length", 0, 7, 1, 0, 0, 2, {"Fall Time","4 beats","6 beats","8 beats","12 beats","16 beats","24 beats","32 beats"} },
+    { "Track Returns", 0, 2, 1, 0, 0, 2, {"At the horizon","When released","On the next sound"} },
+    { "MIDI Notes Start It", 0, 1, 1, 0, 0, 1, {} },
   } },
   ["Reach"] = { host = "Reach - Voice", params = {
     { "Reach", 0, 100, 0.1, 50, 0, 0, {} },

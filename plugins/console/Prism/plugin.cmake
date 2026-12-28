@@ -13,3 +13,6 @@ summoner_add_plugin(Prism Prsm "Fx|Delay"
     ${CMAKE_CURRENT_LIST_DIR}/Source/PrismParams.h
 )
 target_link_libraries(Prism PRIVATE PrismAssets)
+
+# The grimoire lettering and the diamond on the dials; the window stays 3D (docs/design-system/grimoire-skin.md)
+summoner_grimoire_lettering(Prism)

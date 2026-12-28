@@ -5,19 +5,21 @@ Put one Coven on every LAYER track of one sound effect (impact, body, tail, air,
 sub, texture) and, optionally, one on the SFX bus as the MASTER. Each layer picks
 a Role and a Group; the instances of a Group find each other and clean up the
 stack automatically: spectral carving, low-end ownership, time alignment and
-polarity, a Weight macro, a Role Shape (the layer EQ'd and compressed into its
+polarity, a Weight macro, a Master that keeps the stack as loud as its layers were and glues it, a Role Shape (the layer EQ'd and compressed into its
 role's range), a Make-up control with a lost / made-up readout, and a plain
 verdict with fix buttons. Kit plugin,
 group `alternative`, free (version: see `VERSION`). Engine, analysis, parameters and
-presets are written and tested offline (`tests/t_cov.cpp`); the editor (`CovenEditor.h/.cpp`, wide Hand) is written and
-rendered headless. Not built as a VST3, not auditioned.
+presets are tested offline (`tests/t_cov.cpp`, `tests/t_master.cpp`); the window is `CovenEditor.h/.cpp` (wide Hand, two pages: a layer's six cards,
+the Master's three; the Role turns the page).
 
 Files (`plugins/alternative/Coven/`): `Source/CovenParams.h` (parameters, role
 table, presets, help), `CovenLink.h` (both transports: the same-process registry
-and the frame stores), `CovenDsp.h` (engine, capture), `CovenAnalysis.h` (View,
+and the frame stores), `CovenMemory.h` (what an instance remembers), `CovenMaster.h` (Match, Glue, the peak rule), `CovenDsp.h` (engine, capture), `CovenAnalysis.h` (View,
 verdict, fixes), `CovenProcessor.h/.cpp` (traits), `tests/t_cov.cpp`,
 `plugin.cmake` (code `Covn`, categories `Mastering|EQ|Analyzer`; it lists
 `CovenEditor.h/.cpp`). In CMakeLists, the alternative and all workflows, names, descriptions and DAW_SETUP.
+
+Tests: the same line with `t_master.cpp` for the memory and the Master (parts: memory, align, match, mutes, glue, safety, hot, old).
 
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Coven/Source plugins/alternative/Coven/tests/t_cov.cpp -o t_cov && ./t_cov [seed]`
 
@@ -115,15 +117,42 @@ detection runs on the channel mean.
    (SVFs), then a channel-linked feed-forward compressor. Amount glides 50 ms; a
    role change fades the old shape out (50 ms) before the new one fades in.
 6. **Gain**: Weight + the shape compressor's make-up (Keep Loudness) + Make-up +
-   Output (smoothed, 20 ms). The Master applies Output only.
+   Output (smoothed, 20 ms). The Master: its own chain (below), then Output.
 
 Everything off (Depth 0, Low End Off, Align Off, Polarity Off, Weight 50,
 Role Shape 0, Make-up 0, Output 0), and also with any setting while it sees
 nobody (except a Manual low cut, Manual shift / Invert, a Role Shape and
 Make-up, which are your own processing): the output is the input delayed by
-LAT, bit for bit; skipped stages cost nothing. The Master never
-changes the audio (bit exact). Bypass is the kit's (click-free). No allocation
+LAT, bit for bit; skipped stages cost nothing. A Master with Match
+off and Glue 0 is bit exact too. Bypass is the kit's (click-free). No allocation
 or locks in the audio path.
+
+## Memory (1.12)
+
+What a layer learned (its own and the others' long-term spectrum, onsets, the carve's gains, the align shift, polarity, corner, make-up) is kept:
+- **Saved with the session** (`saveExtra` / `loadExtra`: "coven1 " and hex words with a checksum, about 5 KB; an engine prepared later takes it up at its
+  first block). A bad or cut text, or one of another role, group or rate, is ignored. A session from before 1.12 has none and learns as it always did, once.
+- **An export starts from it and changes nothing in it**, so two bounces are bit identical (`setOffline`). Lock Randomness too (`setHostFlags`).
+- **Solo and mute do not wipe it**: a layer that hears nobody plays what it knows for 10 s of its own sound, then lets go (never in an export).
+- RELEARN, RESET, a new role and a new group forget it.
+- Auto align could stay stuck on a shift that its evidence no longer supported: it now lets go after 1 s of evidence for being in place.
+
+## The Master (1.12, `CovenMaster.h`)
+
+- **Match** (`match`, default on). Each layer publishes a second ring: its raw input and its output, K-weighted. The Master finds each layer in the
+  bus (delay by phase-weighted correlation, strongest first; then its gain per side by least squares), so it knows the faders and pans. The gain is the
+  loudness of the layers' raw sum at those faders over the loudness of what arrives. A layer's own Output and Make-up are taken as meant: they are not undone.
+  It is one steady gain: it moves in the gaps between hits, and only slowly in a sound without gaps.
+- **Peak rule**: Match and the glue's make-up together never lift the peak over -1 dBFS; where the layers' own sum already peaks over that, by 2 dB at most
+  over it (less near -1). It holds back at once and gives back after 5 s of sound that never needed it.
+- **Glue** (`glue` 0-100 %, `through` 10-60 ms): a bus compressor whose threshold follows the stack's own loudness (`ref + 4 - 13.5 x glue`), detector over
+  90 Hz without the LFE, one gain for all speakers, release 80-400 ms by itself, steady make-up of what it took, 3 dB at most.
+- **States** (`MatchState`): off, listening, holding, no layers, lost (it cannot find the layers in the bus: it keeps the last gain), changed (a fader moved),
+  other (another Master of the group already matches). Joined by sidechain only there is nothing to match against: glue only.
+- **The listen key** (`cmdListenOn` / `cmdListenOff`, 60 s at most): every layer of the group plays raw, the Master brings that to the loudness the stack has now.
+  Never in an export; a closed window or a removed Master lets go.
+- **Old sessions and user presets** without `match` open a Master with Match off and Glue 0 (`upgradeState`, `upgradePreset`): bit exact as before.
+- Limits: at high Glue the 3 dB cap leaves the stack 1 to 3 LU quieter; layers that already clip the bus keep some of the loss, for the peak rule.
 
 ## Analysis (once per frame, on frame k - 8)
 
@@ -229,7 +258,7 @@ Yield 0 = owns the band (never cut), 1 = gives way fully (log-frequency points):
 | Sub | 0 @20-80, .5 @140, .9 @250, 1 @20k | yes | keeps | `#6B3FA0` |
 | Texture | .9 @20, .75 @500, .8 @20k | no | 40-120 Hz | `#7FA36A` |
 | Custom | .5 everywhere | no | 30-120 Hz | `#A8A29A` |
-| Master | listens only | - | - | `#E9D9A6` |
+| Master | Match and Glue | - | - | `#E9D9A6` |
 
 ## Parameters
 
@@ -253,6 +282,9 @@ Yield 0 = owns the band (never cut), 1 = gives way fully (log-frequency points):
 | 15 | `output` | Output | -12..+12 dB | 0 |
 | 16 | `roleShape` | Role Shape | 0-100 % | 0 (the role presets: 60-100) |
 | 17 | `makeup` | Make-up | -12..+12 dB | 0 |
+| 18 | `match` | Match | on/off (Master) | on (old sessions: off) |
+| 19 | `glue` | Glue | 0-100 % (Master) | 35 (old sessions: 0) |
+| 20 | `through` | Let Through | 10-60 ms (Master) | 30 |
 
 Role Shape and Make-up were added at the end of the list, so saved sessions
 keep their values (and open with both at 0, unchanged).
@@ -331,7 +363,9 @@ struct View {
   `fixLabel`, `fix[0..nFix)` (param index, value: set them as one undo step).
   `cov::makeFix` is the rule for one kind.
 - **Commands** (`proc.command`): `Dsp::cmdResetAnalysis` (0), `cmdCapture` (1,
-  arm the Master capture), `cmdClearCapture` (2), `cmdRelearnAlign` (3).
+  arm the Master capture), `cmdClearCapture` (2), `cmdRelearnAlign` (3), `cmdListenOn` (4), `cmdListenOff` (5).
+- **The Master in the View**: `matchState`, `matchDb`, `glueMakeDb`, `glueGrDb`, `heldBackDb`, `masterGainDb`, `loudInLufs`, `loudOutLufs`, `rawPeakDb`,
+  `busPeakDb`, `outPeakDb`, `listening`; on a layer `masterSeen`, `masterHoldsDb`, `masterGlueDb`, `stackLossDb` (`stackLossKnown`), `holding`; `LayerView::lossDb`.
 - **Capture** (any instance; meant for the Master): after `cmdCapture` the next
   sound of the output (folded to stereo) from the first sample over -60 dBFS
   until 1.5 s under -70 dBFS (0.15 s kept) or 8 s. `View::captureState == 3`:
@@ -342,7 +376,10 @@ struct View {
   buffer is 8 s stereo float (3 MB at 48 kHz) in every instance.
 - Parameters: the table above (`cov::kParams[i].id`).
 
-## Kit change (opt-in, other plugins unchanged)
+## Kit changes (opt-in, other plugins unchanged)
+
+`SkProcessor.h`: an engine with `void setHostFlags (bool locked, bool bypassed)` is told of Lock Randomness and Bypass once per block, before `setParams`.
+`SkUI.h`: `setPosterArtHeight (h, page)` for one page only, and `skipRoom (page, px)`.
 
 `SkProcessor.h`: an engine with `void sidechain (const double* sc, int numSc)`
 (`HasSidechain`) gets a second input bus "Sidechain" (stereo, active by
@@ -350,8 +387,16 @@ default; mono, stereo or disabled accepted), the main input counts bus 0 only
 (`mainInputChannels()`), and the engine is handed the sidechain samples once per
 sample before `process` / `processMulti` (`numSc = 0` when the bus is off). The
 buses are built in `makeBuses()`; every new line is behind `if constexpr
-(HasSidechain<Dsp>::value)`. Syntax-checked against JUCE 8 (Coven and Exorcist);
-not compiled into a plugin yet.
+(HasSidechain<Dsp>::value)`.
+
+## Test results (`tests/t_master.cpp`, synthetic layers through a small mixer)
+
+- Memory: a reopened session's first hit is within about 0.1 dB of the looped one; two bounces are bit identical and leave the saved text alone.
+- Match, 24 mixes (faders, pans, delays, a late playhead, another track on the bus): within 0.54 LU of the layers' own sum (up to 3.34 LU off without).
+  The gain moves 0.13 dB at most inside a hit.
+- Very loud layers (their sum over 0 dBFS): the held-back part changes at most once in eight hits, and reopens the same.
+- Glue at 35 % takes 1.5 to 2.1 dB, at 100 % 6 to 6.5 dB. 7.1: one gain; the LFE alone does not trigger it.
+- Order and block size: the same within 1e-9. CPU: a Master of eight layers about 3 % of a core.
 
 ## Test results (`tests/t_cov.cpp`, seed 7: 169 checks pass; also seeds 3 and 19)
 
@@ -366,7 +411,7 @@ real registry.
 - Transparent: alone with every preset (except the three with a Manual low cut;
   Role Shape set to 0, since the presets set it) and in 1, 2, 6, 8 channels:
   bit exact; the whole stack with every module off:
-  bit exact; the Master passes the bus bit exact.
+  bit exact; the Master with Match and Glue off passes the bus bit exact.
 - Carve (Depth 100): the planted overlap (150-300 Hz of the sum in the first
   0.3 s of each hit) -1.55 dB with Max Cut 6, -2.42 dB with Max Cut 12; sum
   loudness -0.13 / -0.24 dB; every layer within +0.8 / -0.1 dB of its loudness;

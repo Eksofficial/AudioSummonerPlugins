@@ -125,6 +125,8 @@ namespace sk::rite
         // Opt-in: the takes render with the values Summoner Link has moved the parameters to (at the moment they render),
         // not the host's. Off by default: the takes follow the knobs, as before.
         void useLinkValues (bool on) { linkValues = on; }
+        // Opt-in: a run of parameters the takes do not depend on (Horizon's live ones): moving them renders nothing.
+        void ignoreParams (int first, int last) { skipFirst = first; skipLast = last; }
 
         // From the editor's timer. soundChanged: the sound just changed.
         void poll (bool soundChanged, bool hasSound)
@@ -149,6 +151,7 @@ namespace sk::rite
         int takeCount() const { const juce::ScopedLock sl (session->lock); return (int) session->latest.size(); }
 
     private:
+        int skipFirst = -1, skipLast = -2;
         juce::uint64 hash() const
         {
             juce::uint64 h = 1469598103934665603ull;
@@ -157,7 +160,7 @@ namespace sk::rite
                 auto* b = static_cast<const unsigned char*> (data);
                 for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ull; }
             };
-            for (int i = 0; i < proc.numParams(); ++i) { const float v = proc.getParam (i); mixIn (&v, sizeof v); }
+            for (int i = 0; i < proc.numParams(); ++i) { if (i >= skipFirst && i <= skipLast) continue; const float v = proc.getParam (i); mixIn (&v, sizeof v); }
             const unsigned int sd = proc.currentSeed();
             mixIn (&sd, sizeof sd);
             const double r = proc.engineSampleRate();

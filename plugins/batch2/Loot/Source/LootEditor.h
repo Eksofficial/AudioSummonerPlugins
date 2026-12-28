@@ -11,6 +11,7 @@
 //   top      the eight Kinds as a strip, and the Rarity as one track from Common to Mythic (between two gems is the Rarity Blend)
 //   left     the loot card (click it to hear it) and the notes it will climb
 //   right    the four layers (level, source, ARM, LOAD, RESET), the Flavour and its amount, six dials
+//            (from the second take on: which take this is, with an arrow each side to go back to one you liked)
 //   bottom   PLAY, ANOTHER TAKE, and three things to drag out: this loot, its six rarities, eight takes of it
 // The gear holds Light mode, Trigger, Dry Input, Ceiling and Lock random. A file dropped on a layer goes into that layer,
 // anywhere else it becomes Your Sound. Undo covers the settings, the take and the sounds.
@@ -49,7 +50,7 @@ private:
 //==============================================================================
 namespace lootui
 {
-    class KindStrip; class RarityTrack; class LayerRow; class SetChip;
+    class KindStrip; class RarityTrack; class LayerRow; class SetChip; class TakeArrow;
 }
 
 class LootEditor : public sk::rite::Editor, public juce::FileDragAndDropTarget
@@ -89,6 +90,10 @@ private:
     LootSnap snapshot() const;
     void trackUndo();
     void step (bool back);
+    void anotherTake();
+    void goToTake (int index);
+    void playSeed (unsigned int seed);
+    void followTakes();
 
     LootProcessor& typed;
     LootStage stage;
@@ -102,6 +107,9 @@ private:
     std::array<std::unique_ptr<lootui::LayerRow>, 4> layers;
     std::unique_ptr<lootui::SetChip> raritySet, takeSet;
     std::unique_ptr<sk::rite::wide::Arrow> undoButton, redoButton;
+    std::unique_ptr<lootui::TakeArrow> takeBack, takeOn;
+    unsigned int seedWanted = 0;     // sent to the engine and not there yet
+    int seedTicks = 0;
     std::vector<sk::rite::Node*> dials;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String error, shownTop;

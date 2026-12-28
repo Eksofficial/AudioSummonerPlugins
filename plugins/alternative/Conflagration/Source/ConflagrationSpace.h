@@ -94,7 +94,7 @@ namespace cfl
             {
                 if (dCur[i] < 0.0) dCur[i] = target[i];
                 dCur[i] += (target[i] - dCur[i]) * 0.0005;
-                double v = i < n ? ring[i].read (dCur[i]) : 0.0;
+                double v = i < n ? ring[i].read (dCur[i]) * fresh (dCur[i]) : 0.0;
                 lp[i] = lpC * lp[i] + (1.0 - lpC) * v; v = lp[i];
                 if (hpC > 0.0) { hp[i] = hpC * hp[i] + (1.0 - hpC) * v; v -= hp[i]; }
                 y[i] = v * gain[i];
@@ -163,7 +163,7 @@ namespace cfl
             const double glide = sync ? 0.01 : 0.0004;                                   // a rate change bends the pitch, as tape does; synced time jumps cleanly
             dL += (tgL - dL) * glide; dR += (tgR - dR) * glide;
             const bool back = stepOf (param (6), 2) == 1;
-            const double tapL = back ? bl.process (ringL, dL) : ringL.read (dL), tapR = back ? br.process (ringR, dR) : ringR.read (dR);
+            const double tapL = (back ? bl.process (ringL, dL) : ringL.read (dL)) * fresh (dL), tapR = (back ? br.process (ringR, dR) : ringR.read (dR)) * fresh (dR);
             const double v = param (3), fb = v >= 0.97 ? 1.04 : v / 0.97;               // up to and beyond infinite
             const double halo = param (4), col = param (5);
             double fl = tapL * (1.0 - 0.5 * halo) + tapR * 0.5 * halo, fr = tapR * (1.0 - 0.5 * halo) + tapL * 0.5 * halo;
@@ -213,6 +213,7 @@ namespace cfl
                 shL.setWindow (win); shR.setWindow (win); shL.setRatio (ratio); shR.setRatio (ratio);
                 tapL = shL.process (ringL, baseD); tapR = shR.process (ringR, baseD);
             }
+            if (! freeze) { const double kept = fresh (d); tapL *= kept; tapR *= kept; }        // (a frozen loop is held on purpose)
             const double fb = freeze ? 1.0 : param (1) * 1.05, sat = 1.0 + param (5) * 4.0;
             const double lpc = sk::lpCoef (1000.0 * std::pow (18.0, param (6)), sr);
             lpL = lpc * lpL + (1.0 - lpc) * tapL; lpR = lpc * lpR + (1.0 - lpc) * tapR;
@@ -263,18 +264,21 @@ namespace cfl
             const double pd = std::clamp (0.007 * std::pow (71.4, param (2)) * sr, 2.0, 0.5 * sr);
             pre.push (mono);
             double l, r; fdn.process (pre.read (pd), l, r);
+            if (const double k = oldTail(); k < 1.0) { l *= k; r *= k; }
             l = hi.process (lo.process (l)); r = hiR.process (loR.process (r));                 // the tilt, on each side
             wet.push (0.5 * (l + r));
             const double rv = param (3);
             double ol = l, orr = r;
             if (rv > 0.01)
             {
-                const double w = (0.4 + param (0) * 0.9) * sr, back1 = back.process (wet, w);
+                const double w = (0.4 + param (0) * 0.9) * sr, back1 = back.process (wet, w) * fresh (w);
                 ol = l * (1.0 - rv) + back1 * rv * 1.2; orr = r * (1.0 - rv) + back1 * rv * 1.2;
             }
             const double m = param (7);
             out[0] = { in[0].l * (1.0 - m * 0.6) + ol * m * 1.4, in[0].r * (1.0 - m * 0.6) + orr * m * 1.4 };
         }
+    protected:
+        void clearTail() override { fdn.reset(); }
     private:
         sk::Fdn8 fdn; sk::Ring pre, wet; space::Backwards back; sk::Biquad lo, hi, loR, hiR; double lastKey = -1.0; int tick = 0;
     };

@@ -1,7 +1,7 @@
 # Grimoire skin
 
 The look from the 2026-12-27 mock-ups: nearly flat slate (or parchment), cut-corner panels with a fine gold line, Cormorant Garamond.
-(The thrown blot of ink behind the screen or the machine is gone since 2026-12-28, at Kristoff's wish; do not bring it back. `gm::inkBlot` stays only for Cataclysm and Beastiary, which draw one themselves.)
+(The thrown blot of ink behind the screen or the machine is gone since 2026-12-28, at Kristoff's wish; do not bring it back. Cataclysm, Beastiary and Cabal draw one themselves and keep it: his choice of the same day.)
 Drawing only: a plugin keeps its machine, its screen, its controls and its accent.
 
 ## Opt-in
@@ -9,7 +9,7 @@ Drawing only: a plugin keeps its machine, its screen, its controls and its accen
 `SK_GRIMOIRE` and `SK_LIGHT_PARCHMENT` and links the two fonts (`Common/Fonts`, SIL OFL). Without the call nothing changes.
 
 On it: Trim, Scour, Forsaken, Gradient, Tank, Blinkstep, Acolyte (Rite 2.0, `SkRite2.h`) and Deadfall, Caltrop, Springald,
-Testudo, Palisade, Deathwatch (`SkRite.h`), and Cataclysm (a small window of its own, `sk::rite::Window` with the skin's pieces). Cabal draws its own version of the look (`Cabal/Source/CabalLook.*`).
+Testudo, Palisade, Deathwatch, Conflagration (`SkRite.h`), and Cataclysm (a small window of its own, `sk::rite::Window` with the skin's pieces). Cabal draws its own version of the look (`Cabal/Source/CabalLook.*`).
 
 ## Colours (`SkGrimoire.h`)
 | | Dark | Light |
@@ -42,6 +42,12 @@ Anything on the plate must draw with `skc::screenText` and its kind, or inside `
 On `_cards`: Exorcist, Coven, Colosseum, Glacier, Gurdy, Herald, Liturgy, Slumber, Puppeteer, Reaver, Ashes, AshesFX, Carrion, Forged, Pestilence.
 On `_rite`: Crema, Ono, Throng, Tongues, Revenant, Starchaser, Wayfarer, Farcall, and Sanctum's frame (with `SK_NO_LIGHT`: it has no Light mode).
 On `_window`: Atlas, Hollow, Masonry, Pan71, Scribe, Apothecary.
+
+## Pillars: the lettering only
+The Pillars keep their rendered 3D windows (Kristoff: never port them to the flat look). `summoner_grimoire_lettering(<Name>)` gives a console window
+(`SkConsole.h`, and Temper's own copy) Cormorant on the panels, the keys and the name plate, and a diamond on the dials (`sk::slate::letter`, `titled`,
+`namePlate`, `dialDiamond` in `SkSlate.h`). What stands on a screen stays in the console's mono face.
+On it: Anvil, Chantry 2, Nimbus, Prism, Vane, Fray, Temper, Thud, Vault, Warden. Not Chisel: it has a window of its own.
 
 ## Digits
 The two Cormorant files in `Common/Fonts` have the font's own lining figures in place of the old-style ones (OFL; no reserved name), so numbers

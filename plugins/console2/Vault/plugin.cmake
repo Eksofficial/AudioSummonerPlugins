@@ -13,3 +13,6 @@ summoner_add_plugin(Vault Vaul "Fx|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/Source/VaultParams.h
 )
 target_link_libraries(Vault PRIVATE VaultAssets)
+
+# The grimoire lettering and the diamond on the dials; the window stays 3D (docs/design-system/grimoire-skin.md)
+summoner_grimoire_lettering(Vault)

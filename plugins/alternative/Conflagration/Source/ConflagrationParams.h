@@ -9,7 +9,10 @@
 
 namespace cfl
 {
-    enum ParamIndex { pSlot1 = 0, pLevel = 16, kNumParams = 17 };
+    enum ParamIndex { pSlot1 = 0, pLevel = 16, pFire = 17, pMix = 18, pStrike = 19, pLength = 20, pThen = 21, kNumParams = 22 };
+
+    inline const char* const kLengthNames[] = { "1 bar", "2 bars", "4 bars", "8 bars", "16 bars", "2 seconds", "5 seconds", "10 seconds" };   // as Match reads them
+    inline const char* const kThenNames[] = { "Drop back", "Burn out", "Stay lit" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -22,9 +25,14 @@ namespace cfl
         sk::cont ("slot13", "Slot 13", 0.0f, 1.0f, 0.001f, 0.5f, 3, ""), sk::cont ("slot14", "Slot 14", 0.0f, 1.0f, 0.001f, 0.5f, 3, ""),
         sk::cont ("slot15", "Slot 15", 0.0f, 1.0f, 0.001f, 0.5f, 3, ""), sk::cont ("slot16", "Slot 16", 0.0f, 1.0f, 0.001f, 0.5f, 3, ""),
         sk::cont ("level",  "Output",  -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont ("fire",   "Fire",     0.0f, 100.0f, 0.1f,   0.0f, 1, "%"),
+        sk::cont ("mix",    "Mix",      0.0f, 100.0f, 0.1f, 100.0f, 1, "%"),
+        sk::toggle ("strike", "Strike", false),
+        sk::choice ("burnlen", "Burn length", kLengthNames, 2),
+        sk::choice ("burnend", "Then", kThenNames, 0),
     };
 
-    // the presets are the starter patches (the patch is loaded by Dsp::presetApplied); they leave the Slots and the output where they are
+    // the presets are the starter patches (the patch is loaded by Dsp::presetApplied); they leave the Slots, the output, the mix and the match's settings where they are, and put the fire out: ConflagrationProcessor.h
     inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p = []
@@ -38,8 +46,13 @@ namespace cfl
 
     inline const char* help (int i)
     {
-        if (i >= 0 && i < 16) return "A Slot moves one dial in the patch. In the window, turn a dial, then choose SLOTS and a Slot number to give that dial to the Slot; then automate the Slot in your host. A Slot does nothing until it is assigned, and it moves the dial only when its own value changes.";
+        if (i >= 0 && i < 16) return "A Slot moves one dial in the patch. In the window, turn a dial, then choose More, Slots and a Slot number to give that dial to the Slot; then automate the Slot in your host. A Slot does nothing until it is assigned, and it moves the dial only when its own value changes.";
         if (i == pLevel) return "Output level.";
+        if (i == pFire) return "How far the fire has come. At 0 your patch plays as you set it. As you turn it up, the flame runs along the fuses toward the Out, and every card it reaches goes wild. Your dials are never changed: turn it back to 0 and the patch is as it was. Drop it to 0 at once and the hot echoes stop too, so the next beat is clean. Automate it in your host to build up to a drop.";
+        if (i == pMix) return "How much of the patch you hear against the sound that came in. At 0 % the track passes untouched.";
+        if (i == pStrike) return "Strikes the match: from the next bar line the fire climbs by itself, and it reaches the Out exactly on a bar line. In your host, automate Strike on where the burn should start. It can go off again at any time: a burn that has started runs on, and a fire that stays lit goes out.";
+        if (i == pLength) return "How long a struck fire takes to reach the Out. In bars it starts and lands on bar lines; in seconds it starts at once.";
+        if (i == pThen) return "What happens when a struck fire has reached the Out. Drop back: your patch is as you set it, on the bar line. Burn out: everything fades to silence over one bar, until you put it out, strike again or stop the host. Stay lit: it burns until you put it out.";
         return "";
     }
 }

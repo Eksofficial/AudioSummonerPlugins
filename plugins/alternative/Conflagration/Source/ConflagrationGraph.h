@@ -44,6 +44,9 @@ namespace cfl
     inline int stepOf (float v, int n) { return std::clamp ((int) (v * (float) n), 0, n - 1); }
     inline float stepValue (int i, int n) { return ((float) i + 0.5f) / (float) n; }
 
+    // where the fire takes a dial: its hot place, and which way it may turn it (1 up only, -1 down only, 0 either)
+    namespace fire { struct Hot { const char* dial; float to; int dir; }; inline const std::vector<Hot>& usual (const char* type); }
+
     constexpr int kSlots = 16;
     constexpr int kMaxModules = 32, kMaxIn = 6, kMaxOut = 8, kMaxParams = 10, kMaxFuses = 96;
     // a fuse's target is an input jack (0 .. kMaxIn - 1) or a dial: kParamBase + the dial's number
@@ -85,7 +88,7 @@ namespace cfl
     class Module
     {
     public:
-        Module() { for (auto& v : p) v.store (0.0f, std::memory_order_relaxed); for (auto& v : eff) v.store (0.0f, std::memory_order_relaxed); }
+        Module() { for (auto& v : p) v.store (0.0f, std::memory_order_relaxed); for (auto& v : eff) v.store (0.0f, std::memory_order_relaxed); for (auto& v : hot) v.store (-1.0f, std::memory_order_relaxed); for (auto& v : hotDir) v.store (0, std::memory_order_relaxed); }
         virtual ~Module() = default;
 
         virtual const char* type() const = 0;
@@ -122,16 +125,43 @@ namespace cfl
             for (int i = 0; i < nParams; ++i) { setParam (i, d[(size_t) i].def); sm[(size_t) i] = d[(size_t) i].def; eff[(size_t) i].store (d[(size_t) i].def, std::memory_order_relaxed); last[(size_t) i] = d[(size_t) i].def; }
         }
         // audio thread, once a sample: the dials glide to where they are set (no zipper noise; a row of steps snaps), and what is patched into them is added
+        // Fire: where the flame takes each dial (ConflagrationFire.h). The dial itself is never touched: `heat` (0 to 1) leans the dial toward its hot place,
+        // before what is patched into it. A place with a direction never turns a dial the other way (a dial already past its hot place stays put).
+        void setHot (int i, float to, int dir) { if (i >= 0 && i < kMaxParams) { hot[(size_t) i].store (to, std::memory_order_relaxed); hotDir[(size_t) i].store (dir, std::memory_order_relaxed); } }
+        void clearHot() { for (auto& h : hot) h.store (-1.0f, std::memory_order_relaxed); }
+        float hotOf (int i) const { return i >= 0 && i < kMaxParams ? hot[(size_t) i].load (std::memory_order_relaxed) : -1.0f; }    // below zero: the fire leaves this dial alone
+        bool hasHot() const { for (int i = 0; i < nParams; ++i) if (hotOf (i) >= 0.0f) return true; return false; }
+
+        // The drop: what an echo or a reverb still holds from the fire must not ring over the first beat. Every module with a tail reads it through fresh():
+        // sound from before the drop fades out in 5 ms and is never heard again, sound from after it passes.
+        void dropTail() { coolAge = 0.0; oldG = 1.0; coolDone = false; }
+        void tickCool()
+        {
+            if (coolAge < 0.0) return;
+            coolAge += 1.0;
+            if (oldG > 0.0) { oldG = std::max (0.0, oldG - 1.0 / (0.005 * sr)); }
+            else if (! coolDone) { coolDone = true; clearTail(); }
+            if (coolAge > 12.0 * sr) coolAge = -1.0;
+        }
+
         void beginParams() { for (int i = 0; i < nParams; ++i) mod[(size_t) i] = 0.0f; }
         void addMod (int i, double v) { if (i >= 0 && i < nParams) mod[(size_t) i] += (float) v; }
-        void tickParams (double k)
+        void tickParams (double k, float heat = 0.0f)
         {
             for (int i = 0; i < nParams; ++i)
             {
                 const float t = p[(size_t) i].load (std::memory_order_relaxed);
                 float& s = sm[(size_t) i];
                 if (s != t) { s = stepMask[(size_t) i] || std::abs (t - s) < 1.0e-5f ? t : s + (t - s) * (float) k; }
-                const float e = std::clamp (s + mod[(size_t) i], 0.0f, 1.0f);
+                float lean = s;
+                if (heat > 0.0f && ! stepMask[(size_t) i])
+                    if (const float to = hotOf (i); to >= 0.0f)
+                    {
+                        const int dir = hotDir[(size_t) i].load (std::memory_order_relaxed);
+                        const float at = dir > 0 ? std::max (s, to) : dir < 0 ? std::min (s, to) : to;
+                        lean = s + (at - s) * heat;
+                    }
+                const float e = std::clamp (lean + mod[(size_t) i], 0.0f, 1.0f);
                 if (e != last[(size_t) i]) { last[(size_t) i] = e; eff[(size_t) i].store (e, std::memory_order_relaxed); }
             }
         }
@@ -140,7 +170,21 @@ namespace cfl
 
     protected:
         double sr = 48000.0;
+        virtual void clearTail() {}                              // 5 ms after a drop: a tail that cannot be read through fresh() is emptied here
+        // how much of a sound that is `delay` samples old passes: all of it but for a while after a drop
+        double fresh (double delay) const
+        {
+            if (coolAge < 0.0) return 1.0;
+            const double x = (coolAge - delay) / 96.0;
+            return x >= 1.0 ? 1.0 : std::max (x < 0.0 ? 0.0 : x, oldG);
+        }
+        double oldTail() const { return coolAge < 0.0 || coolDone ? 1.0 : oldG; }     // for a tail that is emptied: out in 5 ms, then clean
+    public:
+        void stopCooling() { coolAge = -1.0; oldG = 0.0; coolDone = true; }
     private:
+        double coolAge = -1.0, oldG = 0.0; bool coolDone = true;
+        std::array<std::atomic<float>, kMaxParams> hot;
+        std::array<std::atomic<int>, kMaxParams> hotDir;
         std::array<std::atomic<float>, kMaxParams> p, eff;
         std::array<float, kMaxParams> sm {}, mod {}, last {};
         std::array<bool, kMaxParams> stepMask {};
@@ -170,6 +214,10 @@ namespace cfl
         Module* mod[kMaxModules] {};
         int nIn[kMaxModules] {}, nOut[kMaxModules] {};
         In in[kMaxModules][kMaxTargets];
+        // Fire: where along the burn (0 to 1) each card catches; below zero: it does not burn. The last one catches before the flame reaches the Out at 1.
+        double fireAt[kMaxModules] {};
+        int fireSteps = 0;
+        bool quiet = false;                              // only the fire's order changed: no fade is needed to swap this plan in
         std::vector<int> par[kMaxModules];               // the dials that have something patched into them
         std::vector<std::shared_ptr<DelayLine>> keep;   // the delay lines this plan uses stay alive as long as it does
     };
@@ -189,7 +237,7 @@ namespace cfl
 
         void prepare (double sampleRate)
         {
-            sr = sampleRate; fadeN = std::max (8, (int) (0.003 * sr)); smoothK = 1.0 - std::exp (-1.0 / (0.006 * sr)); swingK = 1.0 - std::exp (-1.0 / (0.025 * sr));   // dials glide over about 6 ms
+            sr = sampleRate; fadeN = std::max (8, (int) (0.003 * sr)); smoothK = 1.0 - std::exp (-1.0 / (0.006 * sr)); swingK = 1.0 - std::exp (-1.0 / (0.025 * sr)); heatK = 1.0 - std::exp (-1.0 / (0.008 * sr)); coolK = 1.0 - std::exp (-1.0 / (0.05 * sr));   // dials glide over about 6 ms
             for (auto& s : slots) if (s.m) s.m->prepare (sr);
             for (auto& g : vals) for (auto& v : g) v = {};
             for (auto& g : held) for (auto& v : g) v = {};
@@ -204,6 +252,9 @@ namespace cfl
 
         // while a Batch is alive, edits only check the patch; one plan is published when the last Batch ends (a preset or a pasted patch then makes one swap, not dozens)
         struct Batch { Graph& g; explicit Batch (Graph& x) : g (x) { ++g.batch; } ~Batch() { if (--g.batch == 0) g.flush(); } };
+
+        // while a OneStep is alive every edit belongs to one step of undo (loading a preset)
+        struct OneStep { Graph& g; explicit OneStep (Graph& x) : g (x) { g.mark(); ++g.noMark; } ~OneStep() { --g.noMark; } };
 
         // ---- undo (message thread) ----
         // Every edit that changes the patch first keeps the patch as text; dial and card drags and wheel turns call mark() themselves, once per gesture.
@@ -225,9 +276,30 @@ namespace cfl
         // ---- power and collapse (message thread; both are saved in the patch) ----
         // A module that is off lets its audio through (input 0 to output 0 and so on) and silences everything else; an Out that is off is silent.
         bool isOff (int id) const { return valid (id) && offT[(size_t) id].load (std::memory_order_relaxed); }
-        void setOff (int id, bool off) { if (! valid (id) || isOff (id) == off) return; mark(); offT[(size_t) id].store (off, std::memory_order_relaxed); }
+        void setOff (int id, bool off) { if (! valid (id) || isOff (id) == off) return; mark(); offT[(size_t) id].store (off, std::memory_order_relaxed); orderFire(); }
         bool isCollapsed (int id) const { return valid (id) && coll[(size_t) id]; }
         void setCollapsed (int id, bool c) { if (! valid (id) || coll[(size_t) id] == c) return; mark(); coll[(size_t) id] = c; }
+
+        // ---- the fire (message thread but for setFire) ----
+        // `f` 0 to 1: how far the flame has come. It starts at the cards farthest from the Out, and every card that has somewhere hot to go catches as it arrives.
+        void setFire (float f) { fireTo.store (std::clamp (f, 0.0f, 1.0f), std::memory_order_relaxed); }                       // any thread
+        float fire() const { return fireTo.load (std::memory_order_relaxed); }
+        float heatOf (int id) const { return id >= 0 && id < kMaxModules ? heatSeen[id].load (std::memory_order_relaxed) : 0.0f; }   // for the window
+        double catchesAt (int id) const { const Plan* p = cur.load (std::memory_order_acquire); return p != nullptr && id >= 0 && id < kMaxModules && p->used[id] ? p->fireAt[id] : -1.0; }
+        int fireSteps() const { const Plan* p = cur.load (std::memory_order_acquire); return p != nullptr ? p->fireSteps : 0; }
+        // a card the fire passes over
+        bool isFireproof (int id) const { return valid (id) && proof[(size_t) id]; }
+        void setFireproof (int id, bool on) { if (! valid (id) || proof[(size_t) id] == on) return; mark(); proof[(size_t) id] = on; orderFire(); }
+        // a patch's own hot place for a dial, instead of the module's usual one (below zero: back to the usual)
+        void setHotPlace (int id, int k, float to)
+        {
+            if (! valid (id) || k < 0 || k >= slots[(size_t) id].m->paramCount()) return;
+            mark(); own[(size_t) id][(size_t) k] = to < 0.0f ? -1.0f : std::min (to, 1.0f); heatUp (id); orderFire();
+        }
+        // what evens out the patch's loudness, in dB: at rest, then with the flame just lit and at 25, 50, 75 and 100 % (worked out once, saved with the patch; a new patch has none)
+        using Trim = std::array<float, 6>;
+        void setTrim (const Trim& t) { for (size_t i = 0; i < t.size(); ++i) trim[i].store (std::isfinite (t[i]) ? std::clamp (t[i], -30.0f, 24.0f) : 0.0f, std::memory_order_relaxed); }
+        Trim getTrim() const { Trim t; for (size_t i = 0; i < t.size(); ++i) t[i] = trim[i].load (std::memory_order_relaxed); return t; }
 
         // ---- message thread ----
         int add (std::unique_ptr<Module> m)
@@ -243,9 +315,10 @@ namespace cfl
             auto& s = slots[(size_t) id];
             m->applyDefaults(); m->prepare (sr); m->reset();
             s.ins = m->ins(); s.outs = m->outs(); s.x = s.y = 0.0f;
-            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false;
+            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false; proof[(size_t) id] = false; own[(size_t) id].fill (-1.0f);
             if ((int) s.ins.size() > kMaxIn || (int) s.outs.size() > kMaxOut) { s.ins.clear(); s.outs.clear(); return -1; }
             s.m = std::move (m);
+            heatUp (id);
             compile();
             return id;
         }
@@ -268,6 +341,7 @@ namespace cfl
             for (auto& row : amt) for (auto& a : row) a.store (1.0f);
             for (auto& row : swg) for (auto& a : row) a.store (0.0f);
             for (int i = 0; i < kMaxModules; ++i) if (slots[(size_t) i].m) retire (i);
+            setTrim ({});
             compile();
         }
 
@@ -379,7 +453,10 @@ namespace cfl
                 if (! t.empty()) { o << "t " << i << ' '; for (char ch : t) { if (ch == '\n') o << "\\n"; else if (ch == '\\') o << "\\\\"; else o << ch; } o << '\n'; }
                 if (offT[(size_t) i].load (std::memory_order_relaxed)) o << "o " << i << '\n';
                 if (coll[(size_t) i]) o << "c " << i << '\n';
+                if (proof[(size_t) i]) o << "b " << i << '\n';                                                         // (a version without the fire skips these lines)
+                for (int k = 0; k < np && k < kMaxParams; ++k) if (own[(size_t) i][(size_t) k] >= 0.0f) o << "h " << i << ' ' << k << ' ' << own[(size_t) i][(size_t) k] << '\n';
             }
+            if (const Trim t = getTrim(); t != Trim {}) { o << 'l'; for (float d : t) o << ' ' << d; o << '\n'; }
             for (const auto& f : fuses) { o << "f " << f.fm << ' ' << f.fp << ' ' << f.tm << ' ' << f.tp; const float a = amount (f.tm, f.tp), w = swing (f.tm, f.tp); if (a != 1.0f || w != 0.0f) o << ' ' << a; if (w != 0.0f) o << ' ' << w; o << '\n'; }
             for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0) o << "s " << i << ' ' << assign[i].m << ' ' << assign[i].p << '\n';
             return o.str();
@@ -460,6 +537,9 @@ namespace cfl
                 else if (tag == "s") { int a, b, c; if (ls >> a >> b >> c) sl.push_back ({ a, b, c }); }
                 else if (tag == "o") { int id; if (ls >> id && valid (id)) offT[(size_t) id].store (true, std::memory_order_relaxed); }
                 else if (tag == "c") { int id; if (ls >> id && valid (id)) coll[(size_t) id] = true; }
+                else if (tag == "b") { int id; if (ls >> id && valid (id)) proof[(size_t) id] = true; }
+                else if (tag == "h") { int id, k; float to; if (ls >> id >> k >> to && valid (id)) setHotPlace (id, k, to); }
+                else if (tag == "l") { Trim t {}; for (float& d : t) if (! (ls >> d)) d = 0.0f; setTrim (t); }
             }
             for (const auto& f : fs) if (connect (f.a, f.b, f.c, f.d).ok) { setAmount (f.c, f.d, f.amount); setSwing (f.c, f.d, f.swing); }
             for (const auto& q : sl) assignSlot (q[0], q[1], q[2]);
@@ -483,7 +563,11 @@ namespace cfl
         {
             const Plan* want = cur.load (std::memory_order_acquire);
             if (active == nullptr) { active = want; if (active) activeVersion.store (active->version, std::memory_order_release); }
-            else if (want != active && fadeDir == 0) { fadeDir = -1; }
+            else if (want != active && fadeDir == 0)
+            {
+                if (want->quiet && want->version == active->version + 1) { active = want; activeVersion.store (active->version, std::memory_order_release); }
+                else fadeDir = -1;
+            }
             if (fadeDir < 0)
             {
                 fade -= 1.0 / (double) fadeN;
@@ -499,6 +583,17 @@ namespace cfl
             if (active == nullptr) return;
             const Plan& pl = *active;
             if (again.exchange (false, std::memory_order_acq_rel)) startOver (pl);
+            const double flame = fireTo.load (std::memory_order_relaxed);
+            burning = burning || flame > 0.0;
+            if (burning)
+            {
+                // the drop: the fire goes out all at once (not turned down by hand)
+                wasHot += (flame - wasHot) * coolK;
+                if (flame > 0.02) dropped = false;
+                else if (! dropped && wasHot > 0.3 && flameSeen > 0.02) { dropped = true; for (int k = 0; k < pl.count; ++k) if (heat[pl.order[k]] > 0.1f) pl.mod[pl.order[k]]->dropTail(); }
+                flameSeen = flame;
+                if (flame <= 0.0 && wasHot < 1.0e-4) { burning = false; wasHot = 0.0; for (auto& h : heat) h = 0.0f; for (auto& h : heatSeen) h.store (0.0f, std::memory_order_relaxed); }
+            }
             Val in[kMaxIn], out[kMaxOut];
                         // one fuse's signal arriving: delay compensation, the fuse's amount, the clock stretch, and mono or stereo to suit the jack
             auto fetch = [&] (int m, int t, const Plan::In& e) -> Val
@@ -528,7 +623,17 @@ namespace cfl
                 Module& mod = *pl.mod[m];
                 mod.beginParams();
                 for (int pk : pl.par[m]) { const Plan::In& e = pl.in[m][kParamBase + pk]; if (e.sm >= 0) mod.addMod (pk, fetch (m, kParamBase + pk, e).l); }
-                mod.tickParams (smoothK);
+                if (burning)
+                {
+                    const double at = pl.fireAt[m];
+                    const float to = at < 0.0 || flame <= at ? 0.0f : (float) (kCatch + (1.0 - kCatch) * std::min (1.0, (flame - at) / std::max (0.2, 1.0 - at)));
+                    float& h = heat[m];
+                    h += (to - h) * (float) heatK; if (std::abs (to - h) < 1.0e-4f) h = to;
+                    if ((peekTick & 255) == 0) heatSeen[m].store (h, std::memory_order_relaxed);
+                    mod.tickParams (smoothK, h);
+                }
+                else mod.tickParams (smoothK);
+                mod.tickCool();
                 for (int i = 0; i < pl.nIn[m]; ++i)
                 {
                     const Plan::In& e = pl.in[m][i];
@@ -588,6 +693,14 @@ namespace cfl
                 for (int k = 0; k < pl.count; ++k) { scopeS[pl.order[k]][w].store (scopeHold[pl.order[k]], std::memory_order_relaxed); scopeHold[pl.order[k]] = 0.0f; }
                 scopeSW.store ((w + 1) & (kScopeSlow - 1), std::memory_order_release);
             }
+            {   // the patch's own loudness correction, along the flame
+                const double x = std::clamp (flame, 0.0, 1.0) * 4.0; const size_t i = (size_t) std::min (3, (int) x);
+                const double a = trim[i + 1].load (std::memory_order_relaxed), b = trim[i + 2].load (std::memory_order_relaxed);
+                const double db = flame <= 0.0 ? (double) trim[0].load (std::memory_order_relaxed) : a + (b - a) * (x - (double) i);
+                if (db != trimDb) { trimDb = db; trimTo = db == 0.0 ? 1.0 : std::pow (10.0, db / 20.0); }
+                if (trimNow != trimTo) { trimNow += (trimTo - trimNow) * heatK; if (std::abs (trimTo - trimNow) < 1.0e-6) trimNow = trimTo; }
+                if (trimNow != 1.0) { outL *= trimNow; outR *= trimNow; if (anyMulti) for (double& d : multi) d *= trimNow; }
+            }
             outL *= fade; outR *= fade;
             if (anyMulti) for (double& d : multi) d *= fade;
         }
@@ -635,11 +748,23 @@ namespace cfl
         struct Grave { std::unique_ptr<Module> m; int at; };
         struct Assign { int m = -1, p = -1; };
 
+        // where the flame takes this card's dials: the module's usual places, and the patch's own on top
+        void heatUp (int id)
+        {
+            Module& m = *slots[(size_t) id].m;
+            m.clearHot();
+            const auto pd = m.params();
+            for (const auto& h : fire::usual (m.type()))
+                for (size_t k = 0; k < pd.size() && k < (size_t) kMaxParams; ++k) if (std::strcmp (pd[k].id, h.dial) == 0) m.setHot ((int) k, h.to, h.dir);
+            for (size_t k = 0; k < pd.size() && k < (size_t) kMaxParams; ++k) if (own[(size_t) id][k] >= 0.0f) m.setHot ((int) k, own[(size_t) id][k], 0);
+        }
+        void orderFire() { if (batch > 0) { dirty = true; return; } quietNext = true; compileImpl (true); quietNext = false; }
+
         void retire (int id)
         {
             grave.push_back ({ std::move (slots[(size_t) id].m), compiles + 1 });   // gone from the next plan: freed once the audio thread runs that plan or a later one
             slots[(size_t) id].ins.clear(); slots[(size_t) id].outs.clear();
-            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false;
+            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false; proof[(size_t) id] = false; own[(size_t) id].fill (-1.0f);
         }
 
         // plans and modules the audio thread can no longer be using
@@ -723,9 +848,36 @@ namespace cfl
                         pl.pass[i][o] = slots[(size_t) i].ins[(size_t) o].type == Sig::Audio && slots[(size_t) i].outs[(size_t) o].type == Sig::Audio;
             for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0 && valid (assign[i].m)) { pl.slotMod[i] = slots[(size_t) assign[i].m].m.get(); pl.slotParam[i] = assign[i].p; }
             if (! publish) return true;
+            {   // the fire's road: how many cards stand between each card and an Out (the longest way), then the cards that can burn in that order, evenly along the burn
+                int far[kMaxModules] {};
+                for (int i = 0; i < kMaxModules; ++i) pl.fireAt[i] = -1.0;
+                for (int k = pl.count - 1; k >= 0; --k)
+                {
+                    const int m = pl.order[k];
+                    if (pl.mod[m]->breaksCycle()) continue;                          // (the way back through a Return is not a road to the Out)
+                    for (const auto& f : fuses) if (f.fm == m && pl.live[f.tm]) far[m] = std::max (far[m], far[f.tm] + 1);
+                }
+                std::vector<int> steps;
+                auto keyOnly = [&] (int m)                                       // heard only by a Key jack (a gate, a compressor): lit, it would hold that shut for good
+                {
+                    int to = 0; for (const auto& f : fuses) if (f.fm == m && pl.live[f.tm]) { ++to; if (f.tp >= (int) slots[(size_t) f.tm].ins.size() || std::strcmp (slots[(size_t) f.tm].ins[(size_t) f.tp].id, "key") != 0) return false; }
+                    return to > 0;
+                };
+                auto burns = [&] (int m) { return ! proof[(size_t) m] && ! offT[m].load (std::memory_order_relaxed) && pl.mod[m]->hasHot() && ! keyOnly (m); };
+                for (int k = 0; k < pl.count; ++k) if (burns (pl.order[k])) steps.push_back (far[pl.order[k]]);
+                std::sort (steps.begin(), steps.end(), std::greater<int>()); steps.erase (std::unique (steps.begin(), steps.end()), steps.end());
+                pl.fireSteps = (int) steps.size();
+                for (int k = 0; k < pl.count; ++k)
+                {
+                    const int m = pl.order[k]; if (! burns (m)) continue;
+                    const auto at = std::find (steps.begin(), steps.end(), far[m]) - steps.begin();
+                    pl.fireAt[m] = (double) at / (double) steps.size() * 0.96;
+                }
+                pl.quiet = quietNext;
+            }
             {
                 const Plan* prev = cur.load (std::memory_order_acquire);                 // a module new to the patch starts with its dials where they are set
-                for (int i = 0; i < kMaxModules; ++i) if (pl.used[i] && (prev == nullptr || ! prev->used[i])) pl.mod[i]->snapParams();
+                for (int i = 0; i < kMaxModules; ++i) if (pl.used[i] && (prev == nullptr || prev->mod[i] != pl.mod[i])) pl.mod[i]->snapParams();
             }
             ++compiles;
             plans.push_back (std::move (up));
@@ -750,7 +902,7 @@ namespace cfl
             for (int k = 0; k < pl.count; ++k)
             {
                 const int m = pl.order[k];
-                pl.mod[m]->snapParams(); pl.mod[m]->reset();
+                pl.mod[m]->snapParams(); pl.mod[m]->reset(); pl.mod[m]->stopCooling();
                 for (int o = 0; o < kMaxOut; ++o) vals[m][o] = held[m][o] = {};
                 for (int t = 0; t < kMaxTargets; ++t)
                 {
@@ -773,9 +925,21 @@ namespace cfl
         float scopeNow[kMaxModules] {}, scopeHold[kMaxModules] {};
         std::atomic<float> scopeF[kMaxModules][kScopeFast], scopeS[kMaxModules][kScopeSlow];
         std::atomic<unsigned> scopeFW { 0 }, scopeSW { 0 };
+        // the fire
+        static constexpr double kCatch = 0.5;                  // how hot a card is the moment it catches
+        std::array<bool, kMaxModules> proof {};                // message thread: cards the fire passes over
+        std::array<std::array<float, kMaxParams>, kMaxModules> own = [] { std::array<std::array<float, kMaxParams>, kMaxModules> a; for (auto& r : a) r.fill (-1.0f); return a; }();
+        bool quietNext = false;
+        std::atomic<float> fireTo { 0.0f }, heatSeen[kMaxModules] {};
+        std::array<std::atomic<float>, 6> trim {};
+        float heat[kMaxModules] {};
+        bool burning = false, dropped = false; double wasHot = 0.0, flameSeen = 0.0, heatK = 0.001, coolK = 0.001;
+        double trimDb = 0.0, trimTo = 1.0, trimNow = 1.0;
         double fade = 1.0, smoothK = 0.003, swingK = 0.001; int fadeDir = 0, fadeN = 144;
         std::atomic<bool> offT[kMaxModules] {};       // powered off (the audio thread follows it with a short glide: offG)
         bool coll[kMaxModules] {};                    // card collapsed in the window (message thread only)
         double offG[kMaxModules] {}, offK = 0.01;
     };
 }
+
+#include "ConflagrationFire.h"

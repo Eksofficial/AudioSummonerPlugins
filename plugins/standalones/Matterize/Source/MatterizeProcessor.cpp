@@ -21,9 +21,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MatterizeAudioProcessor::cre
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "bypass", 1 }, "Bypass", false));
 
-    // Wet Only (replaces Delta Solo, 1.12): hear only the processed signal, with no dry in it, whatever Mix says (not a preset value, so presets leave it alone)
+    // Added Only (1.16, replaces Wet Only, which was the normal output wherever Mix is 100): hear only what Matterize adds (not a preset value, so presets leave it alone)
     layout.add (std::make_unique<juce::AudioParameterBool> (
-        juce::ParameterID { "wetonly", 1 }, "Wet Only", false));
+        juce::ParameterID { "added", 1 }, "Added Only", false));
 
     // Match Loudness (1.10): hold the output at the loudness of the original, downwards only (not a preset value either)
     layout.add (std::make_unique<juce::AudioParameterBool> (
@@ -44,7 +44,7 @@ MatterizeAudioProcessor::MatterizeAudioProcessor()
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
     static const char* noSignals[1] = { nullptr };
     link = std::make_unique<sk::link::LinkSide> (*this, apvts, "Matterize", linkParams(), mz::kNumParams, noSignals, 0);
-    wetOnlyParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("wetonly"));
+    addedParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("added"));
     matchParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("match"));
 
     for (auto& g : bandGain)
@@ -70,6 +70,9 @@ void MatterizeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
         2, osOrder, juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true);
     oversampler->initProcessing ((size_t) maxBlock);
+    addedSampler = std::make_unique<juce::dsp::Oversampling<float>> (
+        2, osOrder, juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true);
+    addedSampler->initProcessing ((size_t) maxBlock);
 
     const int osLatency = juce::roundToInt (oversampler->getLatencyInSamples());
     core.prepare (sampleRate * (1 << osOrder), 1 << osOrder);
@@ -79,17 +82,23 @@ void MatterizeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 
     work.setSize (2, maxBlock);
     dryCopy.setSize (2, maxBlock);
+    addedWork.setSize (2, maxBlock);
 
     displayRate.store (sampleRate);
     wetSmooth.reset (sampleRate, 0.015);
-    wetOnlySmooth.reset (sampleRate, 0.010);
-    wetOnlySmooth.setCurrentAndTargetValue (wetOnlyParam != nullptr && wetOnlyParam->get() ? 1.0f : 0.0f);
+    addedRunning = addedParam != nullptr && addedParam->get();
+    addedWarm = 0;
+    core.setAdded (addedRunning);
+    output.setAdded (addedRunning);
+    addedSmooth.reset (sampleRate, 0.010);
+    addedSmooth.setCurrentAndTargetValue (addedRunning ? 1.0f : 0.0f);
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 }
 
 void MatterizeAudioProcessor::clearAudio()
 {
     if (oversampler != nullptr) oversampler->reset();
+    if (addedSampler != nullptr) addedSampler->reset();
     core.reset();
     output.reset();
 }
@@ -133,7 +142,19 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     core.setParams (v);
     output.setParams (v);
     wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
-    wetOnlySmooth.setTargetValue (wetOnlyParam != nullptr && wetOnlyParam->get() ? 1.0f : 0.0f);
+    // Added Only: its part of the engine runs only while it is heard. Switched on, it runs unheard for 20 ms, then fades in.
+    const bool wantAdded = addedParam != nullptr && addedParam->get();
+    if (wantAdded && ! addedRunning)
+    {
+        addedRunning = true;
+        addedWarm = juce::roundToInt (0.020 * getSampleRate());
+        addedSampler->reset();
+    }
+    else if (! wantAdded && addedRunning && ! addedSmooth.isSmoothing() && addedSmooth.getCurrentValue() <= 0.0f)
+        addedRunning = false;
+    core.setAdded (addedRunning);
+    output.setAdded (addedRunning);
+    if (! wantAdded || addedWarm <= 0) addedSmooth.setTargetValue (wantAdded ? 1.0f : 0.0f);
     match.setOn (matchParam != nullptr && matchParam->get());
 
     // Stereo working copy (mono input is duplicated)
@@ -154,6 +175,16 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     float* ul = up.getChannelPointer (0);
     float* ur = up.getChannelPointer (1);
     const int un = (int) up.getNumSamples();
+    float* al = nullptr;
+    float* ar = nullptr;
+    juce::dsp::AudioBlock<float> addedBlock (addedWork.getArrayOfWritePointers(), 2, (size_t) n);
+    if (addedRunning)
+    {
+        addedBlock.clear();   // only the way down is used: the way up hands out the buffer
+        auto aup = addedSampler->processSamplesUp (addedBlock);
+        al = aup.getChannelPointer (0);
+        ar = aup.getChannelPointer (1);
+    }
 
     for (int i = 0; i < un; ++i)
     {
@@ -162,15 +193,19 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
         if (! std::isfinite (l) || ! std::isfinite (r)) { core.reset(); l = r = 0.0; }   // state went bad: start clean, never stay silent
         ul[i] = (float) l;
         ur[i] = (float) r;
+        if (al != nullptr) { al[i] = (float) core.addedL; ar[i] = (float) core.addedR; }
     }
 
     oversampler->processSamplesDown (block);
+    if (addedRunning) addedSampler->processSamplesDown (addedBlock);
 
     // Limiter, tame, dry/wet and bypass at the normal rate
     float* l = buffer.getWritePointer (0);
     float* r = numCh > 1 ? buffer.getWritePointer (1) : nullptr;
     const float* wl = work.getReadPointer (0);
     const float* wr = work.getReadPointer (1);
+    const float* addL = addedWork.getReadPointer (0);
+    const float* addR = addedWork.getReadPointer (1);
     const float* dl = dryCopy.getReadPointer (0);
     const float* dr = dryCopy.getReadPointer (1);
 
@@ -179,22 +214,30 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     for (int i = 0; i < n; ++i)
     {
         double ol, orr, adl, adr;
+        if (addedRunning) { output.addedL = addL[i]; output.addedR = addR[i]; }
         output.process (wl[i], wr[i], dl[i], dr[i], ol, orr, adl, adr);
         match.process (adl, adr, ol, orr);   // Match Loudness: the output at the loudness of the original (downwards only); off, it does nothing
 
         const double w = wetSmooth.getNextValue();
         const double fl = adl + (ol - adl) * w;
         const double fr = adr + (orr - adr) * w;
-        const double d = wetOnlySmooth.getNextValue();   // Wet Only: the processed signal alone, at the same Match gain (a crossfade, so no click); Bypass still wins
-        const double mg = match.gain();
-        const double tl = adl + (output.wetL * mg - adl) * w;
-        const double tr = adr + (output.wetR * mg - adr) * w;
+        double hl = fl, hr = fr;   // what is heard
+        if (addedRunning)
+        {
+            if (addedWarm > 0 && --addedWarm == 0 && wantAdded) addedSmooth.setTargetValue (1.0f);
+            const double d = addedSmooth.getNextValue();   // Added Only: what Matterize adds, at the same Match gain (a crossfade, so no click); Bypass still wins
+            const double mg = match.gain();
+            const double tl = adl + (output.addedL * mg - adl) * w;
+            const double tr = adr + (output.addedR * mg - adr) * w;
+            hl += d * (tl - fl);
+            hr += d * (tr - fr);
+        }
 
-        l[i] = (float) (fl + d * (tl - fl));
-        if (r != nullptr) r[i] = (float) (fr + d * (tr - fr));
+        l[i] = (float) hl;
+        if (r != nullptr) r[i] = (float) hr;
 
         inRing[(size_t) (pos & (ringSize - 1))]  = 0.5f * (dl[i] + dr[i]);
-        outRing[(size_t) (pos & (ringSize - 1))] = (float) (0.5 * (fl + fr));
+        outRing[(size_t) (pos & (ringSize - 1))] = (float) (0.5 * (hl + hr));
         ++pos;
     }
 
@@ -325,6 +368,25 @@ void MatterizeAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     copyXmlToBinary (*xml, destData);
 }
 
+// Before 1.16 the key was Wet Only (`wetonly`): the output as it is with Mix at 100. A session saved with it on opens with Mix at 100, so it sounds the same.
+void MatterizeAudioProcessor::migrateState (juce::ValueTree& tree)
+{
+    auto old = tree.getChildWithProperty ("id", "wetonly");
+    if (! old.isValid()) return;
+    if ((float) old.getProperty ("value", 0.0f) >= 0.5f)
+    {
+        auto mix = tree.getChildWithProperty ("id", "mix");
+        if (! mix.isValid())
+        {
+            mix = juce::ValueTree (old.getType());
+            mix.setProperty ("id", "mix", nullptr);
+            tree.appendChild (mix, nullptr);
+        }
+        mix.setProperty ("value", 100.0f, nullptr);
+    }
+    tree.removeChild (old, nullptr);
+}
+
 void MatterizeAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
@@ -332,6 +394,7 @@ void MatterizeAudioProcessor::setStateInformation (const void* data, int sizeInB
     if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
     {
         auto tree = juce::ValueTree::fromXml (*xml);
+        migrateState (tree);
         editorState.load (tree);
         apvts.replaceState (tree);
         currentPreset.store ((int) apvts.state.getProperty ("preset", 0));

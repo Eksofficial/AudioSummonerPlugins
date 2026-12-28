@@ -32,6 +32,10 @@ namespace cov
         // added in 1.1 (kept at the end so saved sessions keep their values)
         pRoleShape,                       // V: the role's own EQ and compressor, 0 = off
         pMakeup,                          // VI: manual make-up after the modules
+        // added in 1.12: the Master
+        pMatch,                           // the stack as loud as its layers were before Coven
+        pGlue,                            // the bus compressor
+        pThrough,                         // its attack
         kNumParams
     };
 
@@ -163,6 +167,10 @@ namespace cov
 
         sk::cont   ("roleShape",  "Role Shape",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("makeup",     "Make-up",         -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+
+        sk::toggle ("match",      "Match",           true),
+        sk::cont   ("glue",       "Glue",            0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
+        sk::cont   ("through",    "Let Through",     10.0f, 60.0f, 1.0f, 30.0f, 0, "ms"),
     };
 
     // Presets set the role and the modules for it; Group, Link and Sidechain Holds are left alone.
@@ -191,7 +199,7 @@ namespace cov
             { "Gunshot Tail",         { { pRole, rTail }, { pDepth, 75 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pRoleShape, 70 } } },
             { "Whoosh Pass",          { { pRole, rAir }, { pDepth, 50 }, { pSpeed, 1 }, { pLowEnd, mAuto }, { pRoleShape, 70 } } },
             { "Punch Sub",            { { pRole, rSub }, { pDepth, 20 }, { pSpeed, 0 }, { pWeight, 60 }, { pRoleShape, 100 } } },
-            { "Stack Master",         { { pRole, rMaster } } },
+            { "Stack Master",         { { pRole, rMaster }, { pMatch, 1 }, { pGlue, 35 }, { pThrough, 30 } } },
         };
         return p;
     }
@@ -200,7 +208,7 @@ namespace cov
     {
         switch (p)
         {
-            case pRole: return "What this layer is in the sound effect. Sub owns the lows, Body the low mids, Impact the attack range, Tail the mids after the hit, Air the highs, Texture fills and gives way everywhere. Master goes on the SFX bus: it only listens and shows the whole stack.";
+            case pRole: return "What this layer is in the sound effect. Sub owns the lows, Body the low mids, Impact the attack range, Tail the mids after the hit, Air the highs, Texture fills and gives way everywhere. Master goes on the SFX bus where the layers meet: it shows the whole stack, keeps it as loud as the layers were before Coven, and glues it.";
             case pGroup: return "Layers with the same Group number belong to one sound effect and talk to each other; other groups are ignored. Give each effect in the session its own number.";
             case pLink: return "How this layer hears the others. Auto: the other Coven instances in the same host process if it sees any, else the sidechain if a signal is on it. Same process: only the instances. Sidechain: only the sidechain input (for Bitwig and sandboxed hosts).";
             case pScHolds: return "What you send to the sidechain: the other layers only, or all layers including this one (sent before the plugins); with All layers this layer's own input is taken away from it.";
@@ -218,6 +226,9 @@ namespace cov
             case pOutput: return "Output level of this layer, the last gain (it also sets the Master's level).";
             case pRoleShape: return "Shapes the layer into its role's range: Sub 25-120 Hz with a gentle even compressor, Body 50 Hz-1.2 kHz, Impact a sub cut, an attack lift and a fast compressor that lets the hit through, Tail 200 Hz-6 kHz smoothed, Air over 4 kHz with a fast gentle compressor, Texture the mids. 0 is off; Custom and Master have none.";
             case pMakeup: return "Gives back level by hand after the modules (the carve, the low cut, the Role Shape), in dB. The OUT card shows what the layer lost and what was made up.";
+            case pMatch: return "Master: makes the stack as loud as its layers were before Coven, at the mixer's own faders. One steady gain that moves between hits, never a leveller, and it never lifts the peaks over -1 dB unless the layers' own sum already did. It needs the layers in the same process.";
+            case pGlue: return "Master: a bus compressor over the whole stack, set against the stack's own loudness, so quiet and loud stacks get the same glue. Lows under 90 Hz and the LFE do not trigger it, all speakers move together, and what it takes comes back as one steady gain of 3 dB at most. 0 is off.";
+            case pThrough: return "Master: how much of each hit passes before the glue takes hold.";
             default: return "";
         }
     }

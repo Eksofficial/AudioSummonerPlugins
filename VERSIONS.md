@@ -27,8 +27,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
-| Matterize | 1.15.1 | Leviathan | 1.14.0 |
-| Warband | 2.5.1 | Loot | 3.1.2 |
+| Matterize | 1.16.0 | Leviathan | 1.14.0 |
+| Warband | 2.5.1 | Loot | 3.2.0 |
 | Beastiary | 1.37.1 | Lich | 4.0.0 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -56,9 +56,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.10.3 |
 | | | Conflux (retired) | 1.23.4 |
 | | | Vessel | 2.13.1 |
-| | | Exorcist | 2.5.1 |
+| | | Exorcist | 2.6.0 |
 | | | Herald | 1.10.0 |
-| | | Coven | 1.11.1 |
+| | | Coven | 1.12.0 |
 | | | Masquerade (retired) | 2.5.1 |
 | | | Aether | 1.24.3 |
 | | | Reaver | 2.6.0 |
@@ -69,7 +69,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.28.1 |
+| | | Temper | 2.29.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,22 +88,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.8.1 |
-| | | Horizon | 1.6.2 |
+| | | Horizon | 1.7.0 |
 | | | Reach | 1.6.2 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 4.0.2 |
-| | | Vane | 1.26.1 |
-| | | Chantry 2 | 2.0.0 |
+| | | Prism | 4.1.0 |
+| | | Vane | 1.27.0 |
+| | | Chantry 2 | 2.1.0 |
 | | | Chantry (retired) | 1.31.0 |
 | | | Chisel | 1.29.0 |
-| | | Nimbus | 1.24.1 |
-| | | Anvil | 1.21.0 |
-| | | Warden | 1.11.1 |
-| | | Fray | 1.15.0 |
-| | | Vault | 1.16.1 |
-| | | Thud | 1.16.0 |
+| | | Nimbus | 1.25.0 |
+| | | Anvil | 1.22.0 |
+| | | Warden | 1.12.0 |
+| | | Fray | 1.16.0 |
+| | | Vault | 1.17.0 |
+| | | Thud | 1.17.0 |
 | | | Throng | 1.3.1 |
-| | | Conflagration | 0.13.4 |
+| | | Conflagration | 0.17.0 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
@@ -151,6 +151,73 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - 30 presets, all new, each with its own mix of parts instead of growl on everything; within about 2 dB of the input's level, but for Distant Warning.
 - A new window: WHAT YOU HEAR shows each part with a bar and an on/off dot, and four cards hold the rest. The Beast and the takes open in the same panel.
 - Latency is 74 ms (it was 48). A 3.x session opens with its settings translated to the nearest new ones, so it does not sound the same.
+### Matterize 1.16.0 (2026-12-28): Added Only replaces Wet Only
+- **Wet Only** played the processed sound before Dry/Wet, which is the normal output wherever Dry/Wet is at 100: in 25 of the 30 presets it did nothing. **Added Only** plays what Matterize adds (Body, Sub, and the dirt from Drive, Crunch and Clip) without your original, at the level it has in the full sound, under the Ceiling. Squash, Punch, Tail and the levels only change the original, so they are not heard in it.
+- Where nothing is added (Init, Subtle Bus Glue, Soft Landing, Transient Only, Air and Snap, or Dry/Wet at 0) it is silent, and the button is dim and reads NOTHING ADDED. The display's bright line shows what you hear.
+- **Old sessions:** saved with Wet Only on, they open with Dry/Wet at 100 and the button off, which is the same sound (with Match on the level can shift a little). The parameter `wetonly` is gone and `added` is new, so automation of Wet Only stops working. The normal sound, the latency and the presets are unchanged (bit-identical).
+- Tested offline on generated sound: `tests/added_test.cpp` (226 checks) and the real processor on Linux (old sessions, switching, mono, block sizes, Bypass, Match). It uses about 3 points more of a core while it is on. The manual now lists the 30 presets.
+
+### Exorcist 2.6.0 (2026-12-28): clip starts, silence between clips, dropped files, the fix buttons
+- **A clip that starts on a word** keeps it: the first half second was learned as noise and came out about 20 dB down. Nothing is taken away now until a noise has been heard (0.1 s of steady sound that is not a voice, or the quietest moments of the first 1.5 s). So the very start of a fresh play can hold a short piece of hiss.
+- **Silence between clips** (digital, dither, a gate's floor) no longer makes the hiss come back (SFX hits still starts afresh after each gap, because there every clip is its own sound). What it learned also stays when the host prepares the plugin again at the same rate, as some do before a bounce.
+- **Level Even-out** no longer turns the start of a take down (Game Barks was 5 dB down for 8 s).
+- **Dropped files**: each render has its own name and one that was dragged out or saved is never written over or deleted; only the take in the window, with the settings of now, can be dragged; 1 to 8 channels stay as they are (5.1 lost its centre); the file's name, its length and "Could not read that file" stand beside CLEAR, which covered them. Without a licence the render has the same 5 seconds of silence in every 50 as the track.
+- **The fix buttons** count Strength in, and raise it when the dial alone is not enough. What is left is judged again when a dial or Strength moves, up or down. Presets that name no voice type leave yours alone.
+- Wording: "1 plosive pop remains"; the noise floor line goes at -60, as it says. The gear opens through `GearPopup`. 172 engine checks (58 new).
+
+### Loot 3.2.0 (2026-12-28): takes you can tell apart
+- **ANOTHER TAKE** only moved the tuning, timing, levels and brightness a little, so it sounded like PLAY. Now each take has its own melody (eight per Kind), rhythm, leading layer and sparkle. The Kind, the key, the number of notes, the last note and the closing chord stay. It never repeats one of the last five melodies.
+- **8 TAKES** are eight different melodies; the first is still the one PLAY gives. Input Hits rolls a new melody on every hit, once the take is a new one.
+- **The window:** the notes under the card show the take's melody and rhythm, and from the second take on two arrows step through the takes you have heard. The list lasts while the plugin is loaded.
+- Old sessions, presets and seeds sound the same until you press ANOTHER TAKE. Exporting 8 TAKES again from an old session gives the same first file and seven new ones.
+- ANOTHER TAKE could now and then play the old take once, when the press fell between two steps of the engine; it waits for the new one now.
+- Kit: `setWholeSeed()` (opt-in, only Loot uses it).
+
+### Horizon 1.7.0 (2026-12-28): a live mode
+- **LIVE tab:** the track itself falls into the hole, with no delay, and comes back at the horizon over its last echo. A click on the plate, LET IT FALL, the new **Fall** setting or a MIDI note starts it; a second click brings the track back at once. SOUND is the window as it was.
+- **Fall Length** (Fall Time, or 4 to 32 beats of the host: it lands on the beat, through tempo changes and loops), **Track Returns** (at the horizon, when released, on the next sound), **MIDI Notes Start It** (under the gear, off by default). Presets leave the four new settings alone.
+- **Old sessions:** the kept sound, its audition and its takes are bit-identical to 1.6.2. The one difference is on surround tracks: Horizon folded them into the front pair even at rest; now every speaker passes untouched, and all of them fall.
+- The host is told how long a fall and its echo last (kit, opt-in: `Traits::tailFor` and `TakeSet::ignoreParams`; no other plugin changes).
+- `tests/t_live.cpp` on generated sounds: every layout, joins, landing on the beat, the ways back, loops, random settings, cost. Window compiled with JUCE 8.0.6 and drawn on Linux in both looks; not built for a DAW.
+
+### Coven 1.12.0 (2026-12-28): a Master that matches and glues, and layers that remember
+- **The Master matches the level** (Match): it finds the layers in the bus, at your own faders and pans, and gives one steady gain that makes the stack as loud
+  as the layers were. It keeps peaks under -1 dBFS, or adds 2 dB at most where your layers already pass that. Your own Output and Make-up moves stay as you set them.
+- **The Master glues the stack** (Glue 0-100 %, Let Through 10-60 ms): a bus compressor set against the stack's own loudness. It makes up what it takes, 3 dB at most;
+  lows under 90 Hz and the LFE do not trigger it.
+- **A listen key**: hold it on the Master and every layer plays without Coven at the same loudness.
+- **The layers remember what they learned**, saved with the session: the first hit after opening a project, and every export, is as loud as the loop. This is where most of
+  the missing level was. Solo and mute no longer wipe it. Old sessions gain it once they have played.
+- Fixed: Auto Align could stay stuck on a shift that no longer fitted.
+- Window: with the Role on Master, three cards (the match, the glue, the out); a layer says what its Master does, and its own Capture is in the gear.
+- A Master from an older session or preset opens with Match and Glue off and sounds bit for bit as before. The manual's text is new; its PDF is not printed yet.
+
+### Conflagration 0.17.0 (2026-12-28): the grimoire window
+- The window is in the grimoire look, dark or on paper (the Light key). The sound, the presets and every control are the same.
+- **Fire you can see:** flames stand on every card that has caught, and a ball of fire runs along the fuse to the next one.
+- **The strip:** the match, the bars, what comes after, the road of the fire, and Fire and Mix as dials.
+- **Readable cards:** bigger names in sentence case. The name of a jack stands over it and is no longer cut off.
+- **Header:** Add a card, Roll, Undo, Redo and Fit. Tidy, the fuse matrix, the Slots and your own presets are under More.
+- Kit, opt-in: `Spec::chipR` says where a Rite window's preset chip stands.
+
+### Conflagration 0.16.0 (2026-12-28): the match
+- **Strike the match** and the fire climbs by itself: it starts on the next bar line and reaches the Out on a bar line, over 1, 2, 4, 8 or 16 bars (or 2, 5 or 10 seconds, at once). Click it again to put it out.
+- **Then:** Drop back (your patch, on the bar line), Burn out (silence over one bar) or Stay lit. Stopping the host ends it.
+- **In the window:** the strip under the patch shows the flame running past the name of every card it will reach.
+- New host parameters: Strike, Burn length, Then. Automate Strike on where the burn should start; it can go off again at any time.
+- Kit, opt-in: an engine can ask for the host's bar lines (`setMeter`), so 3/4 and the like land right.
+
+### Conflagration 0.15.0 (2026-12-28): the Fire knob, and patches that work on your sound
+- **Fire** (new knob, automatable): a flame runs along the fuses toward the Out and every card it reaches goes wild. The dials, the saved patch, undo and the Slots are not touched; back at 0 the patch is as it was, with the old tails cut short for a clean drop. Right-click a card to keep the fire off it.
+- **Five patches made to burn**: Tape Pyre, Kindling Drums, Choir on Fire, Iron Rain, Last Breath. New instances open on Tape Pyre, which works on the track (the old one played by itself).
+- **Mix** (new knob): how much of the whole patch is heard against the track, in time with it.
+- **Menu**: Made to burn, On your sound, Plays by itself, Learn the cards. Preset numbers do not move.
+- **Loudness**: every preset and every Roll carries its own level correction, at rest and along the burn (it was 24 dB from the quietest to the loudest).
+- **Roll** starts with effects for the track; rolled voices stay in one scale.
+- **Fixed:** a patch of your own is saved in your preset; undo after loading a session no longer empties the patch; UNDO and REDO are greyed out when they should be (TIDY and UNDO were); MY PRESETS and ROLL open their menus under the right buttons; a dial jump after an edit; the star by a preset's name shows an edited patch. Solo Vigil and Gated Pad let their pad through.
+- Sessions saved before this sound the same (63 old presets compared, bit for bit, offline).
+- Kit, opt-in, nothing else changes: `kExtraLive`, `startPreset`, `presetGroupTitle` (`docs/KIT.md`).
+
 ### Forsaken 0.4.0 (2026-12-28): it chooses where to cut
 From the first review round ("a lookahead in live mode so it automatically chooses where to cut").
 - **Three ways to cut, on the live screen.** Exact: on the very next sample, as before. **Best spot**: you ask, and the cut goes to the best place just before that, never later. **By itself**: every new sound is let through for a while (0.60 s, drag it) and then cut once, with nobody pressing anything; 0.4 s of quiet lies between two sounds.
@@ -201,6 +268,10 @@ Moved to `retired/Masquerade`; out of `CMakeLists.txt`, `names.cmake`, `descript
 - **GO with Doppler** no longer starts with a dive in pitch, and the pitch no longer stays 21 cents sharp for up to 28 s after a pass. The disc draws the path, and the puck travels along it.
 - Stereo projects are bit for bit the same without GO and Weather (39 presets checked). Factory presets leave the angle where you put it.
 - Kit: `rite::wide::Window` gained `touched()` (Undo hears of a key or the wheel); nothing else changes, so no other plugin is bumped.
+
+### Anvil 1.22.0, Chantry 2 2.1.0, Nimbus 1.25.0, Prism 4.1.0, Vane 1.27.0, Fray 1.16.0, Temper 2.29.0, Thud 1.17.0, Vault 1.17.0, Warden 1.12.0 (2026-12-28): the grimoire lettering
+- The names on the panels, the keys and the name plate are in Cormorant Garamond, and a small diamond marks where a dial stands. The windows stay 3D, the screens keep their own letters, and no control moved. The sound is unchanged. Chisel keeps its own window.
+- Kit, opt-in: `summoner_grimoire_lettering` (`docs/design-system/grimoire-skin.md`).
 
 ### Cabal 1.26.2 (2026-12-28): full-height numbers
 - Numbers stand at full height instead of hanging below the line. The sound is unchanged.
@@ -410,7 +481,6 @@ From the first review round (the window was too busy to know where to look). The
 - Kit, opt-in (no other plugin changes): `summoner_grimoire_keep`, `summoner_grimoire_cantrip` and `summoner_grimoire_stand` (Vessel uses `summoner_grimoire_hand`), see `docs/design-system/grimoire-skin.md`.
 - Drawn with the screenshot tool on Linux only; not built for a DAW.
 
-
 ### Beastiary 1.37.0 (2026-12-27): the grimoire look
 - **Window:** cut-corner cards, keys and plate with fine lines and hollow diamonds, Cormorant Garamond lettering, the claw mark in a diamond and a blot of ink under the listener. Controls, colours in Dark and sound unchanged.
 - **Light:** parchment with slate screens.
@@ -439,7 +509,6 @@ From the first review round (the window was too busy to know where to look). The
 - **Starchaser:** Lock Randomness no longer removes the stars you placed.
 - Kit, opt-in (no other plugin changes): `extraNow` / `putExtra`, `Dsp::setOffline`, `Traits::factoryKeeps`.
 - Tested with the engine tests; the windows and processors have not been compiled.
-
 
 ### Cabal 1.25.0 (2026-12-27): the Audio Summoner brand back in the Workshop
 - **Header:** the cover seal and the name, which open the website. Gilt corners on the large panels and pop-ups, diamond rules, an italic credit line.
