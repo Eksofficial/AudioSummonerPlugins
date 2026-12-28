@@ -102,7 +102,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
 | | | Throng | 1.2.2 |
-| | | Conflagration | 0.15.0 |
+| | | Conflagration | 0.16.0 |
 | | | Sanctum | 0.15.3 |
 | | | Gurdy | 0.7.4 |
 | | | Forged | 0.7.3 |
@@ -143,6 +143,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Conflagration 0.16.0 (2026-12-28): the match
+- **Strike the match** and the fire climbs by itself: it starts on the next bar line and reaches the Out on a bar line, over 1, 2, 4, 8 or 16 bars (or 2, 5 or 10 seconds, at once). Click it again to put it out.
+- **Then:** Drop back (your patch, on the bar line), Burn out (silence over one bar) or Stay lit. Stopping the host ends it.
+- **In the window:** the strip under the patch shows the flame running past the name of every card it will reach.
+- New host parameters: Strike, Burn length, Then. Automate Strike on where the burn should start; it can go off again at any time.
+- Kit, opt-in: an engine can ask for the host's bar lines (`setMeter`), so 3/4 and the like land right.
 
 ### Conflagration 0.15.0 (2026-12-28): the Fire knob, and patches that work on your sound
 - **Fire** (new knob, automatable): a flame runs along the fuses toward the Out and every card it reaches goes wild. The dials, the saved patch, undo and the Slots are not touched; back at 0 the patch is as it was, with the old tails cut short for a clean drop. Right-click a card to keep the fire off it.

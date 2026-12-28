@@ -19,4 +19,6 @@ summoner_add_plugin(Conflagration Cflg "Fx|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationBurns.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationLevel.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationTrims.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationMatch.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationMatchUI.h
 )

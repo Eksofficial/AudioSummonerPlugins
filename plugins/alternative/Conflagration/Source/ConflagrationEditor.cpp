@@ -148,6 +148,7 @@ namespace
     }
 
     const char* const kAbout =
+        "Strike the match and the fire climbs by itself: it starts on the next bar line and lands on a bar line, as many bars later as you choose. Then your patch drops back, burns out to silence or stays lit.\n\n"
         "Fire: turn it up and a flame runs along the fuses toward the Out. Every card it reaches goes wild, and your dials stay as you set them. Automate Fire in your host to build up to a drop: back at 0, the patch is as it was. Right-click a card to keep the fire off it. Mix sets how much of the patch you hear against your own sound.\n\n"
         "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.\n\n"
         "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
@@ -2161,7 +2162,8 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     rollB = button ("ROLL", [this] { rollMenu(); });
     rollB->wantW = 90; rollB->setTooltip ("Build a new patch from a seed in a style, or breed this one with a preset. Lock cards (L) to keep them. Ctrl+R rolls again");
 
-    claimMain (cfl::pFire); claimMain (cfl::pMix);
+    for (int q : { cfl::pFire, cfl::pMix, cfl::pStrike, cfl::pLength, cfl::pThen }) claimMain (q);
+    match = std::make_unique<MatchStrip> (p); addAndMakeVisible (*match);
     fireRow = std::make_unique<sk::rite::Row> (p, cfl::pFire, "Fire"); addAndMakeVisible (*fireRow);
     mixRow = std::make_unique<sk::rite::Row> (p, cfl::pMix, "Mix"); addAndMakeVisible (*mixRow);
     setting (cfl::pLevel, "Output");
@@ -2183,6 +2185,7 @@ void ConflagrationEditor::resized()
         auto strip = r.removeFromBottom (34);
         fireRow->setBounds (strip.removeFromLeft (strip.getWidth() * 62 / 100).withTrimmedLeft (8));
         mixRow->setBounds (strip.withTrimmedLeft (36).withTrimmedRight (6));
+        if (match != nullptr) match->setBounds (r.removeFromBottom (78));
     }
     if (sidebarOpen) { sidebar.setBounds (r.removeFromLeft (300)); r.removeFromLeft (6); }
     canvas.setBounds (r);

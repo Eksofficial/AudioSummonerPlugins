@@ -137,4 +137,9 @@ A sink of eight channels. `NaveModule` (`ConflagrationSurround.h`) runs Canopy's
 
 **Tests.** `tests/t_fire.cpp`.
 
-**Next.** The match (Strike), then the grimoire window, twenty patches, and the release work (key, manual, page).
+## 0.16.0 (2026-12-28): the match
+`ConflagrationMatch.h`: a small state machine (cold, waiting, burning, lit, burnt) that gives the fire's place for every sample; the engine uses the higher of it and the Fire knob. It counts its own beats, so a loop that jumps back does not start it again. A strike up to a quarter of a beat after a bar line counts as on it (hosts tell a plugin a block late). A session that opens with Strike on does not burn. Playback that starts in the middle of a burn does not pick it up: start before the strike.
+
+`ConflagrationMatchUI.h`: the strip. A click is a short press of the Strike parameter, so a host that records automation writes it down; putting it out is a command and is not recorded. Tests: `tests/t_match.cpp`.
+
+**Next.** The grimoire window, twenty patches, and the release work (key, manual, page).

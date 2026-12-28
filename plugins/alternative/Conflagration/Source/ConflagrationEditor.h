@@ -11,6 +11,7 @@
 
 #include <thread>
 #include "ConflagrationProcessor.h"
+#include "ConflagrationMatchUI.h"
 #include "SkRite.h"
 #include "ConflagrationLayout.h"
 #include "ConflagrationGenerator.h"
@@ -288,6 +289,7 @@ private:
     MatrixPanel matrix;
     DragGhost ghost;
     bool sidebarOpen = false;
+    std::unique_ptr<MatchStrip> match;
     std::unique_ptr<sk::rite::Row> fireRow, mixRow;            // the fire and the mix, under the canvas
     sk::rite::RiteButton* addB = nullptr; sk::rite::RiteButton* fusesB = nullptr; sk::rite::RiteButton* slotsB = nullptr; sk::rite::RiteButton* tidyB = nullptr;
     sk::rite::RiteButton* undoB = nullptr; sk::rite::RiteButton* redoB = nullptr; sk::rite::RiteButton* mineB = nullptr; sk::rite::RiteButton* rollB = nullptr;

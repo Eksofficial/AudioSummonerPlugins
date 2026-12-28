@@ -270,6 +270,9 @@ namespace sk
         std::atomic<int> envCount { 0 };
     };
 
+    // Does the engine want the host's bar lines? (optional Dsp::setMeter (double lastBarStartPpq, double quartersPerBar), called just before setTransport)
+    template <class D, class = void> struct HasMeter : std::false_type {};
+    template <class D> struct HasMeter<D, std::void_t<decltype (std::declval<D&>().setMeter (0.0, 4.0))>> : std::true_type {};
     // Does the engine want the host's tempo? (optional Dsp::setTransport)
     template <class D, class = void> struct HasTransport : std::false_type {};
     template <class D>
@@ -804,6 +807,17 @@ namespace sk
                         if (T::kMuster == sk::muster::kKick) musterSide->side.struckAt (at, q.getFloatVelocity());
                         if (T::kMuster == sk::muster::kWall && (q.getNoteNumber() == 41 || q.getNoteNumber() == 42)) musterSide->side.shutAt (at);
                     }
+            }
+            if constexpr (HasMeter<Dsp>::value)
+            {
+                double start = 0.0, length = 4.0;
+                if (auto* ph = getPlayHead())
+                    if (const auto pos = ph->getPosition())
+                    {
+                        if (const auto ts = pos->getTimeSignature()) if (ts->numerator > 0 && ts->denominator > 0) length = 4.0 * ts->numerator / ts->denominator;
+                        if (const auto b = pos->getPpqPositionOfLastBarStart()) start = *b;
+                    }
+                dsp.setMeter (start, length);
             }
             if constexpr (HasTransport<Dsp>::value)
                 dsp.setTransport (bpm, ppq, playing);
