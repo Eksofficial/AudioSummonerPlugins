@@ -111,6 +111,19 @@ void NimbusConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r, bool 
     }
     g.setColour (kTextDim.withAlpha (0.4f)); g.fillRect (area.getX(), midY - 0.5f, area.getWidth(), 1.0f);
 
+    // the Rhythm: its pulses along the top, the one playing lit, and the picture dims in the rests
+    const bool rh = haveView && view.rhMode != 0;
+    if (rh && ! compact)
+    {
+        g.setColour (juce::Colour (0xff0a0d0f).withAlpha (0.45f * (1.0f - view.rhOpen))); g.fillRect (area);
+        const float w = 9.0f; float x = area.getCentreX() - w * (float) view.steps * 0.5f;
+        for (int i = 0; i < view.steps; ++i, x += w)
+        {
+            const bool on = view.pattern[i], cur = view.step == i; const auto hot = juce::Colour (0xffffc46b);
+            const juce::Rectangle<float> c (x + 1.0f, r.getY() + (on ? 7.0f : 11.0f), w - 2.5f, on ? 11.0f : 3.0f);
+            g.setColour (cur ? hot : (on ? lit.withAlpha (0.7f) : kTextDim.withAlpha (0.5f))); g.fillRect (c);
+        }
+    }
     // the grains: a bar where each one is reading, as wide as the piece of the buffer it covers, as high as it is loud, fading with its window; colour is its pan
     if (haveView && md != 3)
     {
@@ -131,7 +144,7 @@ void NimbusConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r, bool 
     {
         const float hf = haveView ? view.headFrac : typed.getParam (pPosition) * 0.01f;
         const float x = area.getRight() - hf * area.getWidth();
-        const float szFrac = juce::jlimit (0.02f, 0.5f, 0.02f + 0.48f * typed.getParam (pSize) * 0.01f);
+        const float szFrac = juce::jlimit (0.02f, 0.5f, 0.02f + 0.48f * (haveView ? view.live[1] : typed.getParam (pSize) * 0.01f));
         sk::slate::halo (g, { x, midY }, 22.0f, lit, 0.30f);
         g.setColour (lit.withAlpha (0.9f)); g.fillRect (x - 1.0f, area.getY(), 2.0f, area.getHeight());
         g.setColour (lit.withAlpha (0.14f)); g.fillRect (juce::Rectangle<float> (x, area.getY(), std::min (area.getRight() - x, szFrac * area.getWidth()), area.getHeight()));   // the size of a grain, to scale of the buffer
@@ -258,6 +271,11 @@ void NimbusConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kText); g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);
 }
 
+void NimbusConsole::liveCell (int which)
+{
+    glassCells.back().live = [this, which]() -> float { if (! haveView) return -1.0f; static const int ps[4] = { pPosition, pSize, pPitch, pDensity }; const float v = view.live[which]; return std::abs (v - typed.getParam (ps[which]) * 0.01f) < 0.004f ? -1.0f : v; };
+}
+
 void NimbusConsole::drawEuclid (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
@@ -280,36 +298,50 @@ void NimbusConsole::drawEuclid (juce::Graphics& g, juce::Rectangle<float> r)
 
 void NimbusConsole::drawFollow (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    const auto lit = dark ? sk::slate::emberHi : kLit;
-    g.setColour (kTextDim); g.setFont (mono (9.5f));
-    g.drawText (">> INPUT LEVEL  " + juce::String (kTrigNames[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pTrig)))]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
-    const auto a = r.reduced (12.0f, 24.0f).withTrimmedBottom (4.0f);
-    const float thr = typed.getParam (pFolThr), lvl = haveView ? view.env : 0.0f;
-    const float ty = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (thr + 60.0f) / 60.0f);
-    g.setColour (kTextDim.withAlpha (0.3f)); g.fillRect (a.getX(), a.getBottom() - 0.5f, a.getWidth(), 1.0f);
-    g.setColour (kText.withAlpha (0.5f)); g.fillRect (a.getX(), ty - 0.5f, a.getWidth(), 1.0f);
-    const float db = 20.0f * std::log10 (std::max (lvl * 0.5f, 1.0e-4f)), h = a.getHeight() * juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
-    const bool open = haveView ? view.gate : true;
-    g.setColour ((db > thr ? lit : kTextDim).withAlpha (0.85f)); g.fillRect (a.getX() + a.getWidth() * 0.35f, a.getBottom() - h, a.getWidth() * 0.3f, h);
-    g.setColour (kText); g.setFont (mono (8.5f)); g.drawText (juce::String (juce::roundToInt (thr)) + " dB", juce::Rectangle<float> (a.getRight() - 60.0f, ty - 12.0f, 58.0f, 11.0f), juce::Justification::centredRight, false);
-    g.setColour (open ? lit : kTextDim); g.drawText (open ? "OPEN" : "SHUT", juce::Rectangle<float> (a.getX(), a.getY(), 50.0f, 12.0f), juce::Justification::centredLeft, false);
+    const auto lit = dark ? sk::slate::emberHi : kLit, hot = juce::Colour (0xffffc46b);
+    const int t = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pFolTgt))), md = mode();
+    static const int ps[3] = { pDensity, pSize, pPosition }, lv[3] = { 3, 1, 0 };
+    const float amt = typed.getParam (pFolAmt) * 0.01f, knob = typed.getParam (ps[t]) * 0.01f, now = haveView ? view.live[lv[t]] : knob;
+    const bool dead = t == 0 && md == 2 && typed.getParam (pCloudsTex) < 0.5f;
+    g.setFont (mono (9.0f)); g.setColour (dead || amt <= 0.0f ? kTextDim : kText);
+    const juce::String nm = juce::String (kFolTgtNames[t]).toUpperCase();
+    g.drawText (dead ? ">> " + nm + " IDLE IN DELAY" : (amt <= 0.0f ? juce::String (">> AMOUNT IS 0") : ">> " + nm), r.withTrimmedLeft (8.0f).withHeight (17.0f), juce::Justification::centredLeft, false);
+    if (amt > 0.0f && ! dead) { g.setColour (hot); g.setFont (mono (12.0f)); g.drawText (juce::String (juce::roundToInt (now * 100.0f)) + " %", r.withTrimmedRight (9.0f).withHeight (18.0f), juce::Justification::centredRight, false); }
+    // the last seconds of the input, what counts as a hit, and what Follow made of it
+    const auto a = r.reduced (9.0f, 0.0f).withTrimmedTop (18.0f).withHeight (34.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRect (a);
+    const int n = (int) trIn.size(); juce::Path in, mv;
+    for (int i = 0; i < n; ++i) { const float x = a.getRight() - a.getWidth() * (float) (n - 1 - i) / 119.0f, y = a.getBottom() - a.getHeight() * trIn[(size_t) i], z = a.getBottom() - a.getHeight() * trMove[(size_t) i]; if (i == 0) { in.startNewSubPath (x, a.getBottom()); mv.startNewSubPath (x, z); } in.lineTo (x, y); mv.lineTo (x, z); }
+    if (n > 1) { in.lineTo (a.getRight(), a.getBottom()); in.closeSubPath(); g.setColour (lit.withAlpha (0.28f)); g.fillPath (in); if (amt > 0.0f && ! dead) { g.setColour (hot); g.strokePath (mv, juce::PathStrokeType (1.6f)); } }
+    if (juce::roundToInt (typed.getParam (pTrig)) != 0) { const float ty = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (typed.getParam (pFolThr) + 60.0f) / 60.0f); g.setColour (kText.withAlpha (0.6f)); for (float x = a.getX(); x < a.getRight(); x += 6.0f) g.fillRect (x, ty, 3.0f, 1.0f); }
+    // the target's own travel: the knob, how far Follow can take it, where it is now
+    const juce::Rectangle<float> b (a.getX(), a.getBottom() + 10.0f, a.getWidth(), 5.0f); auto X = [&] (float v) { return b.getX() + b.getWidth() * juce::jlimit (0.0f, 1.0f, v); };
+    const bool au = typed.getParam (pFolAuto) > 0.5f; const float lo = au ? knob - amt * 0.45f : knob, hi = au ? knob + amt * 0.45f : knob + amt * (t == 0 ? 0.6f : 0.5f);
+    g.setColour (kTextDim.withAlpha (0.3f)); g.fillRoundedRectangle (b, 2.5f);
+    if (! dead) { g.setColour (hot.withAlpha (0.38f)); g.fillRoundedRectangle (juce::Rectangle<float>::leftTopRightBottom (X (lo), b.getY(), X (hi), b.getBottom()), 2.5f); }
+    g.setColour (kText); g.fillRect (X (knob) - 0.75f, b.getY() - 3.0f, 1.5f, 11.0f);
+    if (amt > 0.0f && ! dead) { sk::slate::halo (g, { X (now), b.getCentreY() }, 10.0f, hot, 0.5f); g.setColour (hot); g.fillEllipse (X (now) - 4.0f, b.getCentreY() - 4.0f, 8.0f, 8.0f); }
 }
 
 void NimbusConsole::drawChord (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    const auto lit = dark ? sk::slate::emberHi : kLit;
-    static const int iv[8][4] = { { 0, 0, 0, 0 }, { 0, 4, 7, 7 }, { 0, 3, 7, 7 }, { 0, 7, 12, 7 }, { 0, 5, 7, 7 }, { 0, 4, 7, 11 }, { 0, 3, 7, 10 }, { 0, 3, 6, 6 } };
-    const int ch = juce::jlimit (0, 7, juce::roundToInt (typed.getParam (pChord))), root = juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot)));
-    g.setColour (kTextDim); g.setFont (mono (9.5f));
-    g.drawText (">> " + juce::String (kRootNames[root]) + " " + juce::String (kChordNames[ch]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
-    bool on[12] = {}; if (ch > 0) for (int k = 0; k < 4; ++k) on[(root + iv[ch][k]) % 12] = true;
-    const float cw = (r.getWidth() - 20.0f) / 12.0f;
+    const auto lit = dark ? sk::slate::emberHi : kLit, hot = juce::Colour (0xffffc46b);
+    static const unsigned olds[8] = { 0, 0x91, 0x89, 0x81, 0xa1, 0x891, 0x489, 0x49 }; const bool oc = oldChord(); const int och = juce::jlimit (0, 7, juce::roundToInt (typed.getParam (pChord)));
+    static const unsigned sets[13] = { 0, 0xfff, 1, 0x81, 0x295, 0xab5, 0x5ad, 0x91, 0x89, 0xa1, 0x891, 0x489, 0x49 };
+    const int q = juce::jlimit (0, 12, juce::roundToInt (typed.getParam (pQuant))); const bool key = typed.getParam (pFollowPitch) > 0.0f; const int root = key || oc ? juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot))) : 0;
+    g.setColour (kText); g.setFont (mono (9.0f));
+    const juce::String nm = (oc ? juce::String (kChordNames[och]) + " CHORD" : juce::String (kQuantNames[q])).toUpperCase();
+    g.drawText (q == 0 && ! oc ? juce::String (">> OFF: ANY PITCH") : (key ? ">> " + juce::String (kRootNames[root]) + " " + nm : ">> " + nm + " ON EVERY NOTE YOU PLAY"), r.withTrimmedLeft (8.0f).withHeight (17.0f), juce::Justification::centredLeft, false);
+    if (key) { g.setColour (hot); g.drawText (haveView && view.heard >= 0 ? "HEARS " + juce::String (kRootNames[view.heard]) : juce::String ("LISTENING"), r.withTrimmedRight (9.0f).withHeight (17.0f), juce::Justification::centredRight, false); }
+    static const char* rel[12] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11" };
+    const float cw = (r.getWidth() - 16.0f) / 12.0f;
     for (int i = 0; i < 12; ++i)
     {
-        const juce::Rectangle<float> cell (r.getX() + 10.0f + cw * (float) i + 1.0f, r.getY() + 24.0f, cw - 2.0f, r.getHeight() - 32.0f);
+        const bool on = (q > 0 || oc) && (((oc ? olds[och] : sets[q]) >> ((i - root + 12) % 12)) & 1u) != 0;
+        const juce::Rectangle<float> cell (r.getX() + 8.0f + cw * (float) i + 1.0f, r.getY() + 19.0f, cw - 2.0f, r.getHeight() - 26.0f);
         g.setColour (juce::Colour (0xff0a0d0c)); g.fillRoundedRectangle (cell, 2.0f);
-        g.setColour (on[i] ? lit.withAlpha (0.85f) : kTextDim.withAlpha (0.12f)); g.fillRoundedRectangle (cell.reduced (1.0f), 2.0f);
-        g.setColour (on[i] ? juce::Colour (0xff10120f) : kTextDim); g.setFont (mono (8.5f)); g.drawText (kRootNames[i], cell.withTrimmedTop (cell.getHeight() - 14.0f), juce::Justification::centred, false);
+        g.setColour (on ? lit.withAlpha (0.85f) : kTextDim.withAlpha (0.12f)); g.fillRoundedRectangle (cell.reduced (1.0f), 2.0f);
+        g.setColour (on ? juce::Colour (0xff10120f) : kTextDim); g.setFont (mono (9.0f)); g.drawText (key ? kRootNames[i] : rel[i], cell, juce::Justification::centred, false);
     }
 }
 
@@ -339,9 +371,15 @@ sk::con::Key* NimbusConsole::cycleKey (int param, juce::Rectangle<int> b)
 
 void NimbusConsole::tick()
 {
+    if (notesKey != nullptr)
+    {
+        const juce::String t = oldChord() ? juce::String (kChordNames[juce::jlimit (0, 7, juce::roundToInt (typed.getParam (pChord)))]).toUpperCase() + " (OLD)" : juce::String (kQuantNames[juce::jlimit (0, 12, juce::roundToInt (typed.getParam (pQuant)))]).toUpperCase();
+        if (notesKey->text != t) { notesKey->text = t; notesKey->repaint(); }
+    }
     if (typed.copyView (view)) haveView = true;
     { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     if (haveView) { for (auto* v : { &trCharge, &trLevel, &trOver }) if (v->size() >= 240) v->erase (v->begin()); trCharge.push_back (view.charge); trLevel.push_back (view.outLevel); trOver.push_back (view.overlap); }
+    if (haveView) { const int t = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pFolTgt))); static const int lv[3] = { 3, 1, 0 }; for (auto* v : { &trIn, &trMove }) if (v->size() >= 120) v->erase (v->begin()); trIn.push_back (juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.env * 0.5f, 1.0e-4f)) + 60.0f) / 60.0f)); trMove.push_back (view.live[lv[t]]); }
     if (getPage() == 2) repaint();
     for (auto& c : cycles)
     {
@@ -468,10 +506,10 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
         panel ({ 20, 64, 860, 226 });
         mainScreen = glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawMain (g, pad); });
         choiceCell (cellRect (G, false, 0), "MODE", pMode);
-        valueCell (cellRect (G, false, 1), "POSITION", pPosition);
-        valueCell (cellRect (G, false, 2), "SIZE", pSize);
+        valueCell (cellRect (G, false, 1), "POSITION", pPosition); liveCell (0);
+        valueCell (cellRect (G, false, 2), "SIZE", pSize); liveCell (1);
         valueCell (cellRect (G, true, 0), "PITCH", pPitch);
-        valueCell (cellRect (G, true, 1), "DENSITY", pDensity);
+        valueCell (cellRect (G, true, 1), "DENSITY", pDensity); liveCell (3);
         choiceCell (cellRect (G, true, 2), "QUALITY", pQuality);
         hit = std::make_unique<Hit> (*this, p);
         hit->setBounds (P.withTrimmedTop (40).withTrimmedBottom (30).reduced (14, 0));
@@ -500,7 +538,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     statusScreen = screen ({ 336, 450, 116, 82 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMini (g, r); });
     // the buffer
     card ({ 468, 298, 180, 242 }, "THE BUFFER");
-    dial (pQuant, "Quantize", { 474, 318, 84, 94 }); dial (pGain, "In Gain", { 558, 318, 84, 94 });
+    { auto* d = dial (pQuant, "Notes", { 474, 318, 84, 94 }); d->pick = [this] { return oldChord() ? (int) pChord : (int) pQuant; }; d->pickLabel = [] { return juce::String ("Notes"); }; } dial (pGain, "In Gain", { 558, 318, 84, 94 });
     dial (pFeedback, "Feedback", { 474, 418, 84, 94 }); dial (pCeiling, "Ceiling", { 558, 418, 84, 94 });
     // the reverb
     card ({ 656, 298, 224, 242 }, "THE REVERB");
@@ -517,7 +555,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     beginPage (1);
     card ({ 20, 64, 560, 170 }, "THE CLOUD IN THE ROOM"); card ({ 588, 64, 292, 170 }, "MODULATION");
     card ({ 20, 242, 560, 154 }, "RHYTHM");               card ({ 588, 242, 292, 154 }, "FOLLOW");
-    card ({ 20, 404, 430, 136 }, "PITCH FROM A CHORD");   card ({ 458, 404, 422, 136 }, "THE REVERB IN THE ROOM");
+    card ({ 20, 404, 430, 136 }, "NOTES");   card ({ 458, 404, 422, 136 }, "THE REVERB IN THE ROOM");
     // the room (the cloud's Spread is on the main page)
     screen ({ 28, 86, 226, 142 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
     cycleKey (pMotion, { 266, 88, 100, 28 });
@@ -548,21 +586,46 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     // rhythm
     screen ({ 28, 264, 200, 126 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawEuclid (g, r); });
     cycleKey (pRhMode, { 238, 264, 96, 26 }); cycleKey (pRhRate, { 338, 264, 70, 26 });
-    for (int i = 0; i < 5; ++i)
+    toggleKey (pRhDry, "PULSE THE DRY TOO", { 412, 264, 162, 26 }, 9.0f);
+    for (int i = 0; i < 6; ++i)
     {
-        static const int rp[5] = { pRhSteps, pRhPulses, pRhRotate, pRhSwing, pRhSkip }; static const char* rn[5] = { "Steps", "Pulses", "Rotate", "Swing", "Skip" };
-        dial (rp[i], rn[i], { 238 + i * 68, 294, 66, 62 });
+        static const int rp[6] = { pRhSteps, pRhPulses, pRhRotate, pRhLen, pRhSwing, pRhSkip }; static const char* rn[6] = { "Steps", "Pulses", "Rotate", "Length", "Swing", "Skip" };
+        dial (rp[i], rn[i], { 236 + i * 57, 294, 55, 62 });
     }
     screen ({ 238, 358, 336, 34 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Grains play on the song's beats instead of by Density: Steps long, Pulses of them played. Sync follows the transport, Free runs at its tempo, On Play restarts with the song.", r.reduced (6.0f, 1.0f).toNearestInt(), juce::Justification::centredLeft, 3); });
+    {
+        const auto lit = dark ? sk::slate::emberHi : kLit, hot = juce::Colour (0xffffc46b); const int m = juce::roundToInt (typed.getParam (pRhMode));
+        const auto a = r.reduced (7.0f, 0.0f).withTrimmedTop (5.0f).withHeight (13.0f); const int n = haveView ? view.steps : 16; const float w = a.getWidth() / (float) n, len = juce::jlimit (0.08f, 1.0f, typed.getParam (pRhLen) * 0.01f);
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = a.getX() + w * (float) i; const bool on = haveView && view.pattern[i], cur = haveView && m != 0 && view.step == i;
+            g.setColour (kTextDim.withAlpha (0.35f)); g.fillRect (x, a.getBottom() - 1.0f, w - 1.5f, 1.0f);
+            if (on) { g.setColour (cur ? hot : lit.withAlpha (m != 0 ? 0.75f : 0.3f)); g.fillRect (x, a.getY(), (w - 1.5f) * len, a.getHeight() - 1.0f); }
+            else if (cur) { g.setColour (hot); g.fillRect (x, a.getBottom() - 3.0f, w - 1.5f, 3.0f); }
+        }
+        const juce::String t = m == 0 ? "OFF" : ((m == 2 || (haveView && view.playing)) ? "PLAYING IN " + juce::String (kModeNames[mode()]).toUpperCase() : juce::String ("SONG STOPPED: RUNNING BY ITSELF"));
+        g.setColour (m == 0 ? kTextDim : kText); g.setFont (mono (8.5f)); g.drawText (t, r.reduced (7.0f, 0.0f).withTrimmedTop (20.0f).withHeight (11.0f), juce::Justification::centredLeft, false);
+        if (m != 0 && typed.getParam (pRhDry) > 0.5f) { g.setColour (kTextDim); g.drawText ("DRY DIPS IN THE RESTS", r.reduced (7.0f, 0.0f).withTrimmedTop (20.0f).withHeight (11.0f), juce::Justification::centredRight, false); }
+    });
     // follow
-    screen ({ 596, 266, 100, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
-    cycleKey (pFolTgt, { 702, 266, 170, 24 }); cycleKey (pTrig, { 702, 294, 170, 24 });
-    dial (pFolAmt, "Amount", { 596, 342, 69, 50 }); dial (pFolThr, "Threshold", { 665, 342, 69, 50 }); dial (pFolAtk, "Attack", { 734, 342, 69, 50 }); dial (pFolRel, "Release", { 803, 342, 69, 50 });
+    screen ({ 596, 264, 182, 76 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
+    cycleKey (pFolTgt, { 784, 264, 88, 23 }); toggleKey (pFolAuto, "AUTO RANGE", { 784, 290, 88, 23 }, 9.0f); cycleKey (pTrig, { 784, 316, 88, 23 });
+    dial (pFolAmt, "Amount", { 596, 342, 69, 50 }); dial (pFolThr, "Hit level", { 665, 342, 69, 50 }); dial (pFolAtk, "Attack", { 734, 342, 69, 50 }); dial (pFolRel, "Release", { 803, 342, 69, 50 });
     // chord
-    screen ({ 28, 426, 190, 52 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChord (g, r); });
-    cycleKey (pChord, { 28, 486, 120, 26 }); cycleKey (pRoot, { 152, 486, 66, 26 });
-    dial (pChordSpread, "Octaves", { 232, 426, 100, 98 }); dial (pFollowPitch, "Follow pitch", { 338, 426, 100, 98 });
+    screen ({ 28, 426, 306, 54 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChord (g, r); });
+    // (a session from before 1.26.0 can still hold the old chord control: the key and the picture show it, and a click carries it over into Notes)
+    notesKey = key ({}, { 28, 486, 118, 26 }, 9.5f, [] { return false; }, [this]
+    {
+        if (oldChord()) { static const int to[8] = { 0, 7, 8, 3, 9, 10, 11, 12 }; const int c = juce::jlimit (0, 7, juce::roundToInt (typed.getParam (pChord))); typed.setParamFromUi (pChord, 0.0f); typed.setParamFromUi (pQuant, (float) to[c]); }
+        std::vector<std::pair<sk::con::Key*, int>> at { { notesKey, pQuant } }; sk::slate::pickChoice (typed, pQuant, at);
+    }, typed.paramHelp (pQuant) + " Click to choose.");
+    markChoice (notesKey, pQuant);
+    {
+        auto* k = key ({}, { 150, 486, 116, 26 }, 9.0f, [this] { return typed.getParam (pFollowPitch) > 0.0f; }, [this] { typed.setParamFromUi (pFollowPitch, typed.getParam (pFollowPitch) > 0.0f ? 0.0f : 100.0f); }, typed.paramHelp (pFollowPitch));
+        k->text = "IN A KEY";
+    }
+    cycleKey (pRoot, { 270, 486, 64, 26 })->enabledIf = [this] { return typed.getParam (pFollowPitch) > 0.0f || oldChord(); };
+    dial (pChordSpread, "Octaves", { 342, 426, 100, 98 });
     // reverb in the room
     screen ({ 466, 426, 150, 108 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRvRoom (g, r); });
     cycleKey (pRvPlace, { 624, 426, 248, 26 });

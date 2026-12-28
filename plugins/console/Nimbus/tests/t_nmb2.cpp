@@ -69,7 +69,7 @@ int main()
     // 4. rhythm: a pattern of 4 pulses in 16 steps on 1/16 notes gives 4 grains a bar, and the count follows Pulses
     {
         auto count = [] (int pulses, int steps, int rate, double skip) {
-            Rig r; cloud (r); r.set (pRhMode, 1); r.set (pRhSteps, (float) steps); r.set (pRhPulses, (float) pulses); r.set (pRhRate, (float) rate); r.set (pRhSkip, (float) skip); r.set (pSize, 10);
+            Rig r; cloud (r); r.set (pRhMode, 1); r.set (pRhLen, 0); r.set (pRhSteps, (float) steps); r.set (pRhPulses, (float) pulses); r.set (pRhRate, (float) rate); r.set (pRhSkip, (float) skip); r.set (pSize, 10);
             run (r, 2, 40000, -1, 800.0, 0.3, false, 120.0, true, 0.0);          // record some sound first (the transport runs)
             const int s0 = r.d.grainsSpawned(); run (r, 2, 192000, -1, 800.0, 0.3, false, 120.0, true, 4.0);            // two bars at 120 bpm (4 s)
             return r.d.grainsSpawned() - s0; };
@@ -77,9 +77,9 @@ int main()
         check (a >= 7 && a <= 9, "4 pulses in 16 sixteenths: about 4 grains a bar (8 in two bars)");
         check (b >= 15 && b <= 17, "8 pulses: twice as many");
         check (count (16, 16, 0, 80) < 0.6 * count (16, 16, 0, 0), "Skip 80 % drops most of the steps");
-        Rig r; cloud (r); r.set (pRhMode, 1); r.set (pRhPulses, 8); const int s0 = r.d.grainsSpawned(); run (r, 2, 192000, -1, 800.0, 0.3, false, 120.0, false);
-        check (r.d.grainsSpawned() - s0 == 0, "Sync does not play while the song is stopped");
-        Rig f; cloud (f); f.set (pRhMode, 2); f.set (pRhPulses, 8); run (f, 2, 20000, -1, 800.0, 0.3, false, 120.0, false); const int f0 = f.d.grainsSpawned(); run (f, 2, 192000, -1, 800.0, 0.3, false, 120.0, false);
+        Rig r; cloud (r); r.set (pRhMode, 1); r.set (pRhLen, 0); r.set (pRhPulses, 8); const int s0 = r.d.grainsSpawned(); run (r, 2, 192000, -1, 800.0, 0.3, false, 120.0, false);
+        check (r.d.grainsSpawned() - s0 >= 15 && r.d.grainsSpawned() - s0 <= 17, "Sync runs on by itself while the song is stopped (1.26.0)");
+        Rig f; cloud (f); f.set (pRhMode, 2); f.set (pRhLen, 0); f.set (pRhPulses, 8); run (f, 2, 20000, -1, 800.0, 0.3, false, 120.0, false); const int f0 = f.d.grainsSpawned(); run (f, 2, 192000, -1, 800.0, 0.3, false, 120.0, false);
         check (f.d.grainsSpawned() - f0 >= 14, "Free plays at the song's tempo even when stopped");
     }
     // 5. follow: a louder input gives more grains when Follow drives Density
