@@ -9,16 +9,18 @@
 #include <vector>
 #include "Brand.h"
 
-// Apothecary's window: DOCTOR (verdict, problems, fixes), BALANCE (10-band spectrum against the target),
-// METERS, SPEC MASTER, MACROS, GLUE, one strip per speaker group the layout has, and the bus / LFE / space row.
+// Apothecary's window (1.11.0, "Doctor on top"): the upper half never moves and answers "what is wrong?" (verdict, problems,
+// fixes, what the last fix changed, loudness, peak, mono loss, output, and the tone balance against the target). Below it one
+// section is open at a time: CHARACTER, TONE, GLUE, SPACE, LOUDNESS or METERS. Each tab says what its section is doing now.
 // The editor reads only the processor's public API (getAnalysis, getVerdict, applyFix, ...), never the engine.
 
 namespace apui
 {
     inline juce::Colour accent()   { return grimoire::on() ? grimoire::col::ember : fab::blue; }
-    inline juce::Colour okColour() { return fab::teal; }
-    inline juce::Colour lookColour() { return fab::amber; }
-    inline juce::Colour badColour() { return grimoire::on() ? juce::Colour (0xffd0503f) : juce::Colour (0xffdc5a56); }
+    // verdict colours, kept apart from the ember of the controls (Dark, then darker ones that read on the parchment: 4.9:1 or more)
+    inline juce::Colour okColour()   { return grimoire::lightOn() ? juce::Colour (0xff2f6b3a) : juce::Colour (0xff9cc088); }
+    inline juce::Colour lookColour() { return grimoire::lightOn() ? juce::Colour (0xff806000) : juce::Colour (0xfff3cb50); }
+    inline juce::Colour badColour()  { return grimoire::lightOn() ? juce::Colour (0xffa3124f) : juce::Colour (0xffec4560); }
 
     // A panel: raised ground, hairline border, rounded edges, a small-caps caption.
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name)
@@ -56,7 +58,7 @@ public:
         g.drawRoundedRectangle (b, 4.0f, 1.0f);
         g.setColour (over ? fab::text : acc.interpolatedWith (fab::text, 0.35f));
         g.setFont (fab::sans (fontH, true));
-        fab::fitText (g, getButtonText(), b.reduced (4.0f, 0.0f), juce::Justification::centred, 0.7f);
+        fab::fitText (g, getButtonText(), b.reduced (grimoire::on() ? 14.0f : 4.0f, 0.0f), juce::Justification::centred, 0.7f);   // (clear of the corner runes)
     }
 };
 
@@ -81,6 +83,8 @@ public:
         setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     }
 
+    float labelPt = 8.0f, valuePt = 9.0f, topH = 15.0f;   // text sizes and the height of the text row
+    void setText (float label_, float value_) { labelPt = label_; valuePt = value_; topH = label_ > 8.6f ? 17.0f : 15.0f; }
     std::function<juce::String (double)> format;   // overrides the default "value unit" text
     float offAt = -1.0e9f;                           // the value that reads "off"
 
@@ -100,14 +104,14 @@ public:
         const auto b = getLocalBounds().toFloat();
         const auto mo = sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f);
         const float pos = mo.v;
-        const auto top = b.withHeight (15.0f).reduced (2.0f, 0.0f);
+        const auto top = b.withHeight (topH).reduced (2.0f, 0.0f);
         const juce::String vt = valueText();
-        g.setFont (fab::sans (9.0f, true));
+        g.setFont (fab::sans (valuePt, true));
         const float vw = juce::jmin (top.getWidth() * 0.55f, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), vt) + 2.0f);
         g.setColour (fab::text);
         fab::fitText (g, vt, top.withTrimmedLeft (top.getWidth() - vw), juce::Justification::centredRight, 0.75f);
         g.setColour (fab::dim);
-        g.setFont (fab::caps (8.0f));
+        g.setFont (fab::caps (labelPt));
         fab::fitText (g, label, top.withTrimmedRight (vw + 4.0f), juce::Justification::centredLeft, 0.7f);
 
         const float y = b.getBottom() - 5.0f, x0 = b.getX() + 5.0f, x1 = b.getRight() - 5.0f;
@@ -154,7 +158,7 @@ public:
         if (caption.isNotEmpty())
         {
             g.setColour (fab::dim);
-            g.setFont (fab::caps (8.0f));
+            g.setFont (fab::caps (juce::jmin (pt, 8.5f)));
             fab::fitText (g, caption, b.removeFromLeft (captionW), juce::Justification::centredLeft, 0.7f);
         }
         const juce::Colour acc = apui::accent();
@@ -169,10 +173,10 @@ public:
         g.fillRoundedRectangle (sel.reduced (1.5f), juce::jmax (1.0f, r - 1.5f));
         g.setColour (acc);
         g.drawRoundedRectangle (sel.reduced (1.5f), juce::jmax (1.0f, r - 1.5f), 1.0f);
-        g.setFont (fab::caps (8.0f));
+        g.setFont (fab::caps (pt));
         for (int i = 0; i < names.size(); ++i)
         {
-            g.setColour (i == index ? fab::text : fab::dim);
+            g.setColour ((i == index ? fab::text : fab::dim).withMultipliedAlpha ((dimMask >> i) & 1 ? grimoire::dimmed (0.42f) : 1.0f));
             fab::fitText (g, names[i], juce::Rectangle<float> (b.getX() + seg * (float) i, b.getY(), seg, b.getHeight()).reduced (3.0f, 0.0f), juce::Justification::centred, 0.7f);
         }
     }
@@ -183,7 +187,8 @@ public:
         const int i = juce::jlimit (0, names.size() - 1, (int) ((e.position.x - x0) / ((float) getWidth() - x0) * (float) names.size()));
         if (i != index) { attach.setValueAsCompleteGesture ((float) i); index = i; repaint(); }
     }
-    float captionW = 70.0f;
+    float captionW = 70.0f, pt = 8.0f;
+    int dimMask = 0;   // segments the layout has no use for (bit i): dimmed, never hidden
 private:
     juce::StringArray names;
     juce::String caption;
@@ -216,7 +221,7 @@ public:
         g.setColour (apui::accent());
         g.fillPath (tri);
         g.setColour (fab::text);
-        g.setFont (fab::sans (10.0f, true));
+        g.setFont (fab::sans (pt, true));
         fab::fitText (g, names[index], b.reduced (8.0f, 0.0f).withTrimmedRight (16.0f), juce::Justification::centredLeft, 0.7f);
     }
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
@@ -236,6 +241,7 @@ public:
                              if (safe->onPick) safe->onPick (r - 1);
                          });
     }
+    float pt = 10.0f;
     std::function<void (int)> onPick;   // after the user picks an item from the list
 private:
     juce::StringArray names;
@@ -252,35 +258,81 @@ struct ApTip : public juce::Component, public juce::SettableTooltipClient
 // The response of one group's four tone bands (low shelf, two bells, high shelf), drawn from the parameters.
 void apDrawEqCurve (juce::Graphics& g, juce::Rectangle<float> r, const ApothecaryAudioProcessor& proc, int group, float rangeDb, bool grid);
 
-// Popup with all thirteen controls of one speaker group (the strip's EDIT button).
-class ApGroupPanel : public juce::Component, private juce::Timer
+// One of the six section tabs: a dot (lit while the section changes the sound), its name and one line on what it does now.
+class ApTab : public juce::Button
 {
 public:
-    ApGroupPanel (ApothecaryAudioProcessor& p, int group);
-    ~ApGroupPanel() override { stopTimer(); }
-    void paint (juce::Graphics&) override;
-    void resized() override;
+    explicit ApTab (const juce::String& t) : juce::Button (t) {}
+    static constexpr int kH = 50, kOpenH = 60;   // the open tab reaches over the edge of the page below it
+    bool open = false;
+    void setState (const juce::String& text, int newLevel)   // 0 at rest, 1 working, 2 a problem
+    {
+        if (text != state || newLevel != level) { state = text; level = newLevel; repaint(); }
+    }
+    const juce::String& getState() const { return state; }
+    void paintButton (juce::Graphics& g, bool over, bool) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const float w = b.getWidth();
+        const juce::Colour lit = level >= 2 ? apui::badColour() : apui::accent();
+        if (open)
+        {
+            juce::Path p;   // open at the foot: it runs into the page
+            const float bot = (float) getHeight(), r = 6.0f;
+            p.startNewSubPath (b.getX(), bot);
+            p.lineTo (b.getX(), b.getY() + r);
+            p.quadraticTo (b.getX(), b.getY(), b.getX() + r, b.getY());
+            p.lineTo (b.getRight() - r, b.getY());
+            p.quadraticTo (b.getRight(), b.getY(), b.getRight(), b.getY() + r);
+            p.lineTo (b.getRight(), bot);
+            g.setColour (fab::strip); g.fillPath (p);
+            g.setColour (apui::accent()); g.strokePath (p, juce::PathStrokeType (1.2f));
+        }
+        else
+        {
+            g.setColour (over ? fab::strip : fab::bg.withAlpha (0.7f)); g.fillRoundedRectangle (b, 6.0f);
+            g.setColour (over ? apui::accent() : fab::border); g.drawRoundedRectangle (b, 6.0f, 1.0f);
+        }
+        const juce::Rectangle<float> dot (10.5f, 12.5f, 7.0f, 7.0f);
+        if (level > 0) { g.setColour (lit); g.fillEllipse (dot); }
+        else           { g.setColour (fab::dim); g.drawEllipse (dot, 1.0f); }
+        g.setColour (open || over ? fab::text : fab::dim);
+        g.setFont (fab::caps (11.5f));
+        fab::fitText (g, getButtonText(), { 25.0f, 4.0f, w - 32.0f, 24.0f }, juce::Justification::centredLeft, 0.7f);
+        g.setColour (level >= 2 ? lit : (level == 1 ? fab::text : fab::dim));
+        g.setFont (fab::sans (9.0f));
+        fab::fitText (g, state, { 12.0f, 27.0f, w - 20.0f, 18.0f }, juce::Justification::centredLeft, 0.75f);
+    }
 private:
-    void timerCallback() override { repaint (curveRect.toNearestInt().expanded (2)); }
-    ApothecaryAudioProcessor& proc;
-    int group;
-    juce::Rectangle<float> curveRect;
-    std::vector<std::unique_ptr<ApMini>> minis;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> atts;
+    juce::String state;
+    int level = 0;
 };
 
-// Popup with the bed and space extras (MORE...).
-class ApMorePanel : public juce::Component
+// One speaker group in the TONE section: its name, trim (when moved), level, and whether it is the one being shaped.
+class ApGroupKey : public juce::Button
 {
 public:
-    explicit ApMorePanel (ApothecaryAudioProcessor& p);
-    void paint (juce::Graphics&) override;
-    void resized() override;
-private:
-    ApothecaryAudioProcessor& proc;
-    std::vector<std::unique_ptr<ApMini>> minis;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> atts;
-    ApSeg flip;
+    ApGroupKey() : juce::Button ("group") {}
+    juce::String label, trim;
+    float levelDb = -120.0f;
+    bool picked = false;
+    void paintButton (juce::Graphics& g, bool over, bool) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        g.setColour (picked ? apui::accent().withAlpha (0.16f) : fab::bg.withAlpha (0.5f)); g.fillRoundedRectangle (b, 5.0f);
+        g.setColour (picked || over ? apui::accent() : fab::border); g.drawRoundedRectangle (b, 5.0f, 1.0f);
+        const float w = b.getWidth(), th = b.getHeight() - 12.0f;
+        g.setColour (picked ? fab::text : fab::dim); g.setFont (fab::caps (10.5f));
+        fab::fitText (g, label, { 10.0f, 2.0f, 60.0f, th }, juce::Justification::centredLeft, 0.7f);
+        g.setColour (fab::text); g.setFont (fab::sans (8.0f));
+        fab::fitText (g, trim, { 74.0f, 2.0f, 44.0f, th }, juce::Justification::centredLeft, 0.7f);
+        g.setColour (fab::dim); g.setFont (fab::sans (8.5f));
+        fab::fitText (g, levelDb <= -119.0f ? juce::String ("-inf dB") : juce::String ((int) std::round (levelDb)) + " dB", { w - 54.0f, 2.0f, 44.0f, th }, juce::Justification::centredRight, 0.7f);
+        const juce::Rectangle<float> bar (10.0f, b.getBottom() - 9.0f, w - 20.0f, 4.0f);
+        g.setColour (fab::track); g.fillRoundedRectangle (bar, 2.0f);
+        const float f = juce::jlimit (0.0f, 1.0f, (levelDb + 60.0f) / 60.0f);
+        g.setColour (fab::dim); if (f > 0.0f) g.fillRoundedRectangle (bar.withWidth (juce::jmax (2.0f, bar.getWidth() * f)), 2.0f);
+    }
 };
 
 //==============================================================================
@@ -304,43 +356,70 @@ private:
     void timerCallback() override;
     void styleChanged() override;
 
-    ApMini& mini (int p, const juce::String& label, const juce::Colour& acc);
-    bool groupPresent (int g) const { return layout.groupPresent[g]; }
-    bool presetEdited() const;
-    void openGroup (int g);
-    void openMore();
+    // ---- sections ----
+    enum Tab : int { tCharacter = 0, tTone, tGlue, tSpace, tLoudness, tMeters, kNumTabs };
+    static int tabOf (int param);              // the section a parameter lives in (-1: always visible)
+    void openTab (int t, int group = -1);      // and, in TONE, the speaker group; saved with the session (the processor's viewTab, viewGroup)
+    void readView();                           // takes the open section from the processor (a session loaded while the window is open)
+    void updateVisibility();                   // the one place that shows and hides controls
+    void showLastFix();                        // SHOW ME: opens the section of the last fix and outlines what it set
+    juce::String lastFixText() const;
+    std::vector<std::pair<int, int>> fixPages() const;   // the sections (and speaker groups) the last fix touched and that still hold it
+    bool fixWasPending = false;
+    size_t showStep = 0;                       // SHOW ME goes through them, one press each
+    juce::String groupName (int g) const;
+    void updateTabs();
 
-    void paintDoctor (juce::Graphics&, juce::Rectangle<float>);
-    void paintBalance (juce::Graphics&, juce::Rectangle<float>);
-    void paintMeters (juce::Graphics&, juce::Rectangle<float>);
-    void paintSpec (juce::Graphics&, juce::Rectangle<float>);
-    void paintMacros (juce::Graphics&, juce::Rectangle<float>);
-    void paintGlue (juce::Graphics&, juce::Rectangle<float>);
-    void paintStrips (juce::Graphics&);
+    // where the doctor's rows and its card for the last fix go
+    struct DoctorPlan { int n = 0; bool big = true, card = false; float rowH = 54.0f, pitch = 60.0f, cardY = 0.0f; };
+    DoctorPlan doctorPlan() const;
+    juce::Rectangle<float> rowArea (const DoctorPlan&, int i) const;
+    void placeDoctor();
+
+    ApMini& mini (int p, const juce::String& label, const juce::Colour& acc, int tab, int group = -1, float labelPt = 9.5f, float valuePt = 10.5f);
+    void onPage (juce::Component& c, int tab, int group = -1) { pageItems.push_back ({ &c, tab, group }); }
+    bool presetEdited() const;
+    float peakLimitDb() const;                 // the ceiling in force (0 dBTP with none)
+
+    void paintDoctor (juce::Graphics&);
+    void paintBalance (juce::Graphics&);
+    void paintCharacter (juce::Graphics&);
+    void paintTone (juce::Graphics&);
+    void paintGlue (juce::Graphics&);
+    void paintSpace (juce::Graphics&);
+    void paintLoudness (juce::Graphics&);
+    void paintMeters (juce::Graphics&);
+    void paintOverChildren (juce::Graphics&) override;
 
     ApothecaryAudioProcessor& proc;
     apo::Layout layout;
-    int shownChannels = -1;
-    juce::Rectangle<float> stripRect[apo::kNumGroups];
+    int shownChannels = -1, tab = 0, toneGroup = 0;
+    struct PageItem { juce::Component* c; int tab, group; };
+    std::vector<PageItem> pageItems;
+    juce::Component* byParam[apo::kNumParams] = {};
+    double flashUntil = 0.0;
 
     FabKnob kWeight, kAir, kDepth, kPunch;
     FabSwitch sBypass, sAuto, sSpecOn, sHold, sBusLimit, sLfeLimit;
-    ApSeg riderSeg;
+    ApSeg riderSeg, flipSeg;
     ApChoice specMenu;
     ApChoice contextMenu;
     ApTip rowTip[6];
     ApButton fixButton[6] { ApButton ("FIX"), ApButton ("FIX"), ApButton ("FIX"), ApButton ("FIX"), ApButton ("FIX"), ApButton ("FIX") };
-    ApButton resetButton { "RESET METERS" }, moreButton { "MORE..." };
-    ApButton editButton[apo::kNumGroups] { ApButton ("EDIT"), ApButton ("EDIT"), ApButton ("EDIT"), ApButton ("EDIT"), ApButton ("EDIT") };
+    ApButton showButton { "SHOW ME" }, resetButton { "RESET METERS" };
+    ApTab tabs[kNumTabs] { ApTab ("CHARACTER"), ApTab ("TONE"), ApTab ("GLUE"), ApTab ("SPACE"), ApTab ("LOUDNESS"), ApTab ("METERS") };
+    ApGroupKey groupKey[apo::kNumGroups];
 
     std::vector<std::unique_ptr<ApMini>> minis;
     ApMini* mTarget = nullptr; ApMini* mCeiling = nullptr; ApMini* mMaxLra = nullptr; ApMini* mSpecLfe = nullptr; ApMini* mRange = nullptr;
     ApMini* mGlue[7] = {};
-    ApMini* mStrip[apo::kNumGroups][4] = {};   // trim, low shelf, high shelf, glue depth
-    ApMini* mOutput = nullptr; ApMini* mBusCeil = nullptr; ApMini* mFrontW = nullptr; ApMini* mSurW = nullptr; ApMini* mDlg = nullptr;
+    ApMini* mGroup[apo::kNumGroups][apo::kGF] = {};   // every speaker group's thirteen controls (TONE; sens and depth in GLUE)
+    ApMini* mRumble = nullptr; ApMini* mTilt = nullptr;
+    ApMini* mOutput = nullptr; ApMini* mBusCeil = nullptr; ApMini* mFrontW = nullptr; ApMini* mSurW = nullptr; ApMini* mSurBal = nullptr;
+    ApMini* mDlg = nullptr; ApMini* mDlgDepth = nullptr;
     ApMini* mLfeLp = nullptr; ApMini* mLfeCeil = nullptr; ApMini* mRedirect = nullptr; ApMini* mMonoBass = nullptr;
 
-    ApTip tipVerdict, tipBalance, tipLoud, tipImage, tipChannels, tipReport, tipMacroRead;
+    ApTip tipVerdict, tipBalance, tipFoot, tipLoud, tipPeaks, tipImage, tipSurround, tipChannels, tipReport, tipMacroRead;
 
     sk::extra::ArrowButton undoButton { false, [] { return apui::accent(); }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return apui::accent(); }, [] { return fab::pillOff; } };

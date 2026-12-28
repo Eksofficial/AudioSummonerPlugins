@@ -128,7 +128,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Palisade | 0.7.0 |
 | DownmixCheck | 1.16.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
-| Apothecary | 1.10.2 | | |
+| Apothecary | 1.11.0 | | |
 | Masonry | 1.26.1 | | |
 | Hollow | 1.25.1 | | |
 | Pan71 | 1.13.2 | Sieve | 1.14.2 |
@@ -157,6 +157,15 @@ Moved to `retired/Changeling`; out of `CMakeLists.txt`, `names.cmake`, `descript
 
 ### Bramble and Bell of Silence retired (2026-12-28)
 Moved to `retired/Bramble` and `retired/BellOfSilence`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-cantrips.yml`, `build-cantrips3.yml` and Build Set 1. Last versions 1.11.1 and 1.8.1.
+
+### Apothecary 1.11.0 (2026-12-28): a calmer window
+From the first review round (the window was too busy to know where to look). The sound, the parameters and their names in the DAW, the presets and old sessions are unchanged.
+- **The Doctor and the Tone Balance stay on top; everything else is on six tabs**: Character, Tone, Glue, Space, Loudness, Meters. Each has one line on what it is for, and each tab says in a few words what it is doing now. Which tab was open is saved with the session (not automated, not an undo step).
+- **After a fix**, one line says how it went and which settings changed; SHOW ME opens the tab and outlines them. A problem without a button because it shares a band with another now says which one to fix first.
+- **Plainer names on screen**: Macros is Character, Spec Master is Loudness Target, Auto Doctor is Auto-Fix, Doctor Context is Judge As, Glue Sens and Glue Depth are Pushes the Glue and Takes the Glue, Fold Mono is Mono Loss. Tooltips and the manual text follow.
+- Problem, worth a look and all clear have their own colours (a separate set for Light), away from the orange of the controls. Controls that do nothing on this track are dimmed, not hidden.
+- Checked in the real window on Linux with synthetic sound: every tab in mono, stereo, 5.1 and 7.1, every control moved with the mouse, undo and presets on every tab, an old session. Engine test passes unchanged. Not built for a DAW.
+- The doc and the website text no longer describe Track mode (removed in 1.7.0), and `website/screens/Apothecary.png` is the new window. The PDF manual and README in `website/out/Apothecary` are not rebuilt yet (`node website/build.mjs Apothecary` needs Playwright's Chromium).
 
 ### Glacier 0.1.0 (2026-12-28): new, in Hailstone's place
 - Your input rings inside another sound: your own (dropped or armed) or one of five built-in ices, cut, stretched, reversed and melted.

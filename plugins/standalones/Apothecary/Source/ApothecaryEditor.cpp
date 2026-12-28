@@ -6,18 +6,44 @@ namespace
 {
     constexpr int kW = ApothecaryAudioProcessorEditor::designW;
 
-    // window plan (design pixels)
-    const juce::Rectangle<float> doctorR  (14.0f, 48.0f, 432.0f, 230.0f);
-    const juce::Rectangle<float> balanceR (454.0f, 48.0f, 532.0f, 230.0f);
-    const juce::Rectangle<float> metersR  (14.0f, 286.0f, 286.0f, 236.0f);
-    const juce::Rectangle<float> macrosR  (308.0f, 286.0f, 424.0f, 236.0f);
-    const juce::Rectangle<float> specR    (740.0f, 286.0f, 246.0f, 236.0f);
-    const juce::Rectangle<float> glueR    (14.0f, 530.0f, 236.0f, 144.0f);
-    const juce::Rectangle<float> stripsR  (258.0f, 530.0f, 728.0f, 144.0f);
-    const juce::Rectangle<float> bottomR  (14.0f, 682.0f, 972.0f, 66.0f);
+    // window plan (design pixels): the doctor above, the six tabs, one section below
+    const juce::Rectangle<float> topR  (14.0f, 48.0f, 972.0f, 322.0f);
+    const juce::Rectangle<float> plotR (506.0f, 86.0f, 468.0f, 230.0f);
+    const juce::Rectangle<float> pageR (14.0f, 436.0f, 972.0f, 310.0f);
+    constexpr int kTabY = 378, kTabW = 157, kTabStep = 163;
+    constexpr float kRowX = 26.0f, kRowW = 412.0f, kRowTop = 122.0f, kFixW = 146.0f, kCardH = 54.0f;
+    constexpr float kGlueX = 512.0f, kGroupRowY = 520.0f, kGroupPitch = 42.0f;   // GLUE's table of speaker groups
 
-    constexpr float kIssueY = 62.0f, kIssuePitch = 27.0f;   // doctor rows (from the panel top)
-    constexpr float kFixW = 140.0f;
+    // why each issue matters, short enough for the doctor's second line (kExplain has the whole story, on hover)
+    const char* const kWhyShort[] = {
+        "Clipped before this plugin. It cannot be taken out again.",
+        "Peaks above 0 dBFS distort at conversion and in lossy codecs.",
+        "It wastes headroom and clicks when sounds start or stop.",
+        "It uses up headroom, and nobody hears it.",
+        "Boomy on every system, and the limiter works for the bass.",
+        "The mix sounds thick and instruments blur into each other.",
+        "A closed-in, cardboard sound.",
+        "Tiring and hard on the ears at volume.",
+        "Hissy S and T sounds.",
+        "Less bass than the rest of the mix: small and weak.",
+        "Less top end than the rest of the mix: dark and lifeless.",
+        "Peaks barely stand out: over-compressed, no punch.",
+        "Voices or bass can vanish on phones and smart speakers.",
+        "Part of the surround mix vanishes in stereo.",
+        "Thin, hollow, and gone in mono.",
+        "Boomy on a subwoofer, absent on everything else.",
+        "The sub rattles and can be located by ear.",
+        "It can clip the subwoofer path.",
+        "The words are hard to follow.",
+        "No platform takes it that loud.",
+        "The level landed away from the target.",
+        "The target cannot be reached under the ceiling.",
+        "The quiet and loud parts are further apart than allowed.",
+        "The image leans to one side.",
+        "The room feels lopsided.",
+        "The whole mix breathes with the loudest hits.",
+        "Listeners reach for the volume." };
+    static_assert (sizeof (kWhyShort) / sizeof (kWhyShort[0]) == (unsigned) kNumIssueKinds, "short reasons and issue kinds disagree");
 
     // fixed decimals (juce::String (float, 0) would print every digit)
     juce::String fixed (float v, int dp) { return juce::String::formatted ("%.*f", dp, (double) v); }
@@ -39,6 +65,16 @@ namespace
     juce::String layoutName (int n)
     {
         switch (n) { case 1: return "Mono"; case 2: return "Stereo"; case 6: return "5.1"; case 8: return "7.1"; default: return juce::String (n) + " ch"; }
+    }
+
+    // "1.2" of a fold that cancels, "0.0" of one that does not
+    float lossDb (float foldDb) { return juce::jmax (0.0f, -foldDb); }
+
+    juce::String joinNames (const juce::StringArray& a, int most)
+    {
+        if (a.size() <= most) return a.joinIntoString (", ");
+        juce::StringArray first (a); first.removeRange (most, a.size());
+        return first.joinIntoString (", ") + " +" + juce::String (a.size() - most);
     }
 
     // the band(s) a spectral issue points at (for marking the balance view)
@@ -84,6 +120,13 @@ void apDrawEqCurve (juce::Graphics& g, juce::Rectangle<float> r, const Apothecar
         g.drawText ("1k",  juce::Rectangle<float> (xOf (1000.0) + 2.0f, r.getBottom() - 12.0f, 30.0f, 12.0f), juce::Justification::left, false);
         g.drawText ("10k", juce::Rectangle<float> (xOf (10000.0) + 2.0f, r.getBottom() - 12.0f, 30.0f, 12.0f), juce::Justification::left, false);
     }
+    if (grid)
+        for (float db : { 12.0f, -12.0f })
+        {
+            g.setFont (fab::sans (7.5f));
+            g.setColour (fab::dim.withAlpha (0.7f));
+            g.drawText ((db > 0.0f ? "+" : "") + juce::String ((int) db), juce::Rectangle<float> (r.getX() + 3.0f, yOf (db) - 6.0f, 26.0f, 12.0f), juce::Justification::left, false);
+        }
     g.setColour (fab::border);
     g.drawHorizontalLine ((int) r.getCentreY(), r.getX(), r.getRight());
 
@@ -101,103 +144,40 @@ void apDrawEqCurve (juce::Graphics& g, juce::Rectangle<float> r, const Apothecar
     g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved));
 }
 
-//==============================================================================
-ApGroupPanel::ApGroupPanel (ApothecaryAudioProcessor& p, int g) : proc (p), group (g)
+// The DAW keeps the parameter names of 1.0; on screen some controls have plainer ones.
+static juce::String screenName (int p)
 {
-    struct F { int field; const char* label; const juce::Colour* acc; };
-    const F fields[kGF] = {
-        { gfTrim, "TRIM", &fab::blue }, { gfSens, "GLUE SENS", &fab::violet }, { gfDepth, "GLUE DEPTH", &fab::violet },
-        { gfLowDb, "LOW SHELF", &fab::teal }, { gfLowHz, "LOW FREQ", &fab::teal }, { gfHighDb, "HIGH SHELF", &fab::teal }, { gfHighHz, "HIGH FREQ", &fab::teal },
-        { gfB1Db, "LOW-MID", &fab::amber }, { gfB1Hz, "LOW-MID FREQ", &fab::amber }, { gfB1Q, "LOW-MID Q", &fab::amber },
-        { gfB2Db, "HIGH-MID", &fab::amber }, { gfB2Hz, "HIGH-MID FREQ", &fab::amber }, { gfB2Q, "HIGH-MID Q", &fab::amber } };
-    for (auto& f : fields)
+    switch (p)
     {
-        const int pi = gp (group, f.field);
-        auto m = std::make_unique<ApMini> (f.label, pi, *f.acc);
-        atts.push_back (std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, kParams[pi].id, *m));
-        m->setDoubleClickReturnValue (true, kParams[pi].def);
-        m->setTooltip (proc.paramHelp (kParams[pi].id));
-        addAndMakeVisible (*m);
-        minis.push_back (std::move (m));
+        case pSpecOn: return "Loudness target";     case pSpec: return "Deliver to";
+        case pCeiling: return "Peak ceiling";       case pSpecLfeCeil: return "LFE ceiling";
+        case pRiderSpeed: return "Ride speed";      case pRiderRange: return "Ride up to";
+        case pHold: return "Hold ride";             case pAuto: return "Auto-Fix";
+        case pBassRedirect: return "Send bass to the LFE below";
+        case pDlgDepth: return "Dip at most";       case pMonoBass: return "Mono bass below";
+        case pSurBalance: return "Surrounds back / forward";
+        case pSurFlip: return "Flip polarity";      case pRumbleHp: return "Rumble filter";
+        case pBusLimit: return "Bus limiter";       case pBusCeiling: return "Limiter ceiling";
+        case pLfeLowpass: return "LFE low-pass";    case pLfeLimit: return "LFE limit";
+        default: return kParams[p].name;
     }
-    setSize (430, 334);
-    startTimerHz (15);
-}
-
-void ApGroupPanel::resized()
-{
-    curveRect = { 14.0f, 30.0f, (float) getWidth() - 28.0f, 88.0f };
-    const int colW = (getWidth() - 28 - 14) / 2;
-    for (int i = 0; i < (int) minis.size(); ++i)
-    {
-        const bool left = i < 7;
-        const int row = left ? i : i - 7;
-        minis[(size_t) i]->setBounds (left ? 14 : 14 + colW + 14, 128 + row * 28, colW, 24);
-    }
-}
-
-void ApGroupPanel::paint (juce::Graphics& g)
-{
-    g.fillAll (fab::bg);
-    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
-    g.setColour (apui::accent());
-    g.setFont (fab::caps (10.0f));
-    fab::fitText (g, juce::String (kGroupNames[group]).toUpperCase() + ": TONE AND GLUE", { 14.0f, 6.0f, (float) getWidth() - 28.0f, 20.0f }, juce::Justification::centredLeft, 0.7f);
-    g.setColour (fab::displayBot);
-    g.fillRoundedRectangle (curveRect, 4.0f);
-    apDrawEqCurve (g, curveRect.reduced (2.0f, 4.0f), proc, group, 15.0f, true);
-}
-
-//==============================================================================
-ApMorePanel::ApMorePanel (ApothecaryAudioProcessor& p)
-    : proc (p), flip (p.apvts, "surFlip", { "NORMAL", "SIDES", "REARS", "BOTH" }, "POLARITY")
-{
-    const std::pair<int, const char*> items[] = { { pRumbleHp, "RUMBLE FILTER" }, { pTilt, "TILT" }, { pSurBalance, "SURROUND BALANCE" }, { pDlgDepth, "DIALOGUE DEPTH" } };
-    for (auto& it : items)
-    {
-        auto m = std::make_unique<ApMini> (it.second, it.first, fab::teal);
-        if (it.first == pRumbleHp) m->offAt = 0.0f;
-        atts.push_back (std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, kParams[it.first].id, *m));
-        m->setDoubleClickReturnValue (true, kParams[it.first].def);
-        m->setTooltip (proc.paramHelp (kParams[it.first].id));
-        addAndMakeVisible (*m);
-        minis.push_back (std::move (m));
-    }
-    flip.setTooltip (proc.paramHelp ("surFlip"));
-    flip.captionW = 84.0f;
-    addAndMakeVisible (flip);
-    setSize (320, 196);
-}
-
-void ApMorePanel::resized()
-{
-    for (int i = 0; i < (int) minis.size(); ++i) minis[(size_t) i]->setBounds (14, 30 + i * 30, getWidth() - 28, 24);
-    flip.setBounds (14, 156, getWidth() - 28, 24);
-}
-
-void ApMorePanel::paint (juce::Graphics& g)
-{
-    g.fillAll (fab::bg);
-    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
-    g.setColour (apui::accent());
-    g.setFont (fab::caps (10.0f));
-    fab::fitText (g, "MORE: BED AND SPACE", { 14.0f, 6.0f, (float) getWidth() - 28.0f, 20.0f }, juce::Justification::centredLeft, 0.7f);
 }
 
 //==============================================================================
 ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioProcessor& p)
     : proc (p),
       kWeight ("WEIGHT", " %", 0, fab::amber),
-      kAir    ("AIR",    " %", 0, fab::teal),
-      kDepth  ("DEPTH",  " %", 0, fab::violet),
-      kPunch  ("PUNCH",  " %", 0, fab::blue),
+      kAir    ("AIR",    " %", 0, fab::amber),
+      kDepth  ("DEPTH",  " %", 0, fab::amber),
+      kPunch  ("PUNCH",  " %", 0, fab::amber),
       sBypass   ("BYPASS", fab::amber),
-      sAuto     ("AUTO DOCTOR", fab::teal),
-      sSpecOn   ("", fab::blue),
-      sHold     ("HOLD", fab::blue),
-      sBusLimit ("BUS LIMIT", fab::blue),
-      sLfeLimit ("LFE LIMIT", fab::violet),
-      riderSeg  (p.apvts, "riderSpeed", { "SLOW", "MEDIUM", "FAST" }, "RIDER"),
+      sAuto     ("AUTO-FIX", fab::amber),
+      sSpecOn   ("", fab::amber),
+      sHold     ("HOLD RIDE", fab::amber),
+      sBusLimit ("", fab::amber),
+      sLfeLimit ("LFE LIMIT", fab::amber),
+      riderSeg  (p.apvts, "riderSpeed", { "SLOW", "MEDIUM", "FAST" }, "RIDE SPEED"),
+      flipSeg   (p.apvts, "surFlip", { "NORMAL", "SIDES", "REARS", "BOTH" }, "FLIP POLARITY"),
       specMenu  (p.apvts, "spec", juce::StringArray::fromTokens (kSpecChoices, "|", "")),
       contextMenu (p.apvts, "context", juce::StringArray::fromTokens (kContextChoices, "|", "")),
       undo (*this, p.editorState, p.undoSet)
@@ -235,78 +215,110 @@ ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioP
     for (int i = 0; i < proc.getNumPrograms(); ++i) presetBar.names.add (proc.getProgramName (i));
     presetBar.onSelect = [this] (int i) { proc.applyPreset (i); presetBar.setState (i, false); };
     presetBar.setState (proc.getCurrentProgram(), presetEdited());
-    presetBar.setTooltip ("Factory presets: click for the list, the arrows step through. Each sets only what it needs; bypass and Auto Doctor stay as they are.");
+    presetBar.setTooltip ("Factory presets: click for the list, the arrows step through. Each sets only what it needs; bypass and Auto-Fix stay as they are.");
     addAndMakeVisible (sBypass);
 
     // ---- doctor ----
     addAndMakeVisible (sAuto);
-    contextMenu.setTooltip (proc.paramHelp ("context"));
     addAndMakeVisible (contextMenu);
     for (int i = 0; i < 6; ++i) addAndMakeVisible (rowTip[i]);
     for (int i = 0; i < 6; ++i)
     {
-        fixButton[i].fontH = 9.0f;
+        fixButton[i].fontH = 9.5f;
         fixButton[i].onClick = [this, i] { proc.applyFix (i); };
         fixButton[i].setTooltip ("Applies this fix (a few settings, one undo step). Pressing it twice does the same as once.");
         addChildComponent (fixButton[i]);
     }
+    showButton.fontH = 9.0f;
+    showButton.onClick = [this] { showLastFix(); };
+    showButton.setTooltip ("Opens the section where the last fix made its change and outlines the controls it set.");
+    addChildComponent (showButton);
+    undo.ignore (&showButton);
+    mOutput = &mini (pOutput, "OUTPUT", fab::amber, -1, -1, 8.5f, 10.0f);
 
-    // ---- meters / spec / macros ----
-    resetButton.fontH = 8.5f;
-    resetButton.onClick = [this] { proc.resetMeters(); };
-    resetButton.setTooltip ("Clears the meters, the loudness history and the doctor's verdict, and starts listening again.");
-    addAndMakeVisible (resetButton);
-    addAndMakeVisible (sSpecOn);
-    addAndMakeVisible (specMenu);
-    addAndMakeVisible (riderSeg);
-    addAndMakeVisible (sHold);
-    riderSeg.captionW = 52.0f;
-    for (auto* k : { &kWeight, &kAir, &kDepth, &kPunch }) addAndMakeVisible (*k);
-
-    mTarget  = &mini (pTarget, "TARGET", fab::blue);
-    mCeiling = &mini (pCeiling, "CEILING", fab::blue);
-    mMaxLra  = &mini (pMaxLra, "MAX LRA", fab::blue);
-    mMaxLra->format = [] (double v) { return v < 0.05 ? juce::String ("none") : juce::String (v, 1) + " LU"; };
-    mSpecLfe = &mini (pSpecLfeCeil, "LFE CEIL", fab::violet);
-    mRange   = &mini (pRiderRange, "RANGE", fab::blue);
-    mRange->format = [] (double v) { return "+/-" + juce::String (v, 1) + " dB"; };
-
-    // ---- glue ----
-    const std::pair<int, const char*> glue[7] = { { pGlueThresh, "THRESH" }, { pGlueRatio, "RATIO" }, { pGlueAttack, "ATTACK" },
-                                                  { pGlueRelease, "RELEASE" }, { pGlueMakeup, "MAKEUP" }, { pGlueLink, "LINK" }, { pGlueMix, "MIX" } };
-    for (int i = 0; i < 7; ++i) mGlue[i] = &mini (glue[i].first, glue[i].second, fab::violet);
-    mGlue[1]->format = [] (double v) { return v < 1.005 ? juce::String ("off") : juce::String (v, 2) + ":1"; };
-
-    // ---- strips ----
-    for (int g = 0; g < kNumGroups; ++g)
+    // ---- tabs ----
+    const char* tabTips[kNumTabs] = {
+        "Character: four one-knob flavours (Weight, Air, Depth, Punch), each at a matched level.",
+        "Tone: level and four tone bands for each speaker group, the rumble filter and the tilt.",
+        "Glue: one compressor for the whole mix, and how each speaker group takes part in it.",
+        "Space: width, mono bass, polarity, dialogue lift and what the LFE gets.",
+        "Loudness: a delivery target with its slow level ride, and the bus limiter.",
+        "Meters: every reading of the output: loudness, peaks, image, surround and channel levels." };
+    for (int t = 0; t < kNumTabs; ++t)
     {
-        mStrip[g][0] = &mini (gp (g, gfTrim), "TRIM", fab::blue);
-        mStrip[g][1] = &mini (gp (g, gfLowDb), "LOW SHELF", fab::teal);
-        mStrip[g][2] = &mini (gp (g, gfHighDb), "HIGH SHELF", fab::teal);
-        mStrip[g][3] = &mini (gp (g, gfDepth), "GLUE DEPTH", fab::violet);
-        editButton[g].fontH = 8.0f;
-        editButton[g].onClick = [this, g] { openGroup (g); };
-        editButton[g].setTooltip ("All of this group's controls: four tone bands (with their pitches and widths), trim, and how it pushes and takes the glue.");
-        addChildComponent (editButton[g]);
+        tabs[t].onClick = [this, t] { openTab (t); };
+        tabs[t].setTooltip (tabTips[t]);
+        addAndMakeVisible (tabs[t]);
+        undo.ignore (&tabs[t]);
     }
 
-    // ---- bottom row ----
-    mOutput   = &mini (pOutput, "OUTPUT", fab::blue);
-    mBusCeil  = &mini (pBusCeiling, "BUS CEILING", fab::blue);
-    mFrontW   = &mini (pFrontWidth, "FRONT WIDTH", fab::teal);
-    mSurW     = &mini (pSurWidth, "SURROUND WIDTH", fab::teal);
-    mDlg      = &mini (pDlgLift, "DIALOGUE LIFT", fab::amber);
-    mLfeLp    = &mini (pLfeLowpass, "LFE LOW-PASS", fab::violet);
-    mLfeCeil  = &mini (pLfeCeiling, "LFE CEILING", fab::violet);
-    mRedirect = &mini (pBassRedirect, "BASS REDIRECT", fab::violet);
-    mMonoBass = &mini (pMonoBass, "MONO BASS", fab::teal);
-    for (auto* m : { mLfeLp, mRedirect, mMonoBass }) m->offAt = 0.0f;
-    addAndMakeVisible (sBusLimit);
-    addAndMakeVisible (sLfeLimit);
-    moreButton.fontH = 9.5f;
-    moreButton.onClick = [this] { openMore(); };
-    moreButton.setTooltip ("More: Rumble Filter, Tilt, Surround Balance, Dialogue Depth and surround polarity.");
-    addAndMakeVisible (moreButton);
+    // ---- character ----
+    for (auto* k : { &kWeight, &kAir, &kDepth, &kPunch }) { addAndMakeVisible (*k); onPage (*k, tCharacter); k->setScale (1.36f); }
+
+    // ---- tone (and each group's part in the glue) ----
+    const char* fieldNames[kGF] = { "TRIM (LEVEL)", "GAIN", "FREQUENCY", "GAIN", "FREQUENCY", "Q", "GAIN", "FREQUENCY", "Q", "GAIN", "FREQUENCY", "", "" };
+    for (int g = 0; g < kNumGroups; ++g)
+    {
+        for (int f = 0; f < kGF; ++f)
+        {
+            const bool glue = f == gfSens || f == gfDepth;
+            mGroup[g][f] = glue ? &mini (gp (g, f), "", fab::amber, tGlue, g, 9.0f, 10.0f) : &mini (gp (g, f), fieldNames[f], fab::amber, tTone, g, 8.5f, 9.5f);
+        }
+        groupKey[g].onClick = [this, g] { openTab (tTone, g); };
+        groupKey[g].setTooltip (juce::String (kGroupNames[g]) + " speakers: click to shape this group. The bar is its level.");
+        groupKey[g].setTitle (juce::String (kGroupNames[g]) + " speakers");
+        addChildComponent (groupKey[g]);
+        onPage (groupKey[g], tTone);
+        undo.ignore (&groupKey[g]);
+    }
+    mRumble = &mini (pRumbleHp, "RUMBLE FILTER", fab::amber, tTone, -1, 8.5f, 9.5f);
+    mTilt   = &mini (pTilt, "TILT", fab::amber, tTone, -1, 8.5f, 9.5f);
+
+    // ---- glue ----
+    const std::pair<int, const char*> glue[7] = { { pGlueRatio, "AMOUNT (RATIO)" }, { pGlueThresh, "THRESHOLD" }, { pGlueAttack, "ATTACK" }, { pGlueRelease, "RELEASE" },
+                                                  { pGlueMakeup, "MAKEUP GAIN" }, { pGlueMix, "MIX" }, { pGlueLink, "LINK THE SPEAKERS" } };
+    for (int i = 0; i < 7; ++i) mGlue[i] = &mini (glue[i].first, glue[i].second, fab::amber, tGlue);
+    mGlue[0]->format = [] (double v) { return v < 1.005 ? juce::String ("off") : juce::String (v, 2) + ":1"; };
+
+    // ---- space ----
+    mFrontW   = &mini (pFrontWidth, "FRONT WIDTH", fab::amber, tSpace);
+    mSurW     = &mini (pSurWidth, "SURROUND WIDTH", fab::amber, tSpace);
+    mSurBal   = &mini (pSurBalance, "SURROUNDS BACK / FORWARD", fab::amber, tSpace);
+    mMonoBass = &mini (pMonoBass, "MONO BASS BELOW", fab::amber, tSpace);
+    mDlg      = &mini (pDlgLift, "DIALOGUE LIFT", fab::amber, tSpace);
+    mDlgDepth = &mini (pDlgDepth, "DIP AT MOST", fab::amber, tSpace);
+    mLfeLp    = &mini (pLfeLowpass, "LFE LOW-PASS", fab::amber, tSpace);
+    mRedirect = &mini (pBassRedirect, "SEND BASS TO THE LFE BELOW", fab::amber, tSpace);
+    mLfeCeil  = &mini (pLfeCeiling, "LFE CEILING", fab::amber, tSpace);
+    for (auto* m : { mLfeLp, mRedirect, mMonoBass, mRumble }) m->offAt = 0.0f;
+    flipSeg.captionW = 96.0f; flipSeg.pt = 9.0f;
+    addAndMakeVisible (flipSeg);   onPage (flipSeg, tSpace);
+    sLfeLimit.labelPt = 10.0f;
+    addAndMakeVisible (sLfeLimit); onPage (sLfeLimit, tSpace);
+
+    // ---- loudness ----
+    addAndMakeVisible (sSpecOn);   onPage (sSpecOn, tLoudness);
+    specMenu.pt = 11.0f;
+    addAndMakeVisible (specMenu);  onPage (specMenu, tLoudness);
+    mTarget  = &mini (pTarget, "TARGET", fab::amber, tLoudness, -1, 8.5f, 9.5f);
+    mCeiling = &mini (pCeiling, "PEAK CEILING", fab::amber, tLoudness, -1, 8.5f, 9.5f);
+    mMaxLra  = &mini (pMaxLra, "MAX LRA", fab::amber, tLoudness, -1, 8.5f, 9.5f);
+    mMaxLra->format = [] (double v) { return v < 0.05 ? juce::String ("none") : juce::String (v, 1) + " LU"; };
+    mSpecLfe = &mini (pSpecLfeCeil, "LFE CEILING", fab::amber, tLoudness, -1, 8.5f, 9.5f);
+    mRange   = &mini (pRiderRange, "RIDE UP TO", fab::amber, tLoudness, -1, 8.5f, 9.5f);
+    mRange->format = [] (double v) { return "+/-" + juce::String (v, 1) + " dB"; };
+    sHold.labelPt = 8.5f;
+    addAndMakeVisible (sHold);     onPage (sHold, tLoudness);
+    riderSeg.captionW = 80.0f; riderSeg.pt = 9.0f;
+    addAndMakeVisible (riderSeg);  onPage (riderSeg, tLoudness);
+    addAndMakeVisible (sBusLimit); onPage (sBusLimit, tLoudness);
+    mBusCeil = &mini (pBusCeiling, "CEILING", fab::amber, tLoudness);
+
+    // ---- meters ----
+    resetButton.fontH = 9.5f;
+    resetButton.onClick = [this] { proc.resetMeters(); };
+    resetButton.setTooltip ("Clears the meters, the loudness history and the doctor's verdict, and starts listening again.");
+    addAndMakeVisible (resetButton); onPage (resetButton, tMeters);
 
     // ---- attachments and help ----
     auto& s = proc.apvts;
@@ -315,35 +327,47 @@ ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioP
     sl (pWeight, kWeight); sl (pAir, kAir); sl (pDepth, kDepth); sl (pPunch, kPunch);
     bt (pBypass, sBypass); bt (pAuto, sAuto); bt (pSpecOn, sSpecOn); bt (pHold, sHold); bt (pBusLimit, sBusLimit); bt (pLfeLimit, sLfeLimit);
 
-    const std::pair<juce::SettableTooltipClient*, int> helps[] = {
-        { &kWeight, pWeight }, { &kAir, pAir }, { &kDepth, pDepth }, { &kPunch, pPunch },
-        { &sBypass, pBypass }, { &sAuto, pAuto }, { &sSpecOn, pSpecOn }, { &sHold, pHold }, { &sBusLimit, pBusLimit }, { &sLfeLimit, pLfeLimit },
-        { &riderSeg, pRiderSpeed }, { &specMenu, pSpec } };
-    for (auto& h : helps) h.first->setTooltip (proc.paramHelp (kParams[h.second].id));
+    auto named = [this] (auto& c, int pi) { byParam[pi] = &c; c.setTooltip (proc.paramHelp (kParams[pi].id)); c.setTitle (screenName (pi)); };
+    named (kWeight, pWeight); named (kAir, pAir); named (kDepth, pDepth); named (kPunch, pPunch);
+    named (sBypass, pBypass); named (sAuto, pAuto); named (sSpecOn, pSpecOn); named (sHold, pHold); named (sBusLimit, pBusLimit); named (sLfeLimit, pLfeLimit);
+    named (riderSeg, pRiderSpeed); named (flipSeg, pSurFlip); named (specMenu, pSpec); named (contextMenu, pContext);
 
-    for (auto* t : { &tipVerdict, &tipBalance, &tipLoud, &tipImage, &tipChannels, &tipReport, &tipMacroRead }) addAndMakeVisible (*t);
-    tipVerdict.setTooltip ("The doctor judges what you hear (the output) every tenth of a second. A problem must last a second to show and a few seconds to go. FIX applies a safe change; nothing changes the sound until you press one (or turn on Auto Doctor).");
-    tipBalance.setTooltip ("Tonal balance in ten bands against the target curve (dashed: a little fuller bass, gently falling above 1 kHz). Bars: the output's difference from the target. Line: the input. Marked bands are the ones the doctor flags. While the centre carries dialogue it is left out.");
-    tipLoud.setTooltip ("Output loudness (BS.1770-4): momentary (400 ms), short-term (3 s), integrated (since reset), loudness range, true peak (held 2 s) and crest factor (peak vs RMS).");
-    tipImage.setTooltip ("Image: L/R correlation (+1 mono, 0 wide, below 0 out of phase), width, how much a fold-down to stereo or mono loses (0 dB = nothing cancels), the LFE against the mains' low end, and the dialogue (centre speech band) against the rest.");
+    for (auto* t : { &tipVerdict, &tipBalance, &tipFoot }) addAndMakeVisible (*t);
+    for (auto* t : { &tipLoud, &tipPeaks, &tipImage, &tipSurround, &tipChannels }) { addAndMakeVisible (*t); onPage (*t, tMeters); }
+    addAndMakeVisible (tipReport);    onPage (tipReport, tLoudness);
+    addAndMakeVisible (tipMacroRead); onPage (tipMacroRead, tCharacter);
+    tipVerdict.setTooltip ("The doctor judges what you hear (the output) every tenth of a second. A problem must last a second to show and a few seconds to go. A fix applies a safe change; nothing changes the sound until you press one (or turn on Auto-Fix).");
+    tipBalance.setTooltip ("Tonal balance in ten bands against the target curve (dashed). Bars: how far your mix is from the target. Line: the input, before the plugin. Marked bands are the ones the doctor flags. While the centre carries dialogue it is left out.");
+    tipFoot.setTooltip ("Loudness is the integrated loudness since the last reset. True peak turns red at the ceiling in force. Mono loss is how much cancels when the mix is folded to mono (0 is none).");
+    tipLoud.setTooltip ("Output loudness (BS.1770-4): momentary (400 ms), short-term (3 s), integrated (since reset) and the loudness range (LRA).");
+    tipPeaks.setTooltip ("True peak (held 2 s), the highest since reset (TP max), and the crest factor: how far the peaks stand above the average level.");
+    tipImage.setTooltip ("Width of the front pair, how much a fold-down to mono or stereo loses (0 dB = nothing cancels), and L/R correlation (+1 mono, 0 wide, below 0 out of phase).");
+    tipSurround.setTooltip ("The LFE against the mains' low end, and the dialogue (the centre's speech band) against the rest. 5.1 and 7.1 only.");
     tipChannels.setTooltip ("Level (RMS) of each output channel.");
-    tipReport.setTooltip ("What the Spec Master changed: the rider's gain (and its slow correction for the limiter), the limiter's gain reduction, the output loudness against the target, and whether the mix needs more headroom to meet the spec.");
-    tipMacroRead.setTooltip ("The macros keep the loudness the same: this is the gain they take back. Punch shows its current gain.");
+    tipReport.setTooltip ("What the loudness target is doing: the level ride (and its slow correction for the limiter), the limiter's gain reduction, the output loudness against the target, and whether the mix needs more headroom to meet it.");
+    tipMacroRead.setTooltip ("The flavours keep the loudness the same: Level match is the gain they add or take back. Punch now is what Punch is adding at this moment.");
 
+    readView();
+    updateVisibility();
     setSize (designW, designH);
     sk::motion::finishEditor (*this, ambient, "Apothecary");
+    timerCallback();
     startTimerHz (20);
 }
 
 ApothecaryAudioProcessorEditor::~ApothecaryAudioProcessorEditor() { stopTimer(); }
 
-ApMini& ApothecaryAudioProcessorEditor::mini (int pi, const juce::String& label, const juce::Colour& acc)
+ApMini& ApothecaryAudioProcessorEditor::mini (int pi, const juce::String& label, const juce::Colour& acc, int onTab, int group, float labelPt, float valuePt)
 {
     auto m = std::make_unique<ApMini> (label, pi, acc);
+    m->setText (labelPt, valuePt);
     sliderAtts.push_back (std::make_unique<SliderAtt> (proc.apvts, kParams[pi].id, *m));
     m->setDoubleClickReturnValue (true, kParams[pi].def);
     m->setTooltip (proc.paramHelp (kParams[pi].id));
+    m->setTitle (screenName (pi));   // for screen readers
     addAndMakeVisible (*m);
+    if (onTab >= 0) onPage (*m, onTab, group);
+    byParam[pi] = m.get();
     minis.push_back (std::move (m));
     return *minis.back();
 }
@@ -358,14 +382,17 @@ bool ApothecaryAudioProcessorEditor::presetEdited() const
     return false;
 }
 
-void ApothecaryAudioProcessorEditor::openGroup (int g)
+float ApothecaryAudioProcessorEditor::peakLimitDb() const
 {
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ApGroupPanel> (proc, g), editButton[g].getBounds(), this);
+    float c = 0.0f;   // with both limiters on the lower ceiling wins, as in the engine
+    if (proc.value (pSpecOn) > 0.5f)   c = juce::jmin (c, proc.value (pCeiling));
+    if (proc.value (pBusLimit) > 0.5f) c = juce::jmin (c, proc.value (pBusCeiling));
+    return c;
 }
 
-void ApothecaryAudioProcessorEditor::openMore()
+juce::String ApothecaryAudioProcessorEditor::groupName (int g) const
 {
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ApMorePanel> (proc), moreButton.getBounds(), this);
+    return layout.nCh == 1 ? juce::String ("Main") : (layout.nCh == 2 ? juce::String ("Stereo") : juce::String (kGroupNames[g]));
 }
 
 void ApothecaryAudioProcessorEditor::styleChanged()
@@ -375,35 +402,232 @@ void ApothecaryAudioProcessorEditor::styleChanged()
     for (auto* c : getChildren()) c->repaint();
 }
 
-void ApothecaryAudioProcessorEditor::timerCallback()
+//==============================================================================
+// Sections
+int ApothecaryAudioProcessorEditor::tabOf (int p)
 {
-    if (proc.engineChannels() != shownChannels)
+    if (p >= kFirstGroupParam)
     {
-        shownChannels = proc.engineChannels();
-        layout = Layout::make (shownChannels);
-        resized();
+        const int f = (p - kFirstGroupParam) % kGF;
+        return f == gfSens || f == gfDepth ? tGlue : tTone;
     }
-    undo.tick();
-    undoButton.setEnabled (undo.canUndo());
-    redoButton.setEnabled (undo.canRedo());
-    presetBar.setState (proc.getCurrentProgram(), presetEdited());
+    switch (p)
+    {
+        case pWeight: case pAir: case pDepth: case pPunch: return tCharacter;
+        case pRumbleHp: case pTilt: return tTone;
+        case pGlueThresh: case pGlueRatio: case pGlueAttack: case pGlueRelease: case pGlueMakeup: case pGlueLink: case pGlueMix: return tGlue;
+        case pFrontWidth: case pSurWidth: case pSurBalance: case pMonoBass: case pSurFlip: case pDlgLift: case pDlgDepth:
+        case pLfeLowpass: case pBassRedirect: case pLfeLimit: case pLfeCeiling: return tSpace;
+        case pSpecOn: case pSpec: case pTarget: case pCeiling: case pMaxLra: case pSpecLfeCeil: case pRiderSpeed: case pRiderRange: case pHold:
+        case pBusLimit: case pBusCeiling: return tLoudness;
+        default: return -1;   // output, Auto-Fix, bypass, context: always in view
+    }
+}
 
+void ApothecaryAudioProcessorEditor::openTab (int t, int group)
+{
+    proc.viewTab.store (t);
+    if (group >= 0) proc.viewGroup.store (group);
+    readView();
+    updateVisibility();
+}
+
+void ApothecaryAudioProcessorEditor::readView()
+{
+    tab = juce::jlimit (0, (int) kNumTabs - 1, proc.viewTab.load());
+    toneGroup = juce::jlimit (0, (int) kNumGroups - 1, proc.viewGroup.load());
+    if (! layout.groupPresent[toneGroup]) toneGroup = gFront;
+}
+
+void ApothecaryAudioProcessorEditor::updateVisibility()
+{
+    for (auto& it : pageItems)
+        it.c->setVisible (it.tab == tab && (it.group < 0 || (layout.groupPresent[it.group] && (it.tab != tTone || it.group == toneGroup))));
+    for (int g = 0; g < kNumGroups; ++g)
+    {
+        groupKey[g].setVisible (tab == tTone && layout.groupPresent[g]);
+        if (groupKey[g].picked != (g == toneGroup)) { groupKey[g].picked = g == toneGroup; groupKey[g].repaint(); }
+    }
+    for (int t = 0; t < kNumTabs; ++t)
+    {
+        tabs[t].open = t == tab;
+        tabs[t].setBounds (14 + kTabStep * t, kTabY, kTabW, t == tab ? ApTab::kOpenH : ApTab::kH);
+        tabs[t].repaint();
+    }
+    repaint();
+}
+
+std::vector<std::pair<int, int>> ApothecaryAudioProcessorEditor::fixPages() const
+{
+    std::vector<std::pair<int, int>> pages;
+    for (const auto& c : proc.getLastFix())
+    {
+        const int t = tabOf (c.param);
+        if (t < 0 || ! proc.setByDoctor (c.param)) continue;
+        const std::pair<int, int> page (t, t == tTone && c.param >= kFirstGroupParam ? (c.param - kFirstGroupParam) / kGF : -1);
+        if (std::find (pages.begin(), pages.end(), page) == pages.end()) pages.push_back (page);
+    }
+    return pages;
+}
+
+void ApothecaryAudioProcessorEditor::showLastFix()
+{
+    const auto pages = fixPages();
+    if (pages.empty()) return;
+    const auto& page = pages[showStep % pages.size()];
+    openTab (page.first, page.second);
+    showStep = (showStep + 1) % pages.size();
+    flashUntil = juce::Time::getMillisecondCounterHiRes() + 2500.0;
+    placeDoctor();   // the button names the next place
+    repaint();
+}
+
+// "Front, Sides low-mid bell -6.0 dB at 245 Hz", only what still stands
+juce::String ApothecaryAudioProcessorEditor::lastFixText() const
+{
+    std::vector<ParamChange> fix;
+    for (const auto& c : proc.getLastFix()) if (proc.setByDoctor (c.param)) fix.push_back (c);
+    if (fix.empty()) return "Its settings were changed or taken back since.";
+    juce::StringArray items;
+    const std::pair<int, const char*> fields[] = { { gfLowDb, "low shelf" }, { gfB1Db, "low-mid bell" }, { gfB2Db, "high-mid bell" }, { gfHighDb, "high shelf" }, { gfTrim, "trim" } };
+    for (auto& f : fields)
+    {
+        std::vector<std::pair<juce::String, juce::StringArray>> same;   // speaker groups that got the same setting share an entry
+        for (const auto& c : fix)
+        {
+            if (c.param < kFirstGroupParam || (c.param - kFirstGroupParam) % kGF != f.first) continue;
+            const int g = (c.param - kFirstGroupParam) / kGF;
+            juce::String t = juce::String (f.second) + " " + signedStr (c.value) + " dB";
+            if (f.first != gfTrim)
+            {
+                const float hz = proc.value (gp (g, f.first + 1));
+                t += " at " + (hz >= 1000.0f ? juce::String (hz / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz");
+            }
+            auto it = std::find_if (same.begin(), same.end(), [&t] (const auto& e) { return e.first == t; });
+            if (it == same.end()) { same.push_back ({ t, {} }); it = same.end() - 1; }
+            it->second.add (groupName (g));
+        }
+        for (const auto& e : same) items.add (e.second.joinIntoString (", ") + " " + e.first);
+    }
+    for (const auto& c : fix)
+    {
+        if (c.param >= kFirstGroupParam) continue;
+        const auto& pi = kParams[c.param];
+        if (pi.kind == kToggle) items.add (screenName (c.param) + (c.value > 0.5f ? " on" : " off"));
+        else if (pi.kind == kChoice) items.add (screenName (c.param) + ": " + juce::StringArray::fromTokens (pi.choices, "|", "")[juce::roundToInt (c.value)]);
+        else items.add (screenName (c.param) + " " + fixed (c.value, pi.decimals) + (juce::String (pi.unit) == ":1" ? "" : " ") + pi.unit);
+    }
+    return "Changed: " + items.joinIntoString (", ");
+}
+
+// What every section is doing now, in a few words.
+void ApothecaryAudioProcessorEditor::updateTabs()
+{
+    const auto& A = proc.getAnalysis();
+    auto v = [this] (int p) { return proc.value (p); };
+    auto moved = [&] (int p) { return std::abs (v (p) - kParams[p].def) > 1.0e-3f * juce::jmax (1.0f, std::abs (kParams[p].def)); };
+
+    {   // character
+        juce::StringArray on; juce::String one;
+        const std::pair<int, const char*> m[] = { { pWeight, "Weight" }, { pAir, "Air" }, { pDepth, "Depth" }, { pPunch, "Punch" } };
+        for (auto& k : m)
+            if (v (k.first) > 0.05f && ! (k.first == pDepth && layout.nCh == 1)) { on.add (k.second); one = juce::String (k.second) + " " + fixed (v (k.first), 0) + " %"; }
+        tabs[tCharacter].setState (on.isEmpty() ? juce::String ("Unchanged") : (on.size() == 1 ? one : joinNames (on, 3)), on.isEmpty() ? 0 : 1);
+    }
+    {   // tone
+        juce::StringArray on;
+        for (int g = 0; g < kNumGroups; ++g)
+            if (layout.groupPresent[g])
+                for (int f : { (int) gfTrim, (int) gfLowDb, (int) gfB1Db, (int) gfB2Db, (int) gfHighDb })
+                    if (std::abs (v (gp (g, f))) > 0.04f) { on.add (layout.nCh <= 2 ? juce::String ("EQ") : groupName (g)); break; }
+        if (layout.nCh <= 2 && ! on.isEmpty() && std::abs (v (gp (gFront, gfTrim))) > 0.04f)
+        {
+            bool bands = false;
+            for (int f : { (int) gfLowDb, (int) gfB1Db, (int) gfB2Db, (int) gfHighDb }) bands |= std::abs (v (gp (gFront, f))) > 0.04f;
+            if (! bands) on.set (0, "Trim"); else on.add ("trim");
+        }
+        if (v (pRumbleHp) >= 10.0f) on.add (on.isEmpty() ? "Rumble filter" : "rumble");
+        if (std::abs (v (pTilt)) > 0.04f) on.add (on.isEmpty() ? "Tilt" : "tilt");
+        tabs[tTone].setState (on.isEmpty() ? juce::String ("Unchanged") : joinNames (on, 3), on.isEmpty() ? 0 : 1);
+    }
+    {   // glue (the makeup gain works at 1:1 too)
+        float gr = 0.0f;
+        for (int k = 0; k < kNumGroups; ++k) if (layout.groupPresent[k]) gr = juce::jmin (gr, A.dyn.glueGrDb[k]);
+        const float ratio = v (pGlueRatio);
+        if (ratio > 1.005f) tabs[tGlue].setState (juce::String (ratio, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + ":1, taking " + fixed (-gr, 1) + " dB", 1);
+        else if (v (pGlueMakeup) > 0.04f) tabs[tGlue].setState ("Off, makeup " + signedStr (v (pGlueMakeup)) + " dB", 1);
+        else tabs[tGlue].setState ("Off", 0);
+    }
+    {   // space: only what this layout has
+        const bool stereo = layout.nCh >= 2, sur = layout.groupPresent[gSides], lfe = layout.groupPresent[gLfe], ce = layout.groupPresent[gCentre];
+        juce::StringArray on; juce::String one;
+        auto add = [&] (bool use, const char* name, const juce::String& value) { if (use) { on.add (name); one = juce::String (name) + " " + value; } };
+        add (stereo && moved (pFrontWidth), "Width", fixed (v (pFrontWidth), 0) + " %");
+        add (sur && moved (pSurWidth), "Surr. width", fixed (v (pSurWidth), 0) + " %");
+        add (sur && moved (pSurBalance), "Surrounds", signedStr (v (pSurBalance)) + " dB");
+        add (stereo && v (pMonoBass) >= 20.0f, "Mono bass", fixed (v (pMonoBass), 0) + " Hz");
+        const int flip = juce::roundToInt (v (pSurFlip));   // sides, rears, both
+        add (sur && (flip == 1 || flip == 3 || (flip == 2 && layout.groupPresent[gRears])), "Polarity", "flipped");
+        add (ce && v (pDlgLift) > 0.05f, "Dialogue", fixed (v (pDlgLift), 0) + " %");
+        add (lfe && v (pLfeLowpass) >= 30.0f, "LFE filter", fixed (v (pLfeLowpass), 0) + " Hz");
+        add (lfe && v (pBassRedirect) >= 30.0f, "Bass to LFE", fixed (v (pBassRedirect), 0) + " Hz");
+        add (lfe && v (pLfeLimit) > 0.5f, "LFE limit", fixed (v (pLfeCeiling), 1) + " dB");
+        tabs[tSpace].setState (on.isEmpty() ? juce::String ("Unchanged") : (on.size() == 1 ? one : joinNames (on, 2)), on.isEmpty() ? 0 : 1);
+    }
+    {   // loudness
+        const auto& s = A.spec;
+        const bool on = v (pSpecOn) > 0.5f, lim = v (pBusLimit) > 0.5f;
+        if (! on) tabs[tLoudness].setState (lim ? "Limiter at " + fixed (v (pBusCeiling), 1) + " dBTP" : juce::String ("No target, no limiter"), lim ? 1 : 0);
+        else if (s.headroomNeededDb >= 0.5f) tabs[tLoudness].setState ("Needs " + fixed (s.headroomNeededDb, 1) + " dB headroom", s.headroomNeededDb >= 2.0f ? 2 : 1);   // the doctor's own limits
+        else if (s.state == kSpecHolding) tabs[tLoudness].setState ("Held, " + signedStr (s.riderGainDb) + " dB", 1);
+        else if (s.state == kSpecListening) tabs[tLoudness].setState ("Listening", 1);
+        else tabs[tLoudness].setState ((s.riderAtLimit ? "Ride at its range, " : (s.onTarget ? "On target, " : "Steering, ")) + signedStr (s.riderGainDb) + " dB", 1);
+    }
+    {   // meters
+        const float over = A.post.truePeakDb - peakLimitDb();
+        const bool hot = A.post.truePeakDb > -119.0f && over > -0.05f;
+        tabs[tMeters].setState (hot ? (over > 0.05f ? "Peak over by " + fixed (over, 1) + " dB" : juce::String ("Peak at the ceiling"))
+                                    : (A.post.truePeakDb > -119.0f ? juce::String ("No peaks over") : juce::String ("No sound yet")), hot ? 2 : 0);
+    }
+}
+
+//==============================================================================
+// The doctor's rows: with room to spare each problem brings its reason, with many they close up. The card for the last fix sits under
+// them; with five or six problems its news takes the line under the verdict instead.
+ApothecaryAudioProcessorEditor::DoctorPlan ApothecaryAudioProcessorEditor::doctorPlan() const
+{
+    DoctorPlan d;
+    const Verdict& vd = proc.getVerdict();
+    d.n = vd.listening ? 0 : vd.n;
+    const bool news = ! vd.listening && (vd.outcome.pending || vd.outcome.state != 0);
+    d.card = news && d.n <= 4;
+    d.big = d.n + (d.card ? 1 : 0) <= 3;
+    if (! d.big) { d.rowH = 29.0f; d.pitch = 32.0f; }
+    d.cardY = kRowTop + d.pitch * (float) d.n + 4.0f;
+    return d;
+}
+
+juce::Rectangle<float> ApothecaryAudioProcessorEditor::rowArea (const DoctorPlan& d, int i) const
+{
+    return { kRowX, kRowTop + d.pitch * (float) i, kRowW, d.rowH };
+}
+
+void ApothecaryAudioProcessorEditor::placeDoctor()
+{
+    const DoctorPlan d = doctorPlan();
     const Verdict& vd = proc.getVerdict();
     for (int i = 0; i < 6; ++i)
     {
+        const auto r = rowArea (d, i);
         juce::String tip;
-        if (! vd.listening && i < vd.n)
-        {
-            const Issue& is = vd.issue[i];
-            tip = juce::String (kExplain[is.kind].why) + "\n\nFix: " + kExplain[is.kind].fix;
-        }
+        const bool row = i < d.n, fix = row && vd.issue[i].hasFix;
+        if (row) tip = juce::String (kExplain[vd.issue[i].kind].why) + "\n\nFix: " + kExplain[vd.issue[i].kind].fix;
         if (rowTip[i].getTooltip() != tip) rowTip[i].setTooltip (tip);
-    }
-    for (int i = 0; i < 6; ++i)
-    {
-        const bool show = ! vd.listening && i < vd.n && vd.issue[i].hasFix;
-        fixButton[i].setVisible (show);
-        if (show)
+        rowTip[i].setVisible (row);
+        rowTip[i].setBounds (r.withTrimmedRight (kFixW + 12.0f).toNearestInt());
+        fixButton[i].setBounds (juce::Rectangle<float> (r.getRight() - kFixW - 8.0f, r.getCentreY() - 12.0f, kFixW, 24.0f).toNearestInt());
+        fixButton[i].setVisible (fix);
+        if (fix)
         {
             const juce::String label (vd.issue[i].fix.label);
             if (fixButton[i].getButtonText() != label) fixButton[i].setButtonText (label);
@@ -411,25 +635,69 @@ void ApothecaryAudioProcessorEditor::timerCallback()
             fixButton[i].colour = [bad] { return bad ? apui::badColour() : apui::lookColour(); };
         }
     }
+    const auto pages = fixPages();
+    if (vd.outcome.pending != fixWasPending) { fixWasPending = vd.outcome.pending; if (fixWasPending) showStep = 0; }
+    if (showStep >= pages.size()) showStep = 0;
+    const juce::String show = pages.size() > 1 ? "SHOW ME " + juce::String ((int) showStep + 1) + "/" + juce::String ((int) pages.size()) : juce::String ("SHOW ME");
+    if (showButton.getButtonText() != show) showButton.setButtonText (show);
+    showButton.setVisible (d.card && ! pages.empty());
+    showButton.setBounds (juce::Rectangle<float> (kRowX + kRowW - 98.0f, d.cardY + 27.0f, 90.0f, 21.0f).toNearestInt());
+}
 
-    // dim what the layout cannot use (42 %, never hidden)
+void ApothecaryAudioProcessorEditor::timerCallback()
+{
+    if (proc.engineChannels() != shownChannels)
+    {
+        shownChannels = proc.engineChannels();
+        layout = Layout::make (shownChannels);
+        readView();
+        resized();
+        updateVisibility();
+    }
+    {   // a session loaded, or another window of this plugin turned a page
+        const int t = tab, g = toneGroup;
+        readView();
+        if (t != tab || g != toneGroup) updateVisibility();
+    }
+    undo.tick();
+    undoButton.setEnabled (undo.canUndo());
+    redoButton.setEnabled (undo.canRedo());
+    presetBar.setState (proc.getCurrentProgram(), presetEdited());
+    placeDoctor();
+    updateTabs();
+
+    const auto& A = proc.getAnalysis();
+    for (int g = 0; g < kNumGroups; ++g)
+    {
+        float lvl = kSilenceDb;
+        for (int c = 0; c < layout.nCh; ++c) if (layout.group[c] == g) lvl = juce::jmax (lvl, A.post.channelRmsDb[c]);
+        const float t = proc.value (gp (g, gfTrim));
+        groupKey[g].label = groupName (g).toUpperCase();
+        groupKey[g].trim = std::abs (t) > 0.04f ? "trim " + signedStr (t) : juce::String();
+        groupKey[g].levelDb = lvl;
+    }
+
+    // dim what the layout cannot use or what is switched off (never hidden)
     const bool mono = layout.nCh == 1, surround = layout.groupPresent[gCentre];
     const bool hasLfe = layout.groupPresent[gLfe], hasSur = layout.groupPresent[gSides];
-    auto dim = [] (juce::Component& c, bool active) { c.setAlpha (active ? 1.0f : 0.42f); };
+    auto dim = [] (juce::Component& c, bool active) { c.setAlpha (active ? 1.0f : grimoire::dimmed (0.42f)); };
     dim (kDepth, ! mono);
     dim (*mFrontW, ! mono); dim (*mMonoBass, ! mono);
-    dim (*mSurW, hasSur);
-    dim (*mDlg, surround);
-    dim (*mLfeLp, hasLfe); dim (*mLfeCeil, hasLfe); dim (sLfeLimit, hasLfe); dim (*mRedirect, hasLfe); dim (*mSpecLfe, hasLfe);
+    dim (*mSurW, hasSur); dim (*mSurBal, hasSur); dim (flipSeg, hasSur);
+    flipSeg.dimMask = hasSur && ! layout.groupPresent[gRears] ? 0b1100 : 0;
+    dim (*mDlg, surround); dim (*mDlgDepth, surround && proc.value (pDlgLift) > 0.05f);
+    dim (*mLfeLp, hasLfe); dim (sLfeLimit, hasLfe); dim (*mRedirect, hasLfe);
+    dim (*mLfeCeil, hasLfe && proc.value (pLfeLimit) > 0.5f);
     const bool specOn = proc.value (pSpecOn) > 0.5f;
     for (juce::Component* c : { (juce::Component*) mTarget, (juce::Component*) mCeiling, (juce::Component*) mMaxLra, (juce::Component*) mRange,
                                 (juce::Component*) &riderSeg, (juce::Component*) &sHold, (juce::Component*) &specMenu })
         dim (*c, specOn);
-    if (hasLfe) dim (*mSpecLfe, specOn);
-    const bool glueOn = proc.value (pGlueRatio) > 1.005f;
-    for (int i = 0; i < 7; ++i) if (i != 1) dim (*mGlue[i], glueOn);
+    dim (*mSpecLfe, hasLfe && specOn);
     dim (*mBusCeil, proc.value (pBusLimit) > 0.5f);
-    if (hasLfe) dim (*mLfeCeil, proc.value (pLfeLimit) > 0.5f);
+    const bool glueOn = proc.value (pGlueRatio) > 1.005f, makeup = proc.value (pGlueMakeup) > 0.04f;
+    for (auto* m : { mGlue[1], mGlue[2], mGlue[3], mGlue[6] }) dim (*m, glueOn);
+    dim (*mGlue[5], glueOn || makeup);   // the mix also blends the makeup gain, which works at 1:1
+    for (int g = 0; g < kNumGroups; ++g) for (int f : { (int) gfSens, (int) gfDepth }) dim (*mGroup[g][f], glueOn);
 
     repaint();
 }
@@ -443,95 +711,76 @@ void ApothecaryAudioProcessorEditor::resized()
     helpButton.setBounds (462, 8, 24, 24);
     undoButton.setBounds (494, 7, 28, 26);
     redoButton.setBounds (526, 7, 28, 26);
-    licenseButton.setBounds (562, 8, 72, 24);   // (was 112 wide and ran 14 px under the BYPASS switch; Track mode took the room for MODE)
+    licenseButton.setBounds (562, 8, 72, 24);
     sBypass.setBounds (kW - 14 - 140 - 18 - 150, 8, 150, 24);
     styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
 
     // doctor
+    contextMenu.setBounds (326, 62, 112, 20);
+    sAuto.setBounds (262, 90, 176, 20);
+    tipVerdict.setBounds (26, 54, 232, 62);
+    tipFoot.setBounds (26, 320, 298, 46);
+    mOutput->setBounds (330, 325, 108, 34);
+    tipBalance.setBounds (460, 52, 520, 312);
+    placeDoctor();
+
+    // character: four large dials (FabKnob draws a 104 x 120 cell, scaled)
     {
-        const auto r = doctorR.toNearestInt();
-        sAuto.setBounds (r.getRight() - 12 - 186, r.getY() + 5, 186, 20);
-        contextMenu.setBounds (r.getX() + 84, r.getY() + 5, 140, 20);
-        for (int i = 0; i < 6; ++i)
-            rowTip[i].setBounds (r.getX() + 12, r.getY() + (int) (kIssueY + kIssuePitch * (float) i), r.getWidth() - 24 - (int) kFixW - 8, (int) kIssuePitch - 1);
-        for (int i = 0; i < 6; ++i)
-            fixButton[i].setBounds (r.getRight() - 12 - (int) kFixW, r.getY() + (int) (kIssueY + kIssuePitch * (float) i) + 2, (int) kFixW, 22);
-        tipVerdict.setBounds (r.getX(), r.getY() + 26, r.getWidth() - 200, 34);
+        FabKnob* k[4] = { &kWeight, &kAir, &kDepth, &kPunch };
+        for (int i = 0; i < 4; ++i) k[i]->setBounds (40 + 196 * i, 482, 180, 164);
+        tipMacroRead.setBounds (838, 486, 140, 200);
     }
-    tipBalance.setBounds (balanceR.toNearestInt());
+
+    // tone
+    for (int g = 0, row = 0; g < kNumGroups; ++g)
+        if (layout.groupPresent[g]) groupKey[g].setBounds (30, 478 + 50 * row++, 168, 42);
+    for (int g = 0; g < kNumGroups; ++g)
+    {
+        auto& m = mGroup[g];
+        m[gfTrim]->setBounds (330, 474, 190, 26);
+        const int cw = 116, step = 135, y = 630;
+        const int cell[kGF][2] = { { -1, 0 }, { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 }, { 1, 2 }, { 2, 0 }, { 2, 1 }, { 2, 2 }, { 3, 0 }, { 3, 1 }, { -1, 0 }, { -1, 0 } };
+        for (int f = 0; f < kGF; ++f)
+            if (cell[f][0] >= 0) m[f]->setBounds (216 + step * cell[f][0], y + 32 * cell[f][1], cw, 28);
+    }
+    mRumble->setBounds (768, 502, 202, 26);
+    mTilt->setBounds (768, 560, 202, 26);
+
+    // glue: two columns, and a row for every speaker group
+    for (int i = 0; i < 7; ++i) mGlue[i]->setBounds (30 + 232 * (i % 2), 486 + 50 * (i / 2), 212, 30);
+    for (int g = 0, row = 0; g < kNumGroups; ++g)
+        if (layout.groupPresent[g])
+        {
+            const int y = (int) (kGroupRowY + kGroupPitch * (float) row++);
+            mGroup[g][gfSens]->setBounds ((int) kGlueX + 80, y, 134, 28);
+            mGroup[g][gfDepth]->setBounds ((int) kGlueX + 230, y, 134, 28);
+        }
+
+    // space
+    {
+        ApMini* a[4] = { mFrontW, mSurW, mSurBal, mMonoBass };
+        for (int i = 0; i < 4; ++i) a[i]->setBounds (30, 506 + 42 * i, 290, 30);
+        flipSeg.setBounds (30, 686, 290, 26);
+        mDlg->setBounds (354, 506, 290, 30); mDlgDepth->setBounds (354, 548, 290, 30);
+        mLfeLp->setBounds (678, 506, 290, 30); mRedirect->setBounds (678, 548, 290, 30);
+        sLfeLimit.setBounds (678, 596, 290, 24); mLfeCeil->setBounds (678, 632, 290, 30);
+    }
+
+    // loudness
+    sSpecOn.setBounds (238, 478, 82, 22);
+    specMenu.setBounds (30, 506, 290, 26);
+    mTarget->setBounds (30, 542, 140, 28);  mCeiling->setBounds (180, 542, 140, 28);
+    mMaxLra->setBounds (30, 578, 140, 28);  mSpecLfe->setBounds (180, 578, 140, 28);
+    mRange->setBounds (30, 614, 140, 28);   sHold.setBounds (180, 618, 140, 22);
+    riderSeg.setBounds (30, 664, 290, 26);
+    tipReport.setBounds (346, 476, 306, 254);
+    sBusLimit.setBounds (886, 478, 82, 22);
+    mBusCeil->setBounds (678, 508, 290, 30);
 
     // meters
-    {
-        const auto r = metersR.toNearestInt();
-        resetButton.setBounds (r.getRight() - 12 - 104, r.getY() + 5, 104, 19);
-        tipLoud.setBounds (r.getX() + 8, r.getY() + 28, r.getWidth() - 16, 74);
-        tipImage.setBounds (r.getX() + 8, r.getY() + 104, r.getWidth() - 16, 80);
-        tipChannels.setBounds (r.getX() + 8, r.getY() + 188, r.getWidth() - 16, 44);
-    }
-
-    // macros
-    {
-        const auto r = macrosR.toNearestInt();
-        const int x0 = r.getX() + (r.getWidth() - 4 * 104) / 2;
-        FabKnob* k[4] = { &kWeight, &kAir, &kDepth, &kPunch };
-        for (int i = 0; i < 4; ++i) k[i]->setBounds (x0 + 104 * i, r.getY() + 34, 104, 120);
-        tipMacroRead.setBounds (r.getX() + 12, r.getY() + 186, r.getWidth() - 24, 40);
-    }
-
-    // spec master
-    {
-        const auto r = specR.toNearestInt();
-        const int x = r.getX() + 12, w = r.getWidth() - 24, cw = (w - 8) / 2;
-        sSpecOn.setBounds (r.getRight() - 12 - 70, r.getY() + 5, 70, 20);
-        specMenu.setBounds (x, r.getY() + 28, w, 24);
-        mTarget->setBounds (x, r.getY() + 56, cw, 24);
-        mCeiling->setBounds (x + cw + 8, r.getY() + 56, cw, 24);
-        mMaxLra->setBounds (x, r.getY() + 82, cw, 24);
-        mSpecLfe->setBounds (x + cw + 8, r.getY() + 82, cw, 24);
-        riderSeg.setBounds (x, r.getY() + 110, w, 20);
-        mRange->setBounds (x, r.getY() + 134, cw, 24);
-        sHold.setBounds (x + cw + 8, r.getY() + 136, cw, 20);
-        tipReport.setBounds (x, r.getY() + 162, w, 70);
-    }
-
-    // glue: 2 columns x 4 rows (the eighth cell is the GR meter)
-    {
-        const auto r = glueR.toNearestInt();
-        const int cw = (r.getWidth() - 24 - 8) / 2;
-        for (int i = 0; i < 7; ++i)
-            mGlue[i]->setBounds (r.getX() + 12 + (i % 2) * (cw + 8), r.getY() + 26 + (i / 2) * 29, cw, 24);
-    }
-
-    // strips: only the groups the layout has
-    {
-        int n = 0;
-        for (int g = 0; g < kNumGroups; ++g) if (layout.groupPresent[g]) ++n;
-        const float w = juce::jmin (200.0f, (stripsR.getWidth() - 8.0f * (float) (n - 1)) / (float) juce::jmax (1, n));
-        float x = stripsR.getX();
-        for (int g = 0; g < kNumGroups; ++g)
-        {
-            const bool on = layout.groupPresent[g];
-            for (auto* m : mStrip[g]) m->setVisible (on);
-            editButton[g].setVisible (on);
-            if (! on) { stripRect[g] = {}; continue; }
-            stripRect[g] = { x, stripsR.getY(), w, stripsR.getHeight() };
-            const auto r = stripRect[g].toNearestInt();
-            editButton[g].setBounds (r.getRight() - 10 - 52, r.getY() + 5, 52, 18);
-            for (int k = 0; k < 4; ++k) mStrip[g][k]->setBounds (r.getX() + 8, r.getY() + 26 + 22 * k, r.getWidth() - 16, 22);
-            x += w + 8.0f;
-        }
-    }
-
-    // bottom row: 6 columns x 2 rows
-    {
-        const auto r = bottomR.toNearestInt();
-        const int cols = 6, gap = 12, cw = (r.getWidth() - 24 - gap * (cols - 1)) / cols;
-        auto cell = [&] (int c, int row) { return juce::Rectangle<int> (r.getX() + 12 + c * (cw + gap), r.getY() + 7 + row * 28, cw, 24); };
-        mOutput->setBounds (cell (0, 0));   sBusLimit.setBounds (cell (1, 0).reduced (0, 2)); mBusCeil->setBounds (cell (2, 0));
-        mFrontW->setBounds (cell (3, 0));   mSurW->setBounds (cell (4, 0));                    mDlg->setBounds (cell (5, 0));
-        mLfeLp->setBounds (cell (0, 1));    sLfeLimit.setBounds (cell (1, 1).reduced (0, 2)); mLfeCeil->setBounds (cell (2, 1));
-        mRedirect->setBounds (cell (3, 1)); mMonoBass->setBounds (cell (4, 1));                moreButton.setBounds (cell (5, 1).reduced (8, 1));
-    }
+    resetButton.setBounds (860, 450, 110, 24);
+    tipLoud.setBounds (26, 480, 232, 176); tipPeaks.setBounds (268, 480, 232, 176); tipImage.setBounds (508, 480, 232, 176); tipSurround.setBounds (750, 480, 226, 176);
+    tipChannels.setBounds (26, 664, 950, 60);
 }
 
 //==============================================================================
@@ -539,36 +788,44 @@ void ApothecaryAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (fab::bg);
     grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
-    if (grimoire::on())
-    {
-        grimoire::background (g, getLocalBounds().toFloat());
-        g.setColour (fab::bar.withAlpha (0.6f));
-        g.fillRect (0, 0, kW, 40);
-        g.setColour (fab::border);
-        g.fillRect (0, 40, kW, 1);
-        grimoire::title (g, "Apothe", "cary", juce::Rectangle<float> (20.0f, 2.0f, 172.0f, 38.0f), 22.0f);
-    }
-    else
-    {
-        g.setColour (fab::bar);
-        g.fillRect (0, 0, kW, 40);
-        g.setColour (fab::border);
-        g.fillRect (0, 40, kW, 1);
-        juce::AttributedString title;
-        title.setJustification (juce::Justification::centredLeft);
-        title.append ("APOTHE", fab::sans (15.0f, true), fab::text);
-        title.append ("CARY", fab::sans (15.0f, true), fab::blue);
-        title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 172.0f, 40.0f));
-    }
+    grimoire::background (g, getLocalBounds().toFloat());
+    g.setColour (fab::bar.withAlpha (0.6f));
+    g.fillRect (0, 0, kW, 40);
+    g.setColour (fab::border);
+    g.fillRect (0, 40, kW, 1);
+    grimoire::title (g, "Apothe", "cary", juce::Rectangle<float> (20.0f, 2.0f, 172.0f, 38.0f), 22.0f);
 
-    paintDoctor (g, doctorR);
-    paintBalance (g, balanceR);
-    paintMeters (g, metersR);
-    paintMacros (g, macrosR);
-    paintSpec (g, specR);
-    paintGlue (g, glueR);
-    paintStrips (g);
-    apui::panel (g, bottomR, {});
+    apui::panel (g, topR, {});
+    paintDoctor (g);
+    g.setColour (fab::border);
+    g.fillRect (452.0f, 60.0f, 1.0f, 298.0f);
+    paintBalance (g);
+
+    apui::panel (g, pageR, {});
+    {   // the section's name and what it is for
+        const std::pair<const char*, const char*> lead[kNumTabs] = {
+            { "CHARACTER", "Four one-knob flavours. The level is matched, so you hear the change and not a louder mix." },
+            { "TONE", layout.nCh > 2 ? "Pick a speaker group, then shape it. The doctor makes its cuts here." : "Shape the balance by hand. The doctor makes its cuts here." },
+            { "GLUE", "One compressor across the whole mix. Raise Amount above 1:1 to start it." },
+            { "SPACE", layout.nCh > 2 ? "How wide it sits, how clear the words are, and what the sub gets." : "How wide it sits. Dimmed controls need a 5.1 or 7.1 track." },
+            { "LOUDNESS", "Lands the mix on a delivery level, or just catches the peaks." },
+            { "METERS", "Everything measured at the output." } };
+        const auto f = fab::caps (12.0f);
+        g.setColour (apui::accent()); g.setFont (f);
+        g.drawText (lead[tab].first, juce::Rectangle<float> (30.0f, 446.0f, 200.0f, 22.0f), juce::Justification::centredLeft, false);
+        const float x = 42.0f + juce::GlyphArrangement::getStringWidth (f, lead[tab].first);
+        g.setColour (fab::dim); g.setFont (hintFont (11.0f));
+        fab::fitText (g, lead[tab].second, { x, 447.0f, (tab == tMeters ? 850.0f : 970.0f) - x, 22.0f }, juce::Justification::centredLeft, 0.75f);
+    }
+    switch (tab)
+    {
+        case tCharacter: paintCharacter (g); break;
+        case tTone:      paintTone (g); break;
+        case tGlue:      paintGlue (g); break;
+        case tSpace:     paintSpace (g); break;
+        case tLoudness:  paintLoudness (g); break;
+        default:         paintMeters (g); break;
+    }
 
     // footer: layout and latency left, the credit right
     const auto& A = proc.getAnalysis();
@@ -580,60 +837,73 @@ void ApothecaryAudioProcessorEditor::paint (juce::Graphics& g)
     grimoire::credit (g, juce::Rectangle<float> (360.0f, 751.0f, (float) kW - 376.0f, 16.0f), fab::dim.withAlpha (0.8f));
 }
 
-void ApothecaryAudioProcessorEditor::paintDoctor (juce::Graphics& g, juce::Rectangle<float> r)
+// SHOW ME: an outline round the controls the last fix set
+void ApothecaryAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
 {
-    apui::panel (g, r, "DOCTOR");
+    const double left = flashUntil - juce::Time::getMillisecondCounterHiRes();
+    if (left <= 0.0) return;
+    g.setColour (apui::okColour().withAlpha ((float) juce::jlimit (0.0, 1.0, left / 600.0)));
+    for (const auto& c : proc.getLastFix())
+        if (auto* k = byParam[c.param]; k != nullptr && k->isVisible() && tabOf (c.param) == tab && proc.setByDoctor (c.param))
+            g.drawRoundedRectangle (k->getBounds().toFloat().expanded (4.0f, 3.0f), 4.0f, 1.6f);
+}
+
+void ApothecaryAudioProcessorEditor::paintDoctor (juce::Graphics& g)
+{
     const Verdict& vd = proc.getVerdict();
+    const DoctorPlan d = doctorPlan();
     const bool bypassed = proc.value (pBypass) > 0.5f;
 
     juce::Colour hc = fab::dim;
-    juce::String head = vd.listening ? juce::String ("LISTENING...") : juce::String (vd.headline);
+    const juce::String head = vd.listening ? juce::String ("LISTENING...") : juce::String (vd.headline);
     if (! vd.listening) hc = vd.level == 0 ? apui::okColour() : (vd.level == 1 ? apui::lookColour() : apui::badColour());
-    const juce::Rectangle<float> hr (r.getX() + 12.0f, r.getY() + 26.0f, 230.0f, 32.0f);
     g.setColour (hc);
-    g.setFont (fab::caps (19.0f));
-    fab::fitText (g, head, hr, juce::Justification::centredLeft, 0.7f);
-
+    g.setFont (fab::caps (22.0f));
+    fab::fitText (g, head, { 28.0f, 56.0f, 226.0f, 40.0f }, juce::Justification::centredLeft, 0.7f);
     g.setColour (fab::dim);
-    g.setFont (hintFont (9.0f));
+    g.setFont (fab::caps (8.5f));
+    fab::fitText (g, "JUDGE AS", { 258.0f, 62.0f, 62.0f, 20.0f }, juce::Justification::centredRight, 0.7f);
+
+    // the line under the verdict: a message, how much there is to check, or (with a full list) the news of the last fix
     juce::String sub = bypassed ? "bypassed: judging the untouched input" : "judged on the output, what you hear";
-    if (! vd.listening && vd.n > 0) sub = juce::String (vd.n) + (vd.n == 1 ? " thing" : " things") + " to check, worst first";
-    // the newest news: a message, a fix being checked, or what the last fix did
-    const Outcome& oc = vd.outcome;
+    const int looks = vd.n - vd.problems;
+    if (! vd.listening && vd.n > 0 && ! bypassed)
+        sub = vd.problems == 0 ? juce::String (vd.n) + (vd.n == 1 ? " thing to check" : " things to check, worst first")
+            : (looks > 0 ? "and " + juce::String (looks) + (looks == 1 ? " thing" : " things") + " worth a look, worst first" : juce::String (vd.n > 1 ? "worst first" : "in what you hear now"));
     juce::Colour sc = fab::dim;
-    const juce::String note = proc.getNotice();
-    if (note.isNotEmpty()) { sub = note; sc = apui::accent(); }
-    else if (oc.pending) { sub = juce::String ("checking the ") + kRules[oc.kind].name + " fix: listening for 10 s..."; sc = apui::accent(); }
+
+    const Outcome& oc = vd.outcome;
+    juce::String news; juce::Colour nc = apui::accent();
+    if (oc.pending) news = juce::String ("Checking the ") + kRules[oc.kind].name + " fix: listening for 10 s...";
     else if (oc.state != 0)
     {
-        sub = oc.text;
-        sc = oc.state <= 2 ? apui::okColour() : (oc.state == 3 ? apui::lookColour() : apui::badColour());
-        if (oc.state >= 4) sub += oc.fromAuto ? "  (taken back)" : "  (undo arrow reverts)";
+        news = oc.text;
+        nc = oc.state <= 2 ? apui::okColour() : (oc.state == 3 ? apui::lookColour() : apui::badColour());
+        if (oc.state >= 4) news += oc.fromAuto ? "  (taken back)" : "  (undo arrow reverts)";
     }
+    const juce::String note = proc.getNotice();
+    if (note.isNotEmpty()) { sub = note; sc = apui::accent(); }
+    else if (news.isNotEmpty() && ! d.card && ! vd.listening) { sub = news; sc = nc; }
     g.setColour (sc);
-    fab::fitText (g, sub, { r.getX() + 246.0f, r.getY() + 30.0f, r.getWidth() - 258.0f, 26.0f }, juce::Justification::centredRight, 0.6f);
+    g.setFont (hintFont (note.isNotEmpty() || sc != fab::dim ? 9.5f : 11.0f));
+    g.drawFittedText (sub, juce::Rectangle<float> (30.0f, 92.0f, 228.0f, 28.0f).toNearestInt(), juce::Justification::centredLeft, 2, 0.75f);
 
-    if (vd.listening || vd.n == 0)
+    if (d.n == 0)
     {
         g.setColour (fab::dim);
-        g.setFont (hintFont (10.0f));
+        g.setFont (hintFont (11.5f));
         const juce::String msg = vd.listening
-            ? "Play the mix. The doctor listens for a few seconds before it judges, and nothing changes the sound until you press a fix (or turn on Auto Doctor)."
-            : "Nothing stands out. The doctor keeps listening: problems show up here, one line each, with a FIX where a safe one exists.";
-        g.drawFittedText (msg, juce::Rectangle<float> (r.getX() + 24.0f, r.getY() + kIssueY + 10.0f, r.getWidth() - 48.0f, 70.0f).toNearestInt(),
-                          juce::Justification::topLeft, 4, 0.9f);
-        return;
+            ? "Play the mix. The doctor listens for a few seconds before it judges, and nothing changes the sound until you press a fix (or turn on Auto-Fix)."
+            : "Nothing stands out. The doctor keeps listening: problems show up here, one line each, with a fix where a safe one exists.";
+        g.drawFittedText (msg, juce::Rectangle<float> (34.0f, d.card ? d.cardY + kCardH + 10.0f : 134.0f, 396.0f, 74.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
     }
 
-    for (int i = 0; i < vd.n; ++i)
+    for (int i = 0; i < d.n; ++i)
     {
         const Issue& is = vd.issue[i];
-        const juce::Rectangle<float> row (r.getX() + 12.0f, r.getY() + kIssueY + kIssuePitch * (float) i, r.getWidth() - 24.0f, kIssuePitch - 1.0f);
-        if (i % 2 == 0)
-        {
-            g.setColour (fab::bg.withAlpha (0.35f));
-            g.fillRoundedRectangle (row, 3.0f);
-        }
+        const auto row = rowArea (d, i);
+        g.setColour (fab::bg.withAlpha (0.45f));
+        g.fillRoundedRectangle (row, 4.0f);
         const juce::Colour c = is.level >= 2 ? apui::badColour() : apui::lookColour();
         // severity bar: 1..2 worth a look, 2..10 problem
         const juce::Rectangle<float> bar (row.getX() + 3.0f, row.getY() + 3.0f, 5.0f, row.getHeight() - 6.0f);
@@ -643,41 +913,92 @@ void ApothecaryAudioProcessorEditor::paintDoctor (juce::Graphics& g, juce::Recta
         g.setColour (c);
         g.fillRoundedRectangle (bar.withTop (bar.getBottom() - bar.getHeight() * f), 2.0f);
 
-        const float textRight = is.hasFix ? row.getRight() - kFixW - 8.0f : row.getRight() - 4.0f;
-        const juce::Rectangle<float> tr (row.getX() + 14.0f, row.getY(), textRight - row.getX() - 14.0f, row.getHeight());
+        const float right = is.hasFix ? row.getRight() - kFixW - 14.0f : row.getRight() - 6.0f;
+        const juce::Rectangle<float> tr (row.getX() + 16.0f, row.getY(), right - row.getX() - 16.0f, row.getHeight());
         g.setColour (fab::text);
-        g.setFont (fab::sans (9.5f));
-        g.drawFittedText (juce::String (is.text), tr.toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
+        const auto tf = fab::sans (d.big ? 10.5f : 9.5f, d.big);
+        g.setFont (tf);
+        const juce::String text (is.text);
+        // the reason goes under a problem that fits one line; a long problem takes both lines itself
+        if (d.big && juce::GlyphArrangement::getStringWidth (tf, text) * 0.85f <= tr.getWidth())
+        {
+            fab::fitText (g, text, tr.withHeight (20.0f).translated (0.0f, 3.0f), juce::Justification::centredLeft, 0.8f);
+            g.setColour (fab::dim);
+            g.setFont (hintFont (9.5f));
+            g.drawFittedText (kWhyShort[is.kind], tr.withTrimmedTop (22.0f).withTrimmedBottom (2.0f).toNearestInt(), juce::Justification::topLeft, 2, 0.85f);
+        }
+        else g.drawFittedText (text, tr.toNearestInt(), juce::Justification::centredLeft, d.big ? 3 : 2, 0.8f);
+    }
+
+    if (d.card)   // what the last fix did, and what it changed
+    {
+        const juce::Rectangle<float> card (kRowX, d.cardY, kRowW, kCardH);
+        g.setColour (nc.withAlpha (0.07f)); g.fillRoundedRectangle (card, 4.0f);
+        g.setColour (nc.withAlpha (0.5f));  g.drawRoundedRectangle (card.reduced (0.5f), 4.0f, 1.0f);
+        g.setColour (nc);
+        g.setFont (fab::sans (10.5f, true));
+        fab::fitText (g, news, { card.getX() + 12.0f, card.getY() + 4.0f, card.getWidth() - 24.0f, 21.0f }, juce::Justification::centredLeft, 0.7f);
+        if (! proc.getLastFix().empty())
+        {
+            g.setColour (fab::dim);
+            g.setFont (fab::sans (9.0f));
+            g.drawFittedText (lastFixText(), juce::Rectangle<float> (card.getX() + 12.0f, card.getY() + 25.0f, card.getWidth() - 122.0f, 26.0f).toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
+        }
+    }
+
+    // always in view: loudness, true peak, mono loss (the output level is a slider beside them)
+    g.setColour (fab::border);
+    g.fillRect (28.0f, 318.0f, 410.0f, 1.0f);
+    const TapAnalysis& t = proc.getAnalysis().post;
+    const bool hot = t.truePeakDb > -119.0f && t.truePeakDb > peakLimitDb() - 0.05f;
+    struct F { const char* label; juce::String value; const char* unit; juce::Colour col; };
+    const F foot[3] = { { "LOUDNESS", lufsStr (t.integrated), "LUFS", fab::text },
+                        { "TRUE PEAK", dbStr (t.truePeakDb), "dBTP", hot ? apui::badColour() : fab::text },
+                        { "MONO LOSS", layout.nCh == 1 ? juce::String ("n/a") : (t.valid ? fixed (lossDb (t.foldMonoDb), 1) : juce::String ("--")), layout.nCh == 1 ? "" : "dB", layout.nCh == 1 ? fab::dim : fab::text } };
+    for (int i = 0; i < 3; ++i)
+    {
+        const float x = 28.0f + 100.0f * (float) i;
+        g.setColour (fab::dim); g.setFont (fab::caps (8.5f));
+        fab::fitText (g, foot[i].label, { x, 322.0f, 94.0f, 18.0f }, juce::Justification::centredLeft, 0.7f);
+        const auto vf = fab::sans (13.0f, true);
+        g.setColour (foot[i].col); g.setFont (vf);
+        g.drawText (foot[i].value, juce::Rectangle<float> (x, 340.0f, 60.0f, 22.0f), juce::Justification::centredLeft, false);
+        g.setColour (fab::dim); g.setFont (fab::sans (8.5f));
+        g.drawText (foot[i].unit, juce::Rectangle<float> (x + juce::GlyphArrangement::getStringWidth (vf, foot[i].value) + 4.0f, 342.0f, 34.0f, 20.0f), juce::Justification::centredLeft, false);
     }
 }
 
-void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rectangle<float> r)
+void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g)
 {
-    apui::panel (g, r, "BALANCE");
     const auto& A = proc.getAnalysis();
     const TapAnalysis& post = A.post;
     const TapAnalysis& pre = A.pre;
-    const juce::Colour acc = apui::accent();
+    const Verdict& vd = proc.getVerdict();
+    const bool before = post.valid && vd.outcome.hasBand && (vd.outcome.pending || vd.outcome.state != 0);
+    const juce::Colour quiet = fab::dim.withAlpha (0.55f);
 
-    // legend
-    {
-        auto lg = juce::Rectangle<float> (r.getRight() - 372.0f, r.getY() + 6.0f, 360.0f, 16.0f);
+    g.setColour (apui::accent());
+    g.setFont (fab::caps (11.0f));
+    fab::fitText (g, "TONE BALANCE", { 470.0f, 54.0f, 140.0f, 22.0f }, juce::Justification::centredLeft, 0.7f);
+    {   // legend
         g.setFont (fab::sans (8.5f));
-        auto item = [&] (const juce::String& t, int kind)
+        auto item = [&] (float x, float w, const char* t, int kind)
         {
-            auto cell = lg.removeFromLeft (90.0f);
-            const auto sw = cell.removeFromLeft (18.0f).withSizeKeepingCentre (14.0f, 8.0f);
-            if (kind == 0) { g.setColour (acc.withAlpha (0.8f)); g.fillRect (sw); }
-            else if (kind == 1) { g.setColour (fab::text.withAlpha (0.6f)); g.fillRect (sw.withSizeKeepingCentre (14.0f, 1.6f)); }
-            else if (kind == 2) { const float d[] = { 3.0f, 2.0f }; g.setColour (fab::teal); g.drawDashedLine ({ sw.getX(), sw.getCentreY(), sw.getRight(), sw.getCentreY() }, d, 2, 1.4f); }
-            else { const float d[] = { 1.5f, 2.0f }; g.setColour (apui::lookColour()); g.drawDashedLine ({ sw.getX(), sw.getCentreY(), sw.getRight(), sw.getCentreY() }, d, 2, 1.6f); }
+            const float cy = 65.0f;
+            if (kind == 0) { g.setColour (quiet); g.fillRect (x + 1.0f, cy - 4.0f, 12.0f, 8.0f); }
+            else if (kind == 1) { const float d[] = { 3.0f, 2.0f }; g.setColour (apui::okColour()); g.drawDashedLine ({ x, cy, x + 16.0f, cy }, d, 2, 1.4f); }
+            else if (kind == 2) { g.setColour (fab::text.withAlpha (0.55f)); g.fillRect (x, cy - 0.7f, 15.0f, 1.4f); }
+            else { const float d[] = { 2.0f, 3.0f }; g.setColour (apui::lookColour()); g.drawDashedLine ({ x, cy, x + 16.0f, cy }, d, 2, 1.8f); }
             g.setColour (fab::dim);
-            fab::fitText (g, t, cell.withTrimmedLeft (3.0f), juce::Justification::centredLeft, 0.75f);
+            fab::fitText (g, t, { x + 21.0f, 57.0f, w, 16.0f }, juce::Justification::centredLeft, 0.75f);
         };
-        item ("output", 0); item ("input", 1); item ("target", 2); item ("before fix", 3);
+        if (before) item (622.0f, 66.0f, "before the fix", 3);
+        item (715.0f, 55.0f, "your mix", 0);
+        item (794.0f, 44.0f, "target", 1);
+        item (858.0f, 100.0f, "before the plugin", 2);
     }
 
-    const auto plot = juce::Rectangle<float> (r.getX() + 40.0f, r.getY() + 30.0f, r.getWidth() - 52.0f, r.getHeight() - 30.0f - 40.0f);
+    const auto plot = plotR;
     constexpr float lo = -18.0f, hi = 12.0f;
     auto tg = [&] (int b) { return post.valid ? post.target[b] : kContextCurve[kCtxMix][b]; };   // the context's curve
     auto yOf = [&] (float db) { return plot.getBottom() - plot.getHeight() * frac01 (db, lo, hi); };
@@ -686,7 +1007,6 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
 
     // bands the doctor flags (1 look, 2 problem)
     int flag[kNumBands] = {};
-    const Verdict& vd = proc.getVerdict();
     if (! vd.listening)
         for (int i = 0; i < vd.n; ++i)
         {
@@ -699,7 +1019,7 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
         {
             const juce::Colour c = flag[b] >= 2 ? apui::badColour() : apui::lookColour();
             g.setColour (c.withAlpha (0.12f));
-            g.fillRoundedRectangle (juce::Rectangle<float> (plot.getX() + bw * (float) b + 1.0f, plot.getY(), bw - 2.0f, plot.getHeight() + 32.0f), 3.0f);
+            g.fillRoundedRectangle (juce::Rectangle<float> (plot.getX() + bw * (float) b + 1.0f, plot.getY(), bw - 2.0f, plot.getHeight() + 36.0f), 3.0f);
             juce::Path tri;
             const float cx = xOf (b), ty = plot.getY() + 2.0f;
             tri.addTriangle (cx - 5.0f, ty, cx + 5.0f, ty, cx, ty + 6.0f);
@@ -709,12 +1029,12 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
 
     // grid
     g.setFont (fab::sans (8.0f));
-    for (float db = -18.0f; db <= 12.0f; db += 6.0f)
+    for (float db : { -12.0f, 0.0f, 12.0f })
     {
-        g.setColour (db == 0.0f ? fab::border : fab::faint);
-        g.drawHorizontalLine ((int) yOf (db), plot.getX(), plot.getRight());
+        g.setColour (fab::border.withMultipliedAlpha (db == 0.0f ? 1.0f : 0.6f));
+        g.fillRect (plot.getX(), yOf (db) - 0.4f, plot.getWidth(), 0.8f);
         g.setColour (fab::dim.withAlpha (0.8f));
-        g.drawText ((db > 0 ? "+" : "") + juce::String ((int) db), juce::Rectangle<float> (r.getX() + 6.0f, yOf (db) - 7.0f, 30.0f, 14.0f), juce::Justification::centredRight, false);
+        g.drawText ((db > 0 ? "+" : "") + juce::String ((int) db), juce::Rectangle<float> (plot.getX() - 34.0f, yOf (db) - 7.0f, 30.0f, 14.0f), juce::Justification::centredRight, false);
     }
 
     // target curve
@@ -724,24 +1044,12 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
         juce::Path dashed;
         const float d[] = { 5.0f, 3.0f };
         juce::PathStrokeType (1.4f).createDashedStroke (dashed, tp, d, 2);
-        g.setColour (fab::teal);
+        g.setColour (apui::okColour());
         g.fillPath (dashed);
     }
 
     if (post.valid)
     {
-        for (int b = 0; b < kNumBands; ++b)
-        {
-            const float dev = post.bandDevDb[b];
-            const float y0 = yOf (tg (b)), y1 = yOf (tg (b) + dev);
-            const juce::Colour c = flag[b] >= 2 ? apui::badColour() : (flag[b] == 1 ? apui::lookColour() : acc.withAlpha (0.75f));
-            g.setColour (c);
-            g.fillRoundedRectangle (juce::Rectangle<float> (xOf (b) - bw * 0.28f, juce::jmin (y0, y1), bw * 0.56f, juce::jmax (2.0f, std::abs (y1 - y0))), 2.0f);
-            g.setColour (std::abs (dev) >= 3.0f ? fab::text : fab::dim);
-            g.setFont (fab::sans (8.0f));
-            const float ty = dev >= 0.0f ? juce::jmin (y0, y1) - 14.0f : juce::jmax (y0, y1) + 1.0f;
-            fab::fitText (g, std::abs (dev) < 0.5f ? juce::String ("0") : signedStr (dev, 0), { xOf (b) - bw * 0.5f, juce::jlimit (plot.getY() + 6.0f, plot.getBottom() - 13.0f, ty), bw, 13.0f }, juce::Justification::centred, 0.75f);
-        }
         if (pre.valid)
         {
             juce::Path pp;
@@ -750,12 +1058,17 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
                 const float y = yOf (tg (b) + pre.bandDevDb[b]);
                 if (b == 0) pp.startNewSubPath (xOf (b), y); else pp.lineTo (xOf (b), y);
             }
-            g.setColour (fab::text.withAlpha (0.55f));
-            g.strokePath (pp, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved));
-            for (int b = 0; b < kNumBands; ++b) g.fillEllipse (xOf (b) - 2.0f, yOf (tg (b) + pre.bandDevDb[b]) - 2.0f, 4.0f, 4.0f);
+            g.setColour (fab::text.withAlpha (0.42f));
+            g.strokePath (pp, juce::PathStrokeType (1.2f));
         }
-        // the spectrum as it was when the last fix was applied (shown until its result is old)
-        if (vd.outcome.hasBand && (vd.outcome.pending || vd.outcome.state != 0))
+        for (int b = 0; b < kNumBands; ++b)
+        {
+            const float dev = post.bandDevDb[b];
+            const float y0 = yOf (tg (b)), y1 = yOf (tg (b) + dev);
+            g.setColour (flag[b] >= 2 ? apui::badColour() : (flag[b] == 1 ? apui::lookColour() : quiet));
+            g.fillRoundedRectangle (juce::Rectangle<float> (xOf (b) - bw * 0.28f, juce::jmin (y0, y1), bw * 0.56f, juce::jmax (2.0f, std::abs (y1 - y0))), 2.0f);
+        }
+        if (before)   // the spectrum as it was when the last fix was applied (shown until its result is old)
         {
             juce::Path bp;
             for (int b = 0; b < kNumBands; ++b)
@@ -768,12 +1081,22 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
             g.setColour (apui::lookColour());
             g.fillPath (dashed);
         }
+        for (int b = 0; b < kNumBands; ++b)   // over the lines
+        {
+            const float dev = post.bandDevDb[b];
+            const float y0 = yOf (tg (b)), y1 = yOf (tg (b) + dev);
+            if (flag[b] == 0 && std::abs (dev) < 3.0f) continue;   // numbers only where they matter
+            g.setColour (fab::text);
+            g.setFont (fab::sans (9.5f));
+            const float ty = dev >= 0.0f ? juce::jmin (y0, y1) - 14.0f : juce::jmax (y0, y1) + 1.0f;
+            fab::fitText (g, signedStr (dev, 0), { xOf (b) - bw * 0.5f, juce::jlimit (plot.getY() + 8.0f, plot.getBottom() - 13.0f, ty), bw, 13.0f }, juce::Justification::centred, 0.75f);
+        }
     }
     else
     {
         g.setColour (fab::dim);
         g.setFont (hintFont (10.0f));
-        fab::fitText (g, "listening: play a few seconds of the mix", plot.withSizeKeepingCentre (plot.getWidth(), 20.0f).translated (0.0f, -24.0f), juce::Justification::centred);
+        fab::fitText (g, "listening: play a few seconds of the mix", plot.withSizeKeepingCentre (plot.getWidth(), 20.0f).translated (0.0f, 24.0f), juce::Justification::centred);
     }
 
     // band names and edges
@@ -782,7 +1105,7 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
         const juce::Rectangle<float> cell (plot.getX() + bw * (float) b, plot.getBottom() + 4.0f, bw, 16.0f);
         g.setColour (flag[b] > 0 ? fab::text : fab::dim);
         g.setFont (fab::caps (7.5f));
-        fab::fitText (g, juce::String (kBandNames[b]).toUpperCase(), cell.reduced (3.0f, 0.0f), juce::Justification::centred, 0.6f);
+        fab::fitText (g, juce::String (kBandNames[b]).toUpperCase(), cell.reduced (2.0f, 0.0f), juce::Justification::centred, 0.6f);
         const float c = bandCentreHz (b);
         g.setColour (fab::dim.withAlpha (0.75f));
         g.setFont (fab::sans (7.5f));
@@ -791,259 +1114,272 @@ void ApothecaryAudioProcessorEditor::paintBalance (juce::Graphics& g, juce::Rect
     }
 }
 
-void ApothecaryAudioProcessorEditor::paintMeters (juce::Graphics& g, juce::Rectangle<float> r)
+//==============================================================================
+// Shared pieces of the section pages
+namespace
 {
-    apui::panel (g, r, "METERS");
-    const auto& A = proc.getAnalysis();
-    const TapAnalysis& t = A.post;
-    const float spec = proc.value (pSpecOn) > 0.5f ? proc.value (pCeiling) : (proc.value (pBusLimit) > 0.5f ? proc.value (pBusCeiling) : 0.0f);
-
-    // loudness grid: 3 x 2
-    const float x0 = r.getX() + 12.0f, w = r.getWidth() - 24.0f, cw = w / 3.0f;
-    struct Cell { const char* label; juce::String value; const char* unit; juce::Colour col; };
-    const Cell cells[6] = {
-        { "MOMENTARY", lufsStr (t.momentary), "LUFS", fab::text },
-        { "SHORT-TERM", lufsStr (t.shortTerm), "LUFS", fab::text },
-        { "INTEGRATED", lufsStr (t.integrated), "LUFS", apui::accent().interpolatedWith (fab::text, 0.3f) },
-        { "LRA", t.valid ? juce::String (t.lra, 1) : juce::String ("--"), "LU", fab::text },
-        { "TRUE PEAK", dbStr (t.truePeakDb), "dBTP", t.truePeakDb > spec - 0.05f && t.truePeakDb > -119.0f ? apui::badColour() : fab::text },
-        { "CREST", t.valid ? juce::String (t.crestDb, 1) : juce::String ("--"), "dB", fab::text } };
-    for (int i = 0; i < 6; ++i)
+    void heading (juce::Graphics& g, const juce::String& t, float x, float y, float w, float pt = 11.5f)
     {
-        const juce::Rectangle<float> c (x0 + cw * (float) (i % 3), r.getY() + 28.0f + 37.0f * (float) (i / 3), cw, 36.0f);
-        g.setColour (fab::dim);
-        g.setFont (fab::caps (7.5f));
-        fab::fitText (g, cells[i].label, c.withHeight (14.0f).reduced (2.0f, 0.0f), juce::Justification::centredLeft, 0.65f);
-        const auto vr = c.withTrimmedTop (14.0f).reduced (2.0f, 0.0f);
-        g.setFont (fab::sans (8.0f));
-        const float uw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), cells[i].unit) + 2.0f;
-        g.setColour (fab::dim);
-        fab::fitText (g, cells[i].unit, vr.withTrimmedLeft (vr.getWidth() - uw), juce::Justification::centredRight, 0.75f);
-        g.setColour (cells[i].col);
-        g.setFont (fab::sans (13.0f, true));
-        fab::fitText (g, cells[i].value, vr.withTrimmedRight (uw + 2.0f), juce::Justification::centredLeft, 0.7f);
-    }
-
-    // correlation bar
-    {
-        const float y = r.getY() + 106.0f;
-        g.setColour (fab::dim);
-        g.setFont (fab::caps (7.5f));
-        fab::fitText (g, "CORRELATION", { x0, y, 82.0f, 14.0f }, juce::Justification::centredLeft, 0.65f);
-        const juce::Rectangle<float> bar (x0 + 86.0f, y + 3.0f, w - 86.0f - 42.0f, 8.0f);
-        g.setColour (fab::track);
-        g.fillRoundedRectangle (bar, 3.0f);
-        g.setColour (fab::border);
-        g.drawVerticalLine ((int) bar.getCentreX(), bar.getY() - 2.0f, bar.getBottom() + 2.0f);
-        const float c = layout.nCh == 1 ? 1.0f : juce::jlimit (-1.0f, 1.0f, t.frontCorr);
-        if (t.valid) {
-        const float xc = bar.getX() + bar.getWidth() * (c + 1.0f) * 0.5f;
-        const juce::Colour cc = c < 0.0f ? apui::badColour() : (c < 0.2f ? apui::lookColour() : apui::okColour());
-        g.setColour (cc);
-        g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (xc, bar.getCentreX()), bar.getY(), std::abs (xc - bar.getCentreX()) + 1.0f, bar.getHeight()), 3.0f);
-        g.fillEllipse (xc - 4.0f, bar.getCentreY() - 4.0f, 8.0f, 8.0f);
-        }
         g.setColour (fab::text);
-        g.setFont (fab::sans (9.0f, true));
-        fab::fitText (g, t.valid ? signedStr (c, 2) : juce::String ("--"), { bar.getRight() + 4.0f, y, 38.0f, 14.0f }, juce::Justification::centredRight, 0.75f);
+        g.setFont (fab::caps (pt));
+        fab::fitText (g, t, { x, y, w, 22.0f }, juce::Justification::centredLeft, 0.7f);
+    }
+    void hint (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, float pt = 11.0f, juce::Justification j = juce::Justification::topLeft, int lines = 4)
+    {
+        g.setColour (fab::dim);
+        g.setFont (hintFont (pt));
+        g.drawFittedText (t, r.toNearestInt(), j, lines, 0.8f);
+    }
+    void rule (juce::Graphics& g, float x, float y = 484.0f, float h = 244.0f) { g.setColour (fab::border); g.fillRect (x, y, 1.0f, h); }
+    void meterBar (juce::Graphics& g, juce::Rectangle<float> b, float f, juce::Colour c)
+    {
+        g.setColour (fab::track);
+        g.fillRoundedRectangle (b, 2.0f);
+        g.setColour (c);
+        if (f > 0.0f) g.fillRoundedRectangle (b.withWidth (juce::jmax (2.0f, b.getWidth() * juce::jmin (1.0f, f))), 2.0f);
+    }
+    // name on the left, value on the right
+    void reading (juce::Graphics& g, const juce::String& label, const juce::String& value, juce::Rectangle<float> r, float labelW, float labelPt, float valuePt, juce::Colour c)
+    {
+        g.setColour (fab::dim);
+        g.setFont (fab::caps (labelPt));
+        fab::fitText (g, label, r.withWidth (labelW), juce::Justification::centredLeft, 0.7f);
+        g.setColour (c);
+        g.setFont (fab::sans (valuePt, true));
+        fab::fitText (g, value, r.withTrimmedLeft (labelW + 4.0f), juce::Justification::centredRight, 0.7f);
+    }
+}
+
+void ApothecaryAudioProcessorEditor::paintCharacter (juce::Graphics& g)
+{
+    const char* hints[4] = { "more low-end body", "more openness on top", "wider and deeper, no reverb", "sharper attack" };
+    for (int i = 0; i < 4; ++i)
+        hint (g, i == 2 && layout.nCh == 1 ? juce::String ("needs stereo or more") : juce::String (hints[i]), { 32.0f + 196.0f * (float) i, 648.0f, 196.0f, 20.0f }, 11.5f, juce::Justification::centred, 1);
+    rule (g, 834.0f, 486.0f, 200.0f);
+    const auto& d = proc.getAnalysis().dyn;
+    const char* names[2] = { "LEVEL MATCH", "PUNCH NOW" };
+    const char* what[2] = { "added to stay level", "what Punch adds now" };
+    const float v[2] = { d.macroCompDb, d.punchDb };
+    for (int i = 0; i < 2; ++i)
+    {
+        const float y = 494.0f + 90.0f * (float) i;
+        g.setColour (fab::dim); g.setFont (fab::caps (9.0f));
+        fab::fitText (g, names[i], { 846.0f, y, 130.0f, 18.0f }, juce::Justification::centredLeft, 0.7f);
+        g.setColour (fab::text); g.setFont (fab::sans (14.0f, true));
+        fab::fitText (g, signedStr (v[i]) + " dB", { 846.0f, y + 18.0f, 130.0f, 26.0f }, juce::Justification::centredLeft, 0.7f);
+        hint (g, what[i], { 846.0f, y + 44.0f, 134.0f, 18.0f }, 10.0f, juce::Justification::centredLeft, 1);
+    }
+}
+
+void ApothecaryAudioProcessorEditor::paintTone (juce::Graphics& g)
+{
+    if (layout.nCh <= 2)
+        hint (g, "Centre, LFE, Sides and Rears get their own tone here on a 5.1 or 7.1 track.", { 30.0f, 532.0f, 168.0f, 90.0f }, 10.0f);
+    heading (g, groupName (toneGroup).toUpperCase(), 216.0f, 475.0f, 108.0f, 11.0f);
+
+    const juce::Rectangle<float> curve (216.0f, 506.0f, 520.0f, 92.0f);
+    g.setColour (fab::displayBot);
+    g.fillRoundedRectangle (curve, 4.0f);
+    if (grimoire::lightOn()) { g.setColour (fab::border); g.drawRoundedRectangle (curve.reduced (0.5f), 4.0f, 1.0f); }
+    apDrawEqCurve (g, curve.reduced (2.0f, 2.0f), proc, toneGroup, 15.0f, true);
+
+    const std::pair<const char*, int> bands[4] = { { "LOW SHELF", gfLowDb }, { "LOW-MID BELL", gfB1Db }, { "HIGH-MID BELL", gfB2Db }, { "HIGH SHELF", gfHighDb } };
+    bool marked = false;
+    for (int i = 0; i < 4; ++i)
+    {
+        const int p = gp (toneGroup, bands[i].second);
+        const float x = 216.0f + 135.0f * (float) i;
+        const bool live = std::abs (proc.value (p)) > 0.04f, mark = live && proc.setByDoctor (p);
+        g.setColour (live ? fab::text : fab::dim);
+        g.setFont (fab::caps (10.0f));
+        fab::fitText (g, bands[i].first, { x, 608.0f, 104.0f, 20.0f }, juce::Justification::centredLeft, 0.7f);
+        if (mark) { g.setColour (apui::okColour()); g.fillEllipse (x + 107.0f, 615.0f, 7.0f, 7.0f); marked = true; }
+    }
+    for (int p : { gp (toneGroup, gfTrim), (int) pRumbleHp })
+        if (proc.setByDoctor (p) && std::abs (proc.value (p)) > 0.04f)
+        {
+            const auto b = byParam[p]->getBounds().toFloat();
+            g.setColour (apui::okColour()); g.fillEllipse (b.getX() - 9.0f, b.getY() + 5.0f, 7.0f, 7.0f); marked = true;
+        }
+    if (marked)
+    {
+        g.setColour (apui::okColour()); g.fillEllipse (549.0f, 485.5f, 7.0f, 7.0f);
+        hint (g, "set by the doctor", { 561.0f, 479.0f, 175.0f, 20.0f }, 10.5f, juce::Justification::centredLeft, 1);
     }
 
-    // image / LFE / dialogue: 3 x 2 small cells
+    rule (g, 752.0f, 480.0f, 248.0f);
+    heading (g, layout.groupPresent[gLfe] ? "ALL SPEAKERS BUT THE LFE" : "WHOLE MIX", 768.0f, 475.0f, 206.0f, 10.5f);
+    hint (g, "cuts what is below this", { 770.0f, 528.0f, 200.0f, 18.0f }, 10.5f, juce::Justification::centredLeft, 1);
+    hint (g, "left is darker, right is brighter", { 770.0f, 586.0f, 200.0f, 18.0f }, 10.5f, juce::Justification::centredLeft, 1);
+}
+
+void ApothecaryAudioProcessorEditor::paintGlue (juce::Graphics& g)
+{
+    const auto& d = proc.getAnalysis().dyn;
+    float gr = 0.0f;
+    for (int k = 0; k < kNumGroups; ++k) if (layout.groupPresent[k]) gr = juce::jmin (gr, d.glueGrDb[k]);
+    reading (g, "REDUCTION NOW", fixed (gr, 1) + " dB", { 264.0f, 634.0f, 208.0f, 20.0f }, 130.0f, 9.5f, 11.0f, fab::text);
+    meterBar (g, { 266.0f, 658.0f, 206.0f, 7.0f }, frac01 (-gr, 0.0f, 12.0f), apui::accent());
+
+    rule (g, 496.0f);
+    heading (g, "PER SPEAKER GROUP", kGlueX, 475.0f, 200.0f, 10.5f);
+    g.setColour (fab::dim); g.setFont (fab::caps (8.5f));
+    const std::pair<const char*, float> cols[3] = { { "PUSHES THE GLUE", 82.0f }, { "TAKES THE GLUE", 232.0f }, { "REDUCTION", 380.0f } };
+    for (auto& c : cols) fab::fitText (g, c.first, { kGlueX + c.second, 498.0f, 132.0f, 18.0f }, juce::Justification::centredLeft, 0.7f);
+    int row = 0;
+    for (int k = 0; k < kNumGroups; ++k)
     {
-        const bool surround = layout.groupPresent[gCentre];
-        const juce::String na = "n/a";
-        struct Small { const char* label; juce::String value; bool live; };
-        const Small sm[6] = {
-            { "TP MAX", dbStr (t.maxTruePeakDb) + " dBTP", true },
-            { "WIDTH", layout.nCh == 1 ? na : (t.valid ? juce::String ((int) std::round (t.frontWidthPct)) + " %" : juce::String ("--")), layout.nCh > 1 },
-            { "FOLD MONO", t.valid && layout.nCh > 1 ? signedStr (t.foldMonoDb) + " dB" : (layout.nCh == 1 ? na : juce::String ("--")), layout.nCh > 1 },
-            { surround ? "FOLD STEREO" : "BASS CORR", surround ? (t.valid ? signedStr (t.foldStereoDb) + " dB" : juce::String ("--"))
-                                                              : (layout.nCh == 1 ? na : (t.valid ? signedStr (t.frontLowCorr, 2) : juce::String ("--"))), layout.nCh > 1 },
-            { "LFE / MAINS", layout.groupPresent[gLfe] ? (t.valid ? signedStr (t.lfeVsMainsDb) + " dB" : juce::String ("--")) : na, layout.groupPresent[gLfe] },
-            { "DIALOGUE", surround ? (t.dialogueActive ? signedStr (t.dialogueDb) + " dB" : juce::String ("no speech")) : na, surround } };
-        for (int i = 0; i < 6; ++i)
+        if (! layout.groupPresent[k]) continue;
+        const float y = kGroupRowY + kGroupPitch * (float) row++;
+        g.setColour (fab::text); g.setFont (fab::caps (10.5f));
+        fab::fitText (g, groupName (k).toUpperCase(), { kGlueX, y, 76.0f, 26.0f }, juce::Justification::centredLeft, 0.7f);
+        g.setFont (fab::sans (10.0f, true));
+        fab::fitText (g, fixed (d.glueGrDb[k], 1) + " dB", { kGlueX + 380.0f, y, 78.0f, 16.0f }, juce::Justification::centredRight, 0.7f);
+        meterBar (g, { kGlueX + 380.0f, y + 20.0f, 78.0f, 6.0f }, frac01 (-d.glueGrDb[k], 0.0f, 12.0f), apui::accent());
+    }
+    if (row <= 2)
+        hint (g, "Pushes: how strongly this group sets off the compressor. Takes: how much of the reduction it gets; at 0 it is left alone. "
+                 "Centre, LFE, Sides and Rears get their own rows on a 5.1 or 7.1 track.", { kGlueX, kGroupRowY + 60.0f, 450.0f, 80.0f }, 11.0f);
+}
+
+void ApothecaryAudioProcessorEditor::paintSpace (juce::Graphics& g)
+{
+    const bool sur = layout.groupPresent[gCentre];
+    heading (g, "WIDTH", 30.0f, 478.0f, 200.0f);
+    heading (g, "DIALOGUE", 354.0f, 478.0f, 200.0f);
+    heading (g, "LFE AND BASS", 678.0f, 478.0f, 200.0f);
+    if (! sur)
+        for (float x : { 354.0f, 678.0f }) hint (g, "needs 5.1 or 7.1", { x + 130.0f, 479.0f, 160.0f, 20.0f }, 10.0f, juce::Justification::centredRight, 1);
+    hint (g, "When the centre speaks, this gently dips 1 to 4 kHz in the other speakers so the words come through.", { 354.0f, 592.0f, 284.0f, 74.0f }, 11.0f);
+    if (sur && proc.value (pDlgLift) > 0.05f)
+        reading (g, "DIPPING NOW", fixed (proc.getAnalysis().dyn.duckDb, 1) + " dB", { 354.0f, 672.0f, 286.0f, 20.0f }, 130.0f, 9.5f, 10.5f, fab::text);
+    rule (g, 337.0f);
+    rule (g, 661.0f);
+}
+
+void ApothecaryAudioProcessorEditor::paintLoudness (juce::Graphics& g)
+{
+    const auto& s = proc.getAnalysis().spec;
+    const bool on = proc.value (pSpecOn) > 0.5f;
+    heading (g, "LOUDNESS TARGET", 30.0f, 478.0f, 200.0f);
+
+    // the report
+    rule (g, 337.0f);
+    constexpr float x = 354.0f, w = 290.0f;
+    const juce::String big = lufsStr (s.outLoudness);
+    const auto bf = fab::sans (28.0f, true);
+    g.setColour (on ? fab::text : fab::dim); g.setFont (bf);
+    g.drawText (big, juce::Rectangle<float> (x, 472.0f, 130.0f, 42.0f), juce::Justification::centredLeft, false);
+    g.setColour (fab::dim); g.setFont (fab::sans (11.0f));
+    g.drawText ("LUFS", juce::Rectangle<float> (x + juce::GlyphArrangement::getStringWidth (bf, big) + 6.0f, 484.0f, 60.0f, 24.0f), juce::Justification::centredLeft, false);
+    static const char* states[] = { "OFF", "LISTENING", "RIDING", "HOLDING" };
+    g.setFont (fab::caps (11.0f));
+    fab::fitText (g, states[juce::jlimit (0, 3, s.state)], { x + w - 110.0f, 482.0f, 110.0f, 24.0f }, juce::Justification::centredRight, 0.7f);
+
+    juce::String line; juce::Colour lc = fab::dim;
+    if (! on)                           line = "TURN IT ON TO LAND THE TARGET";
+    else if (s.headroomNeededDb >= 0.5f) { line = "NEEDS " + fixed (s.headroomNeededDb, 1) + " dB MORE HEADROOM"; lc = s.headroomNeededDb >= 2.0f ? apui::badColour() : apui::lookColour(); }
+    else if (s.state == kSpecHolding)   line = "THE RIDE IS HELD";
+    else if (s.riderAtLimit)            { line = "THE RIDE IS AT ITS RANGE"; lc = apui::lookColour(); }
+    else if (s.onTarget)                { line = "ON TARGET"; lc = apui::okColour(); }
+    else                                line = s.state == kSpecListening ? "LISTENING..." : "STEERING TO THE TARGET";
+    g.setColour (lc); g.setFont (fab::caps (12.0f));
+    fab::fitText (g, line, { x, 514.0f, w, 24.0f }, juce::Justification::centredLeft, 0.7f);
+
+    // where the loudness is against the target and its tolerance
+    {
+        auto xo = [&] (float v) { return x + w * frac01 (v, -36.0f, -6.0f); };
+        const float target = on ? s.target : proc.value (pTarget), tol = s.tolerance;
+        g.setColour (fab::track); g.fillRoundedRectangle (x, 546.0f, w, 12.0f, 3.0f);
+        const float a = on ? 1.0f : 0.45f;
+        g.setColour (apui::okColour().withAlpha (0.35f * a)); g.fillRect (xo (target - tol), 542.0f, juce::jmax (2.0f, xo (target + tol) - xo (target - tol)), 20.0f);
+        if (s.outLoudness > -70.0f) { g.setColour ((on ? apui::accent() : fab::dim).withAlpha (on ? 1.0f : 0.6f)); g.fillRoundedRectangle (x, 548.5f, juce::jmax (2.0f, xo (s.outLoudness) - x), 7.0f, 2.0f); }
+        g.setColour (apui::okColour().withAlpha (a)); g.fillRect (xo (target) - 0.75f, 540.0f, 1.5f, 24.0f);
+        g.setColour (fab::dim); g.setFont (fab::sans (9.0f));
+        for (int v : { -36, -26, -16, -6 })
+            g.drawText (juce::String (v), juce::Rectangle<float> (juce::jlimit (x, x + w - 24.0f, xo ((float) v) - 12.0f), 562.0f, 24.0f, 16.0f),
+                        v == -36 ? juce::Justification::centredLeft : (v == -6 ? juce::Justification::centredRight : juce::Justification::centred), false);
+    }
+    const juce::Colour vc = on ? fab::text : fab::dim;
+    const std::pair<const char*, juce::String> rows[5] = {
+        { "RIDE NOW (CORRECTION)", signedStr (s.riderGainDb) + " dB (" + signedStr (s.correctionDb) + ")" },
+        { "LIMITER NOW / AVERAGE", fixed (s.limiterGrDb, 1) + " / " + fixed (s.avgLimiterGrDb, 1) + " dB" },
+        { layout.groupPresent[gLfe] ? "LFE LIMITER / TP MAX" : "TP MAX", (layout.groupPresent[gLfe] ? fixed (s.lfeLimiterGrDb, 1) + " dB / " : juce::String()) + dbStr (s.outMaxTpDb) + " dBTP" },
+        { "INTEGRATED / TARGET", lufsStr (s.outIntegrated) + " / " + fixed (on ? s.target : proc.value (pTarget), 1) + " +/-" + fixed (s.tolerance, 1) },
+        { s.maxLra > 0.0f ? "LRA / LIMIT" : "LRA", fixed (s.outLra, 1) + (s.maxLra > 0.0f ? " / " + fixed (s.maxLra, 0) : juce::String()) + " LU" } };
+    for (int i = 0; i < 5; ++i)
+        reading (g, rows[i].first, rows[i].second, { x, 582.0f + 29.0f * (float) i, w, 24.0f }, 156.0f, 9.5f, 10.5f, i == 1 || i == 2 ? fab::text : vc);
+
+    rule (g, 661.0f);
+    heading (g, "BUS LIMITER", 678.0f, 478.0f, 200.0f);
+    hint (g, "Catches peaks with no target set. With both switched on, the lower ceiling wins.", { 678.0f, 550.0f, 284.0f, 56.0f }, 11.0f);
+    hint (g, "The output level is always in reach, under the doctor.", { 678.0f, 616.0f, 284.0f, 56.0f }, 11.0f);
+}
+
+void ApothecaryAudioProcessorEditor::paintMeters (juce::Graphics& g)
+{
+    const TapAnalysis& t = proc.getAnalysis().post;
+    const bool mono = layout.nCh == 1, sur = layout.groupPresent[gCentre];
+    const juce::String na = "n/a", wait = "--";
+    const bool hot = t.truePeakDb > -119.0f && t.truePeakDb > peakLimitDb() - 0.05f;
+    struct R { const char* label; const char* what; juce::String value; bool live; juce::Colour col; };
+    auto lu = [&] (float v) { const auto s = lufsStr (v); return s == "--" ? s : s + " LUFS"; };
+    auto tp = [&] (float v) { return dbStr (v) + " dBTP"; };
+    const juce::Colour c0 = fab::text;
+    const std::vector<R> cols[4] = {
+        { { "MOMENTARY", "now", lu (t.momentary), true, c0 }, { "SHORT-TERM", "last 3 s", lu (t.shortTerm), true, c0 },
+          { "INTEGRATED", "since reset", lu (t.integrated), true, c0 }, { "LRA", "soft to loud", t.valid ? fixed (t.lra, 1) + " LU" : wait, true, c0 } },
+        { { "TRUE PEAK", "now", tp (t.truePeakDb), true, hot ? apui::badColour() : c0 }, { "TP MAX", "since reset", tp (t.maxTruePeakDb), true, c0 },
+          { "CREST", "peak to average", t.valid ? fixed (t.crestDb, 1) + " dB" : wait, true, c0 } },
+        { { "WIDTH", sur ? "front pair" : "left and right", mono ? na : (t.valid ? juce::String (juce::roundToInt (t.frontWidthPct)) + " %" : wait), ! mono, c0 },
+          { "MONO LOSS", "folded to mono", mono ? na : (t.valid ? fixed (lossDb (t.foldMonoDb), 1) + " dB" : wait), ! mono, c0 },
+          sur ? R { "STEREO LOSS", "folded to stereo", t.valid ? fixed (lossDb (t.foldStereoDb), 1) + " dB" : wait, true, c0 }
+              : R { "BASS CORR", "left / right lows", mono ? na : (t.valid ? signedStr (t.frontLowCorr, 2) : wait), ! mono, c0 } },
+        { { "LFE", "against mains lows", sur ? (t.valid ? signedStr (t.lfeVsMainsDb) + " dB" : wait) : na, sur, c0 },
+          { "DIALOGUE", "against the rest", sur ? (t.dialogueActive ? signedStr (t.dialogueDb) + " dB" : juce::String ("no speech")) : na, sur, c0 } } };
+    const char* names[4] = { "LOUDNESS", "PEAKS", "IMAGE", "SURROUND" };
+    for (int i = 0; i < 4; ++i)
+    {
+        const float x = 30.0f + 241.0f * (float) i;
+        heading (g, names[i], x, 478.0f, 200.0f);
+        if (i > 0) rule (g, x - 13.0f, 484.0f, 168.0f);
+        for (int k = 0; k < (int) cols[i].size(); ++k)
         {
-            const juce::Rectangle<float> c (x0 + cw * (float) (i % 3), r.getY() + 126.0f + 30.0f * (float) (i / 3), cw, 29.0f);
-            g.setColour (fab::dim.withAlpha (sm[i].live ? 1.0f : 0.5f));
-            g.setFont (fab::caps (7.0f));
-            fab::fitText (g, sm[i].label, c.withHeight (13.0f).reduced (2.0f, 0.0f), juce::Justification::centredLeft, 0.65f);
-            g.setColour (sm[i].live ? fab::text : fab::dim.withAlpha (0.5f));
-            g.setFont (fab::sans (9.0f, true));
-            fab::fitText (g, sm[i].value, c.withTrimmedTop (13.0f).withHeight (15.0f).reduced (2.0f, 0.0f), juce::Justification::centredLeft, 0.75f);
+            const R& r = cols[i][(size_t) k];
+            const float y = 502.0f + 37.0f * (float) k, a = r.live ? 1.0f : grimoire::dimmed (0.5f);
+            g.setColour (fab::dim.withAlpha (a)); g.setFont (fab::caps (9.5f));
+            fab::fitText (g, r.label, { x, y, 112.0f, 20.0f }, juce::Justification::centredLeft, 0.7f);
+            g.setColour (fab::dim.withAlpha (0.85f * a)); g.setFont (hintFont (9.5f));
+            fab::fitText (g, r.what, { x, y + 17.0f, 120.0f, 16.0f }, juce::Justification::centredLeft, 0.7f);
+            g.setColour (r.live ? r.col : fab::dim.withAlpha (a)); g.setFont (fab::sans (11.5f, true));
+            fab::fitText (g, r.value, { x + 104.0f, y + 2.0f, 108.0f, 26.0f }, juce::Justification::centredRight, 0.7f);
+        }
+    }
+
+    {   // correlation: below 0 the two sides work against each other
+        constexpr float x = 512.0f;
+        const float c = mono ? 1.0f : juce::jlimit (-1.0f, 1.0f, t.frontCorr);
+        reading (g, "CORRELATION", t.valid ? signedStr (c, 2) : wait, { x, 615.0f, 212.0f, 18.0f }, 110.0f, 9.5f, 10.5f, fab::text);
+        const juce::Rectangle<float> bar (x, 638.0f, 212.0f, 8.0f);
+        g.setColour (fab::track); g.fillRoundedRectangle (bar, 3.0f);
+        g.setColour (fab::border); g.fillRect (bar.getCentreX() - 0.5f, bar.getY() - 2.0f, 1.0f, bar.getHeight() + 4.0f);
+        if (t.valid)
+        {
+            const float xc = bar.getX() + bar.getWidth() * (c + 1.0f) * 0.5f;
+            g.setColour (c < 0.0f ? apui::badColour() : (c < 0.2f ? apui::lookColour() : apui::okColour()));
+            g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (xc, bar.getCentreX()), bar.getY(), std::abs (xc - bar.getCentreX()) + 1.0f, bar.getHeight()), 3.0f);
+            g.fillEllipse (xc - 4.0f, bar.getCentreY() - 4.0f, 8.0f, 8.0f);
         }
     }
 
     // channel levels
+    const int n = layout.nCh;
+    const float slot = 940.0f / (float) juce::jmax (n, 2);
+    for (int c = 0; c < n; ++c)
     {
-        const int n = layout.nCh;
-        const float top = r.getY() + 190.0f, h = 26.0f;
-        const float slot = w / (float) juce::jmax (n, 2);
-        for (int c = 0; c < n; ++c)
-        {
-            const float xs = x0 + slot * (float) c;
-            const juce::Rectangle<float> bar (xs + 2.0f, top + 4.0f, slot - 4.0f, 8.0f);
-            g.setColour (fab::barBg);
-            g.fillRoundedRectangle (bar, 2.0f);
-            const float f = frac01 (t.channelRmsDb[c], -60.0f, 0.0f);
-            g.setColour (layout.isLfe[c] ? fab::violet : (layout.group[c] == gFront || layout.group[c] == gCentre ? apui::accent() : fab::teal));
-            if (f > 0.0f) g.fillRoundedRectangle (bar.withWidth (juce::jmax (2.0f, bar.getWidth() * f)), 2.0f);
-            g.setColour (fab::dim);
-            g.setFont (fab::sans (8.0f));
-            fab::fitText (g, channelName (n, c), { xs, top + 14.0f, slot, h - 12.0f }, juce::Justification::centred, 0.75f);
-        }
-    }
-}
-
-void ApothecaryAudioProcessorEditor::paintSpec (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    apui::panel (g, r, "SPEC MASTER");
-    const auto& s = proc.getAnalysis().spec;
-    const bool on = proc.value (pSpecOn) > 0.5f;
-    const float x = r.getX() + 12.0f, w = r.getWidth() - 24.0f;
-    float y = r.getY() + 164.0f;
-    constexpr float lh = 13.5f;
-
-    g.setColour (fab::border);
-    g.fillRect (x, y - 4.0f, w, 1.0f);
-    auto line = [&] (const juce::String& t, juce::Colour c, bool bold = false)
-    {
-        g.setColour (c);
-        g.setFont (fab::sans (9.0f, bold));
-        fab::fitText (g, t, { x, y, w, lh }, juce::Justification::centredLeft, 0.75f);
-        y += lh;
-    };
-    static const char* states[] = { "OFF", "LISTENING", "RIDING", "HOLDING" };
-    line (juce::String (states[juce::jlimit (0, 3, s.state)]) + (on ? "   rider " + signedStr (s.riderGainDb) + " dB (corr. " + signedStr (s.correctionDb) + ")"
-                                                                       : "   the rider rests at 0 dB"), on ? fab::text : fab::dim, true);
-    line ("limiter " + juce::String (s.limiterGrDb, 1) + " dB now, " + juce::String (s.avgLimiterGrDb, 1) + " avg"
-          + (layout.groupPresent[gLfe] ? "   LFE " + juce::String (s.lfeLimiterGrDb, 1) : juce::String()), fab::text);
-    line ("out " + lufsStr (s.outLoudness) + " LUFS   target " + juce::String (s.target, 1) + " +/-" + juce::String (s.tolerance, 1), fab::text);
-    line ("int. " + lufsStr (s.outIntegrated) + "   LRA " + juce::String (s.outLra, 1) + (s.maxLra > 0.0f ? "/" + juce::String (juce::roundToInt (s.maxLra)) : juce::String())
-          + "   TP " + dbStr (s.outMaxTpDb), fab::text);
-    if (! on)                       line ("Turn it on to land the spec", fab::dim);
-    else if (s.headroomNeededDb > 0.0f) line ("NEEDS " + juce::String (s.headroomNeededDb, 1) + " dB MORE HEADROOM", apui::badColour(), true);
-    else if (s.riderAtLimit)        line ("RIDER AT ITS RANGE", apui::lookColour(), true);
-    else if (s.onTarget)            line ("ON TARGET", apui::okColour(), true);
-    else                            line (s.state == kSpecListening ? "listening..." : "steering to the target", fab::dim);
-}
-
-void ApothecaryAudioProcessorEditor::paintMacros (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    apui::panel (g, r, "MACROS");
-    g.setColour (fab::dim);
-    g.setFont (hintFont (9.0f));
-    fab::fitText (g, "each at the same loudness", { r.getCentreX() - 10.0f, r.getY() + 6.0f, r.getWidth() * 0.5f, 16.0f }, juce::Justification::centredRight, 0.75f);
-
-    const int x0 = (int) r.getX() + ((int) r.getWidth() - 4 * 104) / 2;
-    const char* hints[4] = { "low-end body", "openness on top", "space, no reverb", "attack and drive" };
-    for (int i = 0; i < 4; ++i)
-    {
-        g.setColour (fab::dim.withAlpha (i == 2 && layout.nCh == 1 ? 0.45f : 1.0f));
-        g.setFont (hintFont (9.0f));
-        fab::fitText (g, i == 2 && layout.nCh == 1 ? juce::String ("needs stereo or more") : juce::String (hints[i]),
-                      { (float) (x0 + 104 * i), r.getY() + 156.0f, 104.0f, 18.0f }, juce::Justification::centred, 0.75f);
-    }
-
-    const auto& d = proc.getAnalysis().dyn;
-    const juce::Rectangle<float> rd (r.getX() + 24.0f, r.getY() + 188.0f, r.getWidth() - 48.0f, 34.0f);
-    g.setColour (fab::bg.withAlpha (0.4f));
-    g.fillRoundedRectangle (rd, 4.0f);
-    const float half = rd.getWidth() * 0.5f;
-    auto readout = [&] (juce::Rectangle<float> c, const juce::String& label, const juce::String& value)
-    {
-        g.setColour (fab::dim);
-        g.setFont (fab::caps (7.5f));
-        fab::fitText (g, label, c.withHeight (15.0f).reduced (8.0f, 0.0f), juce::Justification::centred, 0.65f);
-        g.setColour (fab::text);
-        g.setFont (fab::sans (9.5f, true));
-        fab::fitText (g, value, c.withTrimmedTop (15.0f).reduced (8.0f, 0.0f), juce::Justification::centred, 0.75f);
-    };
-    readout (rd.withWidth (half), "LOUDNESS KEPT", signedStr (d.macroCompDb) + " dB");
-    readout (rd.withTrimmedLeft (half), "PUNCH GAIN", signedStr (d.punchDb) + " dB");
-}
-
-void ApothecaryAudioProcessorEditor::paintGlue (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    apui::panel (g, r, "GLUE");
-    const auto& d = proc.getAnalysis().dyn;
-    float gr = 0.0f;
-    for (int k = 0; k < kNumGroups; ++k) if (layout.groupPresent[k]) gr = juce::jmin (gr, d.glueGrDb[k]);
-    // the eighth cell: deepest gain reduction of the groups
-    const float cw = (r.getWidth() - 24.0f - 8.0f) * 0.5f;
-    const juce::Rectangle<float> c (r.getX() + 12.0f + cw + 8.0f, r.getY() + 26.0f + 3.0f * 29.0f, cw, 24.0f);
-    g.setColour (fab::dim);
-    g.setFont (fab::caps (8.0f));
-    fab::fitText (g, "GR", c.withHeight (15.0f).reduced (2.0f, 0.0f), juce::Justification::centredLeft, 0.7f);
-    g.setColour (fab::text);
-    g.setFont (fab::sans (9.0f, true));
-    fab::fitText (g, juce::String (gr, 1) + " dB", c.withHeight (15.0f).reduced (2.0f, 0.0f), juce::Justification::centredRight, 0.75f);
-    const juce::Rectangle<float> bar (c.getX() + 5.0f, c.getBottom() - 7.0f, c.getWidth() - 10.0f, 4.0f);
-    g.setColour (fab::track);
-    g.fillRoundedRectangle (bar, 2.0f);
-    g.setColour (fab::violet);
-    g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * frac01 (-gr, 0.0f, 12.0f)), 2.0f);
-
-    if (proc.value (pGlueRatio) <= 1.005f)
-    {
-        g.setColour (fab::dim);
-        g.setFont (hintFont (8.5f));
-        fab::fitText (g, "off at 1:1", { r.getX() + r.getWidth() * 0.5f, r.getY() + 6.0f, r.getWidth() * 0.5f - 12.0f, 16.0f }, juce::Justification::centredRight, 0.75f);
-    }
-}
-
-void ApothecaryAudioProcessorEditor::paintStrips (juce::Graphics& g)
-{
-    const auto& A = proc.getAnalysis();
-    float right = stripsR.getX();
-    for (int gi = 0; gi < kNumGroups; ++gi)
-    {
-        if (! layout.groupPresent[gi] || stripRect[gi].isEmpty()) continue;
-        const auto r = stripRect[gi];
-        right = r.getRight();
-        apui::panel (g, r, {});
-        g.setColour (apui::accent().interpolatedWith (fab::dim, 0.25f));
-        g.setFont (fab::caps (9.5f));
-        fab::fitText (g, layout.nCh == 1 ? juce::String ("MAIN") : juce::String (kGroupNames[gi]).toUpperCase(), { r.getX() + 10.0f, r.getY() + 4.0f, r.getWidth() - 76.0f, 20.0f },
-                      juce::Justification::centredLeft, 0.7f);
-
-        // level (loudest channel of the group, RMS) and glue gain reduction
-        float lvl = kSilenceDb;
-        for (int c = 0; c < layout.nCh; ++c) if (layout.group[c] == gi) lvl = juce::jmax (lvl, A.post.channelRmsDb[c]);
-        const float gr = A.dyn.glueGrDb[gi];
-        const float y = r.getY() + 116.0f, half = (r.getWidth() - 16.0f - 8.0f) * 0.5f;
-        auto meter = [&] (float x, const char* label, const juce::String& value, float frac, juce::Colour col)
-        {
-            g.setColour (fab::dim);
-            g.setFont (fab::caps (7.0f));
-            fab::fitText (g, label, { x, y, half * 0.45f, 13.0f }, juce::Justification::centredLeft, 0.65f);
-            g.setColour (fab::text);
-            g.setFont (fab::sans (8.0f, true));
-            fab::fitText (g, value, { x + half * 0.45f, y, half * 0.55f, 13.0f }, juce::Justification::centredRight, 0.7f);
-            const juce::Rectangle<float> bar (x, y + 15.0f, half, 6.0f);
-            g.setColour (fab::barBg);
-            g.fillRoundedRectangle (bar, 2.0f);
-            g.setColour (col);
-            if (frac > 0.0f) g.fillRoundedRectangle (bar.withWidth (juce::jmax (2.0f, bar.getWidth() * frac)), 2.0f);
-        };
-        meter (r.getX() + 8.0f, "LEVEL", dbStr (lvl, 0), frac01 (lvl, -60.0f, 0.0f), apui::accent());
-        meter (r.getX() + 8.0f + half + 8.0f, "GR", juce::String (gr, 1), frac01 (-gr, 0.0f, 12.0f), fab::violet);
-    }
-
-    // the space the layout leaves empty says where the other groups went
-    if (stripsR.getRight() - right > 160.0f)
-    {
-        const auto card = juce::Rectangle<float> (right + 12.0f, stripsR.getY(), stripsR.getRight() - right - 12.0f, stripsR.getHeight());
-        g.setColour (grimoire::lightOn() ? fab::strip : fab::barBg.withAlpha (0.5f));   // (light: a paper card, not a grey block)
-        g.fillRoundedRectangle (card, 8.0f);
-        g.setColour (fab::border);
-        g.drawRoundedRectangle (card.reduced (0.5f), 8.0f, 1.0f);
-        g.setColour (apui::accent());
-        g.setFont (fab::caps (9.0f));
-        g.drawText (layoutName (layout.nCh).toUpperCase() + " BUS", card.reduced (14.0f, 10.0f).withHeight (16.0f), juce::Justification::centredLeft, false);
-        g.setColour (fab::text.withAlpha (0.75f));
-        g.setFont (hintFont (10.0f));
-        g.drawFittedText ("One group on this layout. Centre, LFE, Sides and Rears get their own strips on a 5.1 or 7.1 track "
-                          "(tone, glue depth, level and gain reduction; EDIT opens all of a group's controls).",
-                          card.reduced (14.0f, 10.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 5, 0.9f);
+        const float x = 30.0f + slot * (float) c;
+        meterBar (g, { x, 676.0f, slot - 8.0f, 10.0f }, frac01 (t.channelRmsDb[c], -60.0f, 0.0f), fab::dim);
+        g.setColour (fab::dim); g.setFont (fab::sans (10.0f));
+        fab::fitText (g, juce::String (channelName (n, c)) + "  " + dbStr (t.channelRmsDb[c], 0), { x, 692.0f, slot - 8.0f, 18.0f }, juce::Justification::centred, 0.7f);
     }
 }

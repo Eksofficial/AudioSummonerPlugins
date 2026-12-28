@@ -70,9 +70,9 @@ inline constexpr Explain kExplain[kNumIssueKinds] = {
     { "Too much around 400-800 Hz: a closed-in, cardboard sound.", "Puts a cut where the bump sits, on the groups that carry it (never more than 6 dB)." },
     { "Too much around 2-5 kHz: tiring and hard on the ears at volume.", "Puts a cut where the bump sits, on the groups that carry it (never more than 6 dB)." },
     { "Too much around 5-9 kHz: hissy S and T sounds.", "Puts a cut where the bump sits, on the groups that carry it (never more than 6 dB)." },
-    { "Less bass than the rest of the mix: small and weak.", "Raises the Weight macro (at most 60 %, at the same loudness)." },
-    { "Less top end than the rest of the mix: dark and lifeless.", "Raises the Air macro (at most 60 %, at the same loudness)." },
-    { "Peaks barely stand out from the average level: over-compressed, tiring, no punch.", "Raises the Punch macro (at most 50 %). The real cure is less compression or limiting before this plugin." },
+    { "Less bass than the rest of the mix: small and weak.", "Raises Weight (at most 60 %, at the same loudness)." },
+    { "Less top end than the rest of the mix: dark and lifeless.", "Raises Air (at most 60 %, at the same loudness)." },
+    { "Peaks barely stand out from the average level: over-compressed, tiring, no punch.", "Raises Punch (at most 50 %). The real cure is less compression or limiting before this plugin." },
     { "Part of the mix cancels when summed to mono (phones, smart speakers): voices or bass can vanish.", "Makes the bass mono below 150-200 Hz, or flips the surrounds that cancel." },
     { "Part of the 5.1 / 7.1 mix cancels in the stereo downmix.", "Flips the polarity of the surrounds that cancel, or makes the bass mono." },
     { "Left and right are partly opposite in polarity: thin, hollow, and gone in mono.", "Narrows the front width by a quarter. Check the polarity of the sources too." },
@@ -80,14 +80,14 @@ inline constexpr Explain kExplain[kNumIssueKinds] = {
     { "The LFE carries content above 200 Hz: the sub rattles and can be located by ear.", "Moves the LFE low-pass to 60-110 Hz." },
     { "The LFE peaks close to full scale and can clip the subwoofer path.", "Turns on LFE Limit at -3 dBTP." },
     { "Speech in the centre sits lower than the other channels in its band: hard to follow.", "Raises Dialogue Lift (up to 60 %) or the centre trim (up to +6 dB)." },
-    { "Above -9 LUFS with no delivery spec: no platform takes it that loud.", "No fix: turn on the Spec Master and pick a spec." },
-    { "The loudness landed away from the spec's target.", "No fix: widen the rider range or speed it up." },
-    { "Even at the full rider range the mix cannot reach the target under the ceiling.", "Raises the rider range or speed." },
-    { "The loudness range is wider than the spec allows.", "Adds a gentle glue or a faster rider." },
+    { "Above -9 LUFS with no delivery spec: no platform takes it that loud.", "Turns on the loudness target at the delivery level picked on the LOUDNESS tab." },
+    { "The loudness landed away from the spec's target.", "Lets the ride go 6 dB further when it is at its range. Otherwise by hand: a faster ride." },
+    { "Even at the ride's full range the mix cannot reach the target under the ceiling.", "No automatic fix: raise the peak ceiling, lower the target, or tame the peaks earlier in the mix." },
+    { "The loudness range is wider than the spec allows.", "Adds a gentle glue or a faster ride." },
     { "One side is louder than the other: the image leans.", "No automatic fix: look for the loudest element and its pan." },
     { "The left and right surrounds (or rears) are at different levels: the room feels lopsided.", "No automatic fix: check the pan and level of the surround sources." },
     { "The glue compressor's gain reduction swings in a rhythm: the whole mix breathes with the loudest hits.", "Slows the glue: attack at least 20 ms and a longer release." },
-    { "A section is a lot louder than the one before it and stays there: listeners reach for the volume.", "No automatic fix: even out the sections, or use the Spec Master rider." } };
+    { "A section is a lot louder than the one before it and stays there: listeners reach for the volume.", "No automatic fix: even out the sections, or turn on the loudness target." } };
 static_assert (sizeof (kExplain) / sizeof (kExplain[0]) == (unsigned) kNumIssueKinds, "explain table and issue kinds disagree");
 
 inline const char* issueUnit (int k)
@@ -585,10 +585,10 @@ private:
                 break;
             case kIssueLoud:
                 std::snprintf (s, S, "Very loud: %.1f LUFS integrated", t.integrated);
-                f.add (pSpecOn, 1); done ("Spec Master on"); break;
+                f.add (pSpecOn, 1); done ("Loudness target on"); break;
             case kIssueOffTarget:
                 std::snprintf (s, S, "%.1f LUFS, %.1f LU off the %.0f target", A.spec.outLoudness, A.spec.outLoudness - A.spec.target, A.spec.target);
-                if (A.spec.riderAtLimit && p[pRiderRange] < 18.0f) { f.add (pRiderRange, std::min (18.0f, p[pRiderRange] + 6.0f)); done ("Rider range +6 dB"); }
+                if (A.spec.riderAtLimit && p[pRiderRange] < 18.0f) { f.add (pRiderRange, std::min (18.0f, p[pRiderRange] + 6.0f)); done ("Ride up to: +6 dB"); }
                 break;
             case kIssueHeadroom:
                 std::snprintf (s, S, "Needs %.1f dB more headroom for %.0f LUFS under %.1f dBTP", A.spec.headroomNeededDb, A.spec.target, A.spec.ceiling);
@@ -596,7 +596,7 @@ private:
             case kIssueLra:
                 std::snprintf (s, S, "Loudness range %.1f LU, over the %.0f LU limit", t.lra, p[pMaxLra]);
                 if (p[pGlueRatio] < 1.01f) { f.add (pGlueRatio, 2.0f); f.add (pGlueThresh, std::min (p[pGlueThresh], -24.0f)); done ("Gentle glue 2:1"); }
-                else if (p[pRiderSpeed] < 2.0f) { f.add (pRiderSpeed, 2); done ("Rider fast"); }
+                else if (p[pRiderSpeed] < 2.0f) { f.add (pRiderSpeed, 2); done ("Ride speed: fast"); }
                 break;
             case kIssueImbalance:
                 std::snprintf (s, S, "The %s side is %.1f dB louder than the %s: the image leans", t.channelRmsDb[chL] > t.channelRmsDb[chR] ? "left" : "right", is.amount, t.channelRmsDb[chL] > t.channelRmsDb[chR] ? "right" : "left"); break;
@@ -632,7 +632,12 @@ private:
         for (int i = 0; i < na; ++i) { if (all[i].kind == a) ia = &all[i]; if (all[i].kind == b) ib = &all[i]; }
         if (! ia || ! ib) return;
         Issue* lose = ia->severity >= ib->severity ? ib : ia;
+        if (! lose->hasFix) return;
         lose->hasFix = false; lose->fix = Fix{};
+        const Issue* win = lose == ia ? ib : ia;
+        if (! win->hasFix) return;
+        const size_t n = std::strlen (lose->text);   // say why this line has no button
+        std::snprintf (lose->text + n, sizeof lose->text - n, " (fix the %s first)", win->kind == kIssueMud ? "mud" : win->kind == kIssueBoxy ? "boxy band" : win->kind == kIssueHarsh ? "harsh band" : "sibilance");
     }
 
     Verdict v;

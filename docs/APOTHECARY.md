@@ -2,7 +2,9 @@
 
 A mix-bus insert for game, film and music mixes: a **mix doctor** with four angles in one signal path, each usable on its own. Mono, stereo, 5.1 and 7.1, in = out. Free standalone (own code, no Summoner Kit DSP), browser name "Apothecary - Mix".
 
-**Track mode (1.3.0).** Apothecary has two modes, chosen the first time an instance opens (and again with the MODE button): Bus (everything below) and Track, a per-track doctor with a Role. Track mode: `ApothecaryTrackParams.h` (18 `trk_*` parameters, the seven Roles and what each stands for), `ApothecaryTrackDsp.h` (the engine: rumble filter, five tone dials, de-esser, Punch, Level, Hold Loudness, Width, limiter; and the Analyzer that listens, and `autoSet`, the Doctor), `ApothecaryTrackEditor.*` (the mode picker, the Track window, the window that swaps between them). LISTEN AND SET writes only the dials from the rumble filter to Hold Loudness's target, in one undo step, with a reason for each in the DOCTOR panel. Mono or stereo (channels 0 and 1; other channels pass). Tested offline on synthetic voices only (`tests/track_test.cpp`); every Role curve and threshold is a first guess to tune from listening notes.
+Track mode and the mode picker (1.3.0) were removed in 1.7.0: the plugin is always the bus doctor, and old sessions open as that.
+
+**On screen since 1.11.0** some controls have plainer names than their parameters (the DAW still shows the parameter names; never rename those): Spec Master = LOUDNESS TARGET, Auto Doctor = AUTO-FIX, Doctor Context = JUDGE AS, Sens / Depth of the glue = PUSHES / TAKES THE GLUE, Bass Redirect = SEND BASS TO THE LFE BELOW, Dialogue Depth = DIP AT MOST, Surround Balance = SURROUNDS BACK / FORWARD, Rider Speed / Range = RIDE SPEED / RIDE UP TO. `screenName()` in the editor holds the list used by the line after a fix.
 
 Status 1.0.0: engine, analysis, verdict, parameters and processor written; the engine is tested offline (`plugins/standalones/Apothecary/tests/apothecary_test.cpp`, all passing); the editor (`ApothecaryEditor.h/.cpp`) is written and seen in headless renders (tools/uishot), not yet in a VST3 build. In CMake and the standalones workflow. Nothing has been auditioned.
 
@@ -54,7 +56,7 @@ in -> [pre tap] -> TONE -> MACROS -> GLUE -> SPACE -> DIALOGUE LIFT -> LFE -> SP
 - **LIMITER**: Loudmark's true-peak look-ahead limiter (4x BS.1770 detection, 3 ms look-ahead, 60 ms release, 0.1 dB margin), linked over all channels, plus a second gain path for the LFE alone (LFE Limit / spec LFE ceiling). Ceiling = spec ceiling (Spec Master on), bus ceiling (Bus Limiter on), the lower of the two when both are on.
 
 ## Parameters
-103 parameters, all in `apo::kParams` (`id`, `name`, `lo`, `hi`, `def`, knob skew `centre`, `decimals`, `unit`, `kind` float / toggle / choice, `choices`, `help`). Values reach the engine as real units (choices as 0, 1, 2...). Never rename an id. Enum `apo::ParamIndex`; group fields with `apo::gp (group, field)`.
+104 parameters (103 and, since 1.10.0, `context`), all in `apo::kParams` (`id`, `name`, `lo`, `hi`, `def`, knob skew `centre`, `decimals`, `unit`, `kind` float / toggle / choice, `choices`, `help`). Values reach the engine as real units (choices as 0, 1, 2...). Never rename an id. Enum `apo::ParamIndex`; group fields with `apo::gp (group, field)`.
 
 | Section | id (default) |
 |---|---|
@@ -121,7 +123,7 @@ Each issue has a measure m (bigger = worse), a "worth a look" threshold, a "prob
 | LFE highs | LFE > 200 Hz vs LFE, dB | -15 / -8 / 2 | LFE Low-Pass 110 Hz (then -20 Hz, at least 60) |
 | LFE peaks | held LFE peak dBFS | -1 / -0.1 / 0.5 | LFE Limit on, ceiling -3 |
 | Dialogue buried (centre speaking) | -(centre vs rest) dB | 0 / 6 / 1.5 | Dialogue Lift 60 % and centre trim + min(4, m - 2); then centre +2 (at most +6) |
-| Very loud (Spec Master off) | integrated LUFS | -9 / - / 0.5 | Spec Master on |
+| Very loud (Spec Master off) | integrated LUFS | -9 / - / 0.5 | "Loudness target on" (Spec Master on) |
 | Off target (Spec Master on, riding, 12 s) | abs(loudness - target) - tolerance | 0 / - / 0.3 | rider range +6 if the rider is pinned |
 | No headroom | `headroomNeededDb` | 0.5 / 2 / 0.3 | none ("Needs N dB more headroom for X LUFS under Y dBTP") |
 | LRA too wide (max LRA set) | LRA - max LRA | 0 / 4 / 0.5 | glue 2:1 at -24 dB if off, else rider Fast |
@@ -142,25 +144,22 @@ All thresholds are first guesses from synthetic signals; tune from listening not
 Processor (`ApothecaryAudioProcessor`, message thread):
 - `apvts` (every id in `apo::kParams`), `editorState` (window scale, undo / redo stacks), `undoSet`.
 - `const apo::Analysis& getAnalysis()`: refreshed by the processor's 10 Hz timer (do not read the engine directly: the triple buffer has one reader).
-- `const apo::Verdict& getVerdict()`; `void applyFix (int issueIndex)` (one undo step, tells the tracker); `void resetMeters()`.
+- `const apo::Verdict& getVerdict()`; `void applyFix (int issueIndex)` (one undo step, tells the tracker); `getLastFix()` (what the last fix or Auto step wrote; not saved) and `setByDoctor (param)`; `void resetMeters()`.
 - `void applyPreset (int)`, `getNumPrograms()`, `getProgramName (int)`, `getCurrentProgram()`; `juce::String paramHelp (id)`; `float value (apo::ParamIndex)`; `int engineChannels()` (1, 2, 6 or 8: which groups exist, `apo::Layout::make (n)`).
-- `createEditor()` returns `ApothecaryAudioProcessorEditor` in a `ScaledWindow` (design 1000 x 770). Layout: header; DOCTOR and BALANCE; METERS, MACROS, SPEC MASTER; GLUE and one strip per group present (EDIT: the group's 13 controls and its EQ curve); the bus / LFE / space row with MORE (Rumble Filter, Tilt, Surround Balance, Dialogue Depth, polarity).
+- `createEditor()` returns `ApothecaryAudioProcessorEditor` in a `ScaledWindow` (design 1000 x 770). Layout: see "The window (1.11.0)".
 
 Engine (`apo::ApothecaryDsp`, for tests and the processor): `prepare (sampleRate, numChannels)`, `reset()`, `setParams (const float* values)` (audio thread, kNumParams values), `process (float* const* ch, int n)` (engine order), `getLatencySamples()`, `readAnalysis (Analysis&)` (one reader), `resetMeters()` (any thread), `layout()`.
 
 Structs the UI reads: `apo::Analysis { serial, numChannels, sampleRate, latencySamples, TapAnalysis pre, post, SpecReport spec, Dynamics dyn }`; `apo::Verdict { level, n, problems, listening, headline, Issue issue[6] }`; `apo::Issue { kind, level, severity, amount, freqHz, text, hasFix, Fix fix { n, ch[] {param, value}, label } }`; `apo::kRules[kind].name`; `apo::kBandNames`, `apo::kBandEdges`, `apo::bandCentreHz (b)`, `apo::kTargetDb`; `apo::kGroupNames`.
 
-## What the editor must show
-Follow `docs/design-system/README.md` (tokens, components). Suggested layout: a header (presets, bypass, undo / redo, help), four sections as tabs or columns: DOCTOR, BUS, SPEC, MACROS, and a footer (latency, layout, version).
-1. **Doctor** (the first thing seen):
-   - Verdict headline (`verdict.headline`, colour by `level`; LISTENING while `listening`).
-   - Up to 6 issue rows: `text`, a severity bar (`severity`, look vs problem colour), a FIX button (`fix.label`, only when `hasFix`; calls `applyFix (i)`).
-   - Spectrum: 10 bars or a curve of `post.bandDevDb` (0 = on target), with `pre.bandDevDb` as a ghost line; band names under it; mark bars beyond the look / problem thresholds.
-   - Meters: `post.momentary`, `shortTerm`, `integrated`, `lra`, `truePeakDb` / `maxTruePeakDb`, `crestDb`; an image block: `frontCorr` (-1..+1), `frontWidthPct`, `foldStereoDb`, `foldMonoDb`; for 5.1/7.1: `lfeVsMainsDb`, `dialogueDb` (with `dialogueActive`), per-channel `channelRmsDb`.
-   - Auto Doctor switch (`auto`), RESET METERS (`resetMeters()`).
-2. **Bus**: group selector (Front, Centre, LFE, Sides, Rears; absent groups dimmed) with that group's 13 controls and a small EQ curve; bed controls `rumbleHp`, `tilt`; glue (`glueThresh`, `glueRatio`, `glueAttack`, `glueRelease`, `glueMakeup`, `glueLink`, `glueMix`) with a GR meter per group (`dyn.glueGrDb[g]`); space (`frontWidth`, `surWidth`, `surBalance`, `monoBass`, `surFlip`); dialogue (`dlgLift`, `dlgDepth`, duck meter `dyn.duckDb`); LFE (`lfeLowpass`, `bassRedirect`, `lfeLimit`, `lfeCeiling`, `spec.lfeLimiterGrDb`); bus (`busLimit`, `busCeiling`, `output`).
-3. **Spec**: `specOn`, `spec` menu, `target`, `ceiling`, `maxLra`, `specLfeCeil`, `riderSpeed`, `riderRange`, `hold`; report: state, `riderGainDb` (and `correctionDb`), `limiterGrDb` / `avgLimiterGrDb`, `outLoudness` vs target (a needle or bar with the tolerance band), `outIntegrated`, `outLra` vs `maxLra`, `outMaxTpDb` vs ceiling, an ON TARGET badge (`onTarget`), "needs N dB more headroom" (`headroomNeededDb` > 0) and "rider at its range" (`riderAtLimit`).
-4. **Macros**: four big dials WEIGHT, AIR, DEPTH, PUNCH; show `dyn.macroCompDb` (the loudness compensation) and `dyn.punchDb`; Depth dimmed on mono.
+## The window (1.11.0)
+1000 x 770, own code (`ApothecaryEditor.*`). The top half never changes; the bottom half shows one of six sections. Follow `docs/design-system/README.md` for tokens and components.
+- **Doctor** (top left): verdict headline, JUDGE AS (`context`), AUTO-FIX (`auto`), up to six problems. With three rows or fewer (the line after a fix counts as one) each row also says why it matters (`kWhyShort`); with more they are one line each. After a fix a card says how it went and which settings changed, with SHOW ME (opens the tab, outlines the controls for 2.5 s; a fix in more than one place counts through them, one press each; settings undone or moved since are left out); with five or six problems the result takes the place of the line under the verdict. Foot: loudness, true peak (red over the ceiling in force), mono loss, Output.
+- **Tone balance** (top right): ten bars from the target curve, the input as a line, the spectrum before the last fix as a dotted line. Only bands the doctor flags get the verdict colour; numbers only on flagged bands and those 3 dB or more off.
+- **Tabs**: CHARACTER (the four macros, `macroCompDb`, `punchDb`), TONE (one speaker group at a time: trim, EQ, curve; rumble filter, tilt), GLUE (the compressor, and per group sensitivity, depth, reduction), SPACE (width, dialogue, LFE and bass, polarity), LOUDNESS (Spec Master, its report, bus limiter), METERS. Every tab shows a light and a few words on what it is doing now; METERS turns red on an over.
+- A control the layout or a switch makes useless is dimmed, never hidden, so every parameter is on the same tab on every track.
+- Verdict colours (`apui::okColour / lookColour / badColour`) are their own set, with a separate one for Light; the ember accent is for controls only.
+- The open tab and the speaker group are `viewTab` / `viewGroup` in the processor, saved as the properties `tab` (0-5) and `toneGroup` (0-4): not parameters, not automated, not in undo. Sessions without them open on CHARACTER.
 
 ## Decisions and open points
 - The verdict judges the output, and the spectrum leaves a speaking centre out; centre-only tone problems (muddy dialogue) are not flagged yet.

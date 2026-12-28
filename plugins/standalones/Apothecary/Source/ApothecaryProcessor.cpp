@@ -194,6 +194,7 @@ void ApothecaryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, j
 // Message thread, 10 Hz: newest analysis, verdict, and (when on) one AUTO step every 6 s.
 void ApothecaryAudioProcessor::timerCallback()
 {
+    if (forgetFix.exchange (false)) { lastFix.clear(); doctorSet.fill (false); }
     if (! engine.readAnalysis (analysis)) return;
     float v[kNumParams]; currentValues (v);
     tracker.update (analysis, v, 0.1);
@@ -206,7 +207,7 @@ void ApothecaryAudioProcessor::timerCallback()
             if (o.fromAuto && (o.state == 4 || o.state == 5) && o.nRevert > 0)
             {
                 setParams (o.revert, o.nRevert);
-                say (juce::String ("Auto Doctor took its ") + kRules[o.kind].name + " step back: it did not help");
+                say (juce::String ("Auto-Fix took its ") + kRules[o.kind].name + " step back: it did not help");
             }
         }
     }
@@ -224,6 +225,7 @@ void ApothecaryAudioProcessor::timerCallback()
                 for (int i = 0; i < k; ++i) { old[i].param = ch[i].param; old[i].value = v[ch[i].param]; }
                 for (int i = 0; i < tracker.current().n; ++i) if (tracker.current().issue[i].kind == kind) before = tracker.current().issue[i].amount;
                 setParams (ch, k);
+                noteFix (ch, k);
                 tracker.fixApplied (kind, before, old, k, true);
             }
         }
@@ -239,6 +241,12 @@ void ApothecaryAudioProcessor::setParams (const ParamChange* ch, int n)
     sk::sa::applyAsOneUndo (undoSet, editorState, changes);
 }
 
+void ApothecaryAudioProcessor::noteFix (const ParamChange* ch, int n)
+{
+    lastFix.assign (ch, ch + n);
+    for (int i = 0; i < n; ++i) { doctorSet[(size_t) ch[i].param] = true; doctorValue[(size_t) ch[i].param] = ch[i].value; }
+}
+
 void ApothecaryAudioProcessor::applyFix (int issueIndex)
 {
     const Verdict& vd = tracker.current();
@@ -247,6 +255,7 @@ void ApothecaryAudioProcessor::applyFix (int issueIndex)
     ParamChange old[12];
     for (int i = 0; i < is.fix.n; ++i) { old[i].param = is.fix.ch[i].param; old[i].value = value (is.fix.ch[i].param); }
     setParams (is.fix.ch, is.fix.n);
+    noteFix (is.fix.ch, is.fix.n);
     tracker.fixApplied (is.kind, is.amount, old, is.fix.n, false);
 }
 
@@ -337,6 +346,8 @@ juce::AudioProcessorEditor* ApothecaryAudioProcessor::createEditor()
 
 void ApothecaryAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    apvts.state.setProperty ("tab", viewTab.load(), nullptr);
+    apvts.state.setProperty ("toneGroup", viewGroup.load(), nullptr);
     sk::sa::saveState (apvts, editorState, currentPreset.load(), destData);
 }
 
@@ -349,6 +360,9 @@ void ApothecaryAudioProcessor::setStateInformation (const void* data, int sizeIn
     lastSpec = (int) value (pSpec);
     lastContext = juce::jlimit (0, (int) kCtxReference, (int) std::lround (value (pContext)));
     restoreReference();
+    viewTab.store ((int) apvts.state.getProperty ("tab", 0));   // sessions from before 1.11 have neither
+    viewGroup.store ((int) apvts.state.getProperty ("toneGroup", 0));
+    forgetFix.store (true);
     applyLatency();
     loading.store (false);
 }

@@ -57,6 +57,11 @@ public:
     void applyPreset (int index);
     // a short message for the doctor (reference measured, nothing to measure yet): empty when none is due
     juce::String getNotice() const { return juce::Time::getMillisecondCounterHiRes() < noticeUntil ? notice : juce::String(); }
+    // what the doctor set last (a FIX or an Auto step), for the window: the parameters and the values it gave them
+    const std::vector<apo::ParamChange>& getLastFix() const { return lastFix; }
+    bool setByDoctor (int p) const { return doctorSet[(size_t) p] && std::abs (value (p) - doctorValue[(size_t) p]) < 1.0e-3f * juce::jmax (1.0f, std::abs (doctorValue[(size_t) p])); }
+    // which section and speaker group the window shows: saved with the session, not parameters, not in undo
+    std::atomic<int> viewTab { 0 }, viewGroup { 0 };
     juce::String paramHelp (const juce::String& id) const;
     float value (int p) const { return raw[(size_t) p]->load(); }
     int engineChannels() const { return engineCh; }
@@ -74,6 +79,11 @@ private:
     void buildChannelMap (const juce::AudioChannelSet& set);
     void setParams (const apo::ParamChange* ch, int n);
     void currentValues (float* out) const;
+    void noteFix (const apo::ParamChange* ch, int n);   // remembers what a fix set (message thread, not saved)
+    std::vector<apo::ParamChange> lastFix;
+    std::atomic<bool> forgetFix { false };   // a session was loaded: what the doctor set before it means nothing now
+    std::array<float, apo::kNumParams> doctorValue {};
+    std::array<bool, apo::kNumParams> doctorSet {};
     bool captureReference();          // the input's spectrum becomes the Reference curve (kept in the saved state)
     void restoreReference();          // from the saved state
     void say (const juce::String& m) { notice = m; noticeUntil = juce::Time::getMillisecondCounterHiRes() + 6000.0; }

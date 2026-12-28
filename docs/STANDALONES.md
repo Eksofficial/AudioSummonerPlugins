@@ -16,7 +16,7 @@ Loudness meter and auto-matcher (BS.1770-4 / EBU R128, 1/2/6/8 channels). Meters
 About 3 ms latency. Engine: `LoudmarkDsp.h` (namespace `loudmark`). Test: `tests/loudmark_test.cpp`. 7.1 rears are weighted 1.41 like the sides (strict BS.1770-4 would use 1.0; `setRearSurroundsWeighted(false)`).
 
 ## Apothecary - Mix
-Mix doctor for game, film and music buses (mono, stereo, 5.1, 7.1, in = out): a verdict with one-press fixes, a surround bus chain, a Spec Master (loudness rider + true-peak limiter) and four same-loudness macros. Transparent at defaults. Design, parameters and editor brief: `docs/APOTHECARY.md`. Engine: `ApothecaryDsp.h` (namespace `apo`). Test: `tests/apothecary_test.cpp`.
+Mix doctor for game, film and music buses (mono, stereo, 5.1, 7.1, in = out): a verdict with one-press fixes, a surround bus chain, a loudness target (level ride + true-peak limiter) and four one-knob flavours at a matched level. Transparent at defaults. Design, parameters and editor brief: `docs/APOTHECARY.md`. Engine: `ApothecaryDsp.h` (namespace `apo`). Test: `tests/apothecary_test.cpp`.
 
 ## Masonry
 Early reflections and slapback from room geometry: the part of a space that tells the ear how big it is and where you stand. Free, stereo in, 7.1 (or 5.1, stereo, headphone preview) out, wet engine with Mix, zero latency.
