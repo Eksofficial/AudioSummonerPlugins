@@ -52,9 +52,11 @@
 // it and holds it for the block; UI events wait while it is held). loadExtra()
 // stages the state (false: an earlier one is still staged, retried shortly) and
 // the engine takes it in at its next setParams().
-// Optional, with hasMemory: `using MemPrep = ...; static void prepareMemory (const std::vector<float>& audio, const std::vector<float>& meta,
+// Optional, with hasMemory: `using MemPrep = ...; static void prepareMemory (std::vector<float>& audio, const std::vector<float>& meta,
 // double sr, MemPrep&); MemPrep& memPrep();`: what the engine wants to know about the sounds, worked out off the audio thread when they are
-// staged and swapped in with them (it survives a Lock Randomness restart). A default MemPrep holds no memory.
+// staged and swapped in with them (it may touch up the audio; it survives a Lock Randomness restart). A default MemPrep holds no memory.
+// Optional, with hasMemory: `static constexpr int kMemTail = n;`: n further numbers a slot, saved with the sounds and never changed by the kit (times in
+// seconds stay true at another sample rate). memMeta() then holds 3 floats a slot and after them n a slot (Biome: the files in a tile).
 // Optional, with hasMemory: bool readyForSwap(): asked at every block while new sounds wait; false = not yet (the engine is fading out) (Biome).
 // Optional: Traits `static constexpr bool kLink = true;` joins the Summoner Link (SkLink.h): Puppeteer can
 // modulate the plugin's parameters (the engine gets the modulated values, every 32 samples while a route
@@ -389,6 +391,10 @@ namespace sk
     template <class D, class = void> struct MemPrepOf { struct type {}; static constexpr bool has = false; };
     template <class D>
     struct MemPrepOf<D, std::void_t<typename D::MemPrep, decltype (std::declval<D&>().memPrep())>> { using type = typename D::MemPrep; static constexpr bool has = true; };
+
+    // Further numbers a slot in memMeta() (optional Dsp::kMemTail)
+    template <class D, class = void> struct MemTail { static constexpr int value = 0; };
+    template <class D> struct MemTail<D, std::void_t<decltype (D::kMemTail)>> { static constexpr int value = D::kMemTail; };
 
     // Does the engine fade out before new sounds are swapped in? (optional Dsp::readyForSwap() -> bool)
     template <class D, class = void> struct HasSwapReady : std::false_type {};
@@ -1791,6 +1797,8 @@ namespace sk
                     meta.push_back (m[(size_t) (s * 3 + 2)]);
                     audio.insert (audio.end(), a.begin() + (long) s * cap, a.begin() + (long) s * cap + len);
                 }
+                if constexpr (MemTail<Dsp>::value > 0)   // the slots' further numbers, after them all
+                    for (int i = slots * 3; i < slots * (3 + MemTail<Dsp>::value); ++i) meta.push_back (i < (int) m.size() ? m[(size_t) i] : 0.0f);
             }
             else
             {
@@ -1838,7 +1846,10 @@ namespace sk
                 const double ratio = srcSr / dstSr;
                 const int inSlots = juce::jmin ((int) meta[1], (int) (meta.size() - 2) / 3);
 
-                std::vector<float> a ((size_t) slots * (size_t) cap, 0.0f), m ((size_t) slots * 3, 0.0f);
+                constexpr int tail = MemTail<Dsp>::value;
+                std::vector<float> a ((size_t) slots * (size_t) cap, 0.0f), m ((size_t) (slots * (3 + tail)), 0.0f);
+                if (const size_t from = 2 + (size_t) juce::jmax (0, (int) meta[1]) * 3; tail > 0 && meta.size() >= from + (size_t) (inSlots * tail))   // (an older session has none)
+                    for (int i = 0; i < juce::jmin (slots, inSlots) * tail; ++i) m[(size_t) (slots * 3 + i)] = meta[from + (size_t) i];
                 size_t off = 0;
                 for (int s = 0; s < inSlots; ++s)
                 {

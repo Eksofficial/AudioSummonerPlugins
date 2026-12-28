@@ -160,8 +160,7 @@ void BiomeMap::paint (juce::Graphics& g)
 BiomeSounds::BiomeSounds (BiomeProcessor& p)
     : bank (p, bankDefs(), kSlotSeconds), folder (p, {}, kTiles, kSlotSeconds)
 {
-    folder.loadFn = bank.loadFn = [] (const juce::File& f, int slot, std::vector<sk::render::SlotLoad>& l, juce::String& e) { return loadTile (f, slot, l, e); };
-    folder.partsFn = bank.partsFn = [] (int slot) { return partsOf (slot); };
+    folder.tiles = bank.tiles = tileKit(); folder.filesPerTile = kPickFiles;
     folder.targetsFn = [&p]
     {
         std::vector<sk::folder::Target> t;
@@ -177,7 +176,7 @@ BiomeSounds::BiomeSounds (BiomeProcessor& p)
 void BiomeSounds::paint (juce::Graphics& g)
 {
     g.fillAll (skc::bg); g.setColour (skc::brass); g.setFont (captionFont());
-    g.drawText ("SOUNDS: A FOLDER, OR FILES ON A ROW OR A TILE", 12, 8, getWidth() - 24, 18, juce::Justification::centredLeft, false);
+    g.drawText ("A FOLDER, OR FILES (SHORT ONES SHARE A TILE)", 12, 8, getWidth() - 24, 18, juce::Justification::centredLeft, false);
 }
 
 void BiomeSounds::resized()
@@ -287,7 +286,7 @@ void BiomeEditor::footer (juce::StringArray& labels, juce::StringArray& values, 
 {
     int loaded = 0;
     if (map.hasView()) for (int i = 0; i < kTiles; ++i) if (map.current().slotLen[(size_t) i] > 0.0f) ++loaded;
-    labels.add ("SOUNDS"); values.add (juce::String (loaded) + " of " + juce::String (kTiles) + " slots");
+    labels.add ("SOUNDS"); values.add (juce::String (loaded) + " of " + juce::String (kTiles) + " tiles" + (map.hasView() ? ", " + juce::String (map.current().files) + " files" : juce::String()));
     labels.add ("PLACE"); values.add (kEnvNames[juce::jlimit (0, 6, juce::roundToInt (typed.getParam (pEnv)))]);
     rightLabel = "PLAYED";
     rightValue = map.hasView() ? juce::String (map.current().fired) : juce::String ("0");

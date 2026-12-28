@@ -9,6 +9,7 @@
 //     flowing  no clear pauses (rain, fire, gusts, a stream): cut anywhere, at the quietest spots near by, with long fades
 //   Loudness: each sound's K-weighted loudest 0.35 s (a bed: its mean) is brought to one target; the peak stays under a limit.
 //   Beds: a tile holds up to kBedParts parts of 8 s that overlap by kPartLap: 24 s of a stereo file (3 + 3) or 48 s of a mono one (6).
+//   A one-shot tile holds up to kMaxFiles files, one after the other in its 8 s. Each is a sound of its own: its kind, cuts and loudness.
 //   choose...(): what to keep of a long file: its phrases, or its steadiest stretch.
 
 #include "SkDsp.h"
@@ -32,13 +33,20 @@ namespace bio
     inline int hintOf (float flag) { const int h = (int) (flag / 100.0f) - 1; return h >= 0 && h < kCategories ? h : -1; }
     inline float bedFlag (int partsPerChannel, int channels) { return (float) (1000 + 10 * partsPerChannel + channels); }
 
+    // ---- the files in a one-shot tile: kTail further numbers a slot (SkProcessor.h, kMemTail), three a file: where it starts and ends (seconds in
+    // the tile) and what its name says it is (category + 1, 0 = nothing). All zero = one sound, as 1.6 and before stored it
+    constexpr int kMaxFiles = 12, kTail = kMaxFiles * 3;
+    constexpr double kFileGap = 0.02;                                    // silence between two files (s)
+    constexpr int pieceOf (int tile, int file = 0) { return tile * kMaxFiles + file; }
+    constexpr int kPieces = kSpotTiles * kMaxFiles;
+
     constexpr int kEnvHop = 200;     // envelope steps a second (5 ms)
     constexpr int kMaxEv = 48;
 
     struct SpotInfo
     {
         enum Kind { whole = 0, phrases = 1, flowing = 2 };
-        int kind = whole, len = 0, cat = -1, nEv = 0;
+        int kind = whole, start = 0, len = 0, cat = -1, nEv = 0;   // start: where it lies in its tile (samples); everything else counts from there
         int evA[kMaxEv] = {}, evB[kMaxEv] = {};      // samples: a phrase from just before its onset to where it has died away
         double gain = 1.0, headFade = 0.001, tailFade = 0.02;   // the file's own ends (seconds): soft where it begins or stops in the middle of the sound
         unsigned int key = 0;                        // changes with the sound
@@ -48,7 +56,7 @@ namespace bio
 
     struct Prep
     {
-        std::vector<SpotInfo> spot;     // kSpotTiles
+        std::vector<SpotInfo> spot;     // kPieces: tile * kMaxFiles + file
         std::vector<BedInfo> bed;       // kBedTiles
         std::vector<float> env;         // kSpotTiles rows of envLen
         int envLen = 0;
@@ -135,9 +143,9 @@ namespace bio
         // out about as loud as in 1.5 (the output of both engines, four sets of sounds). The nearest a sound comes takes a third off its peak
         constexpr double kSpotTarget = -14.5, kBedTarget = -20.0, kSpotPeak = 1.2, kBedPeak = 0.8;
 
-        inline SpotInfo spotInfo (const float* x, int n, double sr, float flag, std::vector<float>& e)
+        inline SpotInfo spotInfo (const float* x, int n, double sr, int cat, std::vector<float>& e)
         {
-            SpotInfo o; o.len = n; o.cat = hintOf (flag); e.clear();
+            SpotInfo o; o.len = n; o.cat = cat; e.clear();
             if (n < 256) { o.len = 0; return o; }
             envelope (x, n, sr, e);
             const auto sh = shapeOf (e); const double h = sr / kEnvHop; const int m = (int) e.size();
@@ -158,18 +166,34 @@ namespace bio
         }
 
         // everything about the memory as the engine will play it (slot s at s * cap; meta: length, peak, flag)
-        inline void run (const std::vector<float>& audio, const std::vector<float>& meta, int cap, double sr, Prep& p)
+        inline void run (std::vector<float>& audio, const std::vector<float>& meta, int cap, double sr, Prep& p)
         {
-            p.spot.assign ((size_t) kSpotTiles, SpotInfo()); p.bed.assign ((size_t) kBedTiles, BedInfo());
+            p.spot.assign ((size_t) kPieces, SpotInfo()); p.bed.assign ((size_t) kBedTiles, BedInfo());
             p.envLen = (int) (kSlotSeconds * kEnvHop) + 2; p.env.assign ((size_t) kSpotTiles * (size_t) p.envLen, 0.0f);
             if ((int) audio.size() < kSlots * cap || (int) meta.size() < kSlots * 3) return;
             auto len = [&] (int s) { return std::clamp ((int) meta[(size_t) s * 3], 0, cap); };
+            // rounded to what the session saves (16 bits), so a project opened again makes the same choices to the last cut
+            for (int s = 0; s < kSlots; ++s) { float* a = audio.data() + (size_t) s * (size_t) cap; for (int i = 0; i < len (s); ++i) a[i] = (float) std::lround (std::clamp (a[i], -1.0f, 1.0f) * 32767.0f) / 32767.0f; }
             auto at = [&] (int s) { return audio.data() + (size_t) s * (size_t) cap; };
             std::vector<float> e;
             for (int s = 0; s < kSpotTiles; ++s)
             {
-                p.spot[(size_t) s] = spotInfo (at (s), len (s), sr, meta[(size_t) s * 3 + 2], e);
-                for (int i = 0; i < std::min (p.envLen, (int) e.size()); ++i) p.env[(size_t) s * (size_t) p.envLen + (size_t) i] = e[(size_t) i];
+                const float* tail = (int) meta.size() >= kSlots * (3 + kTail) ? meta.data() + kSlots * 3 + s * kTail : nullptr;
+                const bool many = tail != nullptr && tail[1] > tail[0];
+                for (int f = 0; f < (many ? kMaxFiles : 1); ++f)
+                {
+                    int a = 0, n = len (s), cat = hintOf (meta[(size_t) s * 3 + 2]);
+                    if (many)
+                    {
+                        const float* t = tail + f * 3; if (! (t[1] > t[0])) break;
+                        a = std::clamp ((int) std::lround (t[0] * sr), 0, n); n = std::clamp ((int) std::lround (t[1] * sr), a, n) - a;
+                        cat = (int) std::lround (t[2]) - 1; if (cat >= kCategories) cat = -1;
+                    }
+                    auto& o = p.spot[(size_t) pieceOf (s, f)];
+                    o = spotInfo (at (s) + a, n, sr, cat, e); o.start = a;
+                    const int off = (int) (a * (double) kEnvHop / sr);
+                    for (int i = 0; i < (int) e.size() && off + i < p.envLen; ++i) p.env[(size_t) s * (size_t) p.envLen + (size_t) (off + i)] = e[(size_t) i];
+                }
             }
             const int hop = cap - (int) std::lround (kPartLap * sr);
             for (int b = 0; b < kBedTiles; ++b)
@@ -253,6 +277,65 @@ namespace bio
             }
             if (out.empty()) return { x.begin(), x.begin() + want };
             return out;
+        }
+
+        // ---- several files in one tile
+        struct FileIn { std::vector<float> x; double rate = 48000.0; int cat = -1; };
+        // how long each of the files (seconds each) may be in `room` seconds: files up to a tile long stay whole, longer recordings share what is
+        // left (3 s each at least). Takes them in order; 0 = there is no room for it
+        inline std::vector<double> shareOut (const std::vector<double>& secs, double room, int most)
+        {
+            std::vector<double> o (secs.size(), 0.0); int n = 0, longs = 0;
+            for (size_t i = 0; i < secs.size() && n < most; ++i)
+            {
+                const bool isLong = secs[i] > kSlotSeconds; const double need = (isLong ? 3.0 : secs[i]) + kFileGap;
+                if (need > room + 1.0e-6 && ! (n == 0 && room >= kSlotSeconds - 1.0e-6)) continue;
+                o[i] = std::min (room, need) - (room >= need ? kFileGap : 0.0); room -= std::min (room, need); ++n; longs += isLong;
+            }
+            for (size_t i = 0; i < secs.size() && longs > 0; ++i)
+                if (o[i] > 0.0 && secs[i] > kSlotSeconds) { const double more = std::min (room / longs, kSlotSeconds - o[i]); o[i] += more; room -= more; --longs; }
+            return o;
+        }
+        // where a tile's content ends and how many files it has (seconds). audio: at rate
+        inline int filesIn (const std::vector<float>& tail) { int n = 0; while (n < kMaxFiles && (int) tail.size() >= (n + 1) * 3 && tail[(size_t) n * 3 + 1] > tail[(size_t) n * 3]) ++n; return n; }
+        // a tile of one sound (from 1.6 or before) gets its list
+        inline void listOne (const std::vector<float>& audio, double rate, float flag, std::vector<float>& tail)
+        {
+            if (filesIn (tail) > 0) return;
+            tail.assign ((size_t) kTail, 0.0f); tail[1] = (float) ((double) audio.size() / rate); tail[2] = (float) (hintOf (flag) + 1);
+        }
+        // adds a sound to a tile (false: no room). audio is at `rate`
+        inline bool append (std::vector<float>& audio, double rate, std::vector<float>& tail, const FileIn& f)
+        {
+            const int n = filesIn (tail); if (n >= kMaxFiles || f.x.empty()) return false;
+            tail.resize ((size_t) kTail, 0.0f);
+            std::vector<float> y;
+            if (std::abs (f.rate - rate) < 0.5) y = f.x;
+            else { const double ratio = f.rate / rate; y.resize ((size_t) ((double) f.x.size() / ratio)); sk::resampleSinc (f.x.data(), (int) f.x.size(), ratio, y.data(), (int) y.size()); }
+            // the silence after it goes
+            const float quiet = 0.001f * peakOf (y.data(), (int) y.size()); size_t end = y.size(); while (end > 1 && std::abs (y[end - 1]) <= quiet) --end;
+            y.resize (std::min (y.size(), end + (size_t) (0.01 * rate)));
+            const size_t cap = (size_t) (kSlotSeconds * rate); if (audio.size() > 0) audio.resize (audio.size() + (size_t) (kFileGap * rate), 0.0f);
+            if (audio.size() + 256 > cap) return false;
+            if (audio.size() + y.size() > cap) y.resize (cap - audio.size());
+            tail[(size_t) n * 3] = (float) ((double) audio.size() / rate); audio.insert (audio.end(), y.begin(), y.end());
+            tail[(size_t) n * 3 + 1] = (float) ((double) audio.size() / rate); tail[(size_t) n * 3 + 2] = (float) (f.cat + 1);
+            return true;
+        }
+        // takes a sound out of a tile; the ones after it move up
+        inline bool takeOut (std::vector<float>& audio, double rate, std::vector<float>& tail, int index)
+        {
+            const int n = filesIn (tail); if (index < 0 || index >= n) return false;
+            std::vector<float> a, t ((size_t) kTail, 0.0f);
+            for (int f = 0, k = 0; f < n; ++f)
+            {
+                if (f == index) continue;
+                const size_t i0 = std::min (audio.size(), (size_t) std::lround ((double) tail[(size_t) f * 3] * rate)), i1 = std::min (audio.size(), (size_t) std::lround ((double) tail[(size_t) f * 3 + 1] * rate));
+                if (! a.empty()) a.resize (a.size() + (size_t) (kFileGap * rate), 0.0f);
+                t[(size_t) k * 3] = (float) ((double) a.size() / rate); a.insert (a.end(), audio.begin() + (long) i0, audio.begin() + (long) std::max (i0, i1));
+                t[(size_t) k * 3 + 1] = (float) ((double) a.size() / rate); t[(size_t) k * 3 + 2] = tail[(size_t) f * 3 + 2]; ++k;
+            }
+            audio = std::move (a); tail = std::move (t); return true;
         }
 
         // a bed tile: the parts of its stretch, in slot order (kBedParts of them, the unused ones empty). R empty = mono. Returns the first part's flag

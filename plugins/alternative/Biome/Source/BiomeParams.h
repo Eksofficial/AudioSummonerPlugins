@@ -135,7 +135,7 @@ namespace bio
 
     inline const char* help (int i)
     {
-        if (i >= pCat0 && i < pLvl0) return "What this layer is: the folder pick loads sounds that fit this category into the layer's four slots (you can also drop your own sounds on them).";
+        if (i >= pCat0 && i < pLvl0) return "What this layer is: the folder pick loads sounds that fit this category into the layer's four tiles (you can also drop your own sounds on them). A tile holds 8 s: several short files fit on one, and the more there are, the longer it takes until one comes back.";
         if (i >= pLvl0 && i < pDen0) return "How loud this layer is.";
         if (i >= pDen0 && i < pRng0) return "How many sounds a minute this layer fires, at random times (Activity scales every layer). Speech and footsteps wait for the one before them.";
         if (i >= pRng0 && i < pPit0) return "How far away this layer's sounds may be. Each one lands somewhere between near and this, at a random bearing round you; the farther, the quieter, duller and later.";

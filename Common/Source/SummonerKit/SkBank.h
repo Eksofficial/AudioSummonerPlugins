@@ -11,6 +11,7 @@
 // onAudition (a play mark on each full tile; a click on it hands the slot to the engine, e.g. proc.sendCommand (slot)).
 
 #include "SkRender.h"
+#include <map>
 
 namespace sk::ui
 {
@@ -24,6 +25,14 @@ namespace sk::ui
         for (int s = 0; s < slots && (size_t) (2 + s * 3) < m.size(); ++s)
             if (m[(size_t) (2 + s * 3)] > 64.0f) return false;
         return true;
+    }
+
+    // the names of the files a tile holds (sk::render::TileKit): "bankName" is what the tile shows, "bankFiles" all of them, one a line
+    template <class Proc>
+    void setTileNames (Proc& proc, int slot, const juce::StringArray& n)
+    {
+        proc.state->state.setProperty ("bankName" + juce::String (slot), n.isEmpty() ? juce::String() : n.size() == 1 ? n[0] : "(" + juce::String (n.size()) + ") " + n[0], nullptr);
+        proc.state->state.setProperty ("bankFiles" + juce::String (slot), n.joinIntoString ("\n"), nullptr);
     }
 
     // tileNames (opt-in): what each empty tile of the bank is for ("fire", "air"), drawn instead of "+"
@@ -61,8 +70,7 @@ namespace sk::ui
 
         int filled() const { int n = 0; for (auto f : lens) if (f > 0.0f) ++n; return n; }
         std::function<void()> onChanged;
-        sk::render::TileLoader loadFn;                      // opt-in: how a file is read for a tile (SkRender.h)
-        std::function<std::vector<int> (int slot)> partsFn;  // opt-in: the further slots a tile's sound takes (cleared with it)
+        sk::render::TileKit tiles;   // opt-in: tiles that hold several files, or take several slots (SkRender.h)
         // opt-in: set it and each full tile shows a play mark at its left; a click there calls it with the slot
         std::function<void (int slot)> onAudition;
         // opt-in: room for the bank names (and their uses) left of the tiles (74 by default)
@@ -162,8 +170,15 @@ namespace sk::ui
                 if (onPlayMark (r, k, e.getPosition()) && ! e.mods.isPopupMenu()) { onAudition (slot); return; }
                 if ((lens[(size_t) slot] <= 0.0f || isForged (slot)) && ! e.mods.isPopupMenu()) { browse (r, slot); return; }
                 juce::PopupMenu m;
-                m.addItem (1, "Replace with a sound file...");
-                m.addItem (2, "Clear this sound", lens[(size_t) slot] > 0.0f);
+                const bool several = tiles && tiles.most (slot) > 1;
+                m.addItem (1, several ? "Replace with sound files..." : "Replace with a sound file...");
+                if (several)
+                {
+                    m.addItem (4, "Add sound files...", lens[(size_t) slot] > 0.0f);
+                    const auto in = namesOf (slot);
+                    if (in.size() > 1) { juce::PopupMenu out; for (int i = 0; i < in.size(); ++i) out.addItem (100 + i, in[i]); m.addSubMenu ("Take one out", out); }
+                }
+                m.addItem (2, several ? "Clear this tile" : "Clear this sound", lens[(size_t) slot] > 0.0f);
                 m.addItem (3, "Clear the whole row");
                 m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
                 m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (tileArea (r, k))),
@@ -171,6 +186,8 @@ namespace sk::ui
                     {
                         if (safe == nullptr) return;
                         if (id == 1) safe->browse (r, slot);
+                        else if (id == 4) safe->browse (r, slot, true);
+                        else if (id >= 100) safe->takeOut (slot, id - 100);
                         else if (id == 2) safe->clearSlot (slot);
                         else if (id == 3) for (int j = 0; j < safe->defs[(size_t) r].count; ++j) safe->clearSlot (safe->defs[(size_t) r].first + j);
                     });
@@ -243,37 +260,39 @@ namespace sk::ui
 
         void clearSlot (int slot)
         {
-            if (partsFn)
+            if (tiles)
             {
                 std::vector<sk::render::SlotLoad> none { { slot, {}, 48000.0, 0.0f } };
-                for (int s : partsFn (slot)) none.push_back ({ s, {}, 48000.0, 0.0f });
+                for (int s : tiles.parts (slot)) none.push_back ({ s, {}, 48000.0, 0.0f });
                 sk::render::setMemorySlots (proc, none);
             }
             else sk::render::setMemorySlot (proc, slot, {}, 48000.0, 0.0f);
             proc.state->state.setProperty ("bankName" + juce::String (slot), "", nullptr);
+            if (tiles) setNames (slot, {});
             proc.state->state.setProperty ("bankFolder" + juce::String (slot), "", nullptr);   // SkFolderUI.h
             lens[(size_t) slot] = 0.0f;
             repaint();
             if (onChanged) onChanged();
         }
 
-        void browse (int r, int slot)
+        void browse (int r, int slot, bool add = false)
         {
             chooser = std::make_unique<juce::FileChooser> (juce::String ("Choose sounds for ") + defs[(size_t) r].name, juce::File(),
                                                            "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a");
             chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
-                [safe = juce::Component::SafePointer<SoundBank> (this), r, slot] (const juce::FileChooser& fc)
+                [safe = juce::Component::SafePointer<SoundBank> (this), r, slot, add] (const juce::FileChooser& fc)
                 {
                     if (safe == nullptr) return;
-                    safe->loadInto (r, slot, fc.getResults());
+                    safe->loadInto (r, slot, fc.getResults(), add);
                 });
         }
 
         // first goes to `slot` (if >= 0), the rest to the row's empty tiles, then over the oldest.
         // Every file is read first and the memory is changed once (sk::render::setMemorySlots): one load per file read the
         // engine's memory before the audio thread had taken the previous load, so a drop of several files kept only the last.
-        void loadInto (int r, int slot, const juce::Array<juce::File>& files)
+        void loadInto (int r, int slot, const juce::Array<juce::File>& files, bool add = false)
         {
+            if (tiles) { fillTiles (r, slot, files, add); return; }
             const auto& d = defs[(size_t) r];
             std::vector<sk::render::SlotLoad> loads;
             std::vector<std::pair<int, juce::String>> names;   // tile, name
@@ -283,7 +302,7 @@ namespace sk::ui
             {
                 std::vector<float> audio, meta;
                 juce::String err;
-                if (! loadFn && ! sk::render::loadPacked (f, maxSeconds, audio, meta, err))
+                if (! sk::render::loadPacked (f, maxSeconds, audio, meta, err))
                 {
                     if (firstError.isEmpty()) firstError = f.getFileName() + ": " + err;
                     continue;
@@ -300,13 +319,8 @@ namespace sk::ui
                     }
                     if (target < 0) break;   // more files than tiles: the rest are left out
                 }
-                if (loadFn && ! loadFn (f, target, loads, err))
-                {
-                    if (firstError.isEmpty()) firstError = f.getFileName() + ": " + err;
-                    continue;
-                }
                 if (target >= d.first && target < d.first + d.count) taken[(size_t) (target - d.first)] = true;
-                if (! loadFn) loads.push_back ({ target, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f });
+                loads.push_back ({ target, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f });
                 names.push_back ({ target, f.getFileNameWithoutExtension() });
             }
             if (! loads.empty()) sk::render::setMemorySlots (proc, loads);
@@ -321,6 +335,88 @@ namespace sk::ui
             if (onChanged) onChanged();
             if (firstError.isNotEmpty())
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Sounds", firstError);
+        }
+
+        // ---- tiles that hold several files (tiles)
+        // the names of the files in a tile, in order (one a line in the session)
+        juce::StringArray namesOf (int slot) const
+        {
+            juce::StringArray n = juce::StringArray::fromLines (proc.state->state.getProperty ("bankFiles" + juce::String (slot), "").toString());
+            n.removeEmptyStrings();
+            if (n.isEmpty() && slotName (slot).isNotEmpty()) n.add (slotName (slot));
+            return n;
+        }
+        void setNames (int slot, const juce::StringArray& n) { setTileNames (proc, slot, n); }
+
+        void takeOut (int slot, int index)
+        {
+            sk::render::SlotLoad now {}; auto n = namesOf (slot);
+            if (! sk::render::readSlotLoad (proc, slot, now) || ! tiles.remove (now, index)) return;
+            sk::render::setMemorySlots (proc, std::vector<sk::render::SlotLoad> { now });
+            n.remove (index); setNames (slot, n);
+            proc.state->state.setProperty ("bankFolder" + juce::String (slot), "", nullptr);
+            repaint();
+            if (onChanged) onChanged();
+        }
+
+        // On a tile (slot >= 0): the files take the place of what it holds (or are added to it), and what does not fit goes on to the row's empty
+        // tiles. On a row: shared out over its empty tiles, or added where there is room; a full row gives up its oldest tile.
+        void fillTiles (int r, int slot, const juce::Array<juce::File>& files, bool add)
+        {
+            const auto& d = defs[(size_t) r];
+            struct Tile { sk::render::SlotLoad main; std::vector<sk::render::SlotLoad> more; juce::StringArray names; };
+            std::map<int, Tile> now;                                       // what this drop has filled so far
+            juce::String error; juce::Array<juce::File> rest;
+            auto pour = [&] (int s, const juce::Array<juce::File>& in, bool keep)
+            {
+                sk::render::SlotLoad have {}; juce::StringArray names;
+                if (keep)
+                {
+                    if (auto it = now.find (s); it != now.end()) { have = it->second.main; names = it->second.names; }
+                    else if (sk::render::readSlotLoad (proc, s, have)) names = namesOf (s);
+                    else keep = false;
+                }
+                std::vector<sk::render::SlotLoad> out; juce::StringArray fresh; juce::Array<juce::File> left; juce::String err;
+                const bool ok = tiles.load (in, s, keep ? &have : nullptr, out, fresh, left, err);
+                if (err.isNotEmpty() && error.isEmpty()) error = err;
+                rest.addArray (left);
+                if (! ok || out.empty()) return;
+                Tile t; t.main = std::move (out.front()); t.more.assign (std::make_move_iterator (out.begin() + 1), std::make_move_iterator (out.end())); names.addArray (fresh); t.names = names;
+                now[s] = std::move (t);
+            };
+            std::vector<int> empty;
+            for (int k = 0; k < d.count; ++k) if (d.first + k != slot && lens[(size_t) (d.first + k)] <= 0.0f) empty.push_back (d.first + k);
+            auto share = [&]
+            {
+                if (empty.empty() || rest.isEmpty()) return;
+                std::vector<juce::Array<juce::File>> part (empty.size());
+                for (int i = 0; i < rest.size(); ++i) part[(size_t) i % part.size()].add (rest[i]);
+                rest.clear();
+                for (size_t i = 0; i < part.size(); ++i) if (! part[i].isEmpty()) pour (empty[i], part[i], false);
+            };
+            if (slot >= 0) { pour (slot, files, add); share(); }
+            else
+            {
+                rest = files;
+                const bool none = empty.empty();
+                share();
+                for (int k = 0; k < d.count && ! rest.isEmpty(); ++k)      // where there is room
+                    if (tiles.most (d.first + k) > 1) { const auto in = rest; rest.clear(); pour (d.first + k, in, true); }
+                if (none && now.empty() && ! rest.isEmpty()) { const auto in = rest; rest.clear(); pour (d.first + rolling++ % d.count, in, false); }
+            }
+            std::vector<sk::render::SlotLoad> loads;
+            for (auto& t : now) { loads.push_back (std::move (t.second.main)); for (auto& m : t.second.more) loads.push_back (std::move (m)); }
+            if (! loads.empty()) sk::render::setMemorySlots (proc, loads);
+            for (auto& t : now)
+            {
+                setNames (t.first, t.second.names);
+                proc.state->state.setProperty ("bankFolder" + juce::String (t.first), "", nullptr);
+                lens[(size_t) t.first] = std::max (lens[(size_t) t.first], 0.01f);
+            }
+            repaint();
+            if (onChanged) onChanged();
+            if (error.isEmpty() && ! rest.isEmpty()) error = rest.size() == 1 ? "There was no room for " + rest[0].getFileName() + "." : "There was no room for " + juce::String (rest.size()) + " of the files.";
+            if (error.isNotEmpty()) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Sounds", error);
         }
 
         Proc& proc;

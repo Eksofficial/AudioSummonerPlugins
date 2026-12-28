@@ -3,7 +3,7 @@
 // Biome DSP (plain C++): an ambience made only of your own sounds.
 //
 //   Spots: six layers of one-shots. Each layer fires at random times (its Density, scaled by Activity; fewer pile-ups and holes than pure chance) and
-//          plays a cut of one of the sounds in its four tiles, placed somewhere round you. The farther it is the quieter, the duller (air
+//          plays a cut of one of the sounds in its four tiles (up to twelve files a tile), placed somewhere round you. The farther it is the quieter, the duller (air
 //          absorption) and the later it arrives (343 m/s); the room grows with the distance.
 //          What a cut is depends on the sound (BiomePrep.h): the whole of an event, one to three phrases between clear pauses, or a stretch of a
 //          flowing sound with long fades. All the cuts of a layer are one shuffled pool: what was heard lately waits until most of the rest has
@@ -32,6 +32,7 @@ namespace bio
     public:
         static constexpr int kVoices = 36, kMaxOn = 32;   // four spare, for the ones that are fading out to make room
         static constexpr int kShown = 24;
+        static constexpr int kMemTail = kTail;            // the files in a tile (BiomePrep.h), saved with the sounds
 
         struct Dot { float az = 0, dist = 0, level = 0; int layer = 0; };   // az radians (0 = ahead, + = right), dist 0..1 of the layer's range ... of 250 m
         struct View
@@ -42,7 +43,7 @@ namespace bio
             std::array<float, kBeds> bedLevel {};
             std::array<float, kTiles> slotLen {};      // seconds in each tile (a bed: all its parts)
             float level = 0.0f;
-            int fired = 0;
+            int fired = 0, files = 0;               // files: the sounds in all the tiles
         };
 
         void prepare (double sampleRate)
@@ -51,7 +52,7 @@ namespace bio
             cap = (int) (kSlotSeconds * sr);
             hop = cap - (int) std::lround (kPartLap * sr);
             mAudio.assign ((size_t) kSlots * (size_t) cap, 0.0f);
-            mMeta.assign ((size_t) kSlots * 3, 0.0f);
+            mMeta.assign ((size_t) (kSlots * (3 + kTail)), 0.0f);
             prepareMemory (mAudio, mMeta, sr, mPrep);
             spatial.prepare (sr);
             limiter.prepare (sr);
@@ -91,7 +92,7 @@ namespace bio
         void setCaptureAllowed (bool) {}
         // (opt-in, SkProcessor.h) what the engine knows about the sounds: worked out off the audio thread, swapped in with them
         using MemPrep = Prep;
-        static void prepareMemory (const std::vector<float>& audio, const std::vector<float>& meta, double rate, MemPrep& p) { prep::run (audio, meta, (int) (kSlotSeconds * rate), rate, p); }
+        static void prepareMemory (std::vector<float>& audio, const std::vector<float>& meta, double rate, MemPrep& p) { prep::run (audio, meta, (int) (kSlotSeconds * rate), rate, p); }
         MemPrep& memPrep() { return mPrep; }
         // (opt-in) new sounds are waiting: fade out first (20 ms), true when they may be swapped in
         bool readyForSwap()
@@ -107,14 +108,14 @@ namespace bio
             if ((int) mAudio.size() < kSlots * cap || (int) mMeta.size() < kSlots * 3)
             {
                 mAudio.assign ((size_t) kSlots * (size_t) cap, 0.0f);
-                mMeta.assign ((size_t) kSlots * 3, 0.0f);
+                mMeta.assign ((size_t) (kSlots * (3 + kTail)), 0.0f);
                 prepareMemory (mAudio, mMeta, sr, mPrep);
             }
             // what plays a sound that is another one now ends here (the output is down); the rest goes on
             const bool was = ducking; ducking = false;
             for (auto& v : voices) if (v.on && spot (v.slot).key != v.key) v.on = false;
             for (auto& b : beds) if (b.on && (bedKey (b.cur.tile) != b.cur.key || (b.xAt >= 0 && bedKey (b.next.tile) != b.next.key))) { b.on = false; b.rise = 0.0; b.riseBy = was ? 1.0 / (1.0 * sr) : 0.0; }
-            for (int t = 0; t < kSpotTiles; ++t) if (spot (t).key != keyWas[(size_t) t]) { keyWas[(size_t) t] = spot (t).key; for (auto& h : heard[(size_t) t]) h = 0; }
+            for (int t = 0; t < kPieces; ++t) if (spot (t).key != keyWas[(size_t) t]) { keyWas[(size_t) t] = spot (t).key; for (auto& h : heard[(size_t) t]) h = 0; }
             for (int t = 0; t < kBedTiles; ++t) if (bedInfo (t).key != bedKeyWas[(size_t) t]) { bedKeyWas[(size_t) t] = bedInfo (t).key; for (auto& h : bedHeard[(size_t) t]) h = -1.0e9; }
             ++memVersion;
         }
@@ -153,7 +154,7 @@ namespace bio
             {
                 if (! v.on) continue;
                 if (v.wait > 0) { --v.wait; continue; }
-                const double x = readSlot (v.slot, v.pos);
+                const double x = readPiece (v.slot, v.pos);
                 double f = 1.0;
                 if (v.age < v.fin) f = rise (v.age / v.fin);
                 const double left = (v.endAt - v.pos) / v.inc;
@@ -209,6 +210,7 @@ namespace bio
             for (int b = 0; b < kBeds; ++b) vw.bedLevel[(size_t) b] = (float) std::min (1.0, bedLvlNow[(size_t) b] * 4.0);
             for (int s = 0; s < kSpotTiles; ++s) vw.slotLen[(size_t) s] = (float) (slotLen (s) / sr);
             for (int b = 0; b < kBedTiles; ++b) vw.slotLen[(size_t) (kSpotTiles + b)] = (float) (bedInfo (b).len / sr);
+            vw.files = 0; for (auto& p : mPrep.spot) vw.files += p.len > 0; for (auto& b : mPrep.bed) vw.files += b.len > 0;
             vw.level = (float) std::min (1.0, level * 1.5); vw.fired = fired;
         }
 
@@ -230,18 +232,18 @@ namespace bio
         const BedInfo& bedInfo (int t) const { return (size_t) t < mPrep.bed.size() ? mPrep.bed[(size_t) t] : noBed; }
         unsigned int bedKey (int t) const { return bedInfo (t).key; }
         int slotLen (int s) const { return (int) mMeta.size() >= (s + 1) * 3 ? std::min (cap, (int) mMeta[(size_t) (s * 3)]) : 0; }
-        double readSlot (int s, double p) const
+        double readPiece (int piece, double p) const
         {
-            const int i = (int) p; if (p < 0.0 || i + 1 >= cap) return 0.0;
-            const double f = p - (double) i; const float* a = mAudio.data() + (size_t) s * (size_t) cap;
-            return a[i] * (1.0 - f) + a[i + 1] * f;
+            const auto& o = spot (piece); const int i = (int) p; if (p < 0.0 || o.start + i + 1 >= cap) return 0.0;
+            const double f = p - (double) i; const float* a = mAudio.data() + (size_t) (piece / kMaxFiles) * (size_t) cap + o.start;
+            return a[i] * (1.0 - f) + (i + 1 < o.len ? a[i + 1] * f : 0.0);
         }
 
-        // ---- the one-shots
-        int categoryOf (int tile) const { const int c = spot (tile).cat; return c >= 0 ? c : std::clamp ((int) std::lround (prm[(size_t) (pCat0 + tile / kSpotSlots)]), 0, kCategories - 1); }
+        // ---- the one-shots. A sound is a `piece`: one file in a tile (pieceOf (tile, file))
+        int categoryOf (int tile) const { const int c = spot (tile).cat; return c >= 0 ? c : std::clamp ((int) std::lround (prm[(size_t) (pCat0 + tile / (kSpotSlots * kMaxFiles))]), 0, kCategories - 1); }
         bool takesTurns (int l) const
         {
-            for (int i = 0; i < kSpotSlots; ++i) { const int t = spotFirst (l) + i; if (spot (t).len > 0) { const int c = categoryOf (t); if (c == cVoices || c == cSteps) return true; } }
+            for (int i = 0; i < kSpotSlots * kMaxFiles; ++i) { const int t = pieceOf (spotFirst (l)) + i; if (spot (t).len > 0) { const int c = categoryOf (t); if (c == cVoices || c == cSteps) return true; } }
             return false;
         }
         bool busy (int l) const { for (auto& v : voices) if (v.on && ! v.dying && v.layer == l) return true; return false; }
@@ -304,8 +306,9 @@ namespace bio
         double quietNear (int t, double at) const
         {
             const double h = sr / kEnvHop; const int c = (int) (at / h), m = (int) (spot (t).len / h); int b = std::clamp (c, 0, std::max (0, m - 1));
-            const float* e = mPrep.env.data() + (size_t) t * (size_t) mPrep.envLen;
-            for (int i = std::max (0, c - 80); i < std::min (std::min (m, mPrep.envLen), c + 80); ++i) if (e[i] < e[b]) b = i;
+            const int off = (int) (spot (t).start * (double) kEnvHop / sr);
+            const float* e = mPrep.env.data() + (size_t) (t / kMaxFiles) * (size_t) mPrep.envLen + off;
+            for (int i = std::max (0, c - 80); i < std::min (std::min (m, mPrep.envLen - off), c + 80); ++i) if (e[i] < e[b]) b = i;
             return c >= m ? (double) spot (t).len : b * h;
         }
 
@@ -313,18 +316,18 @@ namespace bio
         {
             // the pool: every cut of every sound in the layer, the longest unheard first
             struct E { int tile, cut; unsigned int when; };
-            E e[kSpotSlots * kMaxEv]; int n = 0, own[kSpotSlots] = {};
-            for (int i = 0; i < kSpotSlots; ++i)
+            E e[kPool]; int n = 0, own[kSpotSlots * kMaxFiles] = {}; const int first = pieceOf (spotFirst (l));
+            for (int i = 0; i < kSpotSlots * kMaxFiles; ++i)
             {
-                const int t = spotFirst (l) + i, c = std::min (kMaxEv, cutsOf (t));
+                const int t = first + i, c = std::min ({ kMaxEv, kPool - n, cutsOf (t) });
                 for (int k = 0; k < c; ++k) e[n++] = { t, k, heard[(size_t) t][(size_t) k] };
                 own[i] = c;
             }
             if (n == 0) return;
             std::sort (e, e + n, [] (const E& a, const E& b) { return a.when != b.when ? a.when < b.when : a.tile != b.tile ? a.tile < b.tile : a.cut < b.cut; });
             const int open = std::max (1, (int) std::ceil (0.4 * n)), last = lastTile[(size_t) l];
-            const bool avoid = last >= 0 && own[last - spotFirst (l)] * 2 <= n && own[last - spotFirst (l)] < n;   // not the same file twice in a row, unless it holds most of the pool
-            int cand[kSpotSlots * kMaxEv], nc = 0;
+            const bool avoid = last >= 0 && own[last - first] * 2 <= n && own[last - first] < n;   // not the same file twice in a row, unless it holds most of the pool
+            int cand[kPool], nc = 0;
             for (int i = 0; i < open; ++i) if (! (avoid && e[i].tile == last)) cand[nc++] = i;
             for (int i = open; i < n && nc == 0; ++i) if (! (avoid && e[i].tile == last)) cand[nc++] = i;
             if (nc == 0) return;
@@ -507,7 +510,7 @@ namespace bio
         //                                                    birds insects frogs animals wind water rain foliage steps creaks metal voices fire machines bells impacts
         static constexpr float kNearest[kCategories] = {      3,    2,      3,    8,      5,   2,    10,  2,      2,    2,     2,    3,     2,   4,       10,   4 };
         static constexpr bool kGrounded[kCategories] = {      false, false, true, true,   false, false, false, false, true, false, false, true, true, true, false, false };
-        static constexpr int kBedSecs = 50;
+        static constexpr int kBedSecs = 50, kPool = 512;
 
         double sr = 48000.0;
         int cap = 0, hop = 1, memVersion = 0, fired = 0, envNow = -1;
@@ -523,10 +526,10 @@ namespace bio
         std::array<Bed, kBeds> beds {};
         std::array<double, kSpots> due {}, rate {}, lvlTgt {}, lvlNow {}, lastAz {}, lastDist {};
         std::array<int, kSpots> lastTile {};
-        std::array<double, kSpotTiles> lastPitch {};
-        std::array<std::array<unsigned int, kMaxEv>, kSpotTiles> heard {};       // the play that last used each cut (0 = never)
+        std::array<double, kPieces> lastPitch {};
+        std::array<std::array<unsigned int, kMaxEv>, kPieces> heard {};       // the play that last used each cut (0 = never)
         std::array<std::array<double, kBedSecs>, kBedTiles> bedHeard {};          // when each second of a bed's sound was last heard (s)
-        std::array<unsigned int, kSpotTiles> keyWas {};
+        std::array<unsigned int, kPieces> keyWas {};
         std::array<unsigned int, kBedTiles> bedKeyWas {};
         std::array<double, kBeds> bedG {}, bedWide {}, bedNow {}, wideNow {}, bedLvlNow {};
         std::array<float, kSpots> flash {};

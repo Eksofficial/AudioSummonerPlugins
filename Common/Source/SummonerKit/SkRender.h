@@ -429,11 +429,21 @@ namespace sk::render
 
 
     // Several slots at once (an empty audio clears the slot): one copy of the memory instead of one per slot.
-    struct SlotLoad { int slot; std::vector<float> audio; double rate; float peak; float flag = 1.0f; };   // flag (opt-in): the slot's third number, for the engine
+    // flag, tail (opt-in): the slot's third number and its further ones (Dsp::kMemTail), for the engine
+    struct SlotLoad { int slot; std::vector<float> audio; double rate; float peak; float flag = 1.0f; std::vector<float> tail {}; };
 
-    // (opt-in, SoundBank and FolderPicker) a plugin's own loader: reads a file for a tile and adds what goes in which slots (a tile may take
-    // several: the first is the tile's own). False + error if it cannot be read. May run on a worker thread.
-    using TileLoader = std::function<bool (const juce::File&, int slot, std::vector<SlotLoad>&, juce::String& error)>;
+    // (opt-in, SoundBank and FolderPicker) a plugin's own way of filling its tiles, for tiles that hold several files or take several slots.
+    // The functions may run on a worker thread, so they only use what they hold by value.
+    struct TileKit
+    {
+        // reads files into a tile: adds what goes in which slots to loads (the tile's own slot first) and the names of the files that went in;
+        // have: what the tile holds already and keeps (null = it starts empty); left: the files there was no room for. False + error: nothing could be read
+        std::function<bool (const juce::Array<juce::File>&, int slot, const SlotLoad* have, std::vector<SlotLoad>& loads, juce::StringArray& names, juce::Array<juce::File>& left, juce::String& error)> load;
+        std::function<std::vector<int> (int slot)> parts;               // the further slots a tile's sound takes (cleared with it)
+        std::function<int (int slot)> most;                             // how many files a tile can hold
+        std::function<bool (SlotLoad&, int index)> remove;              // takes one file out of what a tile holds
+        explicit operator bool() const { return load != nullptr; }
+    };
 
     template <class Proc>
     void setMemorySlots (Proc& proc, const std::vector<SlotLoad>& loads)
@@ -468,13 +478,41 @@ namespace sk::render
             parts[(size_t) l.slot] = rs;
             metas[(size_t) l.slot] = { (float) rs.size(), rs.empty() ? 0.0f : l.peak, rs.empty() ? 0.0f : l.flag };
         }
+        // the slots' further numbers (Dsp::kMemTail), if the engine has them
+        const int had = (int) m[1]; const size_t base = 2 + (size_t) had * 3;
+        int each = had > 0 && m.size() > base ? (int) ((m.size() - base) / (size_t) had) : 0;
+        for (auto& l : loads) each = std::max (each, (int) l.tail.size());
+        std::vector<float> tails ((size_t) (slots * each), 0.0f);
+        if (each > 0)
+        {
+            if (m.size() >= base + (size_t) (had * each)) std::copy (m.begin() + (long) base, m.begin() + (long) base + had * each, tails.begin());
+            for (auto& l : loads)
+                for (int i = 0; i < each; ++i) tails[(size_t) (l.slot * each + i)] = i < (int) l.tail.size() && ! l.audio.empty() ? l.tail[(size_t) i] : 0.0f;
+        }
         std::vector<float> na, nm { (float) rate, (float) slots };
         for (int s = 0; s < slots; ++s)
         {
             nm.insert (nm.end(), metas[(size_t) s].begin(), metas[(size_t) s].end());
             na.insert (na.end(), parts[(size_t) s].begin(), parts[(size_t) s].end());
         }
+        nm.insert (nm.end(), tails.begin(), tails.end());
         proc.loadMemory (std::move (na), std::move (nm));
+    }
+
+    // What one slot holds now, as it could be loaded again (false: nothing).
+    template <class Proc>
+    bool readSlotLoad (Proc& proc, int slot, SlotLoad& out)
+    {
+        std::vector<float> a, m;
+        detail::readLatest (proc, a, m, 0);
+        if (m.size() < 2 || slot >= (int) m[1]) return false;
+        const int slots = (int) m[1]; size_t off = 0;
+        for (int s = 0; s < slot; ++s) off += (size_t) m[(size_t) (2 + s * 3)];
+        const size_t at = (size_t) (2 + slot * 3), len = (size_t) m[at], base = 2 + (size_t) slots * 3, each = (m.size() - base) / (size_t) slots;
+        if (len == 0 || off + len > a.size()) return false;
+        out = { slot, { a.begin() + (long) off, a.begin() + (long) (off + len) }, (double) m[0], m[at + 1], m[at + 2] };
+        out.tail.assign (m.begin() + (long) (base + (size_t) slot * each), m.begin() + (long) (base + ((size_t) slot + 1) * each));
+        return true;
     }
 
     // Load a file into one memory slot (false + error if it can't be read).

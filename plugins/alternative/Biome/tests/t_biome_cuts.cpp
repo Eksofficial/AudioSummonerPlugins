@@ -1,4 +1,4 @@
-// Biome: cuts, fades, repeats, beds, live changes, sessions. Part 1 to 4 as the first argument (all without one), so they can run side by side.
+// Biome: cuts, fades, repeats, beds, live changes, sessions. Part 1 to 5 as the first argument (all without one), so they can run side by side.
 // g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Biome/Source plugins/alternative/Biome/tests/t_biome_cuts.cpp
 #include <algorithm>
 #include <array>
@@ -45,7 +45,7 @@ static void cuts()
         for (int i = 0; i < 300; ++i)
         {
             d->fire (0); Dsp::Voice* v = nullptr; for (auto& x : d->voices) if (x.on) v = &x; if (v == nullptr) continue;
-            const float* a = d->mAudio.data() + (size_t) v->slot * (size_t) d->cap; const int len = v->len; const double L = loudest (a, len);
+            const float* a = d->mAudio.data() + (size_t) (v->slot / kMaxFiles) * (size_t) d->cap + d->spot (v->slot).start; const int len = v->len; const double L = loudest (a, len);
             auto lv = [&] (double at) { return lev (a, len, at, 16) / L; };
             const double fi = v->fin * v->inc, fo = v->fout * v->inc, A = v->from, B = v->endAt;
             const bool cutA = lv (A + .012 * SR) > .1 && (A < .02 * SR ? lev (a, len, .0004 * SR, .8) > .1 * L && k.cat != cBells && k.cat != cImpacts : lv (A - .012 * SR) > .1);
@@ -56,7 +56,7 @@ static void cuts()
             if (var <= 0) CHECK (A == 0 && B == len, "%s: Variation 0 plays all of it", k.n);
             v->on = false;
         }
-        std::printf ("%-14s var %3.0f: kinds %d%d%d%d, %3d plays, sharp cuts %d / %d, play %.1f s (shortest %.1f), same start back after %.0f plays, same file in a row %d\n", k.n, var, d->spot (0).kind, d->spot (1).kind, d->spot (2).kind, d->spot (3).kind, n, sharpA, sharpB, mean / n, mn, nret ? ret / nret : 999, row);
+        std::printf ("%-14s var %3.0f: kinds %d%d%d%d, %3d plays, sharp cuts %d / %d, play %.1f s (shortest %.1f), same start back after %.0f plays, same file in a row %d\n", k.n, var, d->spot (pieceOf (0)).kind, d->spot (pieceOf (1)).kind, d->spot (pieceOf (2)).kind, d->spot (pieceOf (3)).kind, n, sharpA, sharpB, mean / n, mn, nret ? ret / nret : 999, row);
         CHECK (sharpA + sharpB == 0, "%s var %.0f: sharp cuts %d %d", k.n, var, sharpA, sharpB); CHECK (row == 0, "%s: the same file in a row", k.n); CHECK (mn > (k.secs < 1 ? .3 : .49), "%s: a scrap of %.2f s", k.n, mn);
     }
     // one short sound: it still plays, never the same way twice
@@ -64,10 +64,33 @@ static void cuts()
     for (int i = 0; i < 200; ++i) { d->fire (0); for (auto& v : d->voices) if (v.on) { same += std::abs (v.inc - inc) < 0.003; inc = v.inc; ++n; v.on = false; } } CHECK (n == 200 && same < 10, "one hit: %d plays, %d like the last", n, same);
     // loudness: very different sounds come out close
     auto e = make(); const V xs[] = { birds (6, 1), speech (6, 2), rain (6, 4), bell (5, 5), hit (6), steps (6, 3) }; double lo = 99, hi = -99; for (int i = 0; i < 6; ++i) { put (*e, i, xs[i]); } ready (*e);
-    for (int i = 0; i < 6; ++i) { const auto& s = e->spot (i); const double l = db (s.gain * prep::loudness (xs[i].data(), (int) xs[i].size(), SR, s.kind == SpotInfo::flowing)); lo = std::min (lo, l); hi = std::max (hi, l); std::printf ("loudness of sound %d: %.1f dB, gain %.1f dB\n", i, l, db (s.gain)); }
+    for (int i = 0; i < 6; ++i) { const auto& s = e->spot (pieceOf (i)); const double l = db (s.gain * prep::loudness (xs[i].data(), (int) xs[i].size(), SR, s.kind == SpotInfo::flowing)); lo = std::min (lo, l); hi = std::max (hi, l); std::printf ("loudness of sound %d: %.1f dB, gain %.1f dB\n", i, l, db (s.gain)); }
     std::printf ("loudness spread %.1f dB\n", hi - lo); CHECK (hi - lo < 13, "spread %.1f", hi - lo);
     // names
     CHECK (categoryOfName ("Footsteps Gravel 01") == cSteps && categoryOfName ("crow_distant_call") == cBirds && categoryOfName ("CRWDWalla_Tavern_AB_Lib") == cVoices && categoryOfName ("Wind Chime") == cBells && categoryOfName ("Untitled 7") == -1, "names");
+}
+
+// several files on one tile
+static void tiles()
+{
+    auto fileOf = [] (V x, int cat, double r = SR) { prep::FileIn f; f.x = std::move (x); f.rate = r; f.cat = cat; return f; };
+    // sharing out 8 s
+    auto sh = prep::shareOut ({ .4, .4, 5, 60, 1 }, 8, kMaxFiles); CHECK (sh[0] == .4 && std::abs (sh[2] - 5) < 1e-6 && sh[3] == 0 && sh[4] > .99, "share %.2f %.2f %.2f %.2f %.2f", sh[0], sh[1], sh[2], sh[3], sh[4]);
+    sh = prep::shareOut ({ 60, 60 }, 8, kMaxFiles); CHECK (std::abs (sh[0] - sh[1]) < .03 && sh[0] > 3.9 && sh[0] + sh[1] < 8, "two long ones %.2f %.2f", sh[0], sh[1]); sh = prep::shareOut ({ 90 }, 8, kMaxFiles); CHECK (sh[0] > 7.97, "one long one %.2f", sh[0]); sh = prep::shareOut ({ 7.999 }, 8, kMaxFiles); CHECK (sh[0] > 7.9, "one of 8 s %.2f", sh[0]);
+    sh = prep::shareOut (std::vector<double> (20, .3), 8, kMaxFiles); CHECK (std::count_if (sh.begin(), sh.end(), [] (double v) { return v > 0; }) == kMaxFiles, "twelve at most");
+    // ten hits on a tile, one of them 24 dB down, against one tile with one hit
+    auto fill = [&] (Dsp& d, int tile, int n, double quiet) { std::vector<float> a, t; for (int i = 0; i < n; ++i) { V x = hit (200u + 13u * (unsigned) (tile * 20 + i)); if (i == 3) for (auto& v : x) v *= (float) quiet; CHECK (prep::append (a, SR, t, fileOf (x, cImpacts)), "append %d", i); } put (d, tile, a); std::copy (t.begin(), t.end(), d.mMeta.begin() + kSlots * 3 + tile * kTail); };
+    auto d = make(); for (int t = 0; t < 4; ++t) fill (*d, t, 10, .06); ready (*d);
+    double lo = 99, hi = -99; for (int i = 0; i < 10; ++i) { const auto& s = d->spot (pieceOf (0, i)); CHECK (s.len > 0 && s.cat == cImpacts && s.kind == SpotInfo::whole, "piece %d", i); const double l = db (s.gain * prep::loudness (d->mAudio.data() + s.start, s.len, SR, false)); lo = std::min (lo, l); hi = std::max (hi, l); } CHECK (hi - lo < 4, "files in a tile are %.1f dB apart", hi - lo); CHECK (d->spot (pieceOf (0, 10)).len == 0, "no eleventh");
+    auto p = only (0, 14); d->setParams (p.data()); d->roll(); std::map<int, int> last; int least = 999; double sum = 0; int c = 0;
+    for (int i = 0; i < 600; ++i) { d->fire (0); for (auto& v : d->voices) if (v.on) { CHECK (v.from == 0 && v.endAt == d->spot (v.slot).len, "a hit is whole"); if (last.count (v.slot)) { least = std::min (least, i - last[v.slot]); sum += i - last[v.slot]; ++c; } last[v.slot] = i; v.on = false; } }
+    std::printf ("40 hits on four tiles: %d heard, one comes back after %d plays at the soonest, %.0f on average (%.0f s at 14 a minute); loudness %.1f dB apart\n", (int) last.size(), least, sum / c, sum / c * 60 / 14, hi - lo); CHECK (last.size() == 40 && least >= 20, "pool %d %d", (int) last.size(), least);
+    // nothing of the neighbour is heard: a loud tone beside a soft one
+    { std::vector<float> a, t; V x ((size_t) 9600), y ((size_t) 9600); for (size_t i = 0; i < x.size(); ++i) { const double w = hann (i / 9600.0); x[i] = (float) (.9 * w * std::sin (.3 * (double) i)); y[i] = (float) (.01 * w * std::sin (.05 * (double) i)); } prep::append (a, SR, t, fileOf (x, -1)); prep::append (a, SR, t, fileOf (y, -1)); prep::append (a, SR, t, fileOf (x, -1)); auto q = make(); put (*q, 0, a); std::copy (t.begin(), t.end(), q->mMeta.begin() + kSlots * 3); ready (*q); double m = 0; const auto& s = q->spot (pieceOf (0, 1)); for (double at = 0; at < s.len; at += .37) m = std::max (m, std::abs (q->readPiece (pieceOf (0, 1), at))); CHECK (m < .0101, "a neighbour bleeds in %.3f", m);
+      // take the middle one out, and a file at another rate
+      CHECK (prep::takeOut (a, SR, t, 1) && prep::filesIn (t) == 2 && ! prep::takeOut (a, SR, t, 2), "take out"); CHECK (std::abs (a.size() / SR - t[4]) < 1e-3, "ends"); const size_t was = a.size(); prep::append (a, SR, t, fileOf (V (44100, .1f), cSteps, 44100)); CHECK (std::abs ((double) (a.size() - was) / SR - 1.02) < .02 && t[8] == cSteps + 1, "another rate %.3f", (double) (a.size() - was) / SR); }
+    // mixed kinds on one tile: birds in phrases, a hit whole, rain flowing; cuts stay inside their own file
+    { std::vector<float> a, t; prep::append (a, SR, t, fileOf (birds (3, 4), cBirds)); prep::append (a, SR, t, fileOf (hit (5), cImpacts)); prep::append (a, SR, t, fileOf (rain (4, 6), cRain)); auto q = make(); put (*q, 0, a); std::copy (t.begin(), t.end(), q->mMeta.begin() + kSlots * 3); ready (*q); CHECK (q->spot (0).kind == SpotInfo::phrases && q->spot (1).kind == SpotInfo::whole && q->spot (2).kind == SpotInfo::flowing, "kinds %d %d %d", q->spot (0).kind, q->spot (1).kind, q->spot (2).kind); q->setParams (p.data()); q->roll(); for (int i = 0; i < 300; ++i) { q->fire (0); for (auto& v : q->voices) if (v.on) { CHECK (v.from >= 0 && v.endAt <= q->spot (v.slot).len + 1 && v.endAt > v.from, "cut %f %f", v.from, v.endAt); v.on = false; } } }
 }
 
 // scheduling and live changes
@@ -113,7 +136,7 @@ static void bedsAndSessions()
     { // the level through the crossfades: noise and a steady hum
       for (int hum : { 0, 1 }) { V x = hum ? blank (60) : rain (60, 8); if (hum) for (size_t i = 0; i < x.size(); ++i) { const double t = i / SR; x[i] = (float) (.3 * std::sin (6.2831853 * 100 * t) + .15 * std::sin (6.2831853 * 200 * t + 1) + .08 * std::sin (6.2831853 * 300 * t + 2)); } auto d = make(); bedIn (*d, 0, x, {}); ready (*d); auto p = only (0, 0); p[pBLvl0] = -6; p[pRoom] = 0; d->setParams (p.data()); std::vector<float> y; for (long i = 0; i < 90 * 48000; ++i) { d->process (0, 0, o); y.push_back ((float) o[0]); } double lo = 1e9, hi = 0; for (size_t c = 48000; c + 12000 < y.size(); c += 6000) { const double l = lev (y.data(), (int) y.size(), (double) c, hum ? 100 : 1000); lo = std::min (lo, l); hi = std::max (hi, l); } std::printf ("%s bed: level moves %.1f dB in 90 s\n", hum ? "hum" : "rain", db (hi / lo)); CHECK (db (hi / lo) < 4, "bed level %.1f", db (hi / lo)); } }
     { // a session of 1.5: 28 slots of up to 8 s, flags 1. Everything sounds from its own tile; short beds loop
-      auto d = make(); for (int s = 0; s < 28; ++s) put (*d, s, s < 24 ? birds (4, (unsigned) s + 1) : load8 (rain (20, (unsigned) s))); ready (*d); for (int s = 0; s < 24; ++s) CHECK (d->spot (s).len > 0 && d->spot (s).cat == -1, "old one-shot %d", s); for (int b = 0; b < 4; ++b) CHECK (d->bedInfo (b).parts == 1 && Dsp::isShort (d->bedInfo (b), SR), "old bed %d", b); auto p = defs(); d->setParams (p.data()); Dsp::View w; double pk = 0; for (int i = 0; i < 20 * 48000; ++i) { d->process (0, 0, o); pk = std::max (pk, std::abs (o[0])); } d->fillView (w); CHECK (pk > .02 && w.bedLevel[0] > 0 && d->fired > 5, "old session plays"); CHECK (std::abs (w.slotLen[24] - 8) < .1, "old bed %.1f s", w.slotLen[24]); }
+      auto d = make(); for (int s = 0; s < 28; ++s) put (*d, s, s < 24 ? birds (4, (unsigned) s + 1) : load8 (rain (20, (unsigned) s))); ready (*d); for (int s = 0; s < 24; ++s) CHECK (d->spot (pieceOf (s)).len > 0 && d->spot (pieceOf (s)).cat == -1, "old one-shot %d", s); for (int b = 0; b < 4; ++b) CHECK (d->bedInfo (b).parts == 1 && Dsp::isShort (d->bedInfo (b), SR), "old bed %d", b); auto p = defs(); d->setParams (p.data()); Dsp::View w; double pk = 0; for (int i = 0; i < 20 * 48000; ++i) { d->process (0, 0, o); pk = std::max (pk, std::abs (o[0])); } d->fillView (w); CHECK (pk > .02 && w.bedLevel[0] > 0 && d->fired > 5, "old session plays"); CHECK (std::abs (w.slotLen[24] - 8) < .1, "old bed %.1f s", w.slotLen[24]); }
     { // Lock Randomness: the kit puts a clean copy back, with the sounds and what is known of them; two passes are the same to the sample, also after a pass that ended anywhere
       auto d = make(); for (int s = 0; s < 24; ++s) spotIn (*d, s, s % 2 ? birds (20, (unsigned) s) : rain (20, (unsigned) s), s % 2 ? cBirds : cRain); bedIn (*d, 0, rain (60, 5), rain (60, 6)); ready (*d); Dsp clean; clean.prepare (SR); std::vector<float>().swap (clean.mAudio); std::vector<float>().swap (clean.mMeta); clean.mPrep = Prep(); auto p = defs(); p[pActivity] = 170; std::vector<double> A, B;
       for (int pass = 0; pass < 3; ++pass) { std::vector<float> a, m; Prep k; std::swap (a, d->mAudio); std::swap (m, d->mMeta); std::swap (k, d->mPrep); *d = clean; std::swap (a, d->mAudio); std::swap (m, d->mMeta); std::swap (k, d->mPrep); d->memorySwapped(); d->regenerate (77); auto& out = pass == 1 ? A : B; out.clear(); const long n = (pass == 0 ? 7 : 40) * 48000; for (long i = 0; i < n; ++i) { if (i % 512 == 0) d->setParams (p.data()); d->process (0, 0, o); out.push_back (o[0]); } }
@@ -141,6 +164,7 @@ int main (int argc, char** argv)
     _mm_setcsr (_mm_getcsr() | 0x8040);   // no denormals, as in the plugin (SkProcessor.h)
     const int part = argc > 1 ? std::atoi (argv[1]) : 0;
     if (part == 0 || part == 1) cuts();
+    if (part == 0 || part == 5) tiles();
     if (part == 0 || part == 2) live();
     if (part == 0 || part == 3) bedsAndSessions();
     if (part == 0 || part == 4) presetsAll();

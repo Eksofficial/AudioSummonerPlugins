@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.29.0 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.6.0 |
-| | | Biome | 1.6.0 |
+| | | Biome | 1.7.0 |
 | | | Colosseum | 0.1.0 |
 | | | Glacier | 0.1.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -143,6 +143,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 1.7.0 (2026-12-28): several files on one tile
+- A one-shot tile holds up to twelve files in its 8 s: drop several on a tile, or on a row to share them out over its empty tiles (then wherever there is room). A file that fits stays whole, a recording longer than 8 s gives its own phrases. Each file is a sound of its own in the shuffle, with its own cuts and loudness. A tile shows how many it holds and the first name: "(5) Crow".
+- The tile's menu: Replace with, Add, Take one out, Clear. What does not fit is said, not dropped silently.
+- FOLDER and RESHUFFLE put up to six files in a one-shot tile.
+- Forty short hits on four tiles: the soonest any came back was 25 plays (four hits: every fourth play on average).
+- A project opened again renders the same as before it was saved, to the sample (the sounds are held at the 16 bits they are saved in).
+- 1.5 and 1.6 sessions open as they were: a tile with one sound stays one sound. No parameter changed.
+- **Kit, opt-in** (no other plugin changes): `kMemTail` (`SkProcessor.h`), `TileKit`, `readSlotLoad()` and `SlotLoad::tail` (`SkRender.h`, in place of 1.6.0's `TileLoader`), `tiles` in `SoundBank` and `FolderPicker`.
+- Tests: part 5 of `tests/t_biome_cuts.cpp`; the loader, the tiles, the folder pick and saved sessions were run through the real processor on Linux with made-up sounds. Not built as a VST3.
+
 ### Atlas 1.29.0 (2026-12-28): the forest no longer rings, and a room in the way is heard
 From your notes on Forest Clearing. Measured on synthetic signals; `tests/rooms_block_test.cpp`, `docs/ATLAS.md` "1.29.0".
 - **The metallic sound** was the Outdoor Air, not the trunks: it used Hollow's exterior tail, 8 short delay lines whose resonances stood up to 15 dB over what lay between them, and seven fixed slaps. Atlas has its own air now (`AtlasAir.h`: 16 longer lines, 64 scattered echoes a speaker) for all four types, at about the same loudness and decay. A change of type, level or Off fades. Hollow is unchanged (its Outside still has the old one).
