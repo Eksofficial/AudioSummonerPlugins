@@ -44,7 +44,7 @@ One line each, two at most; detail goes in `docs/OPEN_ITEMS.md` (search it by pl
 Tune from my listening notes:
 - **Rooms** (Masonry, Hollow, Atlas): materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
 - **Pillars** (Anvil, Nimbus, Prism, Chisel, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
-- **Chantry 2** 2.0.0 (`docs/CHANTRY2.md`): the ten effects, the 33 presets and their levels, the Moves and the dice by ear; whether a Conflux key opens it. It replaced Chantry and Conflux.
+- **Chantry 2** 2.0.0 (`docs/CHANTRY2.md`): the ten effects, the 33 presets and their levels, the Moves and the dice by ear; its PDF manual and cover. It replaced Chantry and Conflux.
 - **Instruments** (Ashes, Caltrop, Carrion, Deadfall, Forged, Gurdy, Pestilence, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows; Ashes' Likeness default; Carrion's five bodies.
 - **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald, Testudo and Palisade play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.
 - **Palisade** 0.1.0 (`docs/PALISADE.md`): preset levels, the stones against the hands, Buzz, the yard; its name and moss green are proposals.

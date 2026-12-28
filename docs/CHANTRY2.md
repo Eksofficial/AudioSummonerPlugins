@@ -11,7 +11,7 @@ played) and Conflux (nineteen effects; too much to learn) on 2026-12-28. Both ar
 - **Level:** `kHold` keeps the loudness along each Amount. After changing an effect's sound, run `tests/level.cpp` and paste the row it prints.
 - **Dice** (`ChantryDice.h`): Roll and Nudge; the same number gives the same result; locked places are left alone, and so is a dial with a padlock.
 - **Surround:** one engine a pair (`sk::PairMulti`), the LFE passes in line. No binaural monitor key.
-- **Licence:** product `chantry` (57), so a Chantry or Pillars key opens it.
+- **Licence:** product `chantry` (57), so a Chantry or Pillars key opens it; a Conflux key does not (decided 2026-12-28).
 
 ## Window
 One page (`ChantryEditor.cpp`, on `SkConsole.h`): the row of arches on the glass (drag to reorder, click for on and off), a card for each place, a card for all four. Plates in `Assets/` (`tools/console3d/README.md`); render them again if a control moves.
