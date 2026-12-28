@@ -20,14 +20,14 @@ Farcall puts any sound far away, behind a wall, around a corner or under water, 
 1. Start playback and drag the puck out across the disc.
 2. Click a place along the top, or pick a Barrier and set Amount.
 3. Set Motion and press GO to send the sound along a path.
-4. The gear holds Light mode, Ceiling and Lock random.
+4. The settings (the diamond at the top) hold Light mode, Ceiling, Headphones and Lock random.
 
 ## Good to know
 
-- One-time key, works offline. 37 factory presets.
+- One-time key, works offline. 39 factory presets.
 - Eight one-click places, six barriers, five spaces and six hauntings.
 - Reports a short latency (the look-ahead limiter) and asks for a 6 second tail.
-- Turn on Lock random in the gear before you bounce a haunted preset.
+- Turn on Lock random in the settings before you bounce a haunted preset.
 
 ## More
 
