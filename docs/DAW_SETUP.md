@@ -32,7 +32,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Portal | Spatial, Reverb | 3D panner that carries a sound from our world into another realm |
 | Legion | Spatial, Generator | An army on the march around you, built from your own sounds |
 | Bonecrawl | Distortion, Modulation | A tiny dungeon crawl where the gear you find is the effect |
-| Bramble | Generator | Bush and foliage foley from thousands of tiny leaf contacts |
 | Gnomicide | Pitch Shift, Generator | A horde of tiny gnomes made of your sound |
 | GoblinGate | Pitch Shift | Tape-style pitch and speed change, then drag the sound back out |
 | Mimic | Modulation, Distortion | Open chests: every item you find is an effect on your track |
@@ -53,7 +52,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Quarrel | Generator | Projectile flyby and impact designer: arrows, bolts, bullets, axes, spells and fireballs with Doppler, pan, crack and a hit |
 | Plate | Generator | Armour, cloth and gear foley generator: plate, mail, leather, coins, chains and keys moving, made from small events |
 | Undercroft | Fx, Spatial, Reverb | A cult catacomb that should be empty: dim halls, unseen footsteps, doors and chanting, and a slip into another chamber |
-| Bell of Silence | Fx, Dynamics | A hush for whoever wears it: footsteps, cloth and steel are swallowed before they are heard, with a muffled bell that closes the silence over everything |
 | Aeolus | Fx, EQ, Dynamics | A ten-band frequency shaper with two curves, Calm and Gale: the EQ morphs between them with how loud the sound is, so a quiet passage and a loud one get different tone |
 | Rift | Fx, Spatial | A stereo width tool on a drawn curve: width per frequency (keep the bass mono, open the highs), an Anchor that keeps the middle still, a Conjure mode that makes width from a mono sound, a Ward that keeps the mono fold-down safe, and a phase scope |
 | Shroom | Fx, EQ, Dynamics | An EQ, a compressor and a transient shaper woven into one grid: eight bands by the three phases of a hit (attack, body, tail), each cell with a gain and a squeeze that compresses or expands against the band's own level |

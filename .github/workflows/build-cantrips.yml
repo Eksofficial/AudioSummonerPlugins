@@ -23,10 +23,6 @@ on:
         description: 'Goblin Gate'
         type: boolean
         default: false
-      bramble:
-        description: 'Bramble'
-        type: boolean
-        default: false
       sirlongbody:
         description: 'Sir Longbody'
         type: boolean
@@ -82,14 +78,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: GoblinGate
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  bramble:
-    if: ${{ inputs.bramble }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Bramble
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

@@ -12,10 +12,6 @@ on:
         description: 'Reaver'
         type: boolean
         default: false
-      bellofsilence:
-        description: 'Bell of Silence'
-        type: boolean
-        default: false
       starchaser:
         description: 'Starchaser'
         type: boolean
@@ -77,15 +73,6 @@ jobs:
       plugin: Reaver
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
-
-  bellofsilence:
-    if: ${{ inputs.bellofsilence }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: BellOfSilence
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
 
   starchaser:
     if: ${{ inputs.starchaser }}

@@ -113,6 +113,7 @@ saved with the project. Presets set the gear only, never the run: Fresh Recruit,
 Crawl, Berzerker's Frenzy, Astral Paladin, Shadow Assassin. Latency 1.5 ms (the limiter).
 
 ## Bramble - bush foley made of thousands of tiny leaf contacts
+(RETIRED 2026-12-28: moved to `retired/Bramble` (last 1.11.1), not built.)
 (1.3.3; 15 presets; stereo output.) A sound generator for games and film: the bush makes the sound, your track
 only matters as a trigger. Every leaf contact is a very short click through
 its own little resonance (its pitch and brightness), scattered in time, many
@@ -595,6 +596,7 @@ Rites for game-audio design (`SkRite.h`, group `plugins/cantrips3/`, workflow `b
 
 
 ## Bell of Silence - swallow the sound of whoever wears it
+(RETIRED 2026-12-28: moved to `retired/BellOfSilence` (last 1.8.1), not built.)
 (1.0.0; 11 presets; Cantrips III Rite; engine tested offline, editor not compiled, not heard yet.) For foley and game audio where something should move without being heard. Look taken from a reference picture: an old black card, a worn gold border, a hand holding a bell in verdigris stipple (`BellOfSilenceArt.h` makes the dots; the bell swings when it tolls).
 - **The wearer**: a sound that comes in sharply (a fast follower well above a slow one, on the highs only) is pulled down before it is heard (2 ms look-ahead) and held down for **Absorb**, so its body and ring go too. **Hush** is the depth, **Wearer** how readily a sound counts as sharp (0 = off), **Radius** how far down it reaches (about 3 kHz at 0, the whole sound at 100), **Muffle** how much dull felted remnant is left of what was taken (0 = dead air). Steady sound (pads, ambience, held notes) is never touched. Stereo-linked.
 - **The bell**: **Silence** (switch, SILENCE button, double-click the card, automatable) closes the silence over everything, highs and lows, over **Close Time** (0.05 to 6 s) with a muffled toll, and opens it again with a softer one a fourth lower. **Bell** is the toll's level, **Toll** its pitch (eight inharmonic partials with a felt roll-off, a 3 ms soft strike). TOLL, or a click on the bell, strikes it by hand.

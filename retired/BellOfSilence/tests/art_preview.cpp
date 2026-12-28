@@ -1,5 +1,5 @@
 // Writes the stipple art as a PPM (for a quick look; convert with PIL).
-//   g++ -std=c++17 -O2 -I plugins/cantrips3/BellOfSilence/Source plugins/cantrips3/BellOfSilence/tests/art_preview.cpp -o art && ./art out.ppm
+//   g++ -std=c++17 -O2 -I retired/BellOfSilence/Source retired/BellOfSilence/tests/art_preview.cpp -o art && ./art out.ppm
 #include "BellOfSilenceArt.h"
 #include <cstdio>
 int main (int argc, char** argv)

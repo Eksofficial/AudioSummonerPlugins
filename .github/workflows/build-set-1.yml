@@ -36,16 +36,8 @@ on:
         description: '10. Beastiary'
         type: boolean
         default: false
-      bellofsilence:
-        description: '11. BellOfSilence'
-        type: boolean
-        default: false
       bonecrawl:
         description: '12. Bonecrawl'
-        type: boolean
-        default: false
-      bramble:
-        description: '13. Bramble'
         type: boolean
         default: false
       castbound:
@@ -134,27 +126,11 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  bellofsilence:
-    if: ${{ inputs.bellofsilence }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: BellOfSilence
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   bonecrawl:
     if: ${{ inputs.bonecrawl }}
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Bonecrawl
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  bramble:
-    if: ${{ inputs.bramble }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Bramble
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

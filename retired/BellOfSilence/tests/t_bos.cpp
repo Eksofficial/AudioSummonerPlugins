@@ -1,5 +1,5 @@
 // Offline test for the Bell of Silence engine (plain C++, no JUCE).
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/BellOfSilence/Source plugins/cantrips3/BellOfSilence/tests/t_bos.cpp -o t_bos && ./t_bos
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/BellOfSilence/Source retired/BellOfSilence/tests/t_bos.cpp -o t_bos && ./t_bos
 // SYNTHETIC sounds only (noise-burst footsteps, clinks, a pad): this shows the maths and timing work,
 // not how it sounds on real foley in a DAW.
 

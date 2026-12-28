@@ -37,7 +37,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Weathercaller | 1.4.1 | Bonecrawl | 1.18.0 |
 |  |  | ItsComing | 1.4.1 |
 |  |  | GoblinGate | 1.16.0 |
-|  |  | Bramble | 1.11.1 |
+|  |  | Bramble (retired) | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.17.0 |
 | Legion | 3.8.0 | Corruption | 1.19.0 |
@@ -67,7 +67,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.9.2 |
 | | | Hallmark (retired) | 1.7.3 |
-| | | BellOfSilence | 1.8.1 |
+| | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
 | | | Temper | 2.28.1 |
 | | | Shroom | 1.5.2 |
@@ -143,6 +143,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Bramble and Bell of Silence retired (2026-12-28)
+Moved to `retired/Bramble` and `retired/BellOfSilence`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-cantrips.yml`, `build-cantrips3.yml` and Build Set 1. Last versions 1.11.1 and 1.8.1.
+
 ### Glacier 0.1.0 (2026-12-28): new, in Hailstone's place
 - Your input rings inside another sound: your own (dropped or armed) or one of five built-in ices, cut, stretched, reversed and melted.
 - **Freeze** holds one moment of it as an endless ring; a **frequency shifter** or ring modulator slides the ring, and the **Current** sends it round again, always dying away.
