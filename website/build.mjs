@@ -91,6 +91,16 @@ const motifs = {
     const na = a0 + (a1 - a0) * .62, [nx, ny] = P(250, na);
     return s + `<line x1="${C}" y1="${C}" x2="${f1(nx)}" y2="${f1(ny)}" stroke="${ORANGE}" stroke-width="9" stroke-linecap="round"/><circle cx="${C}" cy="${C}" r="20" fill="${ORANGE}"/>`;
   },
+  flame(seed) { // a ring of tongues of fire round a struck match
+    const r = rng(seed); let s = star(205, .2), n = 30;
+    const ring = (R, lo, hi, op, w) => { let d = ''; for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832, h = lo + r() * (hi - lo), lean = .05 + r() * .09;
+      const [x0, y0] = P(R, a0), [tx, ty] = P(R + h, (a0 + a1) / 2 + lean), [x1, y1] = P(R, a1), [c0x, c0y] = P(R + h * .45, a0 - .03), [c1x, c1y] = P(R + h * .35, a1 + .05);
+      d += (i ? 'L' : 'M') + f1(x0) + ' ' + f1(y0) + `Q${f1(c0x)} ${f1(c0y)} ${f1(tx)} ${f1(ty)}Q${f1(c1x)} ${f1(c1y)} ${f1(x1)} ${f1(y1)}`; }
+      return `<path d="${d}Z" fill="${ORANGE}" fill-opacity="${op}" stroke="${ORANGE}" stroke-width="${w}" stroke-linejoin="round"/>`; };
+    s += ring(214, 45, 122, .16, 6) + ring(214, 18, 52, .55, 3) + `<circle cx="${C}" cy="${C}" r="211" fill="${BG}"/>` + star(196, .3);
+    s += `<line x1="${C - 62}" y1="${C + 112}" x2="${C + 8}" y2="${C - 14}" stroke="#c89a5e" stroke-width="13" stroke-linecap="round"/>`;
+    return s + `<path d="M${C + 14} ${C + 14}C${C - 48} ${C - 8} ${C - 30} ${C - 66} ${C + 2} ${C - 94}C${C + 6} ${C - 120} ${C + 2} ${C - 134} ${C - 6} ${C - 150}C${C + 58} ${C - 122} ${C + 82} ${C - 12} ${C + 14} ${C + 14}Z" fill="${ORANGE}"/><path d="M${C + 14} ${C + 2}C${C - 14} ${C - 12} ${C - 4} ${C - 44} ${C + 14} ${C - 66}C${C + 42} ${C - 40} ${C + 40} ${C - 8} ${C + 14} ${C + 2}Z" fill="#f0c890"/>`;
+  },
   room(seed) { // a plan of a room, a source and a reflection path
     let s = star(205, .18); const x0 = 280, y0 = 340, w = 464, h = 344;
     s += `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="none" stroke="${ORANGE}" stroke-width="9"/>`;

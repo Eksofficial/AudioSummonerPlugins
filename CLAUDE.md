@@ -72,14 +72,14 @@ Tune from my listening notes:
 - **Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:
-- **The grimoire look** (`docs/design-system/grimoire-skin.md`): done; the Pillars stay 3D with its lettering. Covers and manuals show the new windows, except Cabal and Conflagration (their manual text is behind too); 22 more manuals still describe an older version (`docs/OPEN_ITEMS.md`, "Manuals behind").
+- **The grimoire look** (`docs/design-system/grimoire-skin.md`): done; the Pillars stay 3D with its lettering. Covers and manuals show the new windows, except Cabal (its manual text is behind too); 22 more manuals still describe an older version (`docs/OPEN_ITEMS.md`, "Manuals behind").
 - Cabal, later: borrow more from Pillars' own code (Anvil transients, Temper's split, Vault's reverb, Vane in surround, Fray's drives, Warden's limiter).
 - **The five drum machines' rework** (`docs/MACHINES_REWORK.md`): all four parts built; tune the songs, the dice's taste and their levels from my notes. Cabal: a similar workflow later.
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
 - Glacier is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
-- **Conflagration** 0.18.0 (`docs/CONFLAGRATION.md`): tune Fire, the match, the window and the 25 patches made to burn from my notes; next, the release work.
+- **Conflagration** 0.18.0 (`docs/CONFLAGRATION.md`): tune Fire, the match, the window and the 25 patches made to burn from my notes; left for release: price, bundle, its key and a build.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Summoner Link is missing on Apothecary, Hollow, Masonry, Scribe and Warband (own processors).
 - Warband (keep its current art): a polish pass was offered (parameter smoothing, click-free bypass and preset switches first), and its manual PDF needs a rebuild for Recruits.
