@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BiomeProcessor.h"
+#include "BiomeLoad.h"
 #include "SkUI.h"
 #include "SkBank.h"
 #include "SkFolderUI.h"

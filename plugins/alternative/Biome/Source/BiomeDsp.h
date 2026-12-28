@@ -2,12 +2,14 @@
 
 // Biome DSP (plain C++): an ambience made only of your own sounds.
 //
-//   Spots: six layers of one-shots. Each layer fires at random times (a Poisson process at its Density, scaled by Activity) and plays one of the
-//          sounds in its four slots, placed somewhere round you: a random bearing, a distance between 2 m and the layer's Range (more of them
-//          near than far), sometimes up. The farther it is the quieter, the duller (air absorption) and the later it arrives (343 m/s); the room
-//          send grows with the distance. Every play is varied (pitch, level, where it starts, how long it lasts).
-//   Beds:  two loops under it all. Each bed plays its two sounds one after the other as a seamless loop; the two halves of a bed are the same
-//          sound offset in time, so it is wide.
+//   Spots: six layers of one-shots. Each layer fires at random times (its Density, scaled by Activity; fewer pile-ups and holes than pure chance) and
+//          plays a cut of one of the sounds in its four tiles, placed somewhere round you. The farther it is the quieter, the duller (air
+//          absorption) and the later it arrives (343 m/s); the room grows with the distance.
+//          What a cut is depends on the sound (BiomePrep.h): the whole of an event, one to three phrases between clear pauses, or a stretch of a
+//          flowing sound with long fades. All the cuts of a layer are one shuffled pool: what was heard lately waits until most of the rest has
+//          played, and what comes back comes with another pitch, level, bearing and distance. Voices and Footsteps of a layer take turns.
+//   Beds:  two under it all. A bed plays sections of 8 to 20 s, crossfaded over 3 s, always the part unheard for longest; a stereo file keeps its
+//          sides, a mono one plays another section on each side. A short one (under 12 s) is a seamless loop, one side 37 % round from the other.
 //   Everything goes to one bus (stereo, binaural, 5.1 or 7.1 by SkSpatial), a reverb sized by the Environment, and a limiter.
 //
 // Nothing is generated. With no sound in a layer, the layer is silent. The view hands the editor every live voice (bearing, distance, level)
@@ -16,6 +18,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "BiomeParams.h"
+#include "BiomePrep.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -27,7 +30,7 @@ namespace bio
     class Dsp
     {
     public:
-        static constexpr int kVoices = 32;
+        static constexpr int kVoices = 36, kMaxOn = 32;   // four spare, for the ones that are fading out to make room
         static constexpr int kShown = 24;
 
         struct Dot { float az = 0, dist = 0, level = 0; int layer = 0; };   // az radians (0 = ahead, + = right), dist 0..1 of the layer's range ... of 250 m
@@ -37,7 +40,7 @@ namespace bio
             int n = 0;
             std::array<float, kSpots> flash {};     // a layer that has just fired
             std::array<float, kBeds> bedLevel {};
-            std::array<float, kSlots> slotLen {};
+            std::array<float, kTiles> slotLen {};      // seconds in each tile (a bed: all its parts)
             float level = 0.0f;
             int fired = 0;
         };
@@ -46,29 +49,34 @@ namespace bio
         {
             sr = sampleRate;
             cap = (int) (kSlotSeconds * sr);
+            hop = cap - (int) std::lround (kPartLap * sr);
             mAudio.assign ((size_t) kSlots * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) kSlots * 3, 0.0f);
+            prepareMemory (mAudio, mMeta, sr, mPrep);
             spatial.prepare (sr);
             limiter.prepare (sr);
             reverb.prepare (sr, 2.0, 7717u);
             for (auto& v : voices) v = Voice();
             for (auto& b : beds) b = Bed();
-            prm.fill (0.0f); for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
+            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
+            kGlide = 1.0 - std::exp (-1.0 / (0.03 * sr)); kFlash = std::exp (-1.0 / (0.25 * sr)); kDuck = 1.0 / (0.02 * sr);
             derive();
             reset();
         }
 
         void reset()
         {
-            rng.seed (seed);
             for (auto& v : voices) v.on = false;
-            for (int l = 0; l < kSpots; ++l) scheduleNext (l, true);
-            for (auto& b : beds) { b.pos = 0.0; b.pos2 = 0.0; }
+            for (auto& b : beds) { b.on = false; b.rise = 0.0; }
             reverb.reset(); limiter.reset();
             level = 0.0; fired = 0; for (auto& f : flash) f = 0.0f;
+            clock = 0; duck = 1.0; ducking = false; snap = true;
+            regenerate (seed);
         }
 
-        void regenerate (unsigned int s) { seed = s ? s : 1u; rng.seed (seed); }
+        // A new roll: other times, places and cuts, from now on (what is sounding ends by itself). The times are drawn at the next sample, when the
+        // engine has the real settings (after a restart it still holds the defaults here).
+        void regenerate (unsigned int s) { seed = s ? s : 1u; rng.seed (seed); bedRng.seed (seed ^ 0x5bd1e995u); newRoll = true; }
         void setOutput (sk::OutMode m, double lfe) { spatial.setLfe (lfe); if (m != spatial.mode()) spatial.setMode (m); }
         void setTransport (double, double, bool) {}
         void command (int) {}
@@ -81,13 +89,33 @@ namespace bio
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { return mMeta; }
         void setCaptureAllowed (bool) {}
+        // (opt-in, SkProcessor.h) what the engine knows about the sounds: worked out off the audio thread, swapped in with them
+        using MemPrep = Prep;
+        static void prepareMemory (const std::vector<float>& audio, const std::vector<float>& meta, double rate, MemPrep& p) { prep::run (audio, meta, (int) (kSlotSeconds * rate), rate, p); }
+        MemPrep& memPrep() { return mPrep; }
+        // (opt-in) new sounds are waiting: fade out first (20 ms), true when they may be swapped in
+        bool readyForSwap()
+        {
+            bool sounding = false;
+            for (auto& v : voices) sounding = sounding || (v.on && v.wait <= 0);
+            for (auto& b : beds) sounding = sounding || b.on;
+            if (! sounding || duck <= 0.0) return true;
+            ducking = true; return false;
+        }
         void memorySwapped()
         {
             if ((int) mAudio.size() < kSlots * cap || (int) mMeta.size() < kSlots * 3)
             {
                 mAudio.assign ((size_t) kSlots * (size_t) cap, 0.0f);
                 mMeta.assign ((size_t) kSlots * 3, 0.0f);
+                prepareMemory (mAudio, mMeta, sr, mPrep);
             }
+            // what plays a sound that is another one now ends here (the output is down); the rest goes on
+            const bool was = ducking; ducking = false;
+            for (auto& v : voices) if (v.on && spot (v.slot).key != v.key) v.on = false;
+            for (auto& b : beds) if (b.on && (bedKey (b.cur.tile) != b.cur.key || (b.xAt >= 0 && bedKey (b.next.tile) != b.next.key))) { b.on = false; b.rise = 0.0; b.riseBy = was ? 1.0 / (1.0 * sr) : 0.0; }
+            for (int t = 0; t < kSpotTiles; ++t) if (spot (t).key != keyWas[(size_t) t]) { keyWas[(size_t) t] = spot (t).key; for (auto& h : heard[(size_t) t]) h = 0; }
+            for (int t = 0; t < kBedTiles; ++t) if (bedInfo (t).key != bedKeyWas[(size_t) t]) { bedKeyWas[(size_t) t] = bedInfo (t).key; for (auto& h : bedHeard[(size_t) t]) h = -1.0e9; }
             ++memVersion;
         }
 
@@ -101,58 +129,70 @@ namespace bio
         //======================================================================
         inline void process (double, double, double* out)
         {
+            if (newRoll) roll();
+            if (snap) { snap = false; lvlNow = lvlTgt; bedNow = bedG; wideNow = bedWide; roomNow = roomG; outNow = outG; }
+            ++clock;
             sk::Bus bus, tail;
             spatial.begin (bus); spatial.begin (tail);
             double send = 0.0;
 
-            // the one-shots
+            // the one-shots. due counts in average gaps, so Density and Activity act on the wait that is left
             for (int l = 0; l < kSpots; ++l)
-                if (--nextIn[(size_t) l] <= 0) { if (prm[(size_t) (pDen0 + l)] * activity > 0.001) fire (l); scheduleNext (l, false); }
+            {
+                const auto L = (size_t) l;
+                lvlNow[L] += (lvlTgt[L] - lvlNow[L]) * kGlide; flash[L] *= (float) kFlash;
+                due[L] -= rate[L];
+                if (due[L] <= 0.0 && rate[L] > 0.0)
+                {
+                    // speech and footsteps take turns: one waits for the one before it, one average gap at most, then lets this turn go
+                    if (takesTurns (l) && busy (l)) { if (due[L] < -1.0) due[L] = gapDraw(); }
+                    else { fire (l); due[L] = gapDraw(); }
+                }
+            }
             for (auto& v : voices)
             {
                 if (! v.on) continue;
                 if (v.wait > 0) { --v.wait; continue; }
                 const double x = readSlot (v.slot, v.pos);
-                v.pos += v.inc;
-                const double ph = v.age++;
-                const double fin = std::min (1.0, ph / (0.004 * sr)), fout = std::min (1.0, (v.endAt - v.pos) / std::max (1.0, v.inc * 0.02 * sr));
+                double f = 1.0;
+                if (v.age < v.fin) f = rise (v.age / v.fin);
+                const double left = (v.endAt - v.pos) / v.inc;
+                if (left < v.fout) f *= rise (left / v.fout);
+                if (v.dying) { v.leave -= 1.0 / (0.1 * sr); if (v.leave <= 0.0) { v.on = false; continue; } f *= v.leave; }
+                v.pos += v.inc; v.age += 1.0;
                 v.lp += v.lpC * (x - v.lp);
-                const double s = v.lp * v.gain * fin * std::max (0.0, fout);
-                sk::approach (v.pan, v.panTgt, 0.002, bus.n);
+                const double s = v.lp * v.gain * f * lvlNow[(size_t) v.layer];
                 bus.add (s, v.pan);
                 send += s * v.send;
                 if (v.pos >= v.endAt || v.pos >= (double) v.len) v.on = false;
             }
 
-            // the beds: slot 1 is the left half, slot 2 (if loaded) the right half; with one sound the right half is the same sound 37 % round the loop
+            // the beds
             for (int b = 0; b < kBeds; ++b)
             {
-                const double g = bedG[(size_t) b];
-                if (g < 1.0e-4) continue;
-                auto& bd = beds[(size_t) b];
-                const int s1 = bedFirst (b), s2 = s1 + 1;
-                if (! loaded (s1) && ! loaded (s2)) continue;
-                const int sa = loaded (s1) ? s1 : s2, sb = loaded (s2) && sa == s1 ? s2 : sa;
-                const int la = slotLen (sa), lb = slotLen (sb);
-                const int xa = std::max (1, std::min (la / 4, (int) (0.5 * sr))), xb = std::max (1, std::min (lb / 4, (int) (0.5 * sr)));
-                const double La = (double) (la - xa), Lb = (double) (lb - xb);
-                const double a = loopRead (sa, bd.pos, la, xa) * slotNorm (sa);
-                const double c = loopRead (sb, bd.pos2 + (sb == sa ? 0.37 * La : 0.0), lb, xb) * slotNorm (sb);
-                bd.pos += 1.0; if (bd.pos >= La) bd.pos -= La;
-                bd.pos2 += 1.0; if (bd.pos2 >= Lb) bd.pos2 -= Lb;
-                const double w = bedWide[(size_t) b], mono = 0.5 * (a + c);
-                const double l = mono + w * (a - mono), r = mono + w * (c - mono);
+                const auto B = (size_t) b;
+                bedNow[B] += (bedG[B] - bedNow[B]) * kGlide; wideNow[B] += (bedWide[B] - wideNow[B]) * kGlide;
+                if (bedNow[B] < 1.0e-5) { bedLvlNow[B] *= 0.9995; if (bedG[B] <= 0.0) { beds[B].on = false; beds[B].rise = 0.0; } continue; }
+                double l = 0.0, r = 0.0;
+                if (! bedRead (b, l, r)) { bedLvlNow[B] *= 0.9995; continue; }
+                const double g = bedNow[B], w = wideNow[B], mono = 0.5 * (l + r);
+                l = mono + w * (l - mono); r = mono + w * (r - mono);
                 bus.add (l * g, bedPanL); bus.add (r * g, bedPanR);
                 send += 0.25 * g * (l + r);
-                bedLvlNow[(size_t) b] += (std::abs (l + r) * g - bedLvlNow[(size_t) b]) * 0.0005;
+                bedLvlNow[B] += (std::abs (l + r) * g - bedLvlNow[B]) * 0.0005;
             }
 
+            // new sounds are coming: down, they are swapped in, and up again
+            if (ducking) duck = std::max (0.0, duck - kDuck); else if (duck < 1.0) duck = std::min (1.0, duck + 0.4 * kDuck);
+            if (duck < 1.0) { bus.scaleAll (duck); send *= duck; }
+
             // the room
+            roomNow += (roomG - roomNow) * kGlide; outNow += (outG - outNow) * kGlide;
             double lines[8], rL = 0.0, rR = 0.0;
-            reverb.processMulti (send * roomG, lines, rL, rR);
+            reverb.processMulti (send * roomNow, lines, rL, rR);
             spatial.reverb (tail, lines, rL, rR);
             bus.mix (tail);
-            bus.scaleAll (outG);
+            bus.scaleAll (outNow);
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
             for (int i = spatial.outputs(); i < sk::MaxOut; ++i) out[i] = 0.0;
@@ -163,87 +203,282 @@ namespace bio
         {
             int n = 0;
             for (const auto& v : voices)
-                if (v.on && n < kShown) vw.dots[(size_t) n++] = { (float) v.az, (float) (v.dist / 250.0), (float) std::min (1.0, v.gain * 3.0), v.layer };
+                if (v.on && v.wait <= 0 && n < kShown) vw.dots[(size_t) n++] = { (float) v.az, (float) (v.dist / 250.0), (float) std::min (1.0, v.gain * lvlNow[(size_t) v.layer] * 3.0), v.layer };
             vw.n = n;
             for (int l = 0; l < kSpots; ++l) vw.flash[(size_t) l] = (float) flash[(size_t) l];
             for (int b = 0; b < kBeds; ++b) vw.bedLevel[(size_t) b] = (float) std::min (1.0, bedLvlNow[(size_t) b] * 4.0);
-            for (int s = 0; s < kSlots; ++s) vw.slotLen[(size_t) s] = (float) (meta (s, 0) / sr);
+            for (int s = 0; s < kSpotTiles; ++s) vw.slotLen[(size_t) s] = (float) (slotLen (s) / sr);
+            for (int b = 0; b < kBedTiles; ++b) vw.slotLen[(size_t) (kSpotTiles + b)] = (float) (bedInfo (b).len / sr);
             vw.level = (float) std::min (1.0, level * 1.5); vw.fired = fired;
         }
 
     private:
         struct Voice
         {
-            bool on = false;
+            bool on = false, dying = false;
             int slot = 0, len = 0, layer = 0, wait = 0;
-            double pos = 0, inc = 1, endAt = 0, gain = 0, lp = 0, lpC = 1, send = 0, az = 0, dist = 0, age = 0;
-            sk::Pan pan, panTgt;
+            unsigned int key = 0;
+            double pos = 0, from = 0, inc = 1, endAt = 0, gain = 0, lp = 0, lpC = 1, send = 0, dist = 0, az = 0, age = 0, fin = 1, fout = 1, leave = 1;
+            sk::Pan pan;
         };
-        struct Bed { double pos = 0, pos2 = 0; };
+        // a stretch of a bed's tile: where its left and right side read from (samples), and for how long
+        struct Section { int tile = 0; unsigned int key = 0; double fromL = 0, fromR = 0, len = 0, at = 0; };
+        struct Bed { bool on = false; Section cur, next; double xAt = -1, xLen = 1, rho = 0, rise = 0, riseBy = 0; };
 
-        float meta (int s, int k) const { return (int) mMeta.size() >= (s + 1) * 3 ? mMeta[(size_t) (s * 3 + k)] : 0.0f; }
-        int slotLen (int s) const { return std::min (cap, (int) meta (s, 0)); }
-        bool loaded (int s) const { return slotLen (s) >= 256; }
+        static double rise (double u) { return u <= 0.0 ? 0.0 : u >= 1.0 ? 1.0 : 0.5 + 0.5 * sk::sin01 (0.5 * u + 0.75); }   // a raised cosine
+        const SpotInfo& spot (int t) const { return (size_t) t < mPrep.spot.size() ? mPrep.spot[(size_t) t] : noSpot; }
+        const BedInfo& bedInfo (int t) const { return (size_t) t < mPrep.bed.size() ? mPrep.bed[(size_t) t] : noBed; }
+        unsigned int bedKey (int t) const { return bedInfo (t).key; }
+        int slotLen (int s) const { return (int) mMeta.size() >= (s + 1) * 3 ? std::min (cap, (int) mMeta[(size_t) (s * 3)]) : 0; }
         double readSlot (int s, double p) const
         {
-            const int i = (int) p; if (i < 0 || i + 1 >= cap) return 0.0;
+            const int i = (int) p; if (p < 0.0 || i + 1 >= cap) return 0.0;
             const double f = p - (double) i; const float* a = mAudio.data() + (size_t) s * (size_t) cap;
             return a[i] * (1.0 - f) + a[i + 1] * f;
         }
-        // a seamless loop: the last xf samples crossfade into the first
-        double loopRead (int s, double p, int len, int xf) const
-        {
-            const double L = (double) (len - xf);
-            while (p >= L) p -= L;
-            const double x = readSlot (s, p);
-            if (p < (double) xf)
-            {
-                const double w = p / (double) xf;
-                return x * std::sin (w * 1.5707963267948966) + readSlot (s, L + p) * std::cos (w * 1.5707963267948966);
-            }
-            return x;
-        }
-        double slotNorm (int s) const { const float pk = meta (s, 1); return pk > 0.02f ? 0.5 / (double) pk : 1.0; }
 
-        void scheduleNext (int l, bool first)
+        // ---- the one-shots
+        int categoryOf (int tile) const { const int c = spot (tile).cat; return c >= 0 ? c : std::clamp ((int) std::lround (prm[(size_t) (pCat0 + tile / kSpotSlots)]), 0, kCategories - 1); }
+        bool takesTurns (int l) const
         {
-            const double perMin = prm[(size_t) (pDen0 + l)] * activity;
-            if (perMin <= 0.001) { nextIn[(size_t) l] = (int) (5.0 * sr); return; }
-            const double mean = 60.0 / perMin;
-            const double t = -std::log (std::max (1.0e-6, rng.uni())) * mean * (first ? 0.5 : 1.0);
-            nextIn[(size_t) l] = std::max (1, (int) (std::min (t, 120.0) * sr));
+            for (int i = 0; i < kSpotSlots; ++i) { const int t = spotFirst (l) + i; if (spot (t).len > 0) { const int c = categoryOf (t); if (c == cVoices || c == cSteps) return true; } }
+            return false;
+        }
+        bool busy (int l) const { for (auto& v : voices) if (v.on && ! v.dying && v.layer == l) return true; return false; }
+        // the wait to the next sound in average gaps: the mean of three draws, so few pile-ups (0.4 % under a tenth of the average, pure chance: 9.5 %) and few holes
+        double gapDraw() { double s = 0.0; for (int i = 0; i < 3; ++i) s -= std::log (std::max (1.0e-6, rng.uni())); return s / 3.0; }
+        void roll()
+        {
+            newRoll = false;
+            for (auto& d : due) d = gapDraw() * rng.uni();
+            for (auto& t : heard) for (auto& h : t) h = 0;
+            for (auto& t : bedHeard) for (auto& h : t) h = -1.0e9;
+            plays = 0; for (auto& t : lastTile) t = -1;
+            for (auto& t : lastPitch) t = 0.0;
+            for (auto& a : lastAz) a = 9.0;
+        }
+
+        // the cuts a tile offers: its phrases, the places in a flowing sound (every 2 s), or the whole of it
+        int cutsOf (int t) const
+        {
+            const auto& s = spot (t); if (s.len < 256) return 0;
+            if (variation <= 0.0 || (s.kind == SpotInfo::flowing && wholeOnly (t))) return 1;
+            return s.kind == SpotInfo::phrases ? s.nEv : s.kind == SpotInfo::flowing ? std::max (1, (int) (s.len / (2.0 * sr)) - 1) : 1;
+        }
+        bool wholeOnly (int t) const { const int c = categoryOf (t); return c == cVoices || c == cSteps; }   // no clear pauses in speech or steps: never cut
+
+        struct Cut { double from = 0, to = 0, fin = 0, fout = 0; int a = 0, b = 0; };   // samples; a..b: the cuts it uses up
+        Cut cutOf (int t, int k)
+        {
+            const auto& s = spot (t); Cut c; c.to = s.len; c.fin = s.headFade * sr; c.fout = s.tailFade * sr;
+            const int n = cutsOf (t); const double loose = std::min (1.0, variation / 0.6);   // 0 = all of it, 1 (from Variation 60) = short cuts
+            if (n <= 1 && (s.kind != SpotInfo::flowing || variation <= 0.0 || wholeOnly (t)))
+            {
+                if (s.kind == SpotInfo::flowing) { c.fin = std::max (c.fin, std::min (0.7 * sr, 0.2 * s.len)); c.fout = std::max (c.fout, std::min (1.0 * sr, 0.25 * s.len)); }
+                if (variation <= 0.0) c.b = kMaxEv - 1;
+                return c;
+            }
+            if (s.kind == SpotInfo::phrases)
+            {
+                int run = 1 + rng.below (3); if (categoryOf (t) == cSteps) run += 2;
+                run = std::min (n, run + (int) std::lround ((1.0 - loose) * (n - run)));
+                int a = std::clamp (k - rng.below (run), 0, n - run), b = a + run - 1;
+                while (s.evB[b] - s.evA[a] < 0.5 * sr && (b < n - 1 || a > 0)) { if (b < n - 1) ++b; else --a; }   // never a scrap
+                c.from = s.evA[a]; c.to = s.evB[b]; c.a = a; c.b = b;
+                if (a > 0) c.fin = 0.004 * sr;                       // it begins in the pause before the phrase, so the attack keeps its edge
+                if (b < n - 1) c.fout = 0.03 * sr;
+                return c;
+            }
+            const double most = s.len, want = std::min (most, rng.range (3.0, 7.0) * sr), d = want + (1.0 - loose) * (most - want);
+            const double lo = std::min (2.0 * sr * k, most - d), f = std::max (0.0, lo + rng.uni() * std::min (2.0 * sr, most - d - lo));
+            c.from = f < 0.4 * sr ? 0.0 : quietNear (t, f); c.to = std::min (most, quietNear (t, std::min (most, c.from + d)));
+            if (c.to - c.from < 2.0 * sr) c.to = std::min (most, c.from + 3.0 * sr);
+            if (c.to - c.from < 2.0 * sr) c.from = std::max (0.0, c.to - 3.0 * sr);
+            const double len = c.to - c.from;
+            c.fin = std::min (rng.range (0.7, 1.0) * sr, 0.25 * len); c.fout = std::min (rng.range (1.0, 1.6) * sr, 0.35 * len);
+            const int mid0 = (int) ((c.from + 0.5 * sr) / (2.0 * sr)), mid1 = (int) ((c.to - 1.0 * sr) / (2.0 * sr));
+            c.a = std::clamp (mid0, 0, n - 1); c.b = std::clamp (std::max (mid1, k), c.a, n - 1);
+            return c;
+        }
+        // the quietest 5 ms within 0.4 s of a place
+        double quietNear (int t, double at) const
+        {
+            const double h = sr / kEnvHop; const int c = (int) (at / h), m = (int) (spot (t).len / h); int b = std::clamp (c, 0, std::max (0, m - 1));
+            const float* e = mPrep.env.data() + (size_t) t * (size_t) mPrep.envLen;
+            for (int i = std::max (0, c - 80); i < std::min (std::min (m, mPrep.envLen), c + 80); ++i) if (e[i] < e[b]) b = i;
+            return c >= m ? (double) spot (t).len : b * h;
         }
 
         void fire (int l)
         {
-            int cand[kSpotSlots], k = 0;
-            for (int i = 0; i < kSpotSlots; ++i) if (loaded (spotFirst (l) + i)) cand[k++] = spotFirst (l) + i;
-            if (k == 0) return;
-            Voice* v = nullptr;
-            for (auto& x : voices) if (! x.on) { v = &x; break; }
+            // the pool: every cut of every sound in the layer, the longest unheard first
+            struct E { int tile, cut; unsigned int when; };
+            E e[kSpotSlots * kMaxEv]; int n = 0, own[kSpotSlots] = {};
+            for (int i = 0; i < kSpotSlots; ++i)
+            {
+                const int t = spotFirst (l) + i, c = std::min (kMaxEv, cutsOf (t));
+                for (int k = 0; k < c; ++k) e[n++] = { t, k, heard[(size_t) t][(size_t) k] };
+                own[i] = c;
+            }
+            if (n == 0) return;
+            std::sort (e, e + n, [] (const E& a, const E& b) { return a.when != b.when ? a.when < b.when : a.tile != b.tile ? a.tile < b.tile : a.cut < b.cut; });
+            const int open = std::max (1, (int) std::ceil (0.4 * n)), last = lastTile[(size_t) l];
+            const bool avoid = last >= 0 && own[last - spotFirst (l)] * 2 <= n && own[last - spotFirst (l)] < n;   // not the same file twice in a row, unless it holds most of the pool
+            int cand[kSpotSlots * kMaxEv], nc = 0;
+            for (int i = 0; i < open; ++i) if (! (avoid && e[i].tile == last)) cand[nc++] = i;
+            for (int i = open; i < n && nc == 0; ++i) if (! (avoid && e[i].tile == last)) cand[nc++] = i;
+            if (nc == 0) return;
+            const E pick = e[cand[rng.below (nc)]];
+            const int slot = pick.tile; const auto& info = spot (slot);
+            const Cut c = cutOf (slot, pick.cut);
+            for (auto& x : voices) if (x.on && x.slot == slot && c.from < x.endAt && c.to > x.from && std::min (c.to, x.endAt) - std::max (c.from, x.from) > 0.5 * std::min (c.to - c.from, x.endAt - x.from)) return;   // the same cut never lies over itself
+
+            Voice* v = nullptr; int on = 0;
+            for (auto& x : voices) { if (! x.on) { if (v == nullptr) v = &x; } else if (! x.dying) ++on; }
+            if (on >= kMaxOn) { Voice* q = nullptr; for (auto& x : voices) if (x.on && ! x.dying && (q == nullptr || x.gain * lvlNow[(size_t) x.layer] < q->gain * lvlNow[(size_t) q->layer])) q = &x; if (q != nullptr) q->dying = true; }   // the quietest makes room
             if (v == nullptr) return;
-            const int slot = cand[rng.below (k)];
+
+            ++plays; for (int k = c.a; k <= std::min (c.b, kMaxEv - 1); ++k) heard[(size_t) slot][(size_t) k] = plays;
+            const int cat = categoryOf (slot);
             const double var = variation, range = std::max (3.0, (double) prm[(size_t) (pRng0 + l)]);
-            // where: any bearing; more near than far
-            const double az = rng.range (-sk::pi, sk::pi), u = rng.uni();
-            const double dist = 2.0 + (range - 2.0) * std::pow (u, 1.6);
-            const double el = rng.chance (height) ? rng.range (0.1, 0.7) : 0.0;
-            const double pitchSt = rng.bip() * prm[(size_t) (pPit0 + l)] * 0.01 * 6.0 * (0.4 + 0.6 * var);
-            const double inc = std::pow (2.0, pitchSt / 12.0);
-            const int len = slotLen (slot);
-            const double skip = var * 0.15 * rng.uni() * (double) len, keep = 1.0 - 0.5 * var * rng.uni();
-            const double lvl = sk::dbToLin (prm[(size_t) (pLvl0 + l)]) * slotNorm (slot) * sk::dbToLin (rng.bip() * 3.0 * var);
-            v->on = true; v->slot = slot; v->len = len; v->layer = l; v->pos = skip; v->inc = inc; v->age = 0;
-            v->endAt = skip + ((double) len - skip) * keep;
-            v->gain = lvl * 4.0 / (4.0 + dist);                        // a little more than inverse distance: 1 at 0 m, near 0.3 at 10 m
+            const double nearest = std::min (std::max (2.0, (double) kNearest[cat]), 0.5 * range);
+            // where: any bearing, more near than far, and not where the last one was. Footsteps carry on from there
+            double az = 0.0, dist = 0.0, best = -1.0;
+            const bool walks = cat == cSteps && lastAz[(size_t) l] < 8.0;
+            for (int i = 0; i < 3; ++i)
+            {
+                const double a = rng.range (-sk::pi, sk::pi), u = rng.uni(), d = nearest + (range - nearest) * std::pow (u, 1.6);
+                const double far = lastAz[(size_t) l] > 8.0 ? 1.0 : std::abs (sk::wrapPi (a - lastAz[(size_t) l])) / sk::pi + 0.5 * std::abs (d - lastDist[(size_t) l]) / range;
+                if (far > best) { best = far; az = a; dist = d; }
+            }
+            if (walks) { az = sk::wrapPi (lastAz[(size_t) l] + rng.bip() * 0.6); dist = std::clamp (lastDist[(size_t) l] * rng.range (0.75, 1.33), nearest, range); }
+            lastAz[(size_t) l] = az; lastDist[(size_t) l] = dist; lastTile[(size_t) l] = slot;
+            const double el = kGrounded[cat] ? 0.0 : rng.chance (height) ? rng.range (0.1, 0.7) : 0.0;
+            // the pitch: the one of three draws farthest from this sound's last one. Speech and bells wander by a semitone at most
+            double p = 0.0; best = -1.0;
+            for (int i = 0; i < 3; ++i) { const double q = rng.bip(), far = std::abs (q - lastPitch[(size_t) slot]); if (far > best) { best = far; p = q; } }
+            lastPitch[(size_t) slot] = p;
+            double most = prm[(size_t) (pPit0 + l)] * 0.01 * 6.0 * (0.4 + 0.6 * var); if (cat == cVoices || cat == cBells) most = std::min (1.0, 0.35 * most);
+
+            *v = Voice(); v->on = true; v->slot = slot; v->key = info.key; v->len = info.len; v->layer = l; v->pos = v->from = c.from; v->endAt = c.to;
+            v->inc = std::pow (2.0, p * most / 12.0);
+            const double lasts = (c.to - c.from) / v->inc;
+            v->fin = std::max (1.0, std::min (c.fin, 0.5 * lasts)); v->fout = std::max (1.0, std::min (c.fout, 0.5 * lasts));
+            v->gain = info.gain * sk::dbToLin (rng.bip() * 3.0 * var) * 4.0 / (4.0 + dist);   // a little more than inverse distance: 1 at 0 m, near 0.3 at 10 m
             const double cutoff = 18000.0 / (1.0 + dist * air * 0.12);
-            v->lpC = 1.0 - std::exp (-6.283185307179586 * std::min (cutoff, 0.45 * sr) / sr); v->lp = 0.0;
-            v->send = 0.08 + 0.8 * std::min (1.0, dist / range);
+            v->lpC = 1.0 - std::exp (-6.283185307179586 * std::min (cutoff, 0.45 * sr) / sr);
+            v->send = 0.08 + 0.8 * dist / (dist + 30.0);               // by the distance itself, so sounds in one place share one room whatever their layer's Range
             v->wait = (int) (std::min (dist, 250.0) / 343.0 * sr);
             v->az = az; v->dist = dist;
-            spatial.placePan (v->panTgt, az, el, std::sin (az));
-            v->pan = v->panTgt;
+            spatial.placePan (v->pan, az, el, std::sin (az));
             flash[(size_t) l] = 1.0f; ++fired;
+        }
+
+        // ---- the beds
+        static bool isShort (const BedInfo& i, double rate) { return i.len < 12.0 * rate; }
+        double bedSample (int tile, int chan, double p) const
+        {
+            const auto& i = bedInfo (tile); const int pos = (int) p, k = std::min (pos / hop, i.parts - 1), in = pos - k * hop, lap = cap - hop;
+            if (pos < 0 || pos >= i.len) return 0.0;
+            const float* a = mAudio.data() + (size_t) bedPart (tile, chan * i.parts + k) * (size_t) cap;
+            // two parts share `lap` samples: over the middle half of it one gives way to the other (their own ends are not exact after a resampling)
+            if (k > 0 && in < lap * 3 / 4)
+            {
+                const float* b = mAudio.data() + (size_t) bedPart (tile, chan * i.parts + k - 1) * (size_t) cap;
+                const double w = std::clamp ((in - lap / 4) / (0.5 * lap), 0.0, 1.0);
+                return a[in] * w + b[hop + in] * (1.0 - w);
+            }
+            return a[in];
+        }
+        // one side of a section: a long sound straight on, a short one as a seamless loop (its last second crossfades into its first)
+        double sideRead (const Section& s, bool right, double at) const
+        {
+            const auto& i = bedInfo (s.tile); const int ch = right && i.chans == 2 ? 1 : 0; double p = (right ? s.fromR : s.fromL) + at;
+            if (! isShort (i, sr)) return bedSample (s.tile, ch, p);
+            const double xf = std::max (1.0, std::floor (std::min (0.25 * i.len, 1.0 * sr))), L = i.len - xf;
+            if (p >= L) p = std::fmod (p, L);
+            const double x = bedSample (s.tile, ch, p);
+            if (p >= xf) return x;
+            const double w = 0.25 * p / xf; return x * sk::sin01 (w) + bedSample (s.tile, ch, L + p) * sk::sin01 (w + 0.25);
+        }
+        bool bedRead (int b, double& l, double& r)
+        {
+            auto& d = beds[(size_t) b];
+            if (! d.on)
+            {
+                if (! chooseSection (b, d.cur, nullptr)) return false;
+                d.on = true; d.xAt = -1.0; d.rise = 0.0; if (d.riseBy <= 0.0) d.riseBy = 1.0 / (0.03 * sr);   // soft, but at once: a render does not start with a hole
+            }
+            const double gc = bedInfo (d.cur.tile).gain;
+            l = sideRead (d.cur, false, d.cur.at) * gc; r = sideRead (d.cur, true, d.cur.at) * gc;
+            if (d.xAt < 0.0 && d.cur.at >= d.cur.len - bedCross (d.cur.tile))
+            {
+                if (chooseSection (b, d.next, &d.cur)) { d.xAt = 0.0; d.xLen = std::max (1.0, d.cur.len - d.cur.at); }
+                else d.cur.at = 0.0;
+            }
+            if (d.xAt >= 0.0)
+            {
+                const double w = d.xAt / d.xLen, a = sk::sin01 (0.25 * w + 0.25), c = sk::sin01 (0.25 * w), k = 1.0 / std::sqrt (1.0 + 2.0 * d.rho * a * c), gn = bedInfo (d.next.tile).gain;
+                l = k * (l * a + sideRead (d.next, false, d.next.at) * gn * c); r = k * (r * a + sideRead (d.next, true, d.next.at) * gn * c);
+                d.next.at += 1.0; d.xAt += 1.0;
+                if (d.xAt >= d.xLen) { d.cur = d.next; d.xAt = -1.0; d.cur.at -= 1.0; }
+            }
+            d.cur.at += 1.0;
+            if (d.rise < 1.0) { d.rise = std::min (1.0, d.rise + d.riseBy); const double f = rise (d.rise); l *= f; r *= f; if (d.rise >= 1.0) d.riseBy = 0.0; }
+            return true;
+        }
+        double bedCross (int tile) const { return std::min (3.0 * sr, 0.25 * bedInfo (tile).len); }
+        // the next section of a bed: of 12 places in each of its sounds, the one unheard for longest
+        bool chooseSection (int b, Section& s, const Section* now)
+        {
+            int tiles[kBedSlots], n = 0;
+            for (int i = 0; i < kBedSlots; ++i) if (bedInfo (b * kBedSlots + i).len >= 256) tiles[n++] = b * kBedSlots + i;
+            if (n == 0) return false;
+            int t = tiles[0]; if (n == 2) t = now != nullptr ? (now->tile == tiles[0] ? tiles[1] : tiles[0]) : tiles[bedRng.below (2)];
+            const auto& i = bedInfo (t); s = Section(); s.tile = t; s.key = i.key;
+            if (isShort (i, sr))
+            {
+                const double L = i.len - std::max (1.0, std::floor (std::min (0.25 * i.len, 1.0 * sr)));
+                s.fromR = i.chans == 2 ? 0.0 : std::floor (0.37 * L); s.len = n == 1 ? 1.0e15 : std::floor (bedRng.range (12.0, 20.0) * sr);
+                if (now != nullptr) { const double o = std::floor (bedRng.uni() * L); s.fromL += o; s.fromR += o; }
+            }
+            else
+            {
+                const double secs = i.len / sr; s.len = std::floor (std::min (0.6 * secs, bedRng.range (8.0, 20.0)) * sr);
+                s.fromL = unheard (t, s.len, -1.0e9); mark (t, s.fromL, s.len);
+                s.fromR = s.fromL; if (i.chans == 1) { s.fromR = unheard (t, s.len, s.fromL); mark (t, s.fromR, s.len); }
+            }
+            beds[(size_t) b].rho = 0.0;
+            if (now != nullptr) beds[(size_t) b].rho = align (*now, s);
+            return true;
+        }
+        double unheard (int t, double len, double other)
+        {
+            const double room = bedInfo (t).len - len, now = clock / sr; double best = -1.0e18, at = 0.0;
+            for (int c = 0; c < 12; ++c)
+            {
+                const double f = std::floor (room * bedRng.uni()); double sum = 0.0, least = 1.0e18; int k = 0;
+                for (int j = (int) (f / sr); j < (int) ((f + len) / sr) && j < kBedSecs; ++j) { const double age = std::min (600.0, now - bedHeard[(size_t) t][(size_t) j]); sum += age; least = std::min (least, age); ++k; }
+                double v = sum / std::max (1, k) + 2.0 * least; if (other > -1.0e8) v += std::min (len, std::abs (f - other)) / sr * 4.0;
+                if (v > best) { best = v; at = f; }
+            }
+            return at;
+        }
+        void mark (int t, double from, double len) { const double now = clock / sr; for (int j = (int) (from / sr); j < (int) ((from + len) / sr) && j < kBedSecs; ++j) bedHeard[(size_t) t][(size_t) j] = now + (j - from / sr); }
+        // moves the new section by up to 8 ms so that a hum meets itself in step, and says how alike the two are (0..1), which sets the crossfade's shape
+        double align (const Section& a, Section& s) const
+        {
+            const int step = std::max (1, (int) (sr / 6000.0)), lag = (int) (0.008 * sr), n = 200; const double mid = 0.5 * bedCross (a.tile); double best = 0.0; int at = 0;
+            double x[200], ex = 0.0; for (int k = 0; k < n; ++k) { x[k] = sideRead (a, false, a.at + mid + k * step); ex += x[k] * x[k]; }
+            const double most = isShort (bedInfo (s.tile), sr) ? 1.0e18 : bedInfo (s.tile).len - s.len - 1.0;
+            for (int g = -lag; g <= lag; g += step)
+            {
+                if (std::min (s.fromL, s.fromR) + g < 0.0 || std::max (s.fromL, s.fromR) + g > most) continue;
+                double c = 0.0, ey = 1.0e-12; for (int k = 0; k < n; ++k) { const double y = sideRead (s, false, mid + g + k * step); c += x[k] * y; ey += y * y; }
+                c /= std::sqrt (ex * ey + 1.0e-20); if (c > best) { best = c; at = g; }
+            }
+            if (best < 0.5) return 0.0;                              // noise: nothing to line up
+            s.fromL += at; s.fromR += at; return std::min (1.0, best);
         }
 
         void derive()
@@ -253,7 +488,13 @@ namespace bio
             outG = sk::dbToLin (prm[(size_t) pLevel]);
             limiter.setCeiling (sk::dbToLin (prm[(size_t) pCeiling]));
             const int e = std::clamp ((int) std::lround (prm[(size_t) pEnv]), 0, 6);
-            reverb.set (kEnvSize[e], kEnvDecay[e], kEnvDamp[e], 1.0);
+            if (e != envNow) { envNow = e; reverb.set (kEnvSize[e], kEnvDecay[e], kEnvDamp[e], 1.0); }
+            for (int l = 0; l < kSpots; ++l)
+            {
+                const double perMin = prm[(size_t) (pDen0 + l)] * activity;
+                rate[(size_t) l] = perMin > 0.001 ? perMin / (60.0 * sr) : 0.0;
+                lvlTgt[(size_t) l] = sk::dbToLin (prm[(size_t) (pLvl0 + l)]);
+            }
             for (int b = 0; b < kBeds; ++b)
             {
                 bedG[(size_t) b] = prm[(size_t) (pBLvl0 + b)] <= -47.9f ? 0.0 : sk::dbToLin (prm[(size_t) (pBLvl0 + b)]);
@@ -262,18 +503,35 @@ namespace bio
             spatial.bed (bedPanL, -1, 0.9, 0.1); spatial.bed (bedPanR, 1, 0.1, 0.9);
         }
 
+        // by category: how near it may come (m), and whether it stays on the ground
+        //                                                    birds insects frogs animals wind water rain foliage steps creaks metal voices fire machines bells impacts
+        static constexpr float kNearest[kCategories] = {      3,    2,      3,    8,      5,   2,    10,  2,      2,    2,     2,    3,     2,   4,       10,   4 };
+        static constexpr bool kGrounded[kCategories] = {      false, false, true, true,   false, false, false, false, true, false, false, true, true, true, false, false };
+        static constexpr int kBedSecs = 50;
+
         double sr = 48000.0;
-        int cap = 0, memVersion = 0, fired = 0;
-        unsigned int seed = 1u;
+        int cap = 0, hop = 1, memVersion = 0, fired = 0, envNow = -1;
+        unsigned int seed = 1u, plays = 0;
+        long long clock = 0;
+        bool newRoll = true, snap = true, ducking = false;
+        double kGlide = 0.001, kFlash = 0.9999, kDuck = 0.001, duck = 1.0;
         std::array<float, kNumParams> prm {};
         std::vector<float> mAudio, mMeta;
+        Prep mPrep;
+        SpotInfo noSpot; BedInfo noBed;
         std::array<Voice, kVoices> voices {};
         std::array<Bed, kBeds> beds {};
-        std::array<int, kSpots> nextIn {};
-        std::array<double, kBeds> bedG {}, bedWide {}, bedLvlNow {};
+        std::array<double, kSpots> due {}, rate {}, lvlTgt {}, lvlNow {}, lastAz {}, lastDist {};
+        std::array<int, kSpots> lastTile {};
+        std::array<double, kSpotTiles> lastPitch {};
+        std::array<std::array<unsigned int, kMaxEv>, kSpotTiles> heard {};       // the play that last used each cut (0 = never)
+        std::array<std::array<double, kBedSecs>, kBedTiles> bedHeard {};          // when each second of a bed's sound was last heard (s)
+        std::array<unsigned int, kSpotTiles> keyWas {};
+        std::array<unsigned int, kBedTiles> bedKeyWas {};
+        std::array<double, kBeds> bedG {}, bedWide {}, bedNow {}, wideNow {}, bedLvlNow {};
         std::array<float, kSpots> flash {};
-        double activity = 1.0, variation = 0.6, air = 1.0, height = 0.2, roomG = 0.3, outG = 1.0, level = 0.0;
-        sk::Rng rng;
+        double activity = 1.0, variation = 0.6, air = 1.0, height = 0.2, roomG = 0.3, outG = 1.0, roomNow = 0.3, outNow = 1.0, level = 0.0;
+        sk::Rng rng, bedRng;
         sk::Spatial spatial;
         sk::Pan bedPanL, bedPanR;
         sk::Fdn8 reverb;

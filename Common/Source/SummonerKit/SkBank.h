@@ -61,6 +61,8 @@ namespace sk::ui
 
         int filled() const { int n = 0; for (auto f : lens) if (f > 0.0f) ++n; return n; }
         std::function<void()> onChanged;
+        sk::render::TileLoader loadFn;                      // opt-in: how a file is read for a tile (SkRender.h)
+        std::function<std::vector<int> (int slot)> partsFn;  // opt-in: the further slots a tile's sound takes (cleared with it)
         // opt-in: set it and each full tile shows a play mark at its left; a click there calls it with the slot
         std::function<void (int slot)> onAudition;
         // opt-in: room for the bank names (and their uses) left of the tiles (74 by default)
@@ -241,7 +243,13 @@ namespace sk::ui
 
         void clearSlot (int slot)
         {
-            sk::render::setMemorySlot (proc, slot, {}, 48000.0, 0.0f);
+            if (partsFn)
+            {
+                std::vector<sk::render::SlotLoad> none { { slot, {}, 48000.0, 0.0f } };
+                for (int s : partsFn (slot)) none.push_back ({ s, {}, 48000.0, 0.0f });
+                sk::render::setMemorySlots (proc, none);
+            }
+            else sk::render::setMemorySlot (proc, slot, {}, 48000.0, 0.0f);
             proc.state->state.setProperty ("bankName" + juce::String (slot), "", nullptr);
             proc.state->state.setProperty ("bankFolder" + juce::String (slot), "", nullptr);   // SkFolderUI.h
             lens[(size_t) slot] = 0.0f;
@@ -268,19 +276,19 @@ namespace sk::ui
         {
             const auto& d = defs[(size_t) r];
             std::vector<sk::render::SlotLoad> loads;
-            std::vector<juce::String> names;
+            std::vector<std::pair<int, juce::String>> names;   // tile, name
             std::vector<bool> taken ((size_t) d.count, false);
             juce::String firstError;
             for (auto& f : files)
             {
                 std::vector<float> audio, meta;
                 juce::String err;
-                if (! sk::render::loadPacked (f, maxSeconds, audio, meta, err))
+                if (! loadFn && ! sk::render::loadPacked (f, maxSeconds, audio, meta, err))
                 {
                     if (firstError.isEmpty()) firstError = f.getFileName() + ": " + err;
                     continue;
                 }
-                int target = loads.empty() ? slot : -1;
+                int target = names.empty() ? slot : -1;
                 if (target < 0)
                 {
                     for (int k = 0; k < d.count && target < 0; ++k)
@@ -292,15 +300,20 @@ namespace sk::ui
                     }
                     if (target < 0) break;   // more files than tiles: the rest are left out
                 }
+                if (loadFn && ! loadFn (f, target, loads, err))
+                {
+                    if (firstError.isEmpty()) firstError = f.getFileName() + ": " + err;
+                    continue;
+                }
                 if (target >= d.first && target < d.first + d.count) taken[(size_t) (target - d.first)] = true;
-                loads.push_back ({ target, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f });
-                names.push_back (f.getFileNameWithoutExtension());
+                if (! loadFn) loads.push_back ({ target, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f });
+                names.push_back ({ target, f.getFileNameWithoutExtension() });
             }
             if (! loads.empty()) sk::render::setMemorySlots (proc, loads);
-            for (size_t i = 0; i < loads.size(); ++i)
+            for (auto& nm : names)
             {
-                const int target = loads[i].slot;
-                proc.state->state.setProperty ("bankName" + juce::String (target), names[i], nullptr);
+                const int target = nm.first;
+                proc.state->state.setProperty ("bankName" + juce::String (target), nm.second, nullptr);
                 proc.state->state.setProperty ("bankFolder" + juce::String (target), "", nullptr);   // by hand now (SkFolderUI.h)
                 lens[(size_t) target] = 0.01f;   // shown as full until the engine's view arrives
             }

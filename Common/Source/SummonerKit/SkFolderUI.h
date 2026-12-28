@@ -46,6 +46,8 @@ namespace sk::ui
         ~FolderPicker() override { stopTimer(); worker.reset(); }
 
         std::function<void()> onChanged;   // after sounds were loaded (repaint the bank)
+        sk::render::TileLoader loadFn;                      // opt-in: how a file is read for a tile (SkRender.h; runs on the worker thread, so it may only use what it holds by value)
+        std::function<std::vector<int> (int slot)> partsFn;  // opt-in: the further slots a tile's sound takes (cleared with it)
         std::function<std::vector<sk::folder::Target>()> targetsFn;   // opt-in: the targets as they are when you click (Biome: each layer's category is a setting)
 
         void resized() override
@@ -81,7 +83,7 @@ namespace sk::ui
 
     private:
         struct Cache { std::vector<sk::folder::Candidate> cands; juce::String root; };
-        struct Loaded { int slot; std::vector<float> audio; double rate; float peak; juce::String name; };
+        struct Loaded { int slot; std::vector<float> audio; double rate; float peak; juce::String name; float flag = 1.0f; bool part = false; };   // part: a further slot of a tile (loadFn)
 
         class Worker : public juce::Thread
         {
@@ -152,7 +154,7 @@ namespace sk::ui
             const double maxSec = maxSeconds;
             const uint32_t sd = seed;
             worker.reset();
-            worker = std::make_unique<Worker> ([this, dir, tg, freeSlot, fromFolder, maxSec, sd, avoid = usedPaths,
+            worker = std::make_unique<Worker> ([this, dir, tg, freeSlot, fromFolder, maxSec, sd, avoid = usedPaths, own = loadFn, more = partsFn,
                                                 safe = juce::Component::SafePointer<FolderPicker> (this)] (Worker& w)
             {
                 juce::AudioFormatManager fm;
@@ -195,7 +197,7 @@ namespace sk::ui
                     c->cands.push_back (std::move (cd));
                 }
                 if (w.threadShouldExit()) return;
-                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, sd, avoid, safe);
+                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, sd, avoid, own, more, safe);
             });
             worker->startThread();
         }
@@ -213,10 +215,10 @@ namespace sk::ui
             auto tg = targetsFn ? targetsFn() : targets;
             const double maxSec = maxSeconds;
             worker.reset();
-            worker = std::make_unique<Worker> ([c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid = usedPaths,
+            worker = std::make_unique<Worker> ([c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid = usedPaths, own = loadFn, more = partsFn,
                                                 safe = juce::Component::SafePointer<FolderPicker> (this)] (Worker& w)
             {
-                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid, safe);
+                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid, own, more, safe);
             });
             worker->startThread();
         }
@@ -224,7 +226,8 @@ namespace sk::ui
         // worker thread: choose, decode the picks, hand them to the message thread
         static void pickAndDeliver (Worker& w, std::shared_ptr<Cache> c, const std::vector<sk::folder::Target>& tg,
                                     const std::vector<bool>& freeSlot, const std::vector<bool>& fromFolder,
-                                    double maxSec, uint32_t sd, const std::set<std::string>& avoidPaths, juce::Component::SafePointer<FolderPicker> safe)
+                                    double maxSec, uint32_t sd, const std::set<std::string>& avoidPaths,
+                                    const sk::render::TileLoader& own, const std::function<std::vector<int> (int)>& more, juce::Component::SafePointer<FolderPicker> safe)
         {
             // files picked in earlier rounds of this folder are only taken again when nothing new fits
             std::vector<bool> avoid (c->cands.size(), false);
@@ -239,13 +242,23 @@ namespace sk::ui
                 const juce::File f (juce::String (c->cands[(size_t) p.cand].path));
                 std::vector<float> audio, meta;
                 juce::String err;
-                if (! sk::render::loadPacked (f, maxSec, audio, meta, err)) continue;
-                loads.push_back ({ p.slot, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f, f.getFileNameWithoutExtension() });
+                if (own)
+                {
+                    std::vector<sk::render::SlotLoad> sl;
+                    if (! own (f, p.slot, sl, err)) continue;
+                    for (auto& l : sl) loads.push_back ({ l.slot, std::move (l.audio), l.rate, l.peak, f.getFileNameWithoutExtension(), l.flag, l.slot != p.slot });
+                }
+                else if (! sk::render::loadPacked (f, maxSec, audio, meta, err)) continue;
+                else loads.push_back ({ p.slot, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f, f.getFileNameWithoutExtension() });
                 got[(size_t) p.slot] = true;
                 usedNow.push_back (c->cands[(size_t) p.cand].path);
             }
             for (int s = 0; s < (int) fromFolder.size(); ++s)   // an earlier pick nothing replaced goes away
-                if (fromFolder[(size_t) s] && ! got[(size_t) s]) loads.push_back ({ s, {}, 48000.0, 0.0f, {} });
+                if (fromFolder[(size_t) s] && ! got[(size_t) s])
+                {
+                    loads.push_back ({ s, {}, 48000.0, 0.0f, {} });
+                    if (more) for (int k : more (s)) loads.push_back ({ k, {}, 48000.0, 0.0f, {}, 1.0f, true });
+                }
             const juce::String text = juce::String (sk::folder::summary (picks, tg, freeSlot, (int) c->cands.size()));
             juce::MessageManager::callAsync ([safe, loads, text, c, sd, usedNow]() mutable
             {
@@ -257,10 +270,11 @@ namespace sk::ui
         void apply (const std::vector<Loaded>& loads, const juce::String& text, std::shared_ptr<Cache> c, uint32_t sd)
         {
             std::vector<sk::render::SlotLoad> sl;
-            for (auto& l : loads) sl.push_back ({ l.slot, l.audio, l.rate, l.peak });
+            for (auto& l : loads) sl.push_back ({ l.slot, l.audio, l.rate, l.peak, l.flag });
             if (! sl.empty()) sk::render::setMemorySlots (proc, sl);
             for (auto& l : loads)
             {
+                if (l.part) continue;
                 proc.state->state.setProperty ("bankName" + juce::String (l.slot), l.audio.empty() ? juce::String() : l.name, nullptr);
                 proc.state->state.setProperty ("bankFolder" + juce::String (l.slot), l.audio.empty() ? juce::String() : juce::String ("1"), nullptr);
             }

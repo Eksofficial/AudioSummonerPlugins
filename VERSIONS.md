@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.29.0 |
 | | | Cataclysm | 2.6.1 |
 | | | Orbit | 1.6.0 |
-| | | Biome | 1.5.0 |
+| | | Biome | 1.6.0 |
 | | | Colosseum | 0.1.0 |
 | | | Glacier | 0.1.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -151,6 +151,17 @@ From your notes on Forest Clearing. Measured on synthetic signals; `tests/rooms_
 - **Trunks and other small faces** echo by their size (a 0.8 m trunk about 9 dB less); it was as if they were endless walls.
 - + ROOM keeps its walls off you and the sources; HEARD NOW says "round Room 1, muffled"; the object help gave old figures (now stone 30 dB, wood 14).
 - **Old sessions** open with the new sound. Scenes: 41 of 58 bit for bit the same; the outdoor ones move under 1 dB on average (Low Cover +1.0; Street Corner 1.6 dB quieter in its first seconds). CPU: a scene like Forest Clearing as before; 8 sources outside among 4 rooms and 6 doors in 7.1, walking: 8 to 15 % at 48 kHz. Latency as before.
+
+### Biome 1.6.0 (2026-12-28): sounds that start, stop and come back naturally
+From listening notes: sounds started and stopped abruptly, repeated and felt out of place.
+- **Trims and fades:** a sound is cut only in its own pauses (birds, speech, footsteps), played whole (a bell, a hit), or taken as a stretch of 3 to 7 s with fades of about a second (rain, fire, a stream). Files that begin or stop in the middle of the sound are softened. Variation 0 plays whole sounds.
+- **Reshuffle and shifts:** every cut of a layer is in one shuffled pool, and what comes back comes with another pitch, level, bearing and distance. Speech and footsteps take turns. Times have fewer pile-ups and holes at the same Density.
+- **Long files:** a one-shot tile keeps the best 8 s of the first two minutes (it kept the first 8 s). A bed keeps 24 s of a stereo file, in stereo, or 48 s of a mono one (it kept 8 s, in mono), and plays it in crossfaded sections.
+- **In place:** loudness is matched by ear weighting, not by peak; the room follows the real distance; footsteps, voices, animals and machines stay on the ground; footsteps walk on from where they were.
+- **While it plays:** Density, Activity and NEW ROLL act at once; levels, Room and Width glide; loading sounds fades. The markers on the rim no longer stay lit.
+- Old sessions open and sound different (levels, times, cuts). Their beds keep their 8 s loop until the file is loaded again. A project with every tile full is up to about 49 MB at 48 kHz (29 before). Presets are as loud as before on average; one of them on one set of sounds may be up to 4 dB away, because loudness is now matched sound by sound (Jungle Dawn's Level is 2 dB up and Ruined Temple's 2.5 dB down to stay near).
+- **Kit, opt-in** (no other plugin changes): `MemPrep` and `readyForSwap()` (`SkProcessor.h`), `TileLoader` and a slot's flag (`SkRender.h`), `loadFn` and `partsFn` (`SkBank.h`, `SkFolderUI.h`).
+- Tests: `tests/t_biome.cpp`, `tests/t_biome_cuts.cpp` (made-up sounds). Not built as a VST3.
 
 ### Changeling retired (2026-12-28)
 Moved to `retired/Changeling`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-cantrips2.yml` and Build Set 1. Last version 1.17.1. Its licence product stays in `SkLicense.h` and `tools/keygen.py`.

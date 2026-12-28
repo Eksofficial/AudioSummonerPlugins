@@ -158,8 +158,10 @@ void BiomeMap::paint (juce::Graphics& g)
 
 //==============================================================================
 BiomeSounds::BiomeSounds (BiomeProcessor& p)
-    : bank (p, bankDefs(), kSlotSeconds), folder (p, {}, kSlots, kSlotSeconds)
+    : bank (p, bankDefs(), kSlotSeconds), folder (p, {}, kTiles, kSlotSeconds)
 {
+    folder.loadFn = bank.loadFn = [] (const juce::File& f, int slot, std::vector<sk::render::SlotLoad>& l, juce::String& e) { return loadTile (f, slot, l, e); };
+    folder.partsFn = bank.partsFn = [] (int slot) { return partsOf (slot); };
     folder.targetsFn = [&p]
     {
         std::vector<sk::folder::Target> t;
@@ -203,7 +205,7 @@ BiomeEditor::BiomeEditor (BiomeProcessor& p)
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("NEW ROLL");
-        b->setTooltip ("Roll a new ambience from the same sounds (other times, places and plays).");
+        b->setTooltip ("Roll a new ambience from the same sounds: other times, cuts and places, from now on. For other files from your folder, use RESHUFFLE in SOUNDS.");
         b->onClick = [this] { proc.reroll(); };
         plate (std::move (b), { 126, 150, 110, 26 });
     }
@@ -232,7 +234,7 @@ BiomeEditor::BiomeEditor (BiomeProcessor& p)
     // ---- page 2: the beds and the place
     for (int b = 0; b < kBeds; ++b)
     {
-        wideCard (1, juce::String (roman[b]) + " BED " + juce::String (b + 1), "a loop under everything",
+        wideCard (1, juce::String (roman[b]) + " BED " + juce::String (b + 1), "a long sound under everything",
                   [this, pv, b] (juce::Graphics& g, juce::Rectangle<float> box) { artBed (g, box, b, pv, map.hasView() ? &map.current() : nullptr); });
         row (1, pBCat0 + b, "Category");
         row (1, pBLvl0 + b, "Level");
@@ -275,8 +277,8 @@ void BiomeEditor::tick()
     if (! askedSounds) { askedSounds = true; if (sk::ui::memoryEmpty (typed)) openSounds(); }
     if (sounds != nullptr && map.hasView())
     {
-        std::vector<float> lens ((size_t) kSlots);
-        for (int i = 0; i < kSlots; ++i) lens[(size_t) i] = map.current().slotLen[(size_t) i];
+        std::vector<float> lens ((size_t) kTiles);
+        for (int i = 0; i < kTiles; ++i) lens[(size_t) i] = map.current().slotLen[(size_t) i];
         sounds->soundBank().setLengths (lens);
     }
 }
@@ -284,8 +286,8 @@ void BiomeEditor::tick()
 void BiomeEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
     int loaded = 0;
-    if (map.hasView()) for (int i = 0; i < kSlots; ++i) if (map.current().slotLen[(size_t) i] > 0.0f) ++loaded;
-    labels.add ("SOUNDS"); values.add (juce::String (loaded) + " of " + juce::String (kSlots) + " slots");
+    if (map.hasView()) for (int i = 0; i < kTiles; ++i) if (map.current().slotLen[(size_t) i] > 0.0f) ++loaded;
+    labels.add ("SOUNDS"); values.add (juce::String (loaded) + " of " + juce::String (kTiles) + " slots");
     labels.add ("PLACE"); values.add (kEnvNames[juce::jlimit (0, 6, juce::roundToInt (typed.getParam (pEnv)))]);
     rightLabel = "PLAYED";
     rightValue = map.hasView() ? juce::String (map.current().fired) : juce::String ("0");

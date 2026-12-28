@@ -52,6 +52,10 @@
 // it and holds it for the block; UI events wait while it is held). loadExtra()
 // stages the state (false: an earlier one is still staged, retried shortly) and
 // the engine takes it in at its next setParams().
+// Optional, with hasMemory: `using MemPrep = ...; static void prepareMemory (const std::vector<float>& audio, const std::vector<float>& meta,
+// double sr, MemPrep&); MemPrep& memPrep();`: what the engine wants to know about the sounds, worked out off the audio thread when they are
+// staged and swapped in with them (it survives a Lock Randomness restart). A default MemPrep holds no memory.
+// Optional, with hasMemory: bool readyForSwap(): asked at every block while new sounds wait; false = not yet (the engine is fading out) (Biome).
 // Optional: Traits `static constexpr bool kLink = true;` joins the Summoner Link (SkLink.h): Puppeteer can
 // modulate the plugin's parameters (the engine gets the modulated values, every 32 samples while a route
 // moves it; the host's values are never changed). Optional Dsp `static const char* linkSignalName (int k)`
@@ -353,6 +357,15 @@ namespace sk
     template <class D, class = void> struct HasMemoryReady : std::false_type {};
     template <class D> struct HasMemoryReady<D, std::void_t<decltype (std::declval<D&>().memoryReady())>> : std::true_type {};
 
+    // What the engine knows about its sounds, staged and swapped in with them (optional Dsp::MemPrep, prepareMemory(), memPrep())
+    template <class D, class = void> struct MemPrepOf { struct type {}; static constexpr bool has = false; };
+    template <class D>
+    struct MemPrepOf<D, std::void_t<typename D::MemPrep, decltype (std::declval<D&>().memPrep())>> { using type = typename D::MemPrep; static constexpr bool has = true; };
+
+    // Does the engine fade out before new sounds are swapped in? (optional Dsp::readyForSwap() -> bool)
+    template <class D, class = void> struct HasSwapReady : std::false_type {};
+    template <class D> struct HasSwapReady<D, std::void_t<decltype (bool (std::declval<D&>().readyForSwap()))>> : std::true_type {};
+
     // One input channel reaches processMulti / processFrames as a pair (the same sound in slots 0 and 1, numIn = 2) when Dsp::kMonoAsStereo = true, and for
     // every engine with a monitor key. For engines that answer numIn = 1 on out[0] only: a mono track on a stereo output was silent on the right.
     // Engines that write both sides themselves (Atlas, Coven, Herald, Lich, Throng...) do not set it and get numIn = 1.
@@ -560,6 +573,7 @@ namespace sk
                 std::vector<float>().swap (pristine->memMeta());
                 memHoldA.clear(); memHoldA.shrink_to_fit();
                 memHoldM.clear(); memHoldM.shrink_to_fit();
+                if constexpr (MemPrepOf<Dsp>::has) { pristine->memPrep() = typename MemPrepOf<Dsp>::type(); prepHold = typename MemPrepOf<Dsp>::type(); }
             }
             wasPlaying = false;
             restartPending = false;
@@ -579,6 +593,7 @@ namespace sk
                 {
                     std::swap (dsp.memAudio(), stagedAudio);
                     std::swap (dsp.memMeta(), stagedMeta);
+                    if constexpr (MemPrepOf<Dsp>::has) std::swap (dsp.memPrep(), stagedPrep);
                     dsp.memorySwapped();
                 }
                 if constexpr (HasMemoryReady<Dsp>::value) dsp.memoryReady();
@@ -649,10 +664,13 @@ namespace sk
                 memLocked = memoryLock.tryEnter();
             if constexpr (T::hasMemory)
             {
-                if (memLocked && stagedReady.exchange (false))
+                bool take = memLocked;
+                if constexpr (HasSwapReady<Dsp>::value) take = memLocked && stagedReady.load() && dsp.readyForSwap();   // (it fades out first)
+                if (take && stagedReady.exchange (false))
                 {
                     std::swap (dsp.memAudio(), stagedAudio);
                     std::swap (dsp.memMeta(), stagedMeta);
+                    if constexpr (MemPrepOf<Dsp>::has) std::swap (dsp.memPrep(), stagedPrep);
                     dsp.memorySwapped();
                 }
             }
@@ -681,6 +699,13 @@ namespace sk
             wasPlaying = playing;
             if (restartPending && (! lockAudio || memLocked))
             {
+                if constexpr (T::hasMemory && HasSwapReady<Dsp>::value)
+                    if (stagedReady.exchange (false))   // sounds still waiting for the fade: the locked play starts with them
+                    {
+                        std::swap (dsp.memAudio(), stagedAudio);
+                        std::swap (dsp.memMeta(), stagedMeta);
+                        if constexpr (MemPrepOf<Dsp>::has) std::swap (dsp.memPrep(), stagedPrep);
+                    }
                 restartEngine();
                 midiFlush = true;
                 if constexpr (HasGameDistance<T>::value) distStage.reset();   // its room is part of the sound: without this a locked render began with the last one's tail
@@ -1650,9 +1675,13 @@ namespace sk
                     off += (size_t) juce::jmax (0, len);
                 }
 
+                typename MemPrepOf<Dsp>::type known {};
+                if constexpr (MemPrepOf<Dsp>::has) Dsp::prepareMemory (a, m, dstSr, known);
+
                 const juce::SpinLock::ScopedLockType lock (memoryLock);
                 stagedAudio = std::move (a);
                 stagedMeta = std::move (m);
+                stagedPrep = std::move (known);
                 stagedReady.store (true);
             }
             else
@@ -1773,6 +1802,7 @@ namespace sk
                 (void) dsp.memMeta();
                 std::swap (dsp.memAudio(), memHoldA);
                 std::swap (dsp.memMeta(), memHoldM);
+                if constexpr (MemPrepOf<Dsp>::has) std::swap (dsp.memPrep(), prepHold);
             }
             if constexpr (KeptOf<Dsp>::has) dsp.keepSwap (kept);   // (opt-in: what the engine keeps through a restart)
             dsp = *pristine;
@@ -1781,6 +1811,7 @@ namespace sk
             {
                 std::swap (dsp.memAudio(), memHoldA);
                 std::swap (dsp.memMeta(), memHoldM);
+                if constexpr (MemPrepOf<Dsp>::has) std::swap (dsp.memPrep(), prepHold);
                 dsp.memorySwapped();
             }
             dsp.regenerate (seed);
@@ -1792,6 +1823,7 @@ namespace sk
         Dsp dsp;
         std::unique_ptr<Dsp> pristine;
         std::vector<float> memHoldA, memHoldM;
+        typename MemPrepOf<Dsp>::type prepHold {}, stagedPrep {};   // (stagedPrep goes with stagedAudio, under memoryLock)
         typename KeptOf<Dsp>::type kept;
         bool wasPlaying = false, restartPending = false, engineNonFinite = false;
         juce::StringArray userNames;

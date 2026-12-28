@@ -416,7 +416,11 @@ namespace sk::render
 
 
     // Several slots at once (an empty audio clears the slot): one copy of the memory instead of one per slot.
-    struct SlotLoad { int slot; std::vector<float> audio; double rate; float peak; };
+    struct SlotLoad { int slot; std::vector<float> audio; double rate; float peak; float flag = 1.0f; };   // flag (opt-in): the slot's third number, for the engine
+
+    // (opt-in, SoundBank and FolderPicker) a plugin's own loader: reads a file for a tile and adds what goes in which slots (a tile may take
+    // several: the first is the tile's own). False + error if it cannot be read. May run on a worker thread.
+    using TileLoader = std::function<bool (const juce::File&, int slot, std::vector<SlotLoad>&, juce::String& error)>;
 
     template <class Proc>
     void setMemorySlots (Proc& proc, const std::vector<SlotLoad>& loads)
@@ -449,7 +453,7 @@ namespace sk::render
                 sk::resampleSinc (l.audio.data(), (int) l.audio.size(), ratio, rs.data(), outLen);
             }
             parts[(size_t) l.slot] = rs;
-            metas[(size_t) l.slot] = { (float) rs.size(), rs.empty() ? 0.0f : l.peak, rs.empty() ? 0.0f : 1.0f };
+            metas[(size_t) l.slot] = { (float) rs.size(), rs.empty() ? 0.0f : l.peak, rs.empty() ? 0.0f : l.flag };
         }
         std::vector<float> na, nm { (float) rate, (float) slots };
         for (int s = 0; s < slots; ++s)

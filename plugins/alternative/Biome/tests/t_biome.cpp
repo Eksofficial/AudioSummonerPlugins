@@ -13,11 +13,12 @@ static void load (Dsp& d, int slot, double secs, double hz, double decay)
     for (int i = 0; i < n && i < cap; ++i) { const double t = i / SR; const float x = (float) (0.6 * std::sin (6.2831853 * hz * t) * std::exp (-t / decay)); a[(size_t) slot * cap + i] = x; pk = std::max (pk, std::abs (x)); }
     m[(size_t) slot * 3] = (float) n; m[(size_t) slot * 3 + 1] = pk; m[(size_t) slot * 3 + 2] = 1;
 }
+static void ready (Dsp& d) { Dsp::prepareMemory (d.memAudio(), d.memMeta(), SR, d.memPrep()); d.memorySwapped(); }   // what SkProcessor does when sounds are loaded
 struct R { std::vector<double> L, R; bool fin = true; double peak = 0; int fired = 0; Dsp::View v {}; };
 static R run (std::vector<float> p, double secs, sk::OutMode mode = sk::OutMode::stereo, unsigned seed = 1, bool loadSounds = true)
 {
     Dsp d; d.prepare (SR); d.regenerate (seed); d.setOutput (mode, 0.0);
-    if (loadSounds) { for (int l = 0; l < kSpots; ++l) for (int i = 0; i < 3; ++i) load (d, spotFirst (l) + i, 0.4 + 0.2 * i, 400.0 + 300.0 * l + 50.0 * i, 0.1); for (int b = 0; b < kBeds; ++b) { load (d, bedFirst (b), 4.0, 200.0 + 40.0 * b, 100.0); } }
+    if (loadSounds) { for (int l = 0; l < kSpots; ++l) for (int i = 0; i < 3; ++i) load (d, spotFirst (l) + i, 0.4 + 0.2 * i, 400.0 + 300.0 * l + 50.0 * i, 0.1); for (int b = 0; b < kBeds; ++b) { load (d, bedFirst (b), 4.0, 200.0 + 40.0 * b, 100.0); } ready (d); }
     d.setParams (p.data()); d.reset();
     R r; double o[8]; const long n = (long) (secs * SR);
     for (long i = 0; i < n; ++i)
@@ -56,7 +57,7 @@ int main()
     // every output layout is finite, and 5.1 / 7.1 put sound in the rear channels
     for (auto m : { sk::OutMode::binaural, sk::OutMode::surround51, sk::OutMode::surround71 })
     {
-        Dsp d; d.prepare (SR); d.setOutput (m, 0.0); for (int l = 0; l < kSpots; ++l) load (d, spotFirst (l), 0.5, 500.0 + 100.0 * l, 0.1);
+        Dsp d; d.prepare (SR); d.setOutput (m, 0.0); for (int l = 0; l < kSpots; ++l) load (d, spotFirst (l), 0.5, 500.0 + 100.0 * l, 0.1); ready (d);
         auto pp = defs(); pp[(size_t) pActivity] = 200; d.setParams (pp.data()); d.reset();
         double o[8], rear = 0, front = 0; bool fin = true;
         for (long i = 0; i < 30 * 48000; ++i) { d.process (0, 0, o); for (int k = 0; k < 8; ++k) fin = fin && std::isfinite (o[k]); rear += o[4] * o[4] + o[5] * o[5]; front += o[0] * o[0] + o[1] * o[1]; }

@@ -11,8 +11,7 @@
 namespace bio
 {
     constexpr int kSpots = 6, kBeds = 2, kSpotSlots = 4, kBedSlots = 2;
-    constexpr int kSlots = kSpots * kSpotSlots + kBeds * kBedSlots;      // 28
-    constexpr double kSlotSeconds = 8.0;
+    constexpr double kSlotSeconds = 8.0;                                 // how the sounds lie in memory: BiomePrep.h
     constexpr int spotFirst (int l) { return l * kSpotSlots; }
     constexpr int bedFirst (int b) { return kSpots * kSpotSlots + b * kBedSlots; }
 
@@ -114,7 +113,7 @@ namespace bio
             { pDen0 + 0, 40 }, { pDen0 + 1, 30 }, { pDen0 + 2, 12 }, { pDen0 + 3, 6 }, { pDen0 + 4, 20 }, { pDen0 + 5, 8 },
             { pRng0 + 0, 90 }, { pRng0 + 3, 60 }, { pRng0 + 4, 12 }, { pRng0 + 5, 40 }, { pPit0 + 0, 55 }, { pPit0 + 1, 20 }, { pPit0 + 3, 45 },
             { pBCat0, cWind }, { pBLvl0, -20 }, { pBCat0 + 1, cWater }, { pBLvl0 + 1, -22 }, { pBWide0, 100 }, { pBWide0 + 1, 70 },
-            { pVariation, 80 }, { pHeight, 65 }, { pActivity, 110 }, { pLevel, -1 } });
+            { pVariation, 80 }, { pHeight, 65 }, { pActivity, 110 }, { pLevel, 1 } });
         add ("Harbour Dusk",    { { pCat0 + 0, cBirds }, { pCat0 + 1, cBells }, { pCat0 + 2, cMetal }, { pCat0 + 3, cVoices }, { pCat0 + 4, cCreaks }, { pCat0 + 5, cWater }, { pEnv, 6 }, { pRoom, 40 }, { pAir, 55 },
             { pLvl0 + 0, -3 }, { pLvl0 + 1, -8 }, { pLvl0 + 2, -9 }, { pLvl0 + 3, -12 }, { pLvl0 + 4, -9 }, { pLvl0 + 5, -6 },
             { pDen0 + 0, 14 }, { pDen0 + 1, 2 }, { pDen0 + 2, 5 }, { pDen0 + 3, 6 }, { pDen0 + 4, 7 }, { pDen0 + 5, 18 },
@@ -124,7 +123,7 @@ namespace bio
             { pLvl0 + 0, -4 }, { pLvl0 + 1, -8 }, { pLvl0 + 2, -14 }, { pLvl0 + 3, -12 }, { pLvl0 + 4, -10 }, { pLvl0 + 5, -20 },
             { pDen0 + 0, 6 }, { pDen0 + 1, 3 }, { pDen0 + 2, 1 }, { pDen0 + 3, 10 }, { pDen0 + 4, 2 }, { pDen0 + 5, 1 },
             { pRng0 + 0, 20 }, { pRng0 + 2, 70 }, { pRng0 + 5, 120 }, { pPit0 + 2, 10 }, { pPit0 + 5, 60 },
-            { pBCat0, cWind }, { pBLvl0, -26 }, { pBWide0, 40 }, { pVariation, 45 }, { pActivity, 70 }, { pHeight, 20 } });
+            { pBCat0, cWind }, { pBLvl0, -26 }, { pBWide0, 40 }, { pVariation, 45 }, { pActivity, 70 }, { pHeight, 20 }, { pLevel, -2.5f } });
         add ("Steady Machine Hall", { { pCat0 + 0, cMachines }, { pCat0 + 1, cMetal }, { pCat0 + 2, cImpacts }, { pCat0 + 3, cVoices }, { pCat0 + 4, cFire }, { pCat0 + 5, cCreaks }, { pEnv, 4 }, { pRoom, 65 }, { pAir, 40 },
             { pLvl0 + 0, -6 }, { pLvl0 + 1, -9 }, { pLvl0 + 2, -8 }, { pLvl0 + 3, -16 }, { pLvl0 + 4, -14 }, { pLvl0 + 5, -12 },
             { pDen0 + 0, 25 }, { pDen0 + 1, 20 }, { pDen0 + 2, 9 }, { pDen0 + 3, 3 }, { pDen0 + 4, 10 }, { pDen0 + 5, 4 },
@@ -138,18 +137,18 @@ namespace bio
     {
         if (i >= pCat0 && i < pLvl0) return "What this layer is: the folder pick loads sounds that fit this category into the layer's four slots (you can also drop your own sounds on them).";
         if (i >= pLvl0 && i < pDen0) return "How loud this layer is.";
-        if (i >= pDen0 && i < pRng0) return "How many sounds a minute this layer fires, at random times (Activity scales every layer).";
+        if (i >= pDen0 && i < pRng0) return "How many sounds a minute this layer fires, at random times (Activity scales every layer). Speech and footsteps wait for the one before them.";
         if (i >= pRng0 && i < pPit0) return "How far away this layer's sounds may be. Each one lands somewhere between near and this, at a random bearing round you; the farther, the quieter, duller and later.";
         if (i >= pPit0 && i < pBCat0) return "How much the pitch of each play varies.";
-        if (i >= pBCat0 && i < pBLvl0) return "What this bed is: a long, steady sound looped under everything (wind, rain, a hum).";
+        if (i >= pBCat0 && i < pBLvl0) return "What this bed is: a long, steady sound under everything (wind, rain, a hum). It keeps 24 s of a stereo file or 48 s of a mono one and plays it in crossfaded sections, never as a fixed loop (a sound under 12 s loops).";
         if (i >= pBLvl0 && i < pBWide0) return "How loud this bed is. -48 is off.";
-        if (i >= pBWide0 && i < pEnv) return "How wide the bed is: 0 is in the middle, 100 is all round you (the two halves are made from the same sound, offset in time).";
+        if (i >= pBWide0 && i < pEnv) return "How wide the bed is: 0 is in the middle, 100 is all round you (a stereo file keeps its own sides; a mono one plays another moment on each side).";
         switch (i)
         {
             case pEnv:       return "The kind of place: sets the size, the decay and the damping of the reverb.";
             case pRoom:      return "How much of the place you hear.";
             case pAir:       return "How much the air eats the highs of far sounds.";
-            case pVariation: return "How different each play is (pitch, volume, where it starts, how long it lasts).";
+            case pVariation: return "How different each play is: pitch, volume, and how much of the sound is played. Sounds are cut only in their pauses, or with long fades where they have none. 0 always plays the whole sound.";
             case pActivity:  return "Every layer's density together. 100 is as set.";
             case pHeight:    return "How high up some sounds are (in 7.1 with height speakers, and in binaural).";
             case pLevel:     return "Output level.";
