@@ -208,7 +208,7 @@ namespace cfl
         {
             const int pad = drone (X0, 40, 2, 0.4f, 0.3f), cd = p.add ("candle", X0, 380), key = p.add ("siren", X1, 380), vg = p.add ("vigil", X2, 40), out = p.add ("out", X3, 40);
             p.v (cd, "tempo", 0.4f); p.pick (cd, "follow", 1); p.pick (key, "wave", 0); p.v (key, "pitch", 0.1f); p.v (key, "level", 0.6f); p.v (key, "decay", 0.2f);
-            p.v (vg, "thresh", 0.2f); p.v (vg, "hold", 0.15f); p.v (vg, "ghost", 0.05f);
+            p.v (vg, "thresh", 0.62f); p.v (vg, "hold", 0.06f); p.v (vg, "ghost", 0.05f);
             p.f (cd, "tick", key, "gate"); p.f (pad, "out", vg, "in"); p.f (key, "out", vg, "key"); p.f (vg, "out", out, "in");
             const int l = lfo (X1, 40, 0.1f), at = atten (X1, 200, 0.25f); p.f (l, "out", at, "in"); p.f (at, "out", vg, "dial:fade");
         }
