@@ -127,3 +127,22 @@ Patches are the presets; ADD is a sidebar of pictures to drag from; FUSES is a m
 
 ## 0.11.0 (2026-11-30): Nave
 A sink of eight channels. `NaveModule` (`ConflagrationSurround.h`) runs Canopy's `cny::Dsp::processMulti` on a stereo input (with a Spread decorrelator in front for mono sounds) and exposes the eight outputs through `Module::sinkMulti()`; `Graph::process` adds them to `multi[8]` (read with `hasMulti()` / `multiOut()`), and `cfl::Dsp::process` mixes them with the stereo Outs, folds by `setOutput`'s mode and limits four pairs. Test: `tests/t_nave.cpp`.
+
+## 0.15.0 (2026-12-28): Fire
+**The flame.** `Graph::setFire (0..1)`. `compileImpl` orders the live cards by their longest road to an Out and gives each a place on the burn (`Plan::fireAt`); a card catches over `kCatch` of its step. `Module::tickParams (k, heat)` leans each dial from where it stands toward its hot place, so the dials, the text and undo never change. Hot places per type: `ConflagrationFire.h`; a patch can have its own (`setHotPlace`, text line `h id dial to`). Kept cards: `setFireproof`, text line `b id`. A card heard only by a Key jack never burns (it would hold the gate shut). No clock, delay time or pitch is ever hot.
+
+**The drop.** When the flame falls to 0 quickly, the tails lit by it fade in 5 ms and the memories start fresh (`fresh()`, `oldTail()`).
+
+**Loudness.** `ConflagrationLevel.h` renders a patch at rest and through a four-bar burn and stores six numbers in it (text line `l`): rest, just lit, 25, 50, 75, 100 %. Roll does it on its worker thread. After changing a preset or `ConflagrationFire.h`, regenerate `ConflagrationTrims.h` with `tests/gen_trims.cpp` (how to run it is at its top). Known: one Roll in 72 (a drone) still came out about 10 dB louder when Fire jumped from 0 to 100 at once.
+
+**Tests.** `tests/t_fire.cpp`.
+
+## 0.16.0 (2026-12-28): the match
+`ConflagrationMatch.h`: a small state machine (cold, waiting, burning, lit, burnt) that gives the fire's place for every sample; the engine uses the higher of it and the Fire knob. It counts its own beats, so a loop that jumps back does not start it again. A strike up to a quarter of a beat after a bar line counts as on it (hosts tell a plugin a block late). A session that opens with Strike on does not burn. Playback that starts in the middle of a burn does not pick it up: start before the strike.
+
+`ConflagrationMatchUI.h`: the strip. A click is a short press of the Strike parameter, so a host that records automation writes it down; putting it out is a command and is not recorded. Tests: `tests/t_match.cpp`.
+
+## 0.17.0 (2026-12-28): the grimoire window
+`summoner_grimoire(Conflagration)`. The patch lies on a dark table in both looks (`table()`, the screen palette); cards, strip and sidebar take `pal()`, so they turn to paper in Light; `onCard()` deepens pale signal colours on them. `ConflagrationFlame.h` is one small sheet of flames, worked out at most 30 times a second and only while something burns, drawn on card heads, on the road and at the front of the fire. Jacks moved 6 units down in their strip so that their names fit over them (`ConflagrationLayout.h`), and the preset layouts were written again so that no cable crosses a card.
+
+**Next.** Twenty patches, and the release work (key, manual, page).

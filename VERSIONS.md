@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
 | | | Throng | 1.3.1 |
-| | | Conflagration | 0.13.4 |
+| | | Conflagration | 0.17.0 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
@@ -150,6 +150,32 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Old sessions:** the kept sound, its audition and its takes are bit-identical to 1.6.2. The one difference is on surround tracks: Horizon folded them into the front pair even at rest; now every speaker passes untouched, and all of them fall.
 - The host is told how long a fall and its echo last (kit, opt-in: `Traits::tailFor` and `TakeSet::ignoreParams`; no other plugin changes).
 - `tests/t_live.cpp` on generated sounds: every layout, joins, landing on the beat, the ways back, loops, random settings, cost. Window compiled with JUCE 8.0.6 and drawn on Linux in both looks; not built for a DAW.
+
+### Conflagration 0.17.0 (2026-12-28): the grimoire window
+- The window is in the grimoire look, dark or on paper (the Light key). The sound, the presets and every control are the same.
+- **Fire you can see:** flames stand on every card that has caught, and a ball of fire runs along the fuse to the next one.
+- **The strip:** the match, the bars, what comes after, the road of the fire, and Fire and Mix as dials.
+- **Readable cards:** bigger names in sentence case. The name of a jack stands over it and is no longer cut off.
+- **Header:** Add a card, Roll, Undo, Redo and Fit. Tidy, the fuse matrix, the Slots and your own presets are under More.
+- Kit, opt-in: `Spec::chipR` says where a Rite window's preset chip stands.
+
+### Conflagration 0.16.0 (2026-12-28): the match
+- **Strike the match** and the fire climbs by itself: it starts on the next bar line and reaches the Out on a bar line, over 1, 2, 4, 8 or 16 bars (or 2, 5 or 10 seconds, at once). Click it again to put it out.
+- **Then:** Drop back (your patch, on the bar line), Burn out (silence over one bar) or Stay lit. Stopping the host ends it.
+- **In the window:** the strip under the patch shows the flame running past the name of every card it will reach.
+- New host parameters: Strike, Burn length, Then. Automate Strike on where the burn should start; it can go off again at any time.
+- Kit, opt-in: an engine can ask for the host's bar lines (`setMeter`), so 3/4 and the like land right.
+
+### Conflagration 0.15.0 (2026-12-28): the Fire knob, and patches that work on your sound
+- **Fire** (new knob, automatable): a flame runs along the fuses toward the Out and every card it reaches goes wild. The dials, the saved patch, undo and the Slots are not touched; back at 0 the patch is as it was, with the old tails cut short for a clean drop. Right-click a card to keep the fire off it.
+- **Five patches made to burn**: Tape Pyre, Kindling Drums, Choir on Fire, Iron Rain, Last Breath. New instances open on Tape Pyre, which works on the track (the old one played by itself).
+- **Mix** (new knob): how much of the whole patch is heard against the track, in time with it.
+- **Menu**: Made to burn, On your sound, Plays by itself, Learn the cards. Preset numbers do not move.
+- **Loudness**: every preset and every Roll carries its own level correction, at rest and along the burn (it was 24 dB from the quietest to the loudest).
+- **Roll** starts with effects for the track; rolled voices stay in one scale.
+- **Fixed:** a patch of your own is saved in your preset; undo after loading a session no longer empties the patch; UNDO and REDO are greyed out when they should be (TIDY and UNDO were); MY PRESETS and ROLL open their menus under the right buttons; a dial jump after an edit; the star by a preset's name shows an edited patch. Solo Vigil and Gated Pad let their pad through.
+- Sessions saved before this sound the same (63 old presets compared, bit for bit, offline).
+- Kit, opt-in, nothing else changes: `kExtraLive`, `startPreset`, `presetGroupTitle` (`docs/KIT.md`).
 
 ### Forsaken 0.4.0 (2026-12-28): it chooses where to cut
 From the first review round ("a lookahead in live mode so it automatically chooses where to cut").
@@ -410,7 +436,6 @@ From the first review round (the window was too busy to know where to look). The
 - Kit, opt-in (no other plugin changes): `summoner_grimoire_keep`, `summoner_grimoire_cantrip` and `summoner_grimoire_stand` (Vessel uses `summoner_grimoire_hand`), see `docs/design-system/grimoire-skin.md`.
 - Drawn with the screenshot tool on Linux only; not built for a DAW.
 
-
 ### Beastiary 1.37.0 (2026-12-27): the grimoire look
 - **Window:** cut-corner cards, keys and plate with fine lines and hollow diamonds, Cormorant Garamond lettering, the claw mark in a diamond and a blot of ink under the listener. Controls, colours in Dark and sound unchanged.
 - **Light:** parchment with slate screens.
@@ -439,7 +464,6 @@ From the first review round (the window was too busy to know where to look). The
 - **Starchaser:** Lock Randomness no longer removes the stars you placed.
 - Kit, opt-in (no other plugin changes): `extraNow` / `putExtra`, `Dsp::setOffline`, `Traits::factoryKeeps`.
 - Tested with the engine tests; the windows and processors have not been compiled.
-
 
 ### Cabal 1.25.0 (2026-12-27): the Audio Summoner brand back in the Workshop
 - **Header:** the cover seal and the name, which open the website. Gilt corners on the large panels and pop-ups, diamond rules, an italic credit line.

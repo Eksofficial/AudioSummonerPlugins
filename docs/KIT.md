@@ -94,7 +94,14 @@ it). `loadExtra()` stages (returns false if an earlier restore is still
 staged: the processor retries every 50 ms) and the engine takes it in at its
 next `setParams()`; until then a save writes the staged text back unchanged.
 Engines without both functions compile exactly as before. Gauntlet (takes,
-best scores).
+best scores). Traits `kExtraLive = true` (Conflagration): `loadExtra()` acts at
+once, saves always ask the engine, user presets carry the extra state, and an
+optional `bool Dsp::extraEdited (int preset) const` drives the edited star.
+`Dsp::setMeter (double lastBarStartPpq, double quartersPerBar)`, called just
+before `setTransport`, gives an engine the host's bar lines.
+Traits `static int startPreset()`: the factory preset a new instance holds.
+Traits `presetGroupTitle (int)` with `presetGroups()`: a plugin's own headings
+in the Rite windows' preset menu, and `<` `>` step in that order.
 
 Cantrips and rites no longer show Headphones or LFE send in the drawer (the parameters remain). Traits may set an optional `kKeepParam`, a second parameter presets leave alone (ONO: Source).
 

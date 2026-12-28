@@ -11,6 +11,8 @@
 
 #include <thread>
 #include "ConflagrationProcessor.h"
+#include "ConflagrationMatchUI.h"
+#include "ConflagrationFlame.h"
 #include "SkRite.h"
 #include "ConflagrationLayout.h"
 #include "ConflagrationGenerator.h"
@@ -80,7 +82,7 @@ public:
     void unlockAll() { locks.clear(); repaint(); }
     bool isLocked (int id) const { auto it = locks.find (id); return it != locks.end() && info (id) != nullptr && info (id)->type == it->second; }
     int lockCount() const { int n = 0; for (const auto& kv : locks) if (isLocked (kv.first)) ++n; return n; }
-    cfl::gen::Style rollStyle = cfl::gen::Style::Drone; int rollSize = 9;
+    cfl::gen::Style rollStyle = cfl::gen::Style::Fx; int rollSize = 9;
     std::string patchText() const { return graph.saveText(); }
     void notify (const juce::String& s) { say (s); }
     bool canUndo() const { return graph.canUndo(); }
@@ -132,6 +134,10 @@ private:
     void drawCard (juce::Graphics&, int id);
     void drawCompact (juce::Graphics&, int id);
     void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick, float curNorm, bool patched) const;
+    void drawDialName (juce::Graphics& g, juce::Point<float> c, const juce::String& label, bool hot) const;
+    void drawPlate (juce::Graphics& g, int id, juce::Rectangle<float> r, float c) const;
+    void drawFireOn (juce::Graphics& g, int from, int to, juce::Point<float> a, juce::Point<float> b, float sway) const;
+    juce::Colour dialTint { 0xffe8683f };                       // the family colour of the card being drawn
     void drawToggle (juce::Graphics&, juce::Point<float> c, bool on, const juce::String& word, const juce::String& label, bool hot, float tick) const;
     void drawScope (juce::Graphics&, int id, juce::Rectangle<float> box);
     void drawJack (juce::Graphics&, juce::Point<float> c, cfl::Sig t, bool used, int state, bool hot, float sc = 1.0f) const;   // state: 0 normal, 1 a place the fuse can go, 2 not
@@ -274,6 +280,8 @@ private:
     void footer (juce::String& left, juce::String& right) override;
     void tick() override;
     void myPresetsMenu();
+    void moreMenu();
+    void showMatrix (bool show);
     void savePresetDialog();
     void rollMenu();
     void seedDialog();
@@ -288,4 +296,8 @@ private:
     MatrixPanel matrix;
     DragGhost ghost;
     bool sidebarOpen = false;
+    std::unique_ptr<MatchStrip> match;
+    sk::rite::RiteButton* addB = nullptr; sk::rite::RiteButton* fitB = nullptr; sk::rite::RiteButton* moreB = nullptr; sk::rite::RiteButton* lookB = nullptr;
+    sk::rite::RiteButton* undoB = nullptr; sk::rite::RiteButton* redoB = nullptr; sk::rite::RiteButton* rollB = nullptr;
+    int shownPreset = -2;
 };
