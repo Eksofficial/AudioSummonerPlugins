@@ -337,8 +337,9 @@ AetherEditor::AetherEditor (AetherProcessor& p)
         static const char* const what[4] = { "Spectral: anything", "Voice: one voice, throat kept", "PSOLA: one voice, in grains", "Chord: single notes in a chord" };
         const int now = juce::jlimit (0, 3, (int) std::lround (proc.getParam (pMode)));
         for (int i = 0; i < 4; ++i) m.addItem (i + 1, what[i], true, i == now);
+        const juce::Component::SafePointer<AetherEditor> safe (this);      // (not in the inner lambda's capture: MSVC reads `this` there as the outer lambda)
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (modeButton).withParentComponent (getTopLevelComponent()),
-                         [safe = juce::Component::SafePointer<AetherEditor> (this)] (int id)
+                         [safe] (int id)
                          {
                              if (safe == nullptr || id < 1) return;
                              if (id == 2 || id == 4) safe->set (pSound, 1.0f);      // picked by hand in a session from before 1.24: the new Voice and Chord

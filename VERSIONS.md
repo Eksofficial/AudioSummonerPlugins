@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.9.1 |
 | | | Coven | 1.11.0 |
 | | | Masquerade | 2.5.1 |
-| | | Aether | 1.24.1 |
+| | | Aether | 1.24.2 |
 | | | Reaver | 2.5.0 |
 | | | Revenant | 2.7.1 |
 | | | Slumber | 0.19.1 |
@@ -144,6 +144,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Aether 1.24.2 (2026-12-28): it compiles on Windows
+- The Mode menu's code did not compile with Microsoft's compiler, so 1.24.0 and 1.24.1 never had a Windows build. Sound and window are the same.
+- Manual, readme, screenshots and the website page are brought up to 1.24: Voice, the chord on the dial, LISTEN, 38 presets, 4 modes.
+
 ### Exorcist 2.5.0, Coven 1.11.0, Crema 2.2.0, Leyline 1.10.0, Sieve 1.15.0 (2026-12-28): the grimoire look
 - Cut corners, fine lines and Cormorant Garamond, as in Testudo and Cabal. Dark keeps each plugin's own colours, Light is the parchment. Every control is where it was and the sound is unchanged. Crema gets a line under its name, and its preset arrows stand at the ends of the name.
 - Kit, opt-in: `summoner_grimoire_cards`, `_rite` and `_window`, for the windows that join from now on (`docs/design-system/grimoire-skin.md`).
