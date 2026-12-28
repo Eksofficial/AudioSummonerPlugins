@@ -13,3 +13,6 @@ summoner_add_plugin(Temper Tmpr "Fx|Filter"
     ${CMAKE_CURRENT_LIST_DIR}/Source/TemperParams.h
 )
 target_link_libraries(Temper PRIVATE TemperAssets)
+
+# The grimoire lettering and the diamond on the dials; the window stays 3D (docs/design-system/grimoire-skin.md)
+summoner_grimoire_lettering(Temper)

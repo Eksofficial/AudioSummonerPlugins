@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.26.1",
+   "1.27.0",
    "current version"
   ],
   [
@@ -397,9 +397,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.26.1",
+   "title": "Presets and version 1.27.0",
    "paras": [
-    "**48 presets** ship with Vane 1.26.1."
+    "**48 presets** ship with Vane 1.27.0."
    ],
    "bullets": [
     "Vane",
@@ -447,7 +447,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Vane is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.26.1."
+    "Vane is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.27.0."
    ]
   }
  ],
@@ -464,7 +464,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 1.26.1."
+   "Version 1.27.0."
   ]
  }
 }
