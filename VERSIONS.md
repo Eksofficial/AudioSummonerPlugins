@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.17.1 |
 | Legion | 3.8.0 | Corruption | 1.19.2 |
 | Inferno | 1.6.0 | Congregation | 1.18.2 |
-| Liturgy | 1.21.0 | Ono | 1.16.1 |
+| Liturgy | 1.21.0 | Ono | 2.0.0 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.19.2 |
 | | | Tongues | 1.17.1 |
 | | | Ouroboros | 1.22.2 |
@@ -144,6 +144,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Ono 2.0.0 (2026-12-28): takes built from your own grunts, a simulated throat, and Retro
+- **Your Voice** keeps up to eight grunts (ARM INPUT stays armed for the next one; or drop files) and builds every take from one of them: your recording through a longer throat, lowered cycle by cycle, with a growl and a second voice. Before, it was analysed and rebuilt, which smeared its detail.
+- **Auto Voice** is a new simulated throat (`OnoThroat.h`); every take gets its own body, mouth and gesture. The takes differ about four times as much as before, and seven times with eight different grunts.
+- **Retro** (new key, parameter `retro`) is Ono 1 unchanged. Sessions and user presets from before 2.0.0 open with it on.
+- The level is held to Ono 1's loudness (measured on the 17 presets, within about 3 dB). A take that is cancelled while recording no longer spoils the sound that was there, and a grunt recorded during a render is kept.
+- First tests: `t_takes`, `t_grunts`. Drawn and run in the real window on Linux (record, drop, remove, save, reopen, old session); not built as a VST3. Tuned by measurement on game recordings, not by ear.
+
 ### Nimbus 1.26.0 (2026-12-28): one control for notes, Rhythm in every mode, a Follow you can see
 - **Notes** takes the place of Quantize and of the chord, which switched Quantize off without saying so: the scales as before, plus Major, Minor, Sus4, Maj 7, Min 7 and Dim chords. Jitter only moves between those notes. Stretch, Looping Delay and Spectral play every note of the chord at once (Spectral had no chord). **In a Key** (it was the Follow Pitch dial, which only worked as a switch) puts everything in the key of Root.
 - **The note it listens to** is now kept with the sound in the buffer: grains read older sound, but went by the note heard now, so many missed the chord. In an A minor chord over a test melody, the energy on A, C and E went from 34 to 61 % (Granular), 25 to 73 % (Stretch), 48 to 67 % (Looping Delay) and 42 to 49 % (Spectral). It follows one note at a time.
