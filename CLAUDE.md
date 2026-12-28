@@ -48,6 +48,7 @@ Tune from my listening notes:
 - **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald, Testudo and Palisade play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.
 - **Palisade** 0.1.0 (`docs/PALISADE.md`): preset levels, the stones against the hands, Buzz, the yard; its name and moss green are proposals.
 - **Acolyte** 0.2.0 (`docs/ACOLYTE.md`): the 56 melodies against Cabal's presets by ear.
+- **Deathwatch** 0.1.1 (`docs/DEATHWATCH.md`): preset levels, the food sounds and the four woods by ear; free for now.
 - **Cabal** 1.16.0: the six front instruments' sounds by ear (presets, controls, loops); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Prism** 4.0.0 (`docs/PRISM.md`): on Hailstone's engine; preset levels, Feedback and Reverse by ear; Hailstone to be retired later (Cabal includes its patterns).
