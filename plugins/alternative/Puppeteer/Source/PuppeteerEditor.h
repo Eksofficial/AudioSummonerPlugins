@@ -3,25 +3,11 @@
 #include "PuppeteerProcessor.h"
 #include "SkUI.h"
 
-namespace pptui { class SourceGrid; class LinkedPanel; class ThreadList; class SourceCard; class MacroPad; class Picker; class ThreadMenu; }
+namespace pptui { class Page; class Picker; class ThreadMenu; }
 
 //==============================================================================
-// The plate (860 x 212): a dark puppet stage. The 25 sources stand on the left, the linked plugins on the right,
-// and gold threads run from the chosen source to every plugin it moves.
-class PuppeteerMap : public sk::ui::MapBase
-{
-public:
-    explicit PuppeteerMap (PuppeteerProcessor& p) : MapBase (p), typed (p) {}
-    void paint (juce::Graphics& g) override;
-    std::function<void()> onTick;   // the editor repaints the live parts at the map's rate
-private:
-    void tick() override;
-    PuppeteerProcessor& typed;
-};
-
-//==============================================================================
-// Grand Hand: the plate, three cards (THE HANDS: eight macros; THE THREADS: where the chosen source goes;
-// THE EARS: the follower and the hit detector) and a big card with the chosen source's settings.
+// Puppeteer 2: one page that reads 1, 2, 3. Left: pick what moves (the 25 sources, with the picked one's own settings under them). Right: pick what it
+// moves ("Connect a knob", or a list by name) and set how far, one line for each connection.
 class PuppeteerEditor : public sk::ui::Editor
 {
 public:
@@ -29,12 +15,10 @@ public:
     ~PuppeteerEditor() override;
 
     void select (int source);
-    // the binding picker over the window: a source to a parameter (ear < 0) or a Listen slot to a signal (ear 0..3)
+    // the list of knobs over the window: for a source (ear < 0), or the signals for a Listen (ear 0..3)
     void openPicker (int source, uint64_t target, int ear);
-    void closePicker();
-    // a thread's own menu (remove, full, inverted, reset), laid over the window where you right-clicked
+    // a connection's own menu, laid over the window where you clicked
     void openThreadMenu (int thread, juce::Component* from, juce::Point<float> at);
-    void closeThreadMenu();
     int selected() const { return sel; }
 
 private:
@@ -42,15 +26,8 @@ private:
     void openExtras();
 
     PuppeteerProcessor& typed;
-    PuppeteerMap map;
-    pptui::SourceGrid* grid = nullptr;
-    pptui::LinkedPanel* panel = nullptr;
-    pptui::ThreadList* threads = nullptr;
-    pptui::SourceCard* card = nullptr;
-    pptui::MacroPad* macros = nullptr;
-    juce::Component* gear = nullptr;
-    int sel = 0, lastThreads = -1, artTick = 0;
-    bool wasLearning = false;
+    std::unique_ptr<pptui::Page> page;
+    int sel = 0;
     std::unique_ptr<pptui::Picker> picker;
     std::unique_ptr<pptui::ThreadMenu> menu;
 };

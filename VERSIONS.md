@@ -77,7 +77,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 2.2.0 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.11.0 |
+| | | Puppeteer | 2.0.0 |
 | | |  |  |
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
@@ -144,6 +144,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Puppeteer 2.0.0 (2026-12-28): pick what moves, pick what it moves, set how far
+- **A new window that reads 1, 2, 3.** Left: what moves, by its full name, in four rows (Macros, Shapes, From sound, Chance and math), and under it only the picked one's settings. Right: what it moves, one line for each connection with its amount, its live movement, its offset and an X. The plate, the four cards and the cords are gone.
+- **Connect a knob** (it was LINK) and **Pick from a list** (it was ADD) are the two ways in. "This one" or "All" shows what the picked source moves, or everything. Amounts and offsets can be dragged or typed; the offset no longer hides behind Alt.
+- **A new Puppeteer opens on LFO 1**, which runs by itself: the first connection moves at once. A macro at 0 says that it wants turning.
+- **Lost plugins keep their names**, in red, and a click moves their connections to another plugin of the same kind.
+- **Fixed:** a preset saved by your host in another instance no longer breaks the connections of the plugin you load it into.
+- **A copied Puppeteer** (a duplicated track) holds still and asks whether to keep its connections or start empty: two of them moved everything twice as far. It starts by itself if you delete the first.
+- **Left alone:** controls that change a plugin's delay (Aether's Quality, Mode and Low Detail, Herald's Delay, Leyline's and Thud's Look-ahead, Revenant's Mode, Temper's Quality, Sanctum's bays, Low Latency and two of its Measure settings) are no longer offered. Connections made before stay, with a warning.
+- Every parameter, preset and old session works as before. All 25 sources are the same.
+
 ### Cabal 1.26.3 (2026-12-28): Puppeteer moves it properly
 - **Fixed:** with Puppeteer connected, 231 of Cabal's 615 controls got random values (from the reverb on: Main and Ceiling too), so moving one dial could change or silence the whole sound. Every control now has its real value.
 - **What Puppeteer can move in Cabal** is chosen: 381 controls, now with Main, Ceiling, the reverb, Env 2 to 4, the LFOs and the effects' later dials. Left out: the matrix amounts and the ties (Cabal's own ways of moving things), and what is set once per sound: a layer's octave, key follow, unison voices, mute and solo, the effects' On (use their Mix) and the finer dials of the EQ, the compressor, the transient shaper and the envelopes.

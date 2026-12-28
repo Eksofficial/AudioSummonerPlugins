@@ -4,6 +4,8 @@
 #include "SkLinkHost.h"
 #include "PuppeteerDsp.h"
 #include <array>
+#include <map>
+#include <utility>
 #include <vector>
 
 struct PuppeteerTraits
@@ -52,8 +54,10 @@ public:
         std::vector<std::pair<juce::String, juce::String>> params;   // (id, name)
         struct Range { int kind = 0, choices = 0; float lo = 0.0f, hi = 1.0f; };
         std::vector<Range> ranges;                                     // the same order as params
+        std::vector<bool> kept;                                        // the plugin's own business (see keptBy): listed only where a connection to it exists
         juce::StringArray signals;
-        juce::String title() const { return track.isNotEmpty() ? track + " - " + plugin : plugin; }
+        int twin = 0;                     // 2, 3 ... for a second one of the same plugin when the host gives no track names
+        juce::String title() const { return track.isNotEmpty() ? plugin + ", " + track : twin > 1 ? plugin + " " + juce::String (twin) : plugin; }
     };
 
     // ---- the editor (message thread)
@@ -61,8 +65,26 @@ public:
     const std::vector<Linked>& linked() const { return live; }
     const Linked* findLinked (uint64_t id) const;
     juce::String threadTitle (const Thread& t) const;     // "Fog" (or the saved id when the plugin is not here)
-    juce::String threadPlace (const Thread& t) const;     // "Track 3 - Slumber" / "not loaded"
+    juce::String threadPlace (const Thread& t) const;     // "Slumber, Pad" / "Slumber is not loaded now"
+    juce::Colour threadColour (const Thread& t) const;    // its track's (kept while the plugin is away)
     bool threadLive (const Thread& t) const;
+    // Controls Puppeteer does not offer: one that changes the delay a plugin reports (moved all the time, it makes the host re-align the whole song),
+    // and one the plugin never lets the link move. Connections made before 2.0 stay, with a word of warning.
+    enum class Kept { no, delay, still };
+    static Kept keptBy (const juce::String& plugin, const juce::String& paramId);
+    Kept threadKept (const Thread& t) const;
+    // plugins the connections of a missing one could go to: the same plugin first, then any that has the control
+    std::vector<uint64_t> homesFor (const Thread& t) const;
+    void repoint (uint64_t from, uint64_t to);            // every connection of `from` that `to` has a control for
+
+    // A copy of a Puppeteer (a duplicated track) comes with the same connections, and both would move the same knobs twice as far. The copy holds
+    // still until you say which you want; it also starts by itself when the other one goes.
+    bool isHeld() const { return heldBy != 0; }
+    void keepCopy();
+    void clearCopy();
+
+    // why the last "Connect a knob" made no connection (empty = it did); the window shows it for a while
+    juce::String takeNote() { return std::exchange (note, {}); }
 
     // false when it was not added (already there is true; a plugin holds at most kRoutes threads, a Puppeteer 256)
     bool addThread (int src, uint64_t target, const juce::String& param, float amount = 0.25f);
@@ -89,6 +111,17 @@ private:
     void pushEars();
     void store();
     void restoreIfChanged();
+    void followMoved (int slot, uint64_t was, uint64_t now, const juce::String& plugin);
+    void learnNames();
+    void findCopy();
+    int buildRoutes (int slot, sk::link::Route* r) const;
+
+    // what a connection's plugin was called when it was last here (saved, so a missing one still has a name)
+    struct Known { juce::String plugin, track; juce::Colour colour; std::map<juce::String, juce::String> params; };
+    std::map<uint64_t, Known> known;
+    juce::String note;
+    uint64_t heldBy = 0;
+    bool fromState = false, pushed = false;   // the connections came with the session and nobody has touched them yet; this Puppeteer has moved something
 
     uint64_t pupId = 0;
     int pupSlot = -1, postedSlot = -3;

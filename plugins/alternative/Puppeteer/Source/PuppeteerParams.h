@@ -196,17 +196,17 @@ namespace ppt
 
     inline const char* help (int i)
     {
-        if (i >= pMacro1 && i < pMacro1 + 8) return "A macro knob: link it to any parameters of any linked plugins, then turn it to move them all.";
+        if (i >= pMacro1 && i < pMacro1 + 8) return "A dial of your own: connect it to any knobs of other Audio Summoner plugins, then turn or automate it to move them all.";
         if (i >= pLfo1 && i < pStep1)
         {
             switch ((i - pLfo1) % kLfoN)
             {
                 case lShape: return "The LFO's shape. Smooth and stepped random repeat with the seed (Lock Randomness).";
-                case lSync:  return "On: the LFO follows the host's beats, and every linked plugin works it out from its own transport (no lag, exact phase).";
-                case lRate:  return "Cycles per second when Sync is off.";
-                case lDiv:   return "One cycle when Sync is on. T = triplets, D = dotted, Q = quintuplets, S = septuplets: mix them for polyrhythms.";
-                case lPhase: return "Where the cycle starts. Each thread also has its own phase offset (Alt-drag it on THE THREADS).";
-                default:     return "Bipolar swings around the setting (-1..1); unipolar only adds (0..1).";
+                case lSync:  return "On: the LFO follows the host's beats, and every plugin it moves works it out from the song position (no lag).";
+                case lRate:  return "How many times it goes round in a second, when it does not follow the host.";
+                case lDiv:   return "How long one round lasts when it follows the host. T = triplets, D = dotted, Q = quintuplets, S = septuplets: mix them for polyrhythms.";
+                case lPhase: return "Where the cycle starts. Each connection also has an offset of its own, on its line at the right.";
+                default:     return "Both ways: the knob swings above and below where you set it. Only up: it moves away from there and back.";
             }
         }
         if (i >= pStep1 && i < pFolAtk)
@@ -216,9 +216,9 @@ namespace ppt
             switch (f)
             {
                 case sLen:   return "How many steps play before it starts again.";
-                case sSync:  return "On: one step per Division, from the host's beats (no lag in the linked plugins).";
-                case sRate:  return "Steps per second when Sync is off.";
-                case sDiv:   return "The length of one step when Sync is on.";
+                case sSync:  return "On: the steps keep the song's beat.";
+                case sRate:  return "Steps per second, when it does not follow the host.";
+                case sDiv:   return "The length of one step when it follows the host.";
                 default:     return "Glide into the next step over this much of the step.";
             }
         }
@@ -227,9 +227,9 @@ namespace ppt
             case pFolAtk:  return "How fast the follower rises with Puppeteer's input.";
             case pFolRel:  return "How fast the follower falls.";
             case pFolGain: return "Gain before the follower: raise it for a quiet input (-60 dBFS = 0, 0 dBFS = full).";
-            case pHitSens: return "How easily a hit in Puppeteer's input fires the Transient envelope (and New Each Hit randoms).";
-            case pHitAtk:  return "The Transient envelope's rise after a hit.";
-            case pHitDecay: return "The Transient envelope's fall after a hit.";
+            case pHitSens: return "How easily a hit in Puppeteer's input sets off Hits (and New Each Hit randoms).";
+            case pHitAtk:  return "Hits' rise after a hit.";
+            case pHitDecay: return "Hits' fall after a hit.";
             case pChType:  return "Lorenz and Rossler: smooth attractors that never repeat. Logistic: a stepped chaotic map.";
             case pChSpeed: return "How fast the attractor moves.";
             case pChChar:  return "Low: calmer, nearly periodic. High: wilder.";
@@ -241,9 +241,9 @@ namespace ppt
             switch ((i - pRnd1) % kRndN)
             {
                 case rMode:  return "Sample & Hold: a new value each cycle. Smooth Drift: glides between them. New Each Hit: a new value at each hit in Puppeteer's input. New Each Play: a new value each time playback starts (with Lock Randomness, the same each time).";
-                case rSync:  return "On: a new value each Division of the host's beats.";
-                case rRate:  return "New values per second when Sync is off.";
-                case rDiv:   return "How often a new value comes when Sync is on.";
+                case rSync:  return "On: new values keep the song's beat.";
+                case rRate:  return "New values per second, when it does not follow the host.";
+                case rDiv:   return "How often a new value comes when it follows the host.";
                 default:     return "A glide from one value to the next.";
             }
         }
