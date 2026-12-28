@@ -185,7 +185,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Bass, guitars and synths:** Coal Seam, Amp on Fire, Molten Strings, Wick and Wire, Organ of Hell.
 - **Pads and impacts:** Slow Cremation, Pilgrim's Torch, Melting Windows, Meteor.
 - **Whole mixes:** Scorched Earth, Burn the Bridge, Final Judgement.
-- They come after the five earlier ones, so the numbers of the older presets, and old sessions, stay as they were.
+- **Preset menu:** the patches made to burn are grouped by the sound they suit. The other presets are in three lists under them.
+- The new ones come after the five earlier ones, so the numbers of the older presets, and old sessions, stay as they were.
 
 ### Conflagration 0.17.0 (2026-12-28): the grimoire window
 - The window is in the grimoire look, dark or on paper (the Light key). The sound, the presets and every control are the same.

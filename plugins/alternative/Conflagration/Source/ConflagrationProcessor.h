@@ -24,8 +24,8 @@ struct ConflagrationTraits
     static const char* presetGroups() { return cfl::starterGroups(); }
     static const char* presetGroupTitle (int n)
     {
-        static const char* const t[] = { "B Made to burn", "Y On your sound", "S Plays by itself", "L >Learn the cards" };
-        return n >= 0 && n < 4 ? t[n] : nullptr;
+        static const char* const t[] = { "V Burn a voice", "D Burn drums and hits", "I Burn an instrument", "P Burn a pad or texture", "X Burn a loop or a mix", "Y >More on your sound", "S >Plays by itself", "L >Learn the cards" };
+        return n >= 0 && n < 8 ? t[n] : nullptr;
     }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return cfl::help (i); }

@@ -79,9 +79,9 @@ int main (int argc, char** argv)
         check (! d.extraEdited (first), "a preset as loaded is not edited"); d.graph().setFireproof (d.graph().ids().front(), ! d.graph().isFireproof (d.graph().ids().front())); check (d.extraEdited (first), "an edit is seen");
     }
     {   // the letters of the menu: one for every preset
-        const std::string g = starterGroups(); check ((int) g.size() == all && g.find_first_not_of ("BYSL") == std::string::npos, "a group for every preset");
-        int silent = 0; for (int s = 0; s < all; ++s) if (g[(size_t) s] == 'B' || g[(size_t) s] == 'Y') { Graph p; p.prepare (48000.0); loadStarter (p, s); if (! level::usesTrack (p)) ++silent; }
-        check (silent == 0, "every preset under Made to burn and On your sound uses the track");
+        const std::string g = starterGroups(); check ((int) g.size() == all && g.find_first_not_of ("VDIPXYSL") == std::string::npos, "a group for every preset");
+        int silent = 0; for (int s = 0; s < all; ++s) if (g[(size_t) s] != 'S' && g[(size_t) s] != 'L') { Graph p; p.prepare (48000.0); loadStarter (p, s); if (! level::usesTrack (p)) ++silent; }
+        check (silent == 0, "every preset made to burn or for your sound uses the track");
     }
     std::printf ("%d failed\n", fails); return fails;
 }

@@ -9,6 +9,8 @@
 namespace cfl
 {
     struct Burn { const char* name; const char* about; };
+    // the menu's group of every patch made to burn, in the order of burnList(): V voices, D drums and hits, I bass and instruments, P pads and textures, X loops and mixes
+    inline constexpr const char* kBurnGroups = "XDPDP" "VVVV" "DDDD" "IIIII" "PPP" "D" "XXX";
     inline const std::vector<Burn>& burnList2()
     {
         static const std::vector<Burn> s =
