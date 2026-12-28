@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
 | Matterize | 1.15.1 | Leviathan | 1.14.0 |
-| Warband | 2.5.1 | Loot | 3.1.1 |
+| Warband | 2.5.1 | Loot | 3.1.2 |
 | Beastiary | 1.37.1 | Lich | 3.10.1 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble (retired) | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.17.1 |
-| Legion | 3.8.0 | Corruption | 1.19.1 |
-| Inferno | 1.6.0 | Congregation | 1.18.1 |
-| Liturgy | 1.21.0 | Ono | 1.16.0 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.1 |
-| | | Tongues | 1.17.0 |
-| | | Ouroboros | 1.22.1 |
-| | | Farcall | 4.0.0 |
+| Legion | 3.8.0 | Corruption | 1.19.2 |
+| Inferno | 1.6.0 | Congregation | 1.18.2 |
+| Liturgy | 1.21.0 | Ono | 1.16.1 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.2 |
+| | | Tongues | 1.17.1 |
+| | | Ouroboros | 1.22.2 |
+| | | Farcall | 4.1.0 |
 | | | Changeling (retired) | 1.17.1 |
-| | | Wayfarer | 1.15.0 |
+| | | Wayfarer | 1.15.1 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
@@ -60,9 +60,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.10.0 |
 | | | Coven | 1.11.1 |
 | | | Masquerade (retired) | 2.5.1 |
-| | | Aether | 1.24.2 |
+| | | Aether | 1.24.3 |
 | | | Reaver | 2.6.0 |
-| | | Revenant | 2.8.0 |
+| | | Revenant | 2.8.1 |
 | | | Slumber | 0.20.0 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.10.0 |
@@ -80,16 +80,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.11.0 |
 | | |  |  |
 | | | Atlas | 1.30.0 |
-| | | Cataclysm | 3.0.1 |
+| | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
 | | | Biome | 1.7.1 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.8.0 |
-| | | Horizon | 1.6.1 |
-| | | Reach | 1.6.1 |
+| | | Starchaser | 1.8.1 |
+| | | Horizon | 1.6.2 |
+| | | Reach | 1.6.2 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.0.2 |
 | | | Vane | 1.26.1 |
@@ -102,31 +102,31 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Fray | 1.15.0 |
 | | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
-| | | Throng | 1.3.0 |
+| | | Throng | 1.3.1 |
 | | | Conflagration | 0.13.4 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
 | | | Pestilence | 0.8.0 |
 | | | Carrion | 0.9.0 |
-| | | Blinkstep | 0.8.1 |
-| | | Crema | 2.3.1 |
+| | | Blinkstep | 0.8.2 |
+| | | Crema | 2.3.2 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.8.0 |
 | | | AshesFX | 0.8.0 |
-| | | Cabal | 1.26.1 |
+| | | Cabal | 1.26.2 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.5.1 |
-| | | Scour | 0.7.1 |
+| | | Trim | 0.5.2 |
+| | | Scour | 0.7.2 |
 | | | Effigy (retired) | 0.4.0 |
-| | | Gradient | 0.3.0 |
-| | | Tank | 0.2.1 |
-| | | Forsaken | 0.3.1 |
-| | | Deadfall | 0.12.1 |
-| | | Caltrop | 0.10.1 |
-| | | Springald | 0.10.1 |
-| | | Testudo | 0.10.1 |
-| | | Palisade | 0.7.1 |
+| | | Gradient | 0.3.1 |
+| | | Tank | 0.2.2 |
+| | | Forsaken | 0.3.2 |
+| | | Deadfall | 0.12.2 |
+| | | Caltrop | 0.10.2 |
+| | | Springald | 0.10.2 |
+| | | Testudo | 0.10.2 |
+| | | Palisade | 0.7.2 |
 | DownmixCheck | 1.16.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
@@ -135,8 +135,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Pan71 | 1.14.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.6.0 | | |
-| | | Acolyte | 0.3.1 |
-| | | Deathwatch | 0.1.2 |
+| | | Acolyte | 0.3.2 |
+| | | Deathwatch | 0.1.3 |
 
 ## Acolyte
 
@@ -170,6 +170,15 @@ Moved to `retired/Masquerade`; out of `CMakeLists.txt`, `names.cmake`, `descript
 - **GO with Doppler** no longer starts with a dive in pitch, and the pitch no longer stays 21 cents sharp for up to 28 s after a pass. The disc draws the path, and the puck travels along it.
 - Stereo projects are bit for bit the same without GO and Weather (39 presets checked). Factory presets leave the angle where you put it.
 - Kit: `rite::wide::Window` gained `touched()` (Undo hears of a key or the wheel); nothing else changes, so no other plugin is bumped.
+
+### Cabal 1.26.2 (2026-12-28): full-height numbers
+- Numbers stand at full height instead of hanging below the line. The sound is unchanged.
+
+### Farcall 4.1.0 (2026-12-28): the grimoire look
+- Cut corners, fine lines, Cormorant Garamond and full-height numbers. Dark keeps its own blue, Light is the parchment. Every control is where it was and the sound is unchanged.
+
+### Aether 1.24.3, Cataclysm 3.0.2, Revenant 2.8.1, Loot 3.1.2, Crema 2.3.2, Congregation 1.18.2, Corruption 1.19.2, Grindstone 1.19.2, Ono 1.16.1, Ouroboros 1.22.2, Tongues 1.17.1, Wayfarer 1.15.1, Blinkstep 0.8.2, Forsaken 0.3.2, Gradient 0.3.1, Horizon 1.6.2, Reach 1.6.2, Scour 0.7.2, Starchaser 1.8.1, Tank 0.2.2, Throng 1.3.1, Trim 0.5.2, Acolyte 0.3.2, Caltrop 0.10.2, Deadfall 0.12.2, Deathwatch 0.1.3, Palisade 0.7.2, Springald 0.10.2, Testudo 0.10.2 (2026-12-28): the runes round a dial at its maximum are whole
+- They drifted past the edge of the dial's own space and were cut off there; they now fade out before it. The sound is unchanged.
 
 ### Exorcist 2.5.1, Coven 1.11.1, Crema 2.3.1 (2026-12-28): pop-ups in the window's colours
 - The boxes behind the gears were framed in dark blue, in Light too; they now match the window. Crema's boxes have a smaller cut on small keys. The sound is unchanged.
