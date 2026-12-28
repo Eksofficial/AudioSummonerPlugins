@@ -4,25 +4,31 @@
 // changes the sound at once. The Fire knob (or its automation) runs the flame through them.
 
 #include "ConflagrationPresets.h"
+#include "ConflagrationBurns2.h"
 
 namespace cfl
 {
-    struct Burn { const char* name; const char* about; };
     inline const std::vector<Burn>& burnList()
     {
-        static const std::vector<Burn> s =
+        static const std::vector<Burn> s = []
         {
-            { "Tape Pyre",      "For loops: the filter opens and screams, the drive catches, then the repeats pile up into a huge room." },
-            { "Kindling Drums", "For drums: a closed filter bursts open, the compressor crushes, distortion and a short echo turn the loop into a furnace." },
-            { "Choir on Fire",  "For pads and voices: a high voice joins, an echo climbs in fifths, and the reverb swallows it all." },
-            { "Iron Rain",      "For impacts and metal: the top end flares up, then the hits ring in a tangle of delays while the body is torn by distortion." },
-            { "Last Breath",    "For ambience and textures: a dark, slowly moving filter begins to howl, a low voice rises under it, and long tails take over." },
-        };
+            std::vector<Burn> v
+            {
+                { "Tape Pyre",      "For loops: the filter opens and screams, the drive catches, then the repeats pile up into a huge room." },
+                { "Kindling Drums", "For drums: a closed filter bursts open, the compressor crushes, distortion and a short echo turn the loop into a furnace." },
+                { "Choir on Fire",  "For pads and voices: a high voice joins, an echo climbs in fifths, and the reverb swallows it all." },
+                { "Iron Rain",      "For impacts and metal: the top end flares up, then the hits ring in a tangle of delays while the body is torn by distortion." },
+                { "Last Breath",    "For ambience and textures: a dark, slowly moving filter begins to howl, a low voice rises under it, and long tails take over." },
+            };
+            v.insert (v.end(), burnList2().begin(), burnList2().end());
+            return v;
+        }();
         return s;
     }
 
     inline bool loadBurn (Graph& g, int which)
     {
+        if (which >= 5) return loadBurn2 (g, which - 5);
         Pat p (g);
         const float X[8] = { 20, 270, 520, 770, 1020, 1270, 1520, 1770 };
         auto hot = [&] (int id, const char* dial, float to) { const int k = p.dial (id, dial); if (k >= 0) g.setHotPlace (id, k, to); };

@@ -252,7 +252,7 @@ namespace cfl
         return loadBurn (g, std::min (which - ns - nc - nl, (int) burnList().size() - 1));
     }
 
-    // Where a preset sits in the menu: B made to burn, Y on your sound, S plays by itself, L learn the cards. (The numbers never change: sessions keep them.)
+    // Where a preset sits in the menu: made to burn: V a voice, D drums and hits, I bass and instruments, P pads and textures, X loops and mixes; Y on your sound, S plays by itself, L learn the cards. (The numbers never change: sessions keep them.)
     inline const char* starterGroups()
     {
         static const std::string all = []
@@ -260,7 +260,7 @@ namespace cfl
             std::string v;
             auto of = [] (int i) { Graph g; g.prepare (48000.0); loadStarterRaw (g, i); for (int id : g.ids()) if (g.isLive (id) && std::strcmp (g.get (id)->type(), "input") == 0) return 'Y'; return 'S'; };
             for (size_t i = 0; i < starters().size(); ++i)
-                v += i < soloList().size() ? 'L' : i >= starters().size() - burnList().size() ? 'B' : of ((int) i);
+                v += i < soloList().size() ? 'L' : i >= starters().size() - burnList().size() ? kBurnGroups[i - (starters().size() - burnList().size())] : of ((int) i);
             return v;
         }();
         return all.c_str();
