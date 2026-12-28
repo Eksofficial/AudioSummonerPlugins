@@ -735,7 +735,8 @@ namespace sk::con
 
         // ---- THE PATH PAD (opt-in; see GlassHit). glass() makes the glass screen on the current page: pad() draws the middle; the cells made after it
         // (valueCell, choiceCell, actionCell, infoCell at cellRect()) are drawn on it. footFaders() puts Mix and Output on the strip at the foot of every page.
-        struct GlassCell { juce::Rectangle<int> r; const Screen* on = nullptr; std::function<juce::String()> top, big, bot; std::function<float()> gauge; std::function<bool()> lit, grey; };
+        inline static const juce::Colour kLiveMark { 0xffffc46b };
+        struct GlassCell { juce::Rectangle<int> r; const Screen* on = nullptr; std::function<juce::String()> top, big, bot; std::function<float()> gauge; std::function<bool()> lit, grey; std::function<float()> live; };
         static constexpr int kCellW = 102;
         static juce::Rectangle<int> cellRect (juce::Rectangle<int> glass, bool right, int row, int rows = 3)
         {
@@ -898,6 +899,8 @@ namespace sk::con
                 const juce::Rectangle<float> tr (r.getX() + 12.0f, r.getBottom() - (small ? 9.0f : 15.0f), r.getWidth() - 24.0f, small ? 3.0f : 4.0f);
                 g.setColour (kTextDim.withAlpha (0.25f * alpha)); g.fillRoundedRectangle (tr, 2.0f);
                 g.setColour (lit.withAlpha (0.9f * alpha)); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * v)), 2.0f);
+                if (c.live) { const float q = c.live(); if (q >= 0.0f) { const float x = tr.getX() + tr.getWidth() * juce::jlimit (0.0f, 1.0f, q), x0 = tr.getX() + tr.getWidth() * v; g.setColour (kLiveMark.withAlpha (0.55f)); g.fillRect (juce::Rectangle<float> (std::min (x, x0), tr.getY(), std::abs (x - x0), tr.getHeight()));
+                    sk::slate::halo (g, { x, tr.getCentreY() }, 9.0f, kLiveMark, 0.5f); g.setColour (kLiveMark); g.fillEllipse (x - 3.5f, tr.getCentreY() - 3.5f, 7.0f, 7.0f); } }
                 if (dark && v >= 0.985f && alpha > 0.5f) maxRunes (g, { tr.getRight() - 4.0f, tr.getY() - 2.0f }, (int) r.getY() + (int) r.getX(), 22.0f);   // runes off a cell at its maximum, as off a dial
             }
             else if (c.bot && ! small)

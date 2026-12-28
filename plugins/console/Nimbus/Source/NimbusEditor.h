@@ -32,7 +32,10 @@ private:
     void drawBed (juce::Graphics& g, juce::Rectangle<float> r);
     void drawTrace (juce::Graphics& g, juce::Rectangle<float> r);
     sk::game::MeterState meters;
-    std::vector<float> trCharge, trLevel, trOver;
+    void liveCell (int which);
+    bool oldChord() const { return typed.getParam (nmb::pChord) > 0.5f && typed.getParam (nmb::pQuant) < 0.5f; }     // a chord from before 1.26.0 (Notes is Off)
+    sk::con::Key* notesKey = nullptr;
+    std::vector<float> trIn, trMove, trCharge, trLevel, trOver;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);              // a key showing a choice; a click goes to the next one
     static juce::Rectangle<float> areaOf (juce::Rectangle<float> r) { return { r.getX() + 14.0f, r.getY() + 40.0f, r.getWidth() - 28.0f, r.getHeight() - 40.0f - 30.0f }; }
     static juce::Rectangle<float> areaC (juce::Rectangle<float> r) { return { r.getX() + 14.0f, r.getY() + 26.0f, r.getWidth() - 28.0f, r.getHeight() - 26.0f - 18.0f }; }     // the small copy above EXTRAS and GAME

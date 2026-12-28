@@ -54,6 +54,7 @@ Tune from my listening notes:
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Aether** 1.24.0 (`docs/AETHER.md`): the new Voice on real singers (against PSOLA with Keep Formants), its consonants, and Listen on real guitar and amp.
 - **Prism** 4.0.2 (`docs/PRISM.md`): preset levels, Feedback and Reverse by ear.
+- **Nimbus** 1.26.0 (`docs/CANTRIPS.md`): Notes and In a Key on a real voice or lead, how hard Rhythm pulses (12 dB on the dry sound), Follow's Auto Range.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
 - **Glacier** 0.1.0 (`docs/GLACIER.md`): preset levels, the five built-in ices, Freeze and the Current by ear; name of its website page and price.
@@ -71,7 +72,7 @@ Tune from my listening notes:
 - **Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:
-- **The grimoire look** (`docs/design-system/grimoire-skin.md`): done; the Pillars stay 3D with its lettering. Website pictures, covers and manuals of the plugins that moved are still the old look, except those redone with a later version.
+- **The grimoire look** (`docs/design-system/grimoire-skin.md`): done; the Pillars stay 3D with its lettering. Covers and manuals show the new windows, except Cabal and Conflagration (their manual text is behind too); 22 more manuals still describe an older version (`docs/OPEN_ITEMS.md`, "Manuals behind").
 - Cabal, later: borrow more from Pillars' own code (Anvil transients, Temper's split, Vault's reverb, Vane in surround, Fray's drives, Warden's limiter).
 - **The five drum machines' rework** (`docs/MACHINES_REWORK.md`): all four parts built; tune the songs, the dice's taste and their levels from my notes. Cabal: a similar workflow later.
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).

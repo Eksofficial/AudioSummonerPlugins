@@ -126,9 +126,9 @@ int main()
     }
     // 12. tempo: fast and slow songs, On Play then Sync
     {
-        auto count = [] (double bpm) { Rig r; r.set ({ { pRhMode, 1 }, { pRhRate, 4 }, { pRhSteps, 4 }, { pRhPulses, 4 }, { pSize, 0 } }); double in[2] = {}; for (int b = 0; b < 1000; ++b) { r.d->setTransport (bpm, b * 480.0 * bpm / 60 / 48000, true); for (int i = 0; i < 480; ++i) r.d->processMulti (in, 2, r.out); } return r.d->grainsSpawned(); };
+        auto count = [] (double bpm) { Rig r; r.set ({ { pRhMode, 1 }, { pRhLen, 0 }, { pRhRate, 4 }, { pRhSteps, 4 }, { pRhPulses, 4 }, { pSize, 0 } }); double in[2] = {}; for (int b = 0; b < 1000; ++b) { r.d->setTransport (bpm, b * 480.0 * bpm / 60 / 48000, true); for (int i = 0; i < 480; ++i) r.d->processMulti (in, 2, r.out); } return r.d->grainsSpawned(); };
         const int a = count (480), b = count (15); check (std::abs (a - 80) <= 1 && std::abs (b - 3) <= 1, "Rhythm at 480 and 15 bpm: 80 and 3 beats in 10 s", a, b);
-        Rig r; r.set ({ { pRhMode, 3 }, { pRhRate, 4 }, { pRhSteps, 4 }, { pRhPulses, 4 }, { pSize, 0 } }); double in[2] = {}; std::vector<double> hit;
+        Rig r; r.set ({ { pRhMode, 3 }, { pRhLen, 0 }, { pRhRate, 4 }, { pRhSteps, 4 }, { pRhPulses, 4 }, { pSize, 0 } }); double in[2] = {}; std::vector<double> hit;
         for (int bl = 0; bl < 300; ++bl) { if (bl == 200) r.set ({ { pRhMode, 1 } }); const double p0 = 0.5 + bl * 0.02; r.d->setTransport (120, p0, true); for (int i = 0; i < 480; ++i) { const int n = r.d->grainsSpawned(); r.d->processMulti (in, 2, r.out); if (r.d->grainsSpawned() > n && bl > 205) hit.push_back (p0 + i / 24000.0); } }
         double off = 0; for (double h : hit) off = std::max (off, std::abs (h - std::round (h))); check (! hit.empty() && off < 0.01, "On Play, then Sync: on the song's beats", off, (double) hit.size());
     }
