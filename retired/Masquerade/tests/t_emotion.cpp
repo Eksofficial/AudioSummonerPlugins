@@ -1,4 +1,4 @@
-// Masquerade 1.6.0 mood: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Masquerade/Source plugins/alternative/Masquerade/tests/t_emotion.cpp
+// Masquerade 1.6.0 mood: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Masquerade/Source retired/Masquerade/tests/t_emotion.cpp
 // (synthetic voice only: it shows the mood moves the numbers the right way and that mood 0 is the old sound, not that a real voice sounds frightened)
 #include "MasqueradeDsp.h"
 #include <cstdio>

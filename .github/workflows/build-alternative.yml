@@ -1,6 +1,6 @@
 name: Build Alternative
 
-# Alternative (Vessel, the liquid EQ and dynamics; Exorcist, recorded-voice cleanup; Herald, the dialogue rider; Masquerade, NPC variants of one voice; Coven, the SFX layer-stack coordinator). Builds only when you ask: Actions tab >
+# Alternative (Vessel, the liquid EQ and dynamics; Exorcist, recorded-voice cleanup; Herald, the dialogue rider; Coven, the SFX layer-stack coordinator). Builds only when you ask: Actions tab >
 # "Build Alternative" > Run workflow, tick the plugins you want (Windows always
 # builds), and optionally macOS / Linux. Each ticked plugin is its own job with
 # its own download.
@@ -18,10 +18,6 @@ on:
         default: false
       herald:
         description: 'Herald'
-        type: boolean
-        default: false
-      masquerade:
-        description: 'Masquerade'
         type: boolean
         default: false
       coven:
@@ -103,14 +99,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Herald
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  masquerade:
-    if: ${{ inputs.masquerade }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Masquerade
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

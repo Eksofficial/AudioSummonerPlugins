@@ -1,5 +1,5 @@
 // Masquerade offline test.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Masquerade/Source plugins/alternative/Masquerade/tests/t_mum.cpp -o /tmp/t_mum && /tmp/t_mum
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Masquerade/Source retired/Masquerade/tests/t_mum.cpp -o /tmp/t_mum && /tmp/t_mum
 #include <chrono>
 #include <cmath>
 #include <cstdio>

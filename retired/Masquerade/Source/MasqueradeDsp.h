@@ -42,7 +42,7 @@
 #include "SkLayout.h"
 #include "SkCapture.h"
 #include "MasqueradeAnalysis.h"
-#include "../../Aether/Source/AetherEngine.h"
+#include "../../../plugins/alternative/Aether/Source/AetherEngine.h"
 #include <algorithm>
 #include <array>
 #include <atomic>

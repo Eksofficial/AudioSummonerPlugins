@@ -59,7 +59,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Exorcist | 2.5.1 |
 | | | Herald | 1.10.0 |
 | | | Coven | 1.11.1 |
-| | | Masquerade | 2.5.1 |
+| | | Masquerade (retired) | 2.5.1 |
 | | | Aether | 1.24.2 |
 | | | Reaver | 2.6.0 |
 | | | Revenant | 2.8.0 |
@@ -144,6 +144,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Masquerade retired (2026-12-28)
+Moved to `retired/Masquerade`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags and catalog, `build-alternative.yml` and Build Set 2. Last version 2.5.1. Its licence product stays in `SkLicense.h` and `tools/keygen.py`, so sold keys keep working.
+
 ### Farcall 4.0.0 (2026-12-28): the disc is a panner, Weather is gone
 - **The side you drag the puck to is the side you hear.** New **Angle** (last in the list, 0 = straight ahead), also as a number in the corner of the disc. Shift-drag turns only, Ctrl or Cmd-drag moves only, a double-click puts it straight ahead, the arrow keys nudge it. Far away the place leans the same way, so a far sound still pans.
 - **Surround and headphones** put the sound at a real point round you and the place all around. They were faulty: until the audio was started a second time, 5.1 and 7.1 used the front left and right only, and headphones leaned to the right. **Old surround and headphone projects sound different.** Headphones has a row in the gear.
