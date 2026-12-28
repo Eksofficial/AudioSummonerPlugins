@@ -311,7 +311,7 @@ void LoopRender::request()
 
 //==============================================================================
 CongregationEditor::CongregationEditor (CongregationProcessor& p)
-    : Editor (p, { "Congregation", kAbout, drawMark, 0, 0, {}, {}, false, 0, "hooded voices, chanting around you", 280.0f, 272.0f, 196.0f }), typed (p), stage (p), loop (p), sound (p, cng::Dsp::kMaxSeconds)
+    : Editor (p, { "Congregation", kAbout, drawMark, 0, 0, {}, {}, false, 0, "hooded voices, chanting around you" }), typed (p), stage (p), loop (p), sound (p, cng::Dsp::kMaxSeconds)
 {
     setStage (stage);
     sk::rite::dialsOnCard() = true;

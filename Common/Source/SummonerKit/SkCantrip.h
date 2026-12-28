@@ -708,6 +708,20 @@ namespace sk::cantrip
             setColour (juce::TooltipWindow::outlineColourId, P.gold);
         }
         juce::Font getPopupMenuFont() override { return grimoire::body (15.0f); }   // menus in the house serif, as the Hand windows
+       #ifdef SK_GRIMOIRE_CANTRIP
+        // the dialogs (the licence key, save a preset) in the grimoire lettering, with its keys
+        juce::Font getAlertWindowTitleFont() override { return cinzel (17.0f); }
+        juce::Font getAlertWindowMessageFont() override { return grimoire::body (14.0f); }
+        juce::Font getAlertWindowFont() override { return grimoire::body (14.0f); }
+        juce::Font getTextButtonFont (juce::TextButton&, int) override { return grimoire::body (14.0f); }
+        void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool down) override
+        {
+            const auto r = b.getLocalBounds().toFloat().reduced (1.5f);
+            const auto& P = pal();
+            g.setColour (P.well); g.fillPath (sk::gm::cut (r, 5.0f));
+            g.setColour (P.gold.withAlpha (over || down ? 1.0f : 0.7f)); g.strokePath (sk::gm::cut (r.reduced (0.5f), 5.0f), juce::PathStrokeType (1.0f));
+        }
+       #endif
     };
 
     //==========================================================================

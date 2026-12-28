@@ -474,7 +474,7 @@ void TestudoEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area) c
 
 //==============================================================================
 TestudoEditor::TestudoEditor (TestudoProcessor& p)
-    : Editor (p, { "Testudo", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "a legion clapping its shields", 280.0f, 312.0f, 150.0f, true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
+    : Editor (p, { "Testudo", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "a legion clapping its shields", true, kStripY }), typed (p), runes (p, *this), stage (p, *this), strip (p, p.engineForUi().pattern())
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack(); sel = presetShield (juce::jmax (0, p.getPresetIndex())); single = option ("oneShield", 0) != 0;
@@ -574,7 +574,7 @@ void TestudoEditor::paint (juce::Graphics& g)
 {
     Editor::paint (g);
    #ifdef SK_GRIMOIRE
-    return;   // (the rings and the blot: SkRite.h groundArt)
+    return;   // (the rings: SkRite.h groundArt)
    #endif
     // the ritual ring, wide enough to stand round the wall; it passes behind the title and the buttons
     juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (6, 54, W - 12, 440);

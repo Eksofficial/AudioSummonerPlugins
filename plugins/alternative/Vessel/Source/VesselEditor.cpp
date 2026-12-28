@@ -504,7 +504,7 @@ void VesselMap::paint (juce::Graphics& g)
         g.setColour (skc::dim);
         g.drawText (m.label, juce::Rectangle<float> (x - 14.0f, st.getBottom() + 1.0f, 28.0f, 11.0f), juce::Justification::centred, false);
     }
-
+    endClip (g);   // (without it the light mode key was drawn inside the plate)
 }
 
 //==============================================================================

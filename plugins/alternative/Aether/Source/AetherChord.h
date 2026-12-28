@@ -22,6 +22,7 @@
 // Latency: 180 ms + the two resampling filters.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <cstdint>
@@ -38,6 +39,8 @@ namespace aether
         float move[kNotes] = { 0, 0, 0 };      // semitones
         float shift = 0.0f;                    // semitones, all notes together
         float mix = 1.0f;
+        bool keep = false;                     // 1.24.0: the chord's own tone stays while its notes move
+        float formant = 0.0f;                  // semitones: moves that tone by itself
     };
 
     class Chord
@@ -86,6 +89,8 @@ namespace aether
             lam.assign (kMaxP, 0.0f);
             cand.reserve (32768);
             sy.allocate (kMaxP);
+            for (int d = -9; d <= 9; ++d) toneW[(size_t) (d + 9)] = std::exp (-0.5f * (float) (d * d) / 16.0f);
+            for (int b = 0; b < kTone; ++b) toneHz[(size_t) b] = std::pow (2.0f, (float) b / 12.0f);
             buildPriors(); buildTrackWindow();
             fillWindow (-Wh, Wh); windowSpectrum (specW0);
             reset();
@@ -109,7 +114,7 @@ namespace aether
         {
             bool notes = false, any = false;
             for (int j = 0; j < D; ++j) { notes = notes || p.from[j] != cur.from[j]; any = any || p.from[j] != cur.from[j] || p.move[j] != cur.move[j]; }
-            any = any || p.shift != cur.shift;
+            any = any || p.shift != cur.shift || p.keep != cur.keep || p.formant != cur.formant;
             cur = p;
             if (! any) return;
             Hist h { q, cur };
@@ -165,6 +170,7 @@ namespace aether
             std::vector<cf> c[2];                   // line amplitudes, phases referred to th
             double th[D], tn[D], w[D], wn[D];       // old and new phases and speeds at the frame's centre
             int lat = 0; bool live = false;
+            bool keep = false; float formant = 0.0f;      // as set at this frame's time
         };
         struct Cand { float f; int16_t o; int8_t n[D]; };
 
@@ -269,7 +275,8 @@ namespace aether
             double e = 0; const size_t m = low[0].size() - 1;
             for (int t = lo; t < hi; t += 3) { const float a = lowAt (0, ct + t, m), b = lowAt (1, ct + t, m); e += a * a + b * b; }
             F.live = nn > 0 && e / std::max (1, (hi - lo) / 3) > 1.0e-9;
-            bool moves = false; for (int i = 0; i < nn; ++i) moves = moves || std::fabs (F.wn[i] - 1.0) > 1.0e-7;
+            F.keep = p.keep; F.formant = p.formant;
+            bool moves = p.formant != 0.0f; for (int i = 0; i < nn; ++i) moves = moves || std::fabs (F.wn[i] - 1.0) > 1.0e-7;
             F.live = F.live && moves;                                         // nothing to do: no work, and the input passes as it is
             if (! F.live) { stage = 98; for (int i = 0; i < nn; ++i) { F.w[i] = w[i]; F.wn[i] = w[i]; } F.lat = curLat; }
         }
@@ -578,8 +585,35 @@ namespace aether
             int P = 0;
             std::vector<float> v[16];     // old z, old dz, new z, new dz (re, im), left and right amplitude (re, im) and their slopes
             std::vector<float> g[4];      // the glide of old dz and new dz over 32 samples
-            void allocate (int m) { for (auto& x : v) x.assign ((size_t) m + 16, 0.0f); for (auto& x : g) x.assign ((size_t) m + 16, 0.0f); }
+            std::vector<float> h[2];      // the new lines' level against the old ones', and its slope (Keep Formants, Formant)
+            void allocate (int m) { for (auto& x : v) x.assign ((size_t) m + 16, 0.0f); for (auto& x : g) x.assign ((size_t) m + 16, 0.0f); for (auto& x : h) x.assign ((size_t) m + 16, 1.0f); }
         };
+
+        // the chord's tone at one frame: its energy per hertz in bands a twelfth of an octave wide from 40 Hz, smoothed over about a third of an octave
+        static constexpr int kTone = 106;
+        double toneBand (double om) const { return std::clamp (12.0 * std::log2 (std::max (std::fabs (om) * fs / kTwoPi, 40.0) / 40.0), 0.0, (double) (kTone - 1)); }
+        bool shape (const Lattice& Z, const Frame& F, const double* wj, float* out)
+        {
+            if (! F.keep && F.formant == 0.0f) return false;
+            float raw[kTone] = {};
+            for (int i = 0; i < Z.P; ++i) raw[(int) (toneBand (lineW (Z, i, wj)) + 0.5)] += std::norm (F.c[0][(size_t) i]) + std::norm (F.c[1][(size_t) i]);
+            float sum = 0.0f; for (const float v : raw) sum += v;
+            for (int b = 0; b < kTone; ++b)
+            {
+                float s = 0.0f, ws = 0.0f;
+                for (int d = -9; d <= 9; ++d) { const int j = b + d; if (j >= 0 && j < kTone) { s += toneW[(size_t) (d + 9)] * raw[j]; ws += toneW[(size_t) (d + 9)] * toneHz[(size_t) j]; } }
+                out[b] = 0.5f * std::log ((s + 1.0e-6f * sum + 1.0e-14f) / ws);
+            }
+            return true;
+        }
+        // how loud a line that moves from speed a to speed b is against the old one (within 20 dB)
+        float level (const float* t, const Frame& F, double a, double b) const
+        {
+            if (! F.keep && F.formant == 0.0f) return 1.0f;
+            const auto at = [t] (double x) { x = std::clamp (x, 0.0, (double) kTone - 1.001); const int i = (int) x; return t[i] + (float) (x - i) * (t[i + 1] - t[i]); };
+            const double from = toneBand (a), to = F.keep ? toneBand (b) : from;
+            return std::exp (std::clamp (at (to - F.formant) - at (from), -2.3f, 2.3f));
+        }
 
         // set up the oscillators from t = 0 (phases p, new pn; speeds w to w1, wn to wn1 over `len`), amplitudes from A to B
         void setup (const Lattice& Z, const double* p, const double* pn, const double* wa, const double* wb, const double* na, const double* nb, const Frame& A, const Frame& B, int len)
@@ -587,24 +621,28 @@ namespace aether
             float e = 0; for (int i = 0; i < Z.P; ++i) e = std::max (e, std::norm (A.c[0][(size_t) i]) + std::norm (A.c[1][(size_t) i]) + std::norm (B.c[0][(size_t) i]) + std::norm (B.c[1][(size_t) i]));
             bool still[D]; for (int j = 0; j < D; ++j) still[j] = std::fabs (pn[j] - p[j]) < 1.0e-9 && std::fabs (na[j] - wa[j]) < 1.0e-12 && std::fabs (nb[j] - wb[j]) < 1.0e-12;
             glide = false; for (int j = 0; j < D; ++j) glide = glide || wa[j] != wb[j] || na[j] != nb[j];
+            const bool shaped = shape (Z, A, wa, tone[0]) | shape (Z, B, wb, tone[1]);
+            const bool all = A.formant != 0.0f || B.formant != 0.0f;                 // (the tone moves by itself: the lines that stay change level too)
+            flat = ! shaped;
             int k = 0; const double nyq = kTwoPi * 0.46, il = 1.0 / std::max (1, len), quiet = e * 1.0e-8;
             for (int i = 0; i < Z.P; ++i)
             {
                 const cf al = A.c[0][(size_t) i], ar = A.c[1][(size_t) i], bl = B.c[0][(size_t) i], br = B.c[1][(size_t) i];
                 if (std::norm (al) + std::norm (ar) + std::norm (bl) + std::norm (br) < quiet) continue;
-                if ((still[0] || Z.n[0][(size_t) i] == 0) && (still[1] || Z.n[1][(size_t) i] == 0) && (still[2] || Z.n[2][(size_t) i] == 0)) continue;   // a line that does not move
+                if (! all && (still[0] || Z.n[0][(size_t) i] == 0) && (still[1] || Z.n[1][(size_t) i] == 0) && (still[2] || Z.n[2][(size_t) i] == 0)) continue;   // a line that does not move
                 const double w0 = lineW (Z, i, wa), w1 = lineW (Z, i, wb), v0 = lineW (Z, i, na), v1 = lineW (Z, i, nb), q0 = lineW (Z, i, p), r0 = lineW (Z, i, pn);
                 const double ga = (w1 - w0) * il, gb = (v1 - v0) * il, wa0 = w0 + 16.0 * ga, va0 = v0 + 16.0 * gb;
                 sy.v[2][(size_t) k] = (float) std::cos (wa0); sy.v[3][(size_t) k] = (float) std::sin (wa0); sy.v[6][(size_t) k] = (float) std::cos (va0); sy.v[7][(size_t) k] = (float) std::sin (va0);
                 { const float x = (float) (32.0 * ga), y = (float) (32.0 * gb); const float nx = 1.0f / std::sqrt (1.0f + x * x), ny = 1.0f / std::sqrt (1.0f + y * y); sy.g[0][(size_t) k] = nx; sy.g[1][(size_t) k] = x * nx; sy.g[2][(size_t) k] = ny; sy.g[3][(size_t) k] = y * ny; }
                 const bool audible = std::fabs (v0) < nyq && std::fabs (v1) < nyq && std::fabs (v0) > 1.0e-3;      // past the top, or below hearing: only taken away
                 sy.v[0][(size_t) k] = (float) std::cos (q0); sy.v[1][(size_t) k] = (float) std::sin (q0); sy.v[4][(size_t) k] = audible ? (float) std::cos (r0) : 0.0f; sy.v[5][(size_t) k] = audible ? (float) std::sin (r0) : 0.0f;
+                if (shaped) { const float x = level (tone[0], A, w0, v0), y = level (tone[1], B, w1, v1); sy.h[0][(size_t) k] = x; sy.h[1][(size_t) k] = (y - x) * (float) il; }
                 const float g = (float) il; const cf sl = (bl - al) * g, sr2 = (br - ar) * g;
                 sy.v[8][(size_t) k] = al.real(); sy.v[9][(size_t) k] = al.imag(); sy.v[10][(size_t) k] = ar.real(); sy.v[11][(size_t) k] = ar.imag();
                 sy.v[12][(size_t) k] = sl.real(); sy.v[13][(size_t) k] = sl.imag(); sy.v[14][(size_t) k] = sr2.real(); sy.v[15][(size_t) k] = sr2.imag();
                 ++k;
             }
-            for (int u = k; u < k + 8; ++u) for (auto& x : sy.v) x[(size_t) u] = 0.0f;      // silent padding for the last group of eight
+            for (int u = k; u < k + 8; ++u) { for (auto& x : sy.v) x[(size_t) u] = 0.0f; sy.h[0][(size_t) u] = sy.h[1][(size_t) u] = 0.0f; }      // silent padding for the last group of eight
             sy.P = k; synPos = 0;
         }
 
@@ -661,6 +699,19 @@ namespace aether
             float* __restrict a = sy.v[8].data(); float* __restrict b = sy.v[9].data(); float* __restrict c = sy.v[10].data(); float* __restrict d = sy.v[11].data();
             const float* __restrict sa = sy.v[12].data(); const float* __restrict sb = sy.v[13].data(); const float* __restrict sc = sy.v[14].data(); const float* __restrict sd = sy.v[15].data();
             constexpr int W = 8; float l[W] = {}, r[W] = {};
+            if (! flat)      // the new lines have a level of their own
+            {
+                const float* __restrict yy = sy.v[4].data(); const float* __restrict yi2 = sy.v[5].data(); const float* __restrict aa = sy.v[8].data(); const float* __restrict bb = sy.v[9].data();
+                const float* __restrict cc = sy.v[10].data(); const float* __restrict dd = sy.v[11].data(); float* __restrict hh = sy.h[0].data(); const float* __restrict hs = sy.h[1].data();
+                for (int i = 0; i < P; i += W)
+                {
+                    float q[W];
+                    for (int k = 0; k < W; ++k) q[k] = hh[i + k] - 1.0f;
+                    for (int k = 0; k < W; ++k) l[k] += q[k] * (aa[i + k] * yy[i + k] - bb[i + k] * yi2[i + k]);
+                    for (int k = 0; k < W; ++k) r[k] += q[k] * (cc[i + k] * yy[i + k] - dd[i + k] * yi2[i + k]);
+                    for (int k = 0; k < W; ++k) hh[i + k] += hs[i + k];
+                }
+            }
             for (int i = 0; i < P; i += W)            // (the arrays are padded, and the padding holds silent lines)
             {
                 // one short loop per job, so every compiler makes four or eight lines at a time of it
@@ -683,6 +734,7 @@ namespace aether
             for (int k = 0; k < W; ++k) { outL += l[k]; outR += r[k]; }
         }
 
+        float tone[2][kTone] = {}; std::array<float, 19> toneW {}; std::array<float, kTone> toneHz {}; bool flat = true;
         double sr = 48000, fs = 24000, fmax = 9000;
         int M = 2, H = 1200, Wh = 2400, slack = 720, taps = 65, half = 32, L = 0;
         ChordParams cur;

@@ -19,6 +19,20 @@ struct AetherTraits
     static const char* name() { return "Aether"; }
     static double tailSeconds() { return 0.2; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    // 1.24.0: sessions and user presets from before the Engine Sound parameter keep the sound they were made with
+    static void upgradeState (juce::ValueTree& state)
+    {
+        const char* id = aet::kParams[aet::pSound].id;
+        if (state.getChildWithProperty ("id", id).isValid()) return;
+        juce::ValueTree p ("PARAM");
+        p.setProperty ("id", id, nullptr); p.setProperty ("value", 0.0, nullptr);
+        state.appendChild (p, nullptr);
+    }
+    static void upgradePreset (const juce::XmlElement& xml, float* v)
+    {
+        for (auto* e : xml.getChildWithTagNameIterator ("Param")) if (e->getStringAttribute ("id") == aet::kParams[aet::pSound].id) return;
+        v[aet::pSound] = 0.0f;
+    }
     static const char* help (int i) { return aet::help (i); }
 };
 

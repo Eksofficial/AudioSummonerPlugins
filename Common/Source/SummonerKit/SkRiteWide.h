@@ -18,10 +18,17 @@ namespace sk::rite::wide
     constexpr int kW = 880, kH = 640;
     const juce::Rectangle<int> kKeyR { 416, 17, 108, 22 }, kUndoR { 540, 14, 28, 28 }, kRedoR { 572, 14, 28, 28 };
 
+   #ifdef SK_GRIMOIRE_R2
+    inline constexpr float kNameFit = 0.62f;   // how far a row's name is squeezed before it is cut off
+   #else
+    inline constexpr float kNameFit = 0.8f;
+   #endif
+
     template <class Mark>
-    inline Spec spec (const char* title, const char* about, Mark mark)
+    inline Spec spec (const char* title, const char* about, Mark mark, const char* sub = "")   // sub: the grimoire look's line under the name
     {
         Spec s;
+        s.sub = sub;
         s.title = title; s.about = about; s.mark = mark;
         s.w = kW; s.h = kH;
         s.keyR = kKeyR;
@@ -39,14 +46,22 @@ namespace sk::rite::wide
     inline void plate (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name)
     {
         const auto& P = sk::rite::pal();
+       #ifdef SK_GRIMOIRE_R2
+        const float k = 9.0f;
+       #else
         const float k = 4.0f;
+       #endif
         juce::Path c;
         c.startNewSubPath (r.getX() + k, r.getY()); c.lineTo (r.getRight() - k, r.getY()); c.lineTo (r.getRight(), r.getY() + k); c.lineTo (r.getRight(), r.getBottom() - k);
         c.lineTo (r.getRight() - k, r.getBottom()); c.lineTo (r.getX() + k, r.getBottom()); c.lineTo (r.getX(), r.getBottom() - k); c.lineTo (r.getX(), r.getY() + k); c.closeSubPath();
+       #ifdef SK_GRIMOIRE_R2
+        sk::gm::panel (g, r, k, P.panel, 0.55f, 0.18f);
+       #else
         g.setGradientFill (juce::ColourGradient (P.panel.brighter (0.08f), 0.0f, r.getY(), P.panel.darker (0.15f), 0.0f, r.getBottom(), false));
         g.fillPath (c);
         g.setColour (P.line);
         g.strokePath (c, juce::PathStrokeType (1.0f));
+       #endif
         if (name.isEmpty()) return;
         juce::Path d;
         const float cx = r.getX() + 16.0f, cy = r.getY() + 13.0f;
@@ -82,7 +97,15 @@ namespace sk::rite::wide
             g.setColour (P.accent2); g.fillEllipse (hx - 4.5f, cy - 4.5f, 9.0f, 9.0f);
             g.setColour (hot ? P.ink : P.accent2);
             g.setFont (mono (10.5f, 0.0f));
-            g.drawText (text ? text (getValue()) : skc::formatValue (info, getValue()), juce::Rectangle<float> (x1 + 8.0f, 0.0f, (float) getWidth() - x1 - 8.0f, (float) getHeight()), juce::Justification::centredRight, false);
+            {
+                const juce::Rectangle<float> vr (x1 + 8.0f, 0.0f, (float) getWidth() - x1 - 8.0f, (float) getHeight());
+                const auto vt = text ? text (getValue()) : skc::formatValue (info, getValue());
+               #ifdef SK_GRIMOIRE
+                g.drawFittedText (vt, vr.toNearestInt(), juce::Justification::centredRight, 1, 0.7f);   // squeezed rather than cut off
+               #else
+                g.drawText (vt, vr, juce::Justification::centredRight, false);
+               #endif
+            }
         }
         void mouseDown (const juce::MouseEvent& e) override { off = ! isEnabled() || e.position.x > right() + 7.0f; if (! off) { juce::Slider::mouseDown (e); put (e); } }
         void mouseDrag (const juce::MouseEvent& e) override { if (! off) put (e); }
@@ -110,8 +133,14 @@ namespace sk::rite::wide
             {
                 const auto r = tile (i);
                 const bool on = i == cur, over = i == hover;
+               #ifdef SK_GRIMOIRE_R2
+                const auto tileBox = sk::gm::cut (r.reduced (0.5f), 4.0f);
+                g.setColour (on ? P.accent.withAlpha (0.24f) : (sk::gm::day() ? P.panel : P.bg.withAlpha (0.8f))); g.fillPath (tileBox);
+                g.setColour (on || over ? P.accent : (sk::gm::day() ? sk::gm::gold (0.6f) : P.line)); g.strokePath (tileBox, juce::PathStrokeType (on ? 1.6f : 1.0f));
+               #else
                 g.setColour (on ? P.accent.withAlpha (0.24f) : P.bg.withAlpha (0.8f)); g.fillRoundedRectangle (r, 3.0f);
                 g.setColour (on || over ? P.accent : P.line); g.drawRoundedRectangle (r, 3.0f, on ? 1.6f : 1.0f);
+               #endif
                 g.setColour (on || over ? P.ink : P.dim); g.setFont (cinzel (11.0f).withExtraKerningFactor (0.05f));
                #ifdef SK_GRIMOIRE_KEEP
                 g.drawFittedText (word (i), r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.65f);   // squeezed rather than cut off
@@ -259,7 +288,7 @@ namespace sk::rite::wide
         void paint (juce::Graphics& g) override
         {
             g.setColour (pal().ink.withAlpha (0.85f)); g.setFont (cinzel (10.5f).withExtraKerningFactor (0.06f));
-            g.drawFittedText (name.toUpperCase(), 0, 0, labelW - 2, getHeight(), juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (name.toUpperCase(), 0, 0, labelW - 2, getHeight(), juce::Justification::centredLeft, 1, kNameFit);
         }
         Level level;
     private:
@@ -275,7 +304,7 @@ namespace sk::rite::wide
         void paint (juce::Graphics& g) override
         {
             g.setColour (pal().ink.withAlpha (0.85f)); g.setFont (cinzel (10.5f).withExtraKerningFactor (0.06f));
-            g.drawFittedText (text.toUpperCase(), getLocalBounds().withTrimmedRight (2), juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (text.toUpperCase(), getLocalBounds().withTrimmedRight (2), juce::Justification::centredLeft, 1, kNameFit);
         }
     private:
         juce::String text;
@@ -296,7 +325,7 @@ namespace sk::rite::wide
             const auto& P = pal();
             const float h = (float) getHeight(), cy = h * 0.5f, x0 = (float) labelW, x1 = (float) getWidth();
             g.setColour (P.ink.withAlpha (0.85f)); g.setFont (cinzel (10.5f).withExtraKerningFactor (0.06f));
-            g.drawFittedText (name.toUpperCase(), 0, 0, labelW - 2, getHeight(), juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (name.toUpperCase(), 0, 0, labelW - 2, getHeight(), juce::Justification::centredLeft, 1, kNameFit);
             g.setColour (isMouseOver() ? P.accent : P.dim);
             juce::Path a;
             a.addTriangle (x0 + 6.0f, cy, x0 + 13.0f, cy - 5.0f, x0 + 13.0f, cy + 5.0f);

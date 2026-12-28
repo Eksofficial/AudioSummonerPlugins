@@ -7,6 +7,8 @@ summoner_add_plugin(Aether Aeth "Pitch Shift|Tools"
     ${CMAKE_CURRENT_LIST_DIR}/Source/AetherEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/AetherDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/AetherEngine.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/AetherChord.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/AetherListen.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/AetherParams.h
 )
 

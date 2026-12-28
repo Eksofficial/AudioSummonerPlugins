@@ -625,7 +625,7 @@ void SpringaldEditor::drawRunes (juce::Graphics& g, juce::Rectangle<float> area)
 
 //==============================================================================
 SpringaldEditor::SpringaldEditor (SpringaldProcessor& p)
-    : Editor (p, { "Springald", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "a siege bow that plays bass", 280.0f, 312.0f, 150.0f, true, kStripY }), strip (p, p.engineForUi().pattern()), typed (p), runes (p, *this), stage (p, *this)
+    : Editor (p, { "Springald", kAbout, drawMark, 560, kHeight, {}, {}, false, 0, "a siege bow that plays bass", true, kStripY }), strip (p, p.engineForUi().pattern()), typed (p), runes (p, *this), stage (p, *this)
 {
     setStage (stage);
     addAndMakeVisible (runes); runes.toBack();
@@ -711,7 +711,7 @@ void SpringaldEditor::paint (juce::Graphics& g)
 {
     Editor::paint (g);
    #ifdef SK_GRIMOIRE
-    return;   // (the rings and the blot: SkRite.h groundArt)
+    return;   // (the rings: SkRite.h groundArt)
    #endif
     // the ritual ring, wide enough to stand round the target; it passes behind the title and the buttons
     juce::Graphics::ScopedSaveState s (g); g.reduceClipRegion (6, 54, W - 12, 440);

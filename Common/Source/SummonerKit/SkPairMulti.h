@@ -105,6 +105,7 @@ namespace sk
         void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
 
         D& engine (int p) { return eng[(size_t) p]; }   // for tests
+        const D& engine (int p) const { return eng[(size_t) p]; }   // for a window that reads something of the engine's (Aether's Listen)
 
     private:
         std::array<D, kPairs> eng;

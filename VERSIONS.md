@@ -25,27 +25,27 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.8.0 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.9.0 | Castbound | 1.22.0 |
-| Matterize | 1.15.0 | Leviathan | 1.14.0 |
-| Warband | 2.5.0 | Loot | 3.1.0 |
-| Beastiary | 1.37.0 | Lich | 3.10.0 |
-| Siegecraft | 2.15.0 |  |  |
+| QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
+| Upmix71 | 2.9.1 | Castbound | 1.22.0 |
+| Matterize | 1.15.1 | Leviathan | 1.14.0 |
+| Warband | 2.5.1 | Loot | 3.1.1 |
+| Beastiary | 1.37.1 | Lich | 3.10.1 |
+| Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.15.0 |
-| Hearth | 1.5.1 | Mimic | 1.17.0 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.18.0 |
+| Incant | 1.3.1 | Gnomicide | 1.15.1 |
+| Hearth | 1.5.1 | Mimic | 1.17.1 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.18.1 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.16.0 |
+|  |  | GoblinGate | 1.16.1 |
 |  |  | Bramble (retired) | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.17.0 |
-| Legion | 3.8.0 | Corruption | 1.19.0 |
-| Inferno | 1.6.0 | Congregation | 1.18.0 |
+|  |  | SirLongbody | 1.17.1 |
+| Legion | 3.8.0 | Corruption | 1.19.1 |
+| Inferno | 1.6.0 | Congregation | 1.18.1 |
 | Liturgy | 1.20.0 | Ono | 1.15.1 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.0 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.1 |
 | | | Tongues | 1.16.1 |
-| | | Ouroboros | 1.22.0 |
+| | | Ouroboros | 1.22.1 |
 | | | Farcall | 3.7.1 |
 | | | Changeling (retired) | 1.17.1 |
 | | | Wayfarer | 1.14.1 |
@@ -55,17 +55,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux (retired) | 1.23.4 |
-| | | Vessel | 2.13.0 |
-| | | Exorcist | 2.4.0 |
+| | | Vessel | 2.13.1 |
+| | | Exorcist | 2.5.0 |
 | | | Herald | 1.9.1 |
-| | | Coven | 1.10.1 |
+| | | Coven | 1.11.0 |
 | | | Masquerade | 2.5.1 |
-| | | Aether | 1.23.0 |
+| | | Aether | 1.24.2 |
 | | | Reaver | 2.5.0 |
 | | | Revenant | 2.7.1 |
 | | | Slumber | 0.19.1 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.9.2 |
+| | | Leyline | 1.10.0 |
 | | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
@@ -80,16 +80,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.10.3 |
 | | |  |  |
 | | | Atlas | 1.29.0 |
-| | | Cataclysm | 3.0.0 |
-| | | Orbit | 1.6.0 |
-| | | Biome | 1.7.0 |
+| | | Cataclysm | 3.0.1 |
+| | | Orbit | 1.6.1 |
+| | | Biome | 1.7.1 |
 | | | Colosseum | 0.1.0 |
 | | | Glacier | 0.1.0 |
 | | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.7.2 |
-| | | Horizon | 1.6.0 |
-| | | Reach | 1.6.0 |
+| | | Horizon | 1.6.1 |
+| | | Reach | 1.6.1 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.0.2 |
 | | | Vane | 1.26.1 |
@@ -109,34 +109,34 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Forged | 0.7.3 |
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
-| | | Blinkstep | 0.8.0 |
-| | | Crema | 2.1.1 |
+| | | Blinkstep | 0.8.1 |
+| | | Crema | 2.2.0 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
 | | | Cabal | 1.26.1 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.5.0 |
-| | | Scour | 0.7.0 |
+| | | Trim | 0.5.1 |
+| | | Scour | 0.7.1 |
 | | | Effigy (retired) | 0.4.0 |
-| | | Gradient | 0.2.0 |
-| | | Tank | 0.2.0 |
-| | | Forsaken | 0.3.0 |
-| | | Deadfall | 0.12.0 |
-| | | Caltrop | 0.10.0 |
-| | | Springald | 0.10.0 |
-| | | Testudo | 0.10.0 |
-| | | Palisade | 0.7.0 |
-| DownmixCheck | 1.16.1 | Behemoth | 1.11.0 |
+| | | Gradient | 0.2.1 |
+| | | Tank | 0.2.1 |
+| | | Forsaken | 0.3.1 |
+| | | Deadfall | 0.12.1 |
+| | | Caltrop | 0.10.1 |
+| | | Springald | 0.10.1 |
+| | | Testudo | 0.10.1 |
+| | | Palisade | 0.7.1 |
+| DownmixCheck | 1.16.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.11.0 | | |
 | Masonry | 1.26.1 | | |
 | Hollow | 1.25.1 | | |
-| Pan71 | 1.13.2 | Sieve | 1.14.2 |
+| Pan71 | 1.13.2 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
-| | | Acolyte | 0.3.0 |
-| | | Deathwatch | 0.1.1 |
+| | | Acolyte | 0.3.1 |
+| | | Deathwatch | 0.1.2 |
 
 ## Acolyte
 
@@ -162,6 +162,33 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Fixed:** a patch of your own is saved in your preset; undo after loading a session no longer empties the patch; UNDO and REDO are greyed out when they should be (TIDY and UNDO were); MY PRESETS and ROLL open their menus under the right buttons; a dial jump after an edit; the star by a preset's name shows an edited patch. Solo Vigil and Gated Pad let their pad through.
 - Sessions saved before this sound the same (63 old presets compared, bit for bit, offline).
 - Kit, opt-in, nothing else changes: `kExtraLive`, `startPreset`, `presetGroupTitle` (`docs/KIT.md`).
+
+### Aether 1.24.2 (2026-12-28): it compiles on Windows
+- The Mode menu's code did not compile with Microsoft's compiler, so 1.24.0 and 1.24.1 never had a Windows build. Sound and window are the same.
+- Manual, readme, screenshots and the website page are brought up to 1.24: Voice, the chord on the dial, LISTEN, 38 presets, 4 modes.
+
+### Exorcist 2.5.0, Coven 1.11.0, Crema 2.2.0, Leyline 1.10.0, Sieve 1.15.0 (2026-12-28): the grimoire look
+- Cut corners, fine lines and Cormorant Garamond, as in Testudo and Cabal. Dark keeps each plugin's own colours, Light is the parchment. Every control is where it was and the sound is unchanged. Crema gets a line under its name, and its preset arrows stand at the ends of the name.
+- Kit, opt-in: `summoner_grimoire_cards`, `_rite` and `_window`, for the windows that join from now on (`docs/design-system/grimoire-skin.md`).
+
+### Forsaken 0.3.1, Trim 0.5.1, Scour 0.7.1, Gradient 0.2.1, Tank 0.2.1, Blinkstep 0.8.1, Acolyte 0.3.1, Deadfall 0.12.1, Caltrop 0.10.1, Springald 0.10.1, Testudo 0.10.1, Palisade 0.7.1, Aether 1.24.1, Corruption 1.19.1, Grindstone 1.19.1, Ouroboros 1.22.1, Congregation 1.18.1 (2026-12-28): no more ink splatter
+- The thrown blot of ink behind the screen or the machine is gone. In Light, the rune ring round Aether, Corruption, Grindstone, Ouroboros and Congregation is drawn in dark ink, so it still shows on the paper.
+- The numbers are full height, as below.
+
+### Vessel 2.13.1, Beastiary 1.37.1, Siegecraft 2.15.1, Lich 3.10.1, Orbit 1.6.1, Biome 1.7.1, Loot 3.1.1, Horizon 1.6.1, Reach 1.6.1, Deathwatch 0.1.2, Cataclysm 3.0.1, Gnomicide 1.15.1, Mimic 1.17.1, Bonecrawl 1.18.1, GoblinGate 1.16.1, SirLongbody 1.17.1, Warband 2.5.1, Matterize 1.15.1, QuickSolo71 1.8.1, Upmix71 2.9.1, DownmixCheck 1.16.2 (2026-12-28): full-height numbers
+- Numbers stand at full height instead of hanging below the line (Cormorant's own lining figures, now the default in `Common/Fonts`). Units read dB, Hz and ms, not Db or Hz in mixed case.
+- The licence box has the window's own lettering and keys. In the card windows (Vessel, Beastiary, Siegecraft, Lich, Orbit, Biome) the chosen row of a Light menu can be read: it was white on parchment.
+- Vessel's light mode key sat inside the picture; it is back in the header.
+- The sound of all of these is unchanged.
+
+### Aether 1.24.0 (2026-12-28): Voice has a sound of its own, the chord is on the dial
+- **Voice** moves the pitch and keeps the singer's throat, breath and consonants: the harmonics are laid again at the new pitch with their levels read off the voice's own curve and their phases tied together. The old one aimed at the same result as Spectral (0.1 to 2.4 dB apart on synthetic and recorded voices). Formant makes the voice smaller or larger; Keep Formants reads ALWAYS. Chords and mixes are shifted as in Spectral, formants kept.
+- **Chord on the main dial:** three columns (the note, how far it moves, what it becomes) in place of six rows in the settings. **LISTEN** reads the chord that just sounded and fills in the notes, PUT BACK undoes it; it marks an octave it is unsure of and leaves your notes alone when no chord is clear.
+- **Keep Formants and Formant work in Chord** (they did nothing). Heard with Pitch and big moves, hardly when one note moves a semitone.
+- **Keep Formants in Spectral** no longer makes high voices far too quiet (up to 17 dB on a synthetic one): Formant Tracking comes on with it.
+- Dials and buttons a mode does not use are dimmed (PSOLA too). Mode opens a list.
+- **Sessions and user presets from before keep the 1.23 sound** (new parameter Engine Sound, last in the table); the window says so and one click takes the new one. Factory presets use the new sound.
+- Kit: `PairMulti::engine() const`. No other plugin changes; Masquerade keeps the old Voice. Checked offline and by Linux screenshots, never in a DAW.
 
 ### Chantry 2 2.0.0 (2026-12-28): a simple multi-effect, in place of Chantry and Conflux
 Four effects in a row, ten to choose from: Reverb, Shimmer, Echo, Stutter, Grains, Dirt, Strings, Choir, Sweep and Filter. Details in `docs/CHANTRY2.md`.
@@ -313,7 +340,6 @@ From the first review round (the window was too busy to know where to look). The
 - Kit, opt-in (no other plugin changes): `summoner_grimoire_keep`, `summoner_grimoire_cantrip` and `summoner_grimoire_stand` (Vessel uses `summoner_grimoire_hand`), see `docs/design-system/grimoire-skin.md`.
 - Drawn with the screenshot tool on Linux only; not built for a DAW.
 
-
 ### Beastiary 1.37.0 (2026-12-27): the grimoire look
 - **Window:** cut-corner cards, keys and plate with fine lines and hollow diamonds, Cormorant Garamond lettering, the claw mark in a diamond and a blot of ink under the listener. Controls, colours in Dark and sound unchanged.
 - **Light:** parchment with slate screens.
@@ -342,7 +368,6 @@ From the first review round (the window was too busy to know where to look). The
 - **Starchaser:** Lock Randomness no longer removes the stars you placed.
 - Kit, opt-in (no other plugin changes): `extraNow` / `putExtra`, `Dsp::setOffline`, `Traits::factoryKeeps`.
 - Tested with the engine tests; the windows and processors have not been compiled.
-
 
 ### Cabal 1.25.0 (2026-12-27): the Audio Summoner brand back in the Workshop
 - **Header:** the cover seal and the name, which open the website. Gilt corners on the large panels and pop-ups, diamond rules, an italic credit line.

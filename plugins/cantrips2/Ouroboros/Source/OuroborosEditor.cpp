@@ -202,7 +202,7 @@ void OuroborosStage::draw (juce::Graphics& g)
 
 //==============================================================================
 OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
-    : Editor (p, { "Ouroboros", kAbout, drawMark, 0, 0, {}, {}, false, 0, "a loop with no seam", 280.0f, 272.0f, 196.0f }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+    : Editor (p, { "Ouroboros", kAbout, drawMark, 0, 0, {}, {}, false, 0, "a loop with no seam" }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Ouroboros", [] (const sk::rite::TakeSet<OuroborosProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<OuroborosProcessor>::Out& out)
       {
           const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;

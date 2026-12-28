@@ -5,7 +5,6 @@
 //
 //   - nearly flat slate (dark), or parchment (light, the kit's light-mode switch). Screens stay dark in both.
 //   - panels and keys with cut corners and a fine gold line, hollow diamonds on the long rules
-//   - a thrown blot of ink behind the screen or the machine
 //   - Cormorant Garamond (SIL OFL, Common/Fonts/OFL-CormorantGaramond.txt)
 //
 // Everything here is drawing only. The controls, their places and what they do are the plugin's own.

@@ -346,7 +346,8 @@ namespace cremaui
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
             const float x[4] = { b.getX(), xOf (proc.getParam (pXLo)), xOf (proc.getParam (pXHi)), b.getRight() };
             const int solo = (int) std::lround (proc.getParam (pSolo));
-            g.setColour (P.panel.withAlpha (0.9f)); g.fillRoundedRectangle (b, 4.0f);
+            const auto box = sk::gm::cut (b, 7.0f);
+            g.setColour (P.panel.withAlpha (0.9f)); g.fillPath (box);
             for (int i = 0; i < 3; ++i)
             {
                 const auto r = juce::Rectangle<float> (x[i], b.getY(), x[i + 1] - x[i], b.getHeight()).reduced (1.5f, 1.5f);
@@ -359,7 +360,7 @@ namespace cremaui
             g.setColour (P.dim.withMultipliedAlpha (0.8f)); g.setFont (mono (9.5f, 0.0f));
             for (float f : { 100.0f, 1000.0f, 10000.0f })   // a small scale at the bottom
                 g.fillRect (xOf (f), b.getBottom() - 5.0f, 1.0f, 4.0f);
-            g.setColour (P.line); g.drawRoundedRectangle (b, 4.0f, 1.1f);
+            g.setColour (sk::gm::gold (0.6f)); g.strokePath (box, juce::PathStrokeType (1.1f));
             for (int i = 0; i < 2; ++i)
             {
                 const bool hot = hover == i || grip == i;
@@ -491,7 +492,7 @@ namespace
 
     sk::rite::Spec cremaSpec()
     {
-        auto s = sk::rite::wide::spec ("Crema", kAbout, drawMark);
+        auto s = sk::rite::wide::spec ("Crema", kAbout, drawMark, "lifts the quiet, presses the loud");
         s.gearTip = "Light mode, Stereo Link and Ceiling";
         return s;
     }

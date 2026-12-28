@@ -33,6 +33,10 @@
  #include <GrimoireSkinFonts.h>   // Cormorant Garamond in place of the house faces (opt-in: summoner_grimoire_hand / _keep)
 #endif
 
+#ifdef SK_GRIMOIRE_R2
+ #include "SummonerKit/SkLight.h"
+#endif
+
 #if __has_include (<GrimoireFonts.h>)
  #include <GrimoireFonts.h>
  #define GRIMOIRE_HAS_FONTS 1
@@ -280,11 +284,14 @@ namespace grimoire
 
     // A box with a corner radius. Under the grimoire look (summoner_grimoire_stand) its corners are cut; pills, dots and thin tracks stay
     // round. Without the look these are fillRoundedRectangle and drawRoundedRectangle.
+   #if defined (SK_GRIMOIRE_STAND) || (defined (SK_GRIMOIRE_R2) && defined (SK_GRIMOIRE_KEEP))
+    #define SK_GRIMOIRE_CUT_BOX 1   // (the standalones, and the Rites that draw boxes of their own: summoner_grimoire_rite)
+   #endif
     inline juce::Path boxPath (juce::Rectangle<float> r, float radius)
     {
         juce::Path p;
         const float m = juce::jmin (r.getWidth(), r.getHeight());
-       #ifdef SK_GRIMOIRE_STAND
+       #ifdef SK_GRIMOIRE_CUT_BOX
         if (radius > 0.0f && m >= 10.0f && radius < m * 0.45f)
         {
             const float c = juce::jmin (juce::jlimit (3.0f, 10.0f, radius * 1.6f), m * 0.3f);
@@ -301,7 +308,7 @@ namespace grimoire
     }
     inline void fillBox (juce::Graphics& g, juce::Rectangle<float> r, float radius)
     {
-       #ifdef SK_GRIMOIRE_STAND
+       #ifdef SK_GRIMOIRE_CUT_BOX
         g.fillPath (boxPath (r, radius));
        #else
         g.fillRoundedRectangle (r, radius);
@@ -310,7 +317,7 @@ namespace grimoire
     inline void fillBox (juce::Graphics& g, float x, float y, float w, float h, float radius) { fillBox (g, { x, y, w, h }, radius); }
     inline void drawBox (juce::Graphics& g, juce::Rectangle<float> r, float radius, float thickness = 1.0f)
     {
-       #ifdef SK_GRIMOIRE_STAND
+       #ifdef SK_GRIMOIRE_CUT_BOX
         g.strokePath (boxPath (r, radius), juce::PathStrokeType (thickness));
        #else
         g.drawRoundedRectangle (r, radius, thickness);
@@ -583,6 +590,9 @@ namespace grimoire
             g.setColour (slate() ? col::muted.withAlpha (0.85f) : col::muted);   // full strength on the light skin: it is small text on paper
            #else
             g.setColour (col::muted.withAlpha (0.85f));
+           #endif
+           #if defined (SK_GRIMOIRE_R2) && ! defined (SK_GRIMOIRE_STAND)
+            if (sk::lightmode::on()) g.setColour (juce::Colour (0xff66553f));   // small text on parchment, full strength (docs/design-system/light-skin.md)
            #endif
             g.setFont (italic (13.0f));
         }

@@ -38,6 +38,11 @@
 //    octave-error protection) hears one voiced note, the regions are the harmonics n f0 +- f0 / 2 and
 //    each moves to exactly n f0 ratio with its own continuous phase (harmonics stay locked). Unvoiced,
 //    polyphonic or very low notes fall back to Spectral, frame by frame.
+//    1.24.0, Params::natural (off by default: Masquerade and Aether's old sessions keep the Voice above): the pitch
+//    moves and the throat stays. The harmonics are fitted and laid again at the new pitch, their levels read off the
+//    original harmonics' own curve and their phases tied to one running phase (so a pulse stays a pulse); breath stays
+//    where it was; a consonant beside a voiced sound passes above 2.5 kHz. What is not one voice is shifted as in
+//    Spectral with the formants kept. Low Detail and Body do not apply (Params::lowDetail is ignored).
 //  2 PSOLA: time-domain pitch-synchronous overlap-add for one voice. Grains two periods long (Hann) are
 //    cut at pitch marks one tracked period apart and laid down period / ratio apart; formants stay where
 //    they were by nature (Keep Formants off resamples the grains so they follow the pitch). Where no
@@ -75,6 +80,7 @@ namespace aether
         float body = 0.0f;          // 0..1: breath and noise between the partials follow the shift (Spectral, Voice)
         bool formantTrack = false;  // the formant envelope's detail follows the voice's pitch; +-30 dB of formant gain
         bool lowDetail = false;     // a second STFT twice as long below 1 kHz (Spectral, Voice); latency doubles
+        bool natural = false;       // 1.24.0, Voice only: the harmonics laid again at the new pitch, the throat kept (see the top)
         float attack = 0.0f;        // 0..1: the unshifted attack of a hit is let through (Spectral, Voice); 0 = off
     };
 
@@ -380,9 +386,10 @@ namespace aether
         void set (const Params& p)
         {
             const int q = std::clamp (p.quality, 0, 2), md = std::clamp (p.mode, 0, 2);
-            const bool restructure = q != cur.quality || p.lowDetail != cur.lowDetail || (md == 2) != (cur.mode == 2);
+            const bool low = p.lowDetail && ! (md == 1 && p.natural);
+            const bool restructure = q != cur.quality || low != cur.lowDetail || (md == 2) != (cur.mode == 2);
             const bool trackWas = tracking();
-            cur = p; cur.quality = q; cur.mode = md;
+            cur = p; cur.quality = q; cur.mode = md; cur.lowDetail = low;
             cur.semitones = std::clamp (cur.semitones, -24.0f, 24.0f);
             cur.cents = std::clamp (cur.cents, -100.0f, 100.0f);
             cur.formant = std::clamp (cur.formant, -12.0f, 12.0f);
@@ -465,6 +472,7 @@ namespace aether
         static constexpr float kPi = detail::kPi;
         static constexpr int kRing = kMaxN * 4;
         static constexpr int kMarks = 512;
+        static constexpr int kHarm = 320;     // Voice, natural: the most harmonics that are read
         static float wrap (float x) { return detail::wrap (x); }
 
         bool tracking() const { return cur.mode >= 1 || cur.formantTrack; }
@@ -598,6 +606,8 @@ namespace aether
             int nPeaks = 0, nPrev = 0;
             float fluxAvg = 0.0f, hPrev = 0.0f, punchEnv = 0.0f;
             bool voicePrev = false, glValid = false;
+            // Voice, natural: the shape's phases of the last frame, the phase the voice is at, how long since a voiced frame, how much of a consonant passes
+            std::vector<float> psPrev; int nPs = 0, quiet = 1 << 20; float thIn = 0.0f, cons = 0.0f;
         };
 
         struct Core
@@ -619,6 +629,7 @@ namespace aether
             std::vector<Cx> z, xl, xr, yl, yr;
             std::vector<unsigned char> tonal;
             std::vector<Cx> resA, resB;
+            std::vector<float> hLm, hPs, hVal; std::vector<Cx> hL, hR;   // Voice, natural: the fitted harmonics (level, phase against the running phase, the valley above, left and right)
             std::vector<float> sinK;   // this frame's partials (input bins), for Body's residual
             int nSin = 0;
             Group grp[2];
@@ -634,12 +645,14 @@ namespace aether
                 tonal.assign ((size_t) maxN / 2 + 2, 0);
                 resA.assign ((size_t) maxN / 2 + 2, Cx()); resB = resA;
                 sinK.assign ((size_t) maxN / 4 + 2, 0.0f);
+                hLm.assign ((size_t) kHarm + 2, 0.0f); hPs = hLm; hVal = hLm; hL.assign ((size_t) kHarm + 2, Cx()); hR = hL;
                 for (auto& g : grp)
                 {
                     g.a.assign ((size_t) maxN / 2 + 2, Cx());
                     g.prevAng.assign ((size_t) maxN / 2 + 2, 0.0f);
                     g.prevMag = g.prevAng; g.mag = g.prevAng; g.ang = g.prevAng;
                     g.env = g.prevAng; g.logm = g.prevAng; g.glSm = g.prevAng;
+                    g.psPrev.assign ((size_t) kHarm + 2, 0.0f);
                     g.synH.assign ((size_t) maxN / 6 + 4, 0.0f);
                     g.hasH.assign ((size_t) maxN / 6 + 4, 0);
                     g.peaks.assign ((size_t) maxN / 4 + 2, Peak());
@@ -665,6 +678,7 @@ namespace aether
                     std::fill (g.prevMag.begin(), g.prevMag.end(), 0.0f);
                     std::fill (g.hasH.begin(), g.hasH.end(), 0);
                     g.nPrev = 0; g.fluxAvg = 0.0f; g.punchEnv = 0.0f; g.voicePrev = false; g.glValid = false; g.hPrev = 0.0f;
+                    g.nPs = 0; g.quiet = 1 << 20; g.thIn = g.cons = 0.0f;
                 }
                 counter = 0; f0Sm = 0.0f; linkSign = 1.0f;
                 lifterQ = std::clamp ((int) (E->sr / 220.0), 8, N / 4);
@@ -796,6 +810,173 @@ namespace aether
                 return o;
             }
 
+            // Voice, natural: a vowel whose loudest harmonic is the second (or the third) can be read an octave (or a twelfth) too high, and
+            // the harmonics in between would be lost. Clear peaks half way (or at the thirds) say so: 2 (or 3), else 1.
+            int wholeSpacing (const Group& g, float h) const
+            {
+                const auto magAt = [&] (float c, float w) { float m = 0.0f; for (int k = std::max (1, (int) std::ceil (c - w)); k <= std::min (K, (int) std::floor (c + w)); ++k) m = std::max (m, g.mag[(size_t) k]); return m; };
+                float top = 0.0f; for (int n = 1; n <= 8; ++n) top = std::max (top, magAt ((float) n * h, 1.0f));
+                for (int d = 2; d <= 3; ++d)
+                {
+                    const float s = h / (float) d; if (s < 3.0f) break;
+                    int seen = 0, of = 0;
+                    for (int j = 1; of < 6 && (float) j * s < (float) K - 4.0f; ++j)
+                    {
+                        if (j % d == 0) continue;
+                        ++of;
+                        const float c = (float) j * s, pk = magAt (c, 0.6f + 0.08f * s);
+                        const float lo = g.mag[(size_t) std::max (0, (int) std::lround (c - 0.5f * s))], hi = g.mag[(size_t) std::min (K, (int) std::lround (c + 0.5f * s))];
+                        if (pk > 0.025f * top && pk > 1.8f * std::max (lo, hi)) ++seen;
+                    }
+                    if (seen >= 3) return d;
+                }
+                return 1;
+            }
+
+            // Voice, natural: one frame of one voice. h = its pitch in bins; hit = a hit in this frame (the phases start again).
+            // Every harmonic is fitted (a Hann lobe, two bins either side) and taken out; what is left is the breath, which goes back
+            // where it was. New harmonics are laid at n h ratio: level and phase are read at the place in the voice's own harmonics
+            // that has the same frequency, so the throat stays (Formant moves the place).
+            // Phases: arg c_n = n thIn + shape_n, where thIn is the phase of the voice's pulse. It runs on with the pitch and is put
+            // right each frame by a fit over the strong harmonics (never from the first one alone: it may be weak or missing); the
+            // output has its own running phase and the same shape, so a pulse stays a pulse.
+            // (h may come back smaller: see wholeSpacing. False: this is not one voice.)
+            bool layVoice (Group& g, float& h, bool hit, float ratio, int kLim, bool both,
+                           const std::vector<Cx>& sa, const std::vector<Cx>& sb, std::vector<Cx>& oa, std::vector<Cx>& ob)
+            {
+                h /= (float) wholeSpacing (g, h);
+                const bool cont = ! hit && g.voicePrev && std::fabs (g.hPrev - h) < 0.1f * h;      // the same note goes on
+                const float hBar = cont ? 0.5f * (h + g.hPrev) : h;
+                const int M = std::min (kHarm, (int) ((float) (K - 6) / h));
+                const float hn = h * ratio, place = ratio / E->formantSm;      // a new harmonic n reads the old ones at n place
+                if (M < 2 || hn < 1.0f || (float) (kLim + 4) < hn) return false;
+                for (int k = 0; k <= K; ++k) { resA[(size_t) k] = sa[(size_t) k]; if (both) resB[(size_t) k] = sb[(size_t) k]; }
+                Cx turn, last; float top = -100.0f;
+                for (int n = 1; n <= M; ++n)
+                {
+                    const float c = (float) n * h; const int k0 = (int) std::lround (c);
+                    float ww = 0.0f; Cx cm, cl, cr;
+                    for (int k = std::max (0, k0 - 2); k <= std::min (K, k0 + 2); ++k)
+                    {
+                        const float w = E->lobe ((float) k - c); ww += w * w;
+                        cm.re += w * g.a[(size_t) k].re; cm.im += w * g.a[(size_t) k].im;
+                        cl.re += w * sa[(size_t) k].re; cl.im += w * sa[(size_t) k].im;
+                        if (both) { cr.re += w * sb[(size_t) k].re; cr.im += w * sb[(size_t) k].im; }
+                    }
+                    const float iw = 1.0f / ww;
+                    cm.re *= iw; cm.im *= iw; cl.re *= iw; cl.im *= iw; cr.re *= iw; cr.im *= iw;
+                    for (int k = std::max (0, k0 - 4); k <= std::min (K, k0 + 4); ++k)
+                    {
+                        const float w = E->lobe ((float) k - c);
+                        resA[(size_t) k].re -= w * cl.re; resA[(size_t) k].im -= w * cl.im;
+                        if (both) { resB[(size_t) k].re -= w * cr.re; resB[(size_t) k].im -= w * cr.im; }
+                    }
+                    const float m2 = cm.re * cm.re + cm.im * cm.im + 1.0e-20f;
+                    hLm[(size_t) n] = 0.5f * std::log (m2); hPs[(size_t) n] = std::atan2 (cm.im, cm.re);
+                    top = std::max (top, hLm[(size_t) n]);
+                    hL[(size_t) n] = { (cl.re * cm.re + cl.im * cm.im) / m2, (cl.im * cm.re - cl.re * cm.im) / m2 };      // the channel against the mid
+                    hR[(size_t) n] = { (cr.re * cm.re + cr.im * cm.im) / m2, (cr.im * cm.re - cr.re * cm.im) / m2 };
+                    const int v0 = std::min (K, (int) std::lround (c + 0.5f * h));
+                    hVal[(size_t) n] = 0.5f * (g.mag[(size_t) (v0 - 1)] + g.mag[(size_t) v0]);
+                    if (n > 1) { turn.re += cm.re * last.re + cm.im * last.im; turn.im += cm.im * last.re - cm.re * last.im; }
+                    last = cm;
+                }
+                // one voice? Then its harmonics hold nearly everything below 3 kHz (a chord read as one note leaves its other notes over)
+                {
+                    const int k3 = std::min (K - 6, (int) (3000.0 * N / E->sr)); double left = 0.0, whole = 1.0e-20;
+                    for (int k = 1; k <= k3; ++k)
+                    {
+                        const Cx& r = resA[(size_t) k]; const Cx& x = sa[(size_t) k]; left += (double) r.re * r.re + (double) r.im * r.im; whole += (double) x.re * x.re + (double) x.im * x.im;
+                        if (both) { const Cx& q = resB[(size_t) k]; const Cx& y = sb[(size_t) k]; left += (double) q.re * q.re + (double) q.im * q.im; whole += (double) y.re * y.re + (double) y.im * y.im; }
+                    }
+                    if (left > (cont ? 0.30 : 0.18) * whole) { g.nPs = 0; return false; }
+                }
+                // the pulse's phase
+                const float step = 2.0f * kPi * hBar * (float) hop / (float) N;
+                if (cont && g.nPs > 0)
+                {
+                    float th = wrap (g.thIn + step);
+                    for (int pass = 0; pass < 2; ++pass)      // (the low harmonics first: the high ones may be a whole turn off)
+                    {
+                        double num = 0.0, den = 0.0;
+                        const int e = std::min (std::min (M, g.nPs), pass == 0 ? 6 : 24);
+                        for (int n = 1; n <= e; ++n)
+                        {
+                            if (hLm[(size_t) n] < top - 4.0f) continue;
+                            const float r = wrap (hPs[(size_t) n] - (float) n * th - g.psPrev[(size_t) n]);
+                            const double w = std::exp (hLm[(size_t) n] - top) / (1.0 + 4.0 * r * r);
+                            num += w * n * r; den += w * n * n;
+                        }
+                        if (den > 0.0) th = wrap (th + (float) (num / den));
+                    }
+                    g.thIn = th;
+                    g.synH[0] = wrap (g.synH[0] + step * ratio);
+                }
+                else { g.thIn = std::atan2 (turn.im, turn.re); g.synH[0] = g.thIn; }      // a note starts: the turn from each harmonic to the next
+                for (int n = 1; n <= M; ++n)
+                {
+                    const float s = wrap (hPs[(size_t) n] - (float) n * g.thIn);
+                    hPs[(size_t) n] = s; g.psPrev[(size_t) n] = s;
+                }
+                g.nPs = M;
+                // breath, held to the level of the valleys beside it: what is louder is a partial that moved too fast for the fit
+                for (int k = 1; k <= K; ++k)
+                {
+                    const int n = std::clamp ((int) ((float) k / h), 1, M);
+                    const float cap = 1.6f * std::max (hVal[(size_t) n], hVal[(size_t) std::max (1, n - 1)]);
+                    const auto put = [cap] (const Cx& r, Cx& o) { const float m = std::sqrt (r.re * r.re + r.im * r.im), s = m > cap ? cap / m : 1.0f; o.re += r.re * s; o.im += r.im * s; };
+                    put (resA[(size_t) k], oa[(size_t) k]);
+                    if (both) put (resB[(size_t) k], ob[(size_t) k]);
+                }
+                // the new harmonics (their energy per hertz stays: closer together they are quieter)
+                const float dense = 0.5f * std::log (ratio);
+                const int No = (int) ((float) (kLim + 4) / hn);
+                for (int n = 1; n <= No; ++n)
+                {
+                    const float m = (float) n * place;
+                    if (m > (float) M) break;
+                    const int m0 = std::clamp ((int) m, 1, M), m1 = std::min (M, m0 + 1);
+                    const float f = std::clamp (m - (float) m0, 0.0f, 1.0f);
+                    const float am = std::exp (hLm[(size_t) m0] + f * (hLm[(size_t) m1] - hLm[(size_t) m0]) + dense);
+                    const size_t mi = (size_t) (f < 0.5f ? m0 : m1);
+                    const float th = (float) n * g.synH[0] + hPs[mi];
+                    const Cx s { am * std::cos (th), am * std::sin (th) };
+                    const Cx a { s.re * hL[mi].re - s.im * hL[mi].im, s.re * hL[mi].im + s.im * hL[mi].re };
+                    const Cx b { s.re * hR[mi].re - s.im * hR[mi].im, s.re * hR[mi].im + s.im * hR[mi].re };
+                    const float c = (float) n * hn; const int k0 = (int) std::lround (c);
+                    for (int k = std::max (0, k0 - 4); k <= std::min (K, k0 + 4); ++k)
+                    {
+                        const float w = E->lobe ((float) k - c);
+                        oa[(size_t) k].re += w * a.re; oa[(size_t) k].im += w * a.im;
+                        if (both) { ob[(size_t) k].re += w * b.re; ob[(size_t) k].im += w * b.im; }
+                    }
+                }
+                return true;
+            }
+
+            // Voice, natural: S, T and their like have no pitch to move, so above 2.5 kHz they stay as they are. A frame counts as one
+            // when no voice is heard and most of its energy is above 2.5 kHz; far from any voiced frame it takes much more (a hi-hat over a chord is none).
+            void passConsonant (Group& g, bool voiced, bool both, const std::vector<Cx>& sa, const std::vector<Cx>& sb, std::vector<Cx>& oa, std::vector<Cx>& ob)
+            {
+                if (voiced) { g.quiet = 0; g.cons = 0.0f; return; }
+                if (g.quiet < (1 << 20)) ++g.quiet;
+                const float binHz = (float) (E->sr / N);
+                const int kx = std::min (K, (int) (2500.0f / binHz));
+                double lo = 0.0, hi = 0.0;
+                for (int k = 1; k <= K; ++k) { const double e = (double) g.mag[(size_t) k] * g.mag[(size_t) k]; if (k < kx) lo += e; else hi += e; }
+                const bool beside = (double) g.quiet * hop < 0.25 * E->sr;
+                const bool on = hi > (beside ? 1.0 : 6.0) * lo && hi > 1.0e-12;
+                g.cons += (on ? 0.6f : 0.4f) * ((on ? 1.0f : 0.0f) - g.cons);
+                if (g.cons < 0.01f) return;
+                const float iw = binHz / 800.0f;      // faded in over 800 Hz
+                for (int k = kx; k <= K; ++k)
+                {
+                    const float w = g.cons * std::min (1.0f, (float) (k - kx) * iw);
+                    oa[(size_t) k].re += w * (sa[(size_t) k].re - oa[(size_t) k].re); oa[(size_t) k].im += w * (sa[(size_t) k].im - oa[(size_t) k].im);
+                    if (both) { ob[(size_t) k].re += w * (sb[(size_t) k].re - ob[(size_t) k].re); ob[(size_t) k].im += w * (sb[(size_t) k].im - ob[(size_t) k].im); }
+                }
+            }
+
             // Moves one group's peaks and regions; writes yl / yr (group 0 owns L, in unlinked mode group 1 owns R).
             void shiftGroup (Group& g, int index, int groups, double centreTime)
             {
@@ -823,7 +1004,9 @@ namespace aether
                 E->transientView = std::max (E->transientView * 0.9f, transient ? 1.0f : 0.0f);
 
                 const float ratio = E->ratioSm;
-                const float target = cur.formantLock ? E->formantSm : ratio * E->formantSm;
+                const bool natural = cur.mode == 1 && cur.natural;      // (the throat stays: formants kept and tracked, whatever the switches say)
+                const bool track = cur.formantTrack || natural;
+                const float target = cur.formantLock || natural ? E->formantSm : ratio * E->formantSm;
                 const bool doFormant = std::fabs (std::log (target / ratio)) > 1.0e-3f;
                 const int kLim = std::clamp ((int) (cur.tonalityHz / binHz), 4, K);
                 const int fade = std::min (16, std::max (2, kLim / 2));
@@ -907,6 +1090,7 @@ namespace aether
                     for (int d = std::max (0, kt - 2); d <= std::min (K, kt + 2); ++d) tonal[(size_t) d] = 1;
                 };
 
+                bool laid = false;      // Voice, natural, wrote this frame's harmonics and breath
                 bool voiced = cur.mode == 1 && f0 > 0.0f && f0 >= 3.0f * binHz;
                 if (voiced)
                 {
@@ -930,7 +1114,10 @@ namespace aether
                     const bool cont = g.voicePrev && g.hPrev > 0.0f && std::fabs (g.hPrev - h) < 0.1f * h;   // the same note goes on
                     const float hBar = cont ? 0.5f * (h + g.hPrev) : h;
                     const int nMax = std::min ((int) g.synH.size() - 1, (int) ((float) (kSearch - 1) / h));
-                    if (nMax < 1) voiced = false;
+                    if (natural) laid = layVoice (g, h, transient, ratio, kLim, both, sa, sb, oa, ob);
+                    if (natural && ! laid) voiced = false;                    // (more than one voice: as in Spectral, the formants kept)
+                    else if (laid) { g.nPeaks = 0; g.hPrev = h; g.voicePrev = true; }
+                    else if (nMax < 1) voiced = false;
                     else
                     {
                         int jPrev = 0, np = 0;
@@ -990,7 +1177,7 @@ namespace aether
                 // Body: between the partials (outside two bins round each shifted peak) the residual (the input with every
                 // partial's modelled main lobe and first sidelobes taken out) read at the stretched position, so breath and
                 // noise follow the shift; equal-power blend with what the regions left there. Hits are left alone.
-                if (cur.body > 0.0f && ! transient)
+                if (cur.body > 0.0f && ! transient && ! natural)
                 {
                     const float cb = std::cos (cur.body * 0.5f * kPi), sbd = std::sin (cur.body * 0.5f * kPi);
                     const int dEnd = std::min (K, kLim);
@@ -1030,17 +1217,17 @@ namespace aether
                 std::swap (g.peaks, g.prevPeaks); g.nPrev = g.nPeaks;
 
                 // formants
-                if (cur.formantTrack && f0 > 0.0f)
+                if (track && f0 > 0.0f)
                 {
                     f0Sm = f0Sm > 0.0f ? f0Sm + 0.3f * (f0 - f0Sm) : f0;
                     lifterQ = std::clamp ((int) std::lround (0.5 * sr / f0Sm), std::max (8, (int) (sr / 1200.0)), std::min (N / 4, (int) (sr / 160.0)));
                 }
-                else if (! cur.formantTrack) lifterQ = std::clamp ((int) (sr / 220.0), 8, N / 4);
-                if (doFormant)
+                else if (! track) lifterQ = std::clamp ((int) (sr / 220.0), 8, N / 4);
+                if (doFormant && ! laid)
                 {
                     if (transient) g.glValid = false;   // a hit: the envelope starts again
                     for (int k = 0; k <= K; ++k) g.logm[(size_t) k] = std::log (g.mag[(size_t) k] + 1.0e-6f * (float) N * 0.01f + 1.0e-9f);
-                    if (cur.formantTrack && f0Sm > 0.0f)
+                    if (track && f0Sm > 0.0f)
                     {
                         // the envelope rests on the harmonic peaks: a running maximum one harmonic spacing wide
                         const int hw = std::clamp ((int) std::lround (0.5f * f0Sm / binHz), 1, 64);
@@ -1054,7 +1241,7 @@ namespace aether
                     }
                     trueEnvelope (g);
                     auto env = [&] (float pos) { pos = std::clamp (pos, 0.0f, (float) K - 1.001f); const int i = (int) pos; const float f = pos - (float) i; return g.env[(size_t) i] + f * (g.env[(size_t) i + 1] - g.env[(size_t) i]); };
-                    const float lim = cur.formantTrack ? 3.45f : 2.3f;   // +-30 dB with tracking, else +-20 dB
+                    const float lim = track ? 3.45f : 2.3f;   // +-30 dB with tracking, else +-20 dB
                     for (int k = 0; k <= K; ++k)
                     {
                         float gl = env ((float) k / target) - env ((float) k / ratio);
@@ -1072,6 +1259,7 @@ namespace aether
                     g.glValid = true;
                 }
                 else g.glValid = false;
+                if (natural) passConsonant (g, voiced, both, sa, sb, oa, ob);
                 // pitching down thins the low end and softens hits: Weight adds a low shelf (1.7.0: up to +18 dB, full from -6 st down,
                 // below about 150 Hz and fading out by 600 Hz), Punch lifts the lows of a frame that holds a hit (up to +15 dB, full
                 // from -4 st down, below about 250 Hz and fading out by 1 kHz)

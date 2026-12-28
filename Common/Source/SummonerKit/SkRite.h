@@ -170,6 +170,19 @@ namespace sk::rite
        #else
         juce::Font getPopupMenuFont() override { return grimoire::body (menuFont); }   // menus in the house serif, as the Hand windows
        #endif
+       #ifdef SK_GRIMOIRE
+        // the dialogs (the licence key, save a preset) in the grimoire lettering, with its keys
+        juce::Font getAlertWindowTitleFont() override { return sk::gm::book (18.0f); }
+        juce::Font getAlertWindowMessageFont() override { return sk::gm::book (13.5f); }
+        juce::Font getAlertWindowFont() override { return sk::gm::book (13.5f); }
+        juce::Font getTextButtonFont (juce::TextButton& b, int h) override { return b.findParentComponentOfClass<juce::AlertWindow>() != nullptr ? sk::gm::book (13.5f) : juce::LookAndFeel_V4::getTextButtonFont (b, h); }
+        void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour& c, bool over, bool down) override
+        {
+            if (! (b.findParentComponentOfClass<juce::AlertWindow>() != nullptr)) { juce::LookAndFeel_V4::drawButtonBackground (g, b, c, over, down); return; }
+            const auto r = b.getLocalBounds().toFloat().reduced (1.5f);
+            sk::gm::key (g, r, false, over, down);
+        }
+       #endif
         // opt-in (Editor::menuSize): a bigger font and taller rows for the preset menu; 0 keeps JUCE's own row height
         float menuFont = 15.0f;
         int menuRowH = 0;
@@ -306,7 +319,7 @@ namespace sk::rite
             g.setFont (sk::gm::book ((big ? 13.8f : 12.0f) / gmScale).withExtraKerningFactor (0.06f));
             const float lh = 16.0f, lw = juce::jmin (b.getWidth(), juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), label) + 16.0f);
             const auto lr = juce::Rectangle<float> (lw, lh).withCentre ({ c.x, gmLabelY });
-            if (! big)   // a small plate under the name: the machines' dials stand on the ink and the rings
+            if (! big)   // a small plate under the name: the machines' dials stand on the rings
             {
                 const auto plate = lr.withWidth (juce::jmax (lw, 50.0f)).withCentre (lr.getCentre()).reduced (0.0f, 0.5f);
                 g.setColour (juce::Colour (T.panel).withAlpha (sk::gm::day() ? 0.8f : 0.85f));
@@ -602,7 +615,12 @@ namespace sk::rite
                 g.setFont (sk::gm::book (16.0f));
                 for (int side = 0; side < 2; ++side)
                 {
+                   #ifdef SK_GRIMOIRE_R2
+                    const float x = side == 0 ? b.getX() + 12.0f : b.getRight() - 12.0f;   // over the zones that step (22 px, as before the look)
+                    juce::ignoreUnused (tw);
+                   #else
                     const float x = b.getCentreX() + (side == 0 ? -1.0f : 1.0f) * (tw * 0.5f + 14.0f);
+                   #endif
                     g.drawText (juce::String::charToString ((juce::juce_wchar) (side == 0 ? 0x2039 : 0x203a)), juce::Rectangle<float> (x - 8.0f, b.getY() - 1.0f, 16.0f, b.getHeight() - 1.0f), juce::Justification::centred, false);
                 }
                 return;
@@ -641,7 +659,7 @@ namespace sk::rite
         void mouseDown (const juce::MouseEvent& e) override
         {
             const int n = proc.numPresets();
-           #ifdef SK_GRIMOIRE
+           #if defined (SK_GRIMOIRE) && ! defined (SK_GRIMOIRE_R2)
             const int arm = getWidth() / 4;
            #else
             const int arm = 22;
@@ -1160,7 +1178,7 @@ namespace sk::rite
             // the rune ring (replaces the meter embers): 24 carved runes all round the circle. They wake clockwise from the top as the output
             // gets louder, the leading rune burns brightest, and the ones asleep flicker slowly in the plugin's own colours.
            #ifdef SK_GRIMOIRE_KEEP
-            const auto& P = screenPal();   // the ring lies on the blot of ink: the bright colours in both looks
+            const auto& P = pal();   // the ring lies on the window's own ground (paper in Light), outside the dark disc
            #else
             const auto& P = cardOrPal();
            #endif
@@ -1285,7 +1303,6 @@ namespace sk::rite
         bool trackOnly = false;
         int panelBottom = 0;                                                 // opt-in: how far down the settings and help panels reach (0 = the stage)
         juce::String sub {};                                                 // the grimoire look: a line under the name
-        float blotX = 280.0f, blotY = 312.0f, blotR = 0.0f;                  // where its blot of ink falls (0: none)
         bool rings = false;                                                  // and the two rings round a machine
         int stripY = 0;                                                      // the step strip's top, for the dark screen under it (0: none)
         // (new fields go here, at the end: most windows fill this in by position)
@@ -1478,7 +1495,7 @@ namespace sk::rite
         }
 
        #ifdef SK_GRIMOIRE
-        // what stands still behind the controls (a blot, rings): drawn once with the ground and kept
+        // what stands still behind the controls (rings, the step strip's screen): drawn once with the ground and kept
         virtual void groundArt (juce::Graphics& g)
         {
             if (spec.rings)
@@ -1487,11 +1504,6 @@ namespace sk::rite
                 g.setColour (sk::gm::gold (0.34f)); g.drawEllipse (c.x - 228.7f, c.y - 228.7f, 457.4f, 457.4f, 1.0f);
                 g.setColour (sk::gm::gold (0.20f)); g.drawEllipse (c.x - 246.0f, c.y - 246.0f, 492.0f, 492.0f, 1.0f);
             }
-           #ifdef SK_GRIMOIRE_KEEP
-            if (spec.blotR > 0.0f) sk::gm::inkBlot (g, { spec.blotX, spec.blotY }, spec.blotR, sk::gm::blotColour(), spec.title.hashCode(), 0.2f);   // (big enough to lie under the dials)
-           #else
-            if (spec.blotR > 0.0f) sk::gm::inkBlot (g, { spec.blotX, spec.blotY }, spec.blotR, sk::gm::blotColour(), spec.title.hashCode());
-           #endif
             if (spec.stripY > 0)   // the pattern stands on a screen: dark in both looks, hollow diamonds on its long edges
             {
                 const auto s = juce::Rectangle<float> (11.0f, (float) spec.stripY - 5.0f, (float) W - 22.0f, 97.0f);
