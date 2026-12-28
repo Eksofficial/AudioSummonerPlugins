@@ -929,7 +929,7 @@ void LootEditor::step (bool back)
 //==============================================================================
 void LootEditor::playSeed (unsigned int seed)
 {
-    seedWanted = seed; seedTicks = 0;
+    seedWanted = seed; seedTicks = 0; touch = kTouch;   // (yours, so Undo has it)
     typed.setWholeSeed (seed);
     typed.sendCommand (cmdPlayTake);
 }

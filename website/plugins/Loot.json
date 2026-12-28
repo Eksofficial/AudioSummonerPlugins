@@ -65,7 +65,7 @@
   {
    "title": "The window",
    "paras": [
-    "At the top are the eight **Kinds** and the **Rarity** track. On the left is the **loot card**: click it to hear the loot. Under it are the notes it climbs. On the right are the four **layers**, the **Flavour** and six dials. The buttons and the things to drag out are at the bottom. The window takes the colours of the Kind. Drop a sound file on a layer to load it there; dropped anywhere else it becomes Your Sound. The settings (the diamond button) hold Light mode, Trigger, Dry Input, Ceiling and Lock Random (and, on a surround output, the LFE send)."
+    "At the top are the eight **Kinds** and the **Rarity** track. On the left is the **loot card**: click it to hear the loot. Under it are the notes this take plays; after **ANOTHER TAKE**, two arrows under them go back to the takes you have heard. On the right are the four **layers**, the **Flavour** and six dials. The buttons and the things to drag out are at the bottom. The window takes the colours of the Kind. Drop a sound file on a layer to load it there; dropped anywhere else it becomes Your Sound. The settings (the diamond button) hold Light mode, Trigger, Dry Input, Ceiling and Lock Random (and, on a surround output, the LFE send)."
    ],
    "table": {
     "cols": [
@@ -263,9 +263,9 @@
    ]
   },
   {
-   "title": "Presets and version 3.1.2",
+   "title": "Presets and version 3.2.0",
    "paras": [
-    "**39 presets** ship with Loot 3.1.2."
+    "**39 presets** ship with Loot 3.2.0."
    ],
    "bullets": [
     "Init",
@@ -318,7 +318,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Loot is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.1.2."
+    "Loot is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.2.0."
    ]
   }
  ],
