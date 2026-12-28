@@ -126,7 +126,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Springald | 0.10.0 |
 | | | Testudo | 0.10.0 |
 | | | Palisade | 0.7.0 |
-| DownmixCheck | 1.16.0 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.16.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.11.0 | | |
 | Masonry | 1.26.1 | | |
@@ -143,6 +143,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### DownmixCheck 1.16.1 (2026-12-28): no inversion buttons on ACTIVITY
+- The small inversion buttons sat on top of ACTIVITY's first row. They now show only on LEVELS, where they sit above each meter; a channel you inverted stays inverted. The sound is unchanged.
+
 ### Anvil 1.21.0 (2026-12-28): all four bands at once, three colours, and a meter for every speaker
 - **ALL BANDS**, a strip under the graph: one key sets the saturator of all four bands (it reads MIXED while they differ, and PUT THE FOUR BACK undoes it), and **Drive All** adds to every band's Drive. The bands' own dials stay where they are; each shows its total and a mark, MAX at 100.
 - What Drive All adds is held to about the same loudness: at 60 a drum loop, a chord and a quiet chord move by about 2.5 dB at most (by up to 14 dB without it). At 100 a loop can rise 3 to 5 dB, Fold the most. A band's own Drive sounds as before.
