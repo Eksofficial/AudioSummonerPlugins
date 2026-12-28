@@ -2,11 +2,11 @@
 
 *A sound falls into a black hole*
 
-**10** presets · **13** controls · **1.3.0** current version · **Free** no key needed
+**2** modes: live and sound · **10** presets · **1.7.0** current version · **Free** no key needed
 
 ## What it is
 
-A sound falls into a black hole: time dilates so the sound slows for ever without quite stopping (its pitch falling or held), the highs close, echoes bend and ring on after the horizon, a disc of grains orbits round the stereo field and the sound erodes; renders the full take, the fall only and the last echo only
+The track, or a sound you keep, falls into a black hole: time dilates so it slows for ever without quite stopping (its pitch falling or held), the highs close, echoes bend and ring on after the horizon, a disc of grains orbits the speakers and the sound erodes; live with no delay, back on the beat, or as takes to drag out
 
 
 ## Install
@@ -17,13 +17,14 @@ A sound falls into a black hole: time dilates so the sound slows for ever withou
 ## First minute
 
 1. Put it on a track with sound.
-2. Try the preset Power Down.
-3. Open the gear for more settings.
+2. On the LIVE tab, press LET IT FALL.
+3. Try the preset Power Down.
+4. Open the gear for more settings.
 
 ## Good to know
 
 - Free: no key.
-- Version 1.0.0.
+- Version 1.7.0.
 
 ## More
 

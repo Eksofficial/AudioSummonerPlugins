@@ -62,7 +62,7 @@ namespace exo
         int   rtSegments = 0;
         // values the fixes use (input side, so a fix is idempotent)
         float sExcessDb = 0.0f;       // 80th percentile of how far recent harsh S rose over the threshold
-        float plosStrengthDb = 0.0f;  // 80th percentile of recent pop strength
+        float plosStrengthDb = 0.0f;  // strongest recent pop
         float breathRelDb = -99.0f;   // loudest recent breath relative to the speech level
         float meter[kNumMeters] = {};
         // the take picture: col[(colHead - 1 - i) & (kCols - 1)] is i columns back from the newest
@@ -143,6 +143,18 @@ namespace exo
             }
         }
 
+        // a module's settings moved: which of the recent events come out still there now (left (value) says so)
+        template <class Left> void rejudge (int kind, Left left)
+        {
+            for (long long i = tail; i != head; ++i)
+            {
+                Ev& e = ev[i & (kEv - 1)];
+                if (e.kind != kind) continue;
+                const bool now = left (e.value);
+                if (now != e.remain) { e.remain = now; v.heard[kind].remain += now ? 1 : -1; }
+            }
+        }
+
         // the frame's levels and the continuous hauntings (hum, hiss, room) for the picture
         void column (float inDb, float outDb, float floorDb, uint16_t marks)
         {
@@ -196,7 +208,7 @@ namespace exo
         float amount = 0.0f;           // the number in the line (dB, dBFS, count, seconds)
         char text[96] = {};            // "Hum at 50 Hz is still 14 dB above the floor"
         char fixLabel[32] = {};        // the fix button's caption ("" = no fix)
-        FixTarget fix[3];
+        FixTarget fix[4];
         int nFix = 0;
     };
     struct Verdict
@@ -216,7 +228,7 @@ namespace exo
         static constexpr double onHold = 1.0, offHold = 2.0;   // seconds a condition must hold to switch
         static constexpr float humOnDb = 10.0f, humOffDb = 6.0f;       // hum still above the noise in a 100 Hz band (output)
         static constexpr float humFoundDb = 3.0f;                        // hum counted as found (input, same measure)
-        static constexpr float floorOnDb = -58.0f, floorOffDb = -62.0f; // output noise floor
+        static constexpr float floorOnDb = -58.0f, floorOffDb = -60.5f; // output noise floor
         static constexpr float floorFoundDb = -60.0f;                    // input floor counted as hiss found
         static constexpr int   clicksOn = 2, sOn = 3, breathsOn = 2, plosOn = 1;   // remaining events (last 30 s)
         static constexpr float rtFound = 0.40f, rtOn = 0.50f, rtOff = 0.40f;   // seconds
@@ -242,21 +254,30 @@ namespace exo
     }
 
     // The fix for one kind: bounded, and computed from input-side numbers so pressing it twice changes nothing more.
-    inline int makeFix (int kind, const View& v, const float* p, FixTarget out[3], char* label, size_t labelSize)
+    // Strength scales every remover, so the dial is set to what the engine needs divided by it; when the dial alone
+    // cannot get there, Strength goes up just far enough. A fix never turns anything down.
+    inline int makeFix (int kind, const View& v, const float* p, FixTarget out[4], char* label, size_t labelSize)
     {
         int n = 0;
         auto set = [&] (int param, float value)
         {
             const auto& pi = kParams[param];
             value = std::min (pi.hi, std::max (pi.lo, value));
-            if (std::abs (value - p[param]) > 1e-4f && n < 3) out[n++] = { param, value };
+            if (std::abs (value - p[param]) > 1e-4f && n < 4) out[n++] = { param, value };
+        };
+        float strength = std::min (200.0f, std::max (50.0f, p[pStrength]));
+        // need: what the dial must be worth once Strength has scaled it
+        auto dial = [&] (int param, float need)
+        {
+            const float top = kParams[param].hi;
+            if (need > top * strength / 100.0f) strength = std::min (200.0f, std::ceil (100.0f * need / top));
+            set (param, std::max (p[param], std::ceil (100.0f * need / strength)));
         };
         switch (kind)
         {
             case kHum:
             {
-                const float need = std::ceil ((v.humOverDb + 8.0f) / 0.48f);
-                set (pHumDepth, std::max (p[pHumDepth], std::min (100.0f, need)));
+                dial (pHumDepth, std::min (150.0f, (v.humOverDb + 8.0f) / 0.48f));
                 const int base = v.humBase == 60 ? 2 : 1;
                 if ((int) p[pHumMains] != 0 && (int) p[pHumMains] != base) set (pHumMains, 0.0f);
                 if (p[pHumHarmonics] < (float) v.humTop) set (pHumHarmonics, 8.0f);
@@ -265,42 +286,44 @@ namespace exo
             }
             case kHiss:
             {
-                set (pHissReduce, std::max (p[pHissReduce], 85.0f));
-                set (pHissFloor, std::max (p[pHissFloor], std::ceil (v.floorInDb - VerdictRules::targetFloorDb)));
+                // the amount follows the square root of Strength
+                dial (pHissFloor, v.floorInDb - VerdictRules::targetFloorDb);
+                set (pHissReduce, std::max (p[pHissReduce], std::ceil (90.0f / std::sqrt (strength / 100.0f))));
                 std::snprintf (label, labelSize, "Reduce the hiss");
                 break;
             }
             case kClicks:
-                set (pMouthClicks, std::max (p[pMouthClicks], 85.0f));
+                dial (pMouthClicks, 100.0f);
                 std::snprintf (label, labelSize, "Catch softer clicks");
                 break;
             case kBreaths:
-                set (pBreathReduce, std::max (p[pBreathReduce], std::ceil (v.breathRelDb - VerdictRules::breathTargetRelDb)));
+                dial (pBreathReduce, v.breathRelDb - VerdictRules::breathTargetRelDb);
                 std::snprintf (label, labelSize, "Quieter breaths");
                 break;
             case kHarshS:
             {
-                // GR = deEss x excess, so the residual is excess x (1 - deEss): bring the 80th percentile to 2 dB
+                // GR = amount x excess, so the residual is excess x (1 - amount): bring the 80th percentile to 2 dB
                 const float x = std::max (3.0f, v.sExcessDb);
-                set (pDeEss, std::max (p[pDeEss], std::ceil (100.0f * (1.0f - 2.0f / x)) + 5.0f));
+                dial (pDeEss, 100.0f * (1.0f - 2.0f / x) + 5.0f);
                 std::snprintf (label, labelSize, "More de-ess");
                 break;
             }
             case kPlosives:
             {
-                // GR = dePlosive x (strength + 8), the residual must be under 2 dB
+                // GR = amount x (strength of the pop + 8), the residual must be under 2 dB
                 const float s = std::max (4.0f, v.plosStrengthDb);
-                set (pDePlosive, std::max (p[pDePlosive], std::ceil (100.0f * (s - 1.5f) / (s + 8.0f)) + 5.0f));
+                dial (pDePlosive, 100.0f * (s - 1.5f) / (s + 8.0f) + 5.0f);
                 std::snprintf (label, labelSize, "Duck the pops");
                 break;
             }
             case kRoom:
-                set (pRoomReduce, std::max (p[pRoomReduce], 70.0f));
+                dial (pRoomReduce, 100.0f);
                 if ((int) p[pRoomMode] != 0) set (pRoomMode, 0.0f);
                 std::snprintf (label, labelSize, "Dry the room");
                 break;
             default: break;
         }
+        if (strength > p[pStrength]) set (pStrength, strength);
         if (n == 0) label[0] = 0;
         return n;
     }
@@ -342,7 +365,7 @@ namespace exo
                 {
                     // a measured level (hum, floor, room) that is back under its off threshold clears at once,
                     // so a line never shows a number that is already fine; counts clear after offHold
-                    const bool level = k == kHum || k == kHiss || k == kRoom;
+                    const bool level = k == kHum || k == kHiss || k == kRoom || v.heard[k].remain == 0;
                     tGood[k] += dt; tBad[k] = 0.0;
                     if (level || tGood[k] >= VerdictRules::offHold) bad[k] = false;
                 }
@@ -370,16 +393,16 @@ namespace exo
                         std::snprintf (l.text, sizeof (l.text), "Noise floor is still %d dBFS (aim below -60)", (int) l.amount); break;
                     case kClicks:
                         l.amount = (float) v.heard[kClicks].remain;
-                        std::snprintf (l.text, sizeof (l.text), "%d mouth clicks remain", (int) l.amount); break;
+                        std::snprintf (l.text, sizeof (l.text), (int) l.amount == 1 ? "%d mouth click remains" : "%d mouth clicks remain", (int) l.amount); break;
                     case kBreaths:
                         l.amount = (float) v.heard[kBreaths].remain;
-                        std::snprintf (l.text, sizeof (l.text), "%d loud breaths remain", (int) l.amount); break;
+                        std::snprintf (l.text, sizeof (l.text), (int) l.amount == 1 ? "%d loud breath remains" : "%d loud breaths remain", (int) l.amount); break;
                     case kHarshS:
                         l.amount = (float) v.heard[kHarshS].remain;
-                        std::snprintf (l.text, sizeof (l.text), "%d harsh S sounds remain", (int) l.amount); break;
+                        std::snprintf (l.text, sizeof (l.text), (int) l.amount == 1 ? "%d harsh S sound remains" : "%d harsh S sounds remain", (int) l.amount); break;
                     case kPlosives:
                         l.amount = (float) v.heard[kPlosives].remain;
-                        std::snprintf (l.text, sizeof (l.text), "%d plosive pops remain", (int) l.amount); break;
+                        std::snprintf (l.text, sizeof (l.text), (int) l.amount == 1 ? "%d plosive pop remains" : "%d plosive pops remain", (int) l.amount); break;
                     case kRoom:
                         l.amount = std::round (v.rtOut * 10.0f) / 10.0f;
                         std::snprintf (l.text, sizeof (l.text), "The room still rings for about %.1f s", (double) l.amount); break;

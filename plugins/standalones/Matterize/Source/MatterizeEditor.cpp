@@ -435,10 +435,10 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
     helpButton.fill   = [] { return mzui::navyMid; };
     addAndMakeVisible (helpButton);
     addAndMakeVisible (bypassButton);
-    wetButton.setClickingTogglesState (true);
-    wetButton.setTooltip ("Wet Only: hear only what Matterize makes, with none of your original in it and whatever Mix says (the limiter, High Tame and Match still apply). Bypass still bypasses.");
-    addAndMakeVisible (wetButton);
-    wetAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("wetonly"), wetButton, nullptr);
+    addedButton.setClickingTogglesState (true);
+    addedButton.setTooltip ("Added Only: hear only what Matterize adds (Body, Sub, and the dirt from Drive, Crunch and Clip), without your original. Squash, Punch and Tail change your original, so they add nothing here. Turn it off before you export.");
+    addAndMakeVisible (addedButton);
+    addedAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("added"), addedButton, nullptr);
 
     matchButton.setClickingTogglesState (true);
     matchButton.setTooltip ("Match Loudness: hold the output at the loudness of your original (turned down only, never up, so it cannot pass the ceiling), so you can judge the sound and not the level. Push is no use while it is on. Switch it off to hear the real level.");
@@ -486,6 +486,14 @@ void MatterizeAudioProcessorEditor::timerCallback()
         const juce::String t = matchButton.getToggleState() && proc.getMatchGainDb() < -0.05f ? "MATCH " + juce::String (proc.getMatchGainDb(), 1) : juce::String ("MATCH");
         if (matchButton.getButtonText() != t) matchButton.setButtonText (t);
     }
+    {
+        // where the settings add no sound, Added Only is silent: the key says so
+        float v[mz::kNumParams];
+        for (int i = 0; i < mz::kNumParams; ++i) v[i] = proc.apvts.getRawParameterValue (mz::kParams[i].id)->load();
+        const bool adds = mz::addsSound (v);
+        const juce::String t (adds ? "ADDED ONLY" : "NOTHING ADDED");
+        if (addedButton.getButtonText() != t) { addedButton.setButtonText (t); addedButton.setAlpha (adds ? 1.0f : 0.42f); }
+    }
     undoButton.setEnabled (undo.canUndo());
     redoButton.setEnabled (undo.canRedo());
 
@@ -520,8 +528,8 @@ void MatterizeAudioProcessorEditor::resized()
 
     // Right panel header
     bypassButton.setBounds (contentX, 24, 112, 32);
-    wetButton.setBounds (contentX, kH - 32, 96, 22);
-    matchButton.setBounds (contentX + 104, kH - 32, 96, 22);
+    addedButton.setBounds (contentX, kH - 32, 128, 22);
+    matchButton.setBounds (contentX + 136, kH - 32, 96, 22);
     presetBar.setBounds (contentX + contentW - 196, 24, 196, 32);   // (66 px narrower: the licence button needs a place of its own in this header)
     helpButton.setBounds (presetBar.getX() - 4 - 26, 27, 26, 26);
     redoButton.setBounds (helpButton.getX() - 6 - 28, 26, 28, 28);

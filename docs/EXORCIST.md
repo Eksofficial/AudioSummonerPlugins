@@ -3,9 +3,8 @@
 A cleanup tool for recorded voice (game and film VO, ADR, barks). It finds the
 "hauntings" in a take (hum, hiss, mouth clicks, breaths, harsh S, plosives,
 room), removes them gently, and says in plain words what is still there, with a
-fix button for each. Kit plugin, group `alternative`, free, VERSION 1.0.0.
-Engine, analysis and parameters are done and tested offline; the editor (wide
-Hand, `frame = 3`) is written (seen in the headless harness only).
+fix button for each. Kit plugin, group `alternative`, paid (licence product 15).
+The version is in `VERSION`; what changed is in `VERSIONS.md`.
 
 Files (`plugins/alternative/Exorcist/`): `Source/ExorcistParams.h` (parameters,
 voice types, presets, help), `ExorcistDsp.h` (engine, `renderTake`),
@@ -15,6 +14,19 @@ voice types, presets, help), `ExorcistDsp.h` (engine, `renderTake`),
 In CMakeLists, the alternative and all-plugins workflows, names and descriptions.
 
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Exorcist/Source plugins/alternative/Exorcist/tests/t_exo.cpp -o t_exo && ./t_exo [seed f0]`
+
+## What it learns, and when (2.6.0, `learnNoise`)
+
+- **Start** (fresh engine, RELEARN NOISE): no hiss, room, breath or de-ess work until a noise is known. It is known after 0.1 s of
+  steady sound that is not a voice (frame energy within 4 dB, pitch strength under 0.35), or after 1.5 s of any sound, from the
+  lowest smoothed power of each bin in that time (x 2.9). So a clip that starts on a word is left alone, and a steady machine
+  (tonal, so never "not a voice") is learned after 1.5 s. The cost: the first 0.1 s of hiss of a fresh engine is heard.
+- **Gaps**: a frame under -110 dBFS never counts. A drop of 20 dB under the known floor (gate, dither) is believed only after 5 s.
+  When the noise comes back after a believed drop, at about its old level, 0.25 s of it is learned outright. The hum statistics wait too.
+  SFX hits keeps nothing over a gap (every clip there is its own sound, often a noisy one).
+- **Prepare** at the same rate keeps noise, hum, speech level and room. Lock Randomness still restarts from a fresh copy.
+- **`renderTake`**: the second pass starts from the median of the profiles of the first 10 s after the first look, so a fade or
+  silence at the end does not reach the start. A dropped word under 1.5 s with no steady noise in it is left as it is.
 
 ## Signal path
 
@@ -110,7 +122,7 @@ pop band top / breath band and level / hum notch width / noise reduction
 | Whisper | 6 k | -8 | 120 | breaths off | 3.0 | 1.0, .985, 0.7 | 12 | .50 | 8 k |
 | Creature | no de-ess | | 80 (+4 dB) | 200-2500, -14 | 3.0 | 1.3, .980, 1 | 16 | .35 | 7 k |
 
-**Presets** (23, each sets only what it needs): Exorcist (defaults), Just
+**Presets** (29, in `ExorcistParams.h`; one that names no voice type leaves yours alone, `factoryKeeps`; the first 23): Exorcist (defaults), Just
 Listen (every module 0: analysis only, transparent), Clean Take, Gentle Touch,
 Noisy Room Fix, Mic Hum Fix, Hum 50 Hz (Europe), Hum 60 Hz (Americas), Sibilant
 Voice, Breathy Whisper, Creature Mutter, Phone Line, Narrator, Game Barks, Lip
@@ -171,18 +183,21 @@ they are under their off threshold.
 | kind | found | still there (on / off) | line | fix (bounded, idempotent: from input-side numbers) |
 |---|---|---|---|---|
 | Hum | harmonic found, over >= 3 dB | remain > 10 / < 6 dB | "Hum at 50 Hz is still 14 dB above the floor" | Hum depth = max(cur, (over + 8) / 0.48); Mains -> Auto if forced to the other; Harmonics -> 8 if a higher one was found |
-| Hiss | floor in > -60 dBFS | floor out > -58 / < -62 | "Noise floor is still -48 dBFS (aim below -60)" | Hiss 85 %, Floor = max(cur, floor in + 63) |
+| Hiss | floor in > -60 dBFS | floor out > -58 / < -60.5 | "Noise floor is still -48 dBFS (aim below -60)" | Hiss 90 % / sqrt(Strength), Floor = max(cur, floor in + 63) |
 | Harsh S | any in 30 s | >= 3 / <= 1 remaining | "31 harsh S sounds remain" | De-ess = max(cur, 100 (1 - 2 / p80 excess) + 5) |
-| Plosives | any | >= 1 / 0 | "3 plosive pops remain" | De-plosive = max(cur, 100 (s - 1.5) / (s + 8) + 5), s = p80 strength |
-| Clicks | any | >= 2 / 0 | "12 mouth clicks remain" | Mouth clicks = max(cur, 85) |
+| Plosives | any | >= 1 / 0 | "3 plosive pops remain" | De-plosive = max(cur, 100 (s - 1.5) / (s + 8) + 5), s = the strongest pop |
+| Clicks | any | >= 2 / 0 | "12 mouth clicks remain" | Mouth clicks = max(cur, 100) |
 | Breaths | any | >= 2 / 0 loud | "5 loud breaths remain" | Breath reduce = max(cur, loudest breath rel + 27) |
-| Room | RT in >= 0.4 s | RT out > 0.5 / < 0.4 s | "The room still rings for about 0.6 s" | Room 70 %, Tail |
+| Room | RT in >= 0.4 s | RT out > 0.5 / < 0.4 s | "The room still rings for about 0.6 s" | Room 100 %, Tail |
+
+These are what the engine needs: every fix divides them by Strength, and raises Strength just far enough when the dial alone
+(at its top) cannot get there. A fix never turns anything down.
 
 Lines in this order (up to 5): hum, hiss, harsh S, plosives, clicks, breaths,
 room. Headline: **ALL CLEAN** (nothing still there), **HAUNTED** (everything
 found is still there), else **N HAUNTINGS REMAIN** ("1 HAUNTING REMAINS").
-Changing a module's parameter (or the voice type) resets which of its recent
-events count as remaining, so a fix shows its effect on the next events.
+When a module's dial or Strength moves, its events of the last 30 s are judged again with the new settings (`rejudge`), up or
+down. Another voice type starts them afresh. The LEFT column takes its colour from the verdict, so the two agree.
 
 ## What the editor shows, and the API it reads
 
@@ -234,17 +249,13 @@ struct View
   same rule for one kind.
 - **Commands** (`proc.command`): `Dsp::cmdResetAnalysis` (0: counts and
   picture from now), `Dsp::cmdRelearnNoise` (1: learn the noise afresh).
-- **Render Clean** (drag-out chip like Castbound's): `exo::renderTake (const
-  float* params, const std::vector<std::vector<float>>& in /*channels x samples*/,
-  double sampleRate, bool removed, std::vector<std::vector<float>>& out,
-  const std::atomic<bool>* cancel = nullptr)`. Two passes (the first learns
-  noise, hum, level and room; the second renders from that state), latency
-  removed, same length; `removed = true` renders what was taken away. Run it
-  on the render thread (it allocates). The engine keeps no audio of its own
-  (`hasMemory = false`): the editor must get the take itself (a dropped file,
-  or a capture added later) - not decided yet.
+- **Dropped files**: `ExorcistMap::loadTake` reads up to 10 minutes with the file's own channels (1 to 8), `renderTake` runs on the
+  render thread and `writeTake` writes 24 bit with the same speaker layout. Every render gets a new name; `Rendered` holds the
+  newest file of the take in the window and the ones that went to the DAW (`kept`, never written over or deleted). The chip has a
+  file only while the render matches the settings. Without a licence the render goes through `sk::lic::Nag`, so files under 45 s
+  come out whole.
 
-## Test results (seed 7, f0 125 Hz; all 97 checks pass, also on 6 other voices except one note below)
+## Test results (seed 7, f0 125 Hz; 172 checks pass; section 19 holds the 2.6.0 cases)
 
 - Every amount 0: bit-exact in 1, 2, 6, 8 channels; latency 1756 / 1776 / 3552
   at 44.1 / 48 / 96 kHz, impulse and speech correlation at exactly that.

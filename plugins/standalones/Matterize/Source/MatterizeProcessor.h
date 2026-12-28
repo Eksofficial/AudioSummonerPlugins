@@ -25,6 +25,7 @@ public:
     void reset() override { resetPending.store (true); }   // the host stopped: the next block starts without the old sound
     std::atomic<bool> resetPending { false };
     void clearAudio();
+    static void migrateState (juce::ValueTree& tree);   // sessions from before 1.16
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { if (resetPending.exchange (false)) clearAudio(); processLinked (b, m); gate.apply (b, getSampleRate()); }
     void processLinked (juce::AudioBuffer<float>&, juce::MidiBuffer&);   // the Summoner Link around processInner
     void updateTrackProperties (const TrackProperties& props) override { if (link != nullptr) link->setTrack (props); }
@@ -112,15 +113,17 @@ private:
 
     mz::MatterizeCore core;
     mz::MatterizeOutput output;
-    std::unique_ptr<juce::dsp::Oversampling<float>> oversampler;
-    juce::AudioBuffer<float> work, dryCopy;
+    std::unique_ptr<juce::dsp::Oversampling<float>> oversampler, addedSampler;   // the second one only runs while Added Only is on
+    juce::AudioBuffer<float> work, dryCopy, addedWork;
+    bool addedRunning = false;
+    int addedWarm = 0;                         // samples left before Added Only fades in (its filters fill first)
     std::array<std::atomic<float>*, mz::kNumParams> raw {};
     juce::AudioParameterBool* bypassParam = nullptr;
-    juce::AudioParameterBool* wetOnlyParam = nullptr;
+    juce::AudioParameterBool* addedParam = nullptr;
     juce::AudioParameterBool* matchParam = nullptr;
     mz::MatterizeMatch match;
     std::atomic<float> matchDb { 0.0f };
-    juce::SmoothedValue<float> wetSmooth, wetOnlySmooth;
+    juce::SmoothedValue<float> wetSmooth, addedSmooth;
 
     std::atomic<int> currentPreset { 0 };
     std::atomic<double> displayRate { 44100.0 };

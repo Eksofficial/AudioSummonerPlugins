@@ -1,8 +1,8 @@
 # Exorcist
 
-*Recorded voice, cleansed of its hauntings: it finds hum, hiss, clicks, breaths, harsh S and room in a take, removes them gently, and tells you in plain words what is left.*
+*Recorded voice, cleansed of its hauntings: it finds hum, hiss, clicks, breaths, harsh S, plosives and room in a take, removes them gently, and tells you in plain words what is left.*
 
-**29** presets · **6** hauntings · **2.4.0** current version · **Key** one-time, works offline
+**29** presets · **7** hauntings · **2.6.0** current version · **Key** one-time, works offline
 
 ## What it is
 
@@ -16,14 +16,14 @@ Recorded-voice cleanup for game and film VO: finds hum, hiss, mouth clicks, brea
 
 ## First minute
 
-1. Put it on a track with sound.
-2. Try the preset Just Listen.
-3. Open the gear for more settings.
+1. Put it on a track with a recorded voice and play a few seconds.
+2. Pick the voice type at the right.
+3. Read the verdict and press the button next to each problem.
 
 ## Good to know
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
-- Version 2.4.0.
+- Version 2.6.0.
 
 ## More
 
