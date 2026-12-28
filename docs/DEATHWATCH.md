@@ -28,6 +28,6 @@ bored by hand are saved with the seed they were made on, for the last four seeds
 - Undo takes back settings, Stir and New brood included; a hole bored by hand comes back with a second click.
 
 ## Open
-- Compile the window and check it with `tools/screenshots` (needs JUCE).
+- Drag and drop into a DAW, file chooser and popup lists: not reachable by the screenshot tool.
 - Levels and presets by ear.
 - Licence product, price, manual and website page (only on the owner's word).

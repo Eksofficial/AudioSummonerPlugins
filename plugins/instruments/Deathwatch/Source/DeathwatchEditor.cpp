@@ -246,7 +246,7 @@ void DeathwatchTimber::paint (juce::Graphics& g)
         }
         const double here = running ? std::fmod (stepsShown, (double) n) : 0.0;
         const float tap = (float) juce::jmax (0.0, 1.0 - (now - tapAt[(size_t) bi]) / 0.11);
-        beetleShape (g, on (angle (here), rad - w * 0.031f), angle (here) + juce::MathConstants<float>::halfPi, w * 0.022f, kBeetle[bi].withMultipliedAlpha (alpha), tap);
+        beetleShape (g, on (angle (here), rad - w * 0.04f), angle (here) + juce::MathConstants<float>::halfPi, w * 0.022f, kBeetle[bi].withMultipliedAlpha (alpha), tap);
     }
 
     for (const Ripple& rp : ripples)
@@ -366,7 +366,8 @@ void DeathwatchDrag::paint (juce::Graphics& g)
         juce::Path d; d.addQuadrilateral (x, y - 5.0f, x + 5.0f, y, x, y + 5.0f, x - 5.0f, y); g.fillPath (d);
         return;
     }
-    g.setColour (P.bg.darker (sk::lightmode::on() ? 0.07f : 0.45f)); g.fillRoundedRectangle (b.reduced (1.0f), 4.0f);
+    g.setColour (sk::lightmode::on() ? P.ink.withAlpha (0.07f) : P.bg.darker (0.45f)); g.fillRoundedRectangle (b.reduced (1.0f), 4.0f);
+    if (sk::lightmode::on()) { g.setColour (P.ink.withAlpha (0.22f)); g.drawRoundedRectangle (b.reduced (1.0f), 4.0f, 1.0f); }
     if (isMouseOverOrDragging()) { g.setColour (colour); g.drawRoundedRectangle (b.reduced (1.0f), 4.0f, 1.0f); }
     g.setColour (P.ink);
    #ifdef SK_GRIMOIRE
@@ -665,6 +666,16 @@ void DeathwatchEditor::feed (int beetle, const juce::File& f)
     say (juce::String (kBeetleNames[beetle]) + " is eating " + f.getFileName() + ".");
 }
 
+// the plates, and the names of the nest's columns beside its title
+void DeathwatchEditor::paint (juce::Graphics& g)
+{
+    sk::rite::wide::Window::paint (g);
+    static constexpr int centre[] = { 530, 603, 653, 699, 740, 807 };
+    g.setColour (sk::rite::pal().dim);
+    g.setFont (sk::rite::cinzel (8.5f).withExtraKerningFactor (0.04f));
+    for (int i = 0; i < 6; ++i) g.drawText (kHeads[i], centre[i] - 30, 184, 60, 16, juce::Justification::centred, false);
+}
+
 void DeathwatchEditor::filesDropped (const juce::StringArray& files, int x, int y)
 {
     int bi = -1;
@@ -724,7 +735,11 @@ void DeathwatchEditor::renderLoop()
         std::unique_ptr<juce::OutputStream> os (file.createOutputStream().release());
         if (os == nullptr) return false;
         juce::WavAudioFormat wav;
-        const auto set = nc == 8 ? juce::AudioChannelSet::create7point1() : nc == 6 ? juce::AudioChannelSet::create5point1() : juce::AudioChannelSet::stereo();
+        // the channel mask says which speaker is which. 7.1 in a WAV is rears then sides, which JUCE names "surround" and "surround side"
+        // (its own create7point1 cannot be written, and a bare count of 8 gives the SDDS speakers)
+        using Set = juce::AudioChannelSet;
+        const auto set = nc == 8 ? Set::channelSetWithChannels ({ Set::left, Set::right, Set::centre, Set::LFE, Set::leftSurround, Set::rightSurround, Set::leftSurroundSide, Set::rightSurroundSide })
+                       : nc == 6 ? Set::create5point1() : Set::stereo();
         std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), j.sr, set, 24, {}, 0));   // (the channel mask says which speaker is which)
         if (w == nullptr) return false;
         os.release();

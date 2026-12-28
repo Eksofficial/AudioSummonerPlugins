@@ -116,6 +116,7 @@ public:
 
     bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
     void filesDropped (const juce::StringArray& files, int x, int y) override;
+    void paint (juce::Graphics&) override;
 
     // what the parts of the window ask of it
     std::vector<float> values() const;
