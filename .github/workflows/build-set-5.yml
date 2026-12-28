@@ -36,10 +36,6 @@ on:
         description: '93. Scour'
         type: boolean
         default: false
-      effigy:
-        description: '94. Effigy'
-        type: boolean
-        default: false
       colosseum:
         description: '95. Colosseum'
         type: boolean
@@ -159,14 +155,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Scour
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  effigy:
-    if: ${{ inputs.effigy }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Effigy
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

@@ -1,4 +1,4 @@
-// Effigy offline tests: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Effigy/Source plugins/cantrips3/Effigy/tests/t_eff.cpp
+// Effigy offline tests: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Effigy/Source retired/Effigy/tests/t_eff.cpp
 #include "EffigyDsp.h"
 #include <chrono>
 #include <cstdio>

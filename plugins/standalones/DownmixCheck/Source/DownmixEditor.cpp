@@ -148,6 +148,7 @@ DownmixCheckAudioProcessorEditor::DownmixCheckAudioProcessorEditor (DownmixCheck
         activityView = i == 1;
         viewSeg.setIndex (i);
         clearButton.setVisible (activityView);
+        for (auto& b : polButtons) b.setVisible (! activityView);   // the inversion toggles belong to the meters; they sat on the first ACTIVITY row
         repaint();
     };
     viewSeg.setTooltip ("LEVELS: the meters now. ACTIVITY: the last 60 seconds of every channel, one row each, to see which speakers carry the scene and when it opens up.");
