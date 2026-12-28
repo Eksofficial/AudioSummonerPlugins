@@ -52,6 +52,7 @@ Tune from my listening notes:
 - **Deathwatch** 0.1.1 (`docs/DEATHWATCH.md`): preset levels, the food sounds and the four woods by ear; free for now.
 - **Cabal** 1.16.0: the six front instruments' sounds by ear (presets, controls, loops); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
+- **Aether** 1.24.0 (`docs/AETHER.md`): the new Voice on real singers (against PSOLA with Keep Formants), its consonants, and Listen on real guitar and amp.
 - **Prism** 4.0.2 (`docs/PRISM.md`): preset levels, Feedback and Reverse by ear.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.

@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.9.1 |
 | | | Coven | 1.10.1 |
 | | | Masquerade | 2.5.1 |
-| | | Aether | 1.23.0 |
+| | | Aether | 1.24.0 |
 | | | Reaver | 2.5.0 |
 | | | Revenant | 2.7.1 |
 | | | Slumber | 0.19.1 |
@@ -144,6 +144,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Aether 1.24.0 (2026-12-28): Voice has a sound of its own, the chord is on the dial
+- **Voice** moves the pitch and keeps the singer's throat, breath and consonants: the harmonics are laid again at the new pitch with their levels read off the voice's own curve and their phases tied together. The old one aimed at the same result as Spectral (0.1 to 2.4 dB apart on synthetic and recorded voices). Formant makes the voice smaller or larger; Keep Formants reads ALWAYS. Chords and mixes are shifted as in Spectral, formants kept.
+- **Chord on the main dial:** three columns (the note, how far it moves, what it becomes) in place of six rows in the settings. **LISTEN** reads the chord that just sounded and fills in the notes, PUT BACK undoes it; it marks an octave it is unsure of and leaves your notes alone when no chord is clear.
+- **Keep Formants and Formant work in Chord** (they did nothing). Heard with Pitch and big moves, hardly when one note moves a semitone.
+- **Keep Formants in Spectral** no longer makes high voices far too quiet (up to 17 dB on a synthetic one): Formant Tracking comes on with it.
+- Dials and buttons a mode does not use are dimmed (PSOLA too). Mode opens a list.
+- **Sessions and user presets from before keep the 1.23 sound** (new parameter Engine Sound, last in the table); the window says so and one click takes the new one. Factory presets use the new sound.
+- Kit: `PairMulti::engine() const`. No other plugin changes; Masquerade keeps the old Voice. Checked offline and by Linux screenshots, never in a DAW.
+
 ### Chantry 2 2.0.0 (2026-12-28): a simple multi-effect, in place of Chantry and Conflux
 Four effects in a row, ten to choose from: Reverb, Shimmer, Echo, Stutter, Grains, Dirt, Strings, Choir, Sweep and Filter. Details in `docs/CHANTRY2.md`.
 - Each effect has one **Amount**, two dials of its own and a **Move** (Still, Breathes, Follows the sound, Answers the effect before it). **Intensity** moves all four Amounts; **Duck** is one dial, without a pop-up.

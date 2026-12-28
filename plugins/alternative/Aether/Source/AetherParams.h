@@ -16,7 +16,8 @@ namespace aet
         pMix, pOutput,
         pWeight, pPunch,                 // low end when pitching down
         pMode, pBody, pFTrack, pLowDetail,   // 1.2.0: engine mode, valley fill, pitch-aware formants, long low FFT
-        pNote1, pNote2, pNote3, pMove1, pMove2, pMove3,   // 1.22.0: Chord mode: the notes that sound, and how far each one moves (last in the table)
+        pNote1, pNote2, pNote3, pMove1, pMove2, pMove3,   // 1.22.0: Chord mode: the notes that sound, and how far each one moves
+        pSound,                          // 1.24.0: the new sound of Voice, Chord and Keep Formants, or 1.23's (sessions and presets from before keep theirs; last in the table)
         kNumParams
     };
 
@@ -24,6 +25,7 @@ namespace aet
 
     inline const char* const kQualityNames[3] = { "Live", "Balanced", "Ultra" };
     inline const char* const kModeNames[4] = { "Spectral", "Voice", "PSOLA", "Chord" };
+    inline const char* const kSoundNames[2] = { "1.23", "New" };
     // Chord mode's notes: 0 = Off, then E1 (MIDI 28) .. E5 (76)
     inline const char* const kNoteNames[50] =
     {
@@ -59,6 +61,7 @@ namespace aet
         sk::cont ("move1",    "Move Note 1",      -12.0f, 12.0f, 1.0f, 0.0f, 0, "st"),
         sk::cont ("move2",    "Move Note 2",      -12.0f, 12.0f, 1.0f, 0.0f, 0, "st"),
         sk::cont ("move3",    "Move Note 3",      -12.0f, 12.0f, 1.0f, 0.0f, 0, "st"),
+        sk::choice ("sound",  "Engine Sound", kSoundNames, 1),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -83,7 +86,7 @@ namespace aet
             { "Wide Detune",         { { pPitch, 0 }, { pFine, 14 }, { pMix, 50 } } },
             { "Whisper Safe",        { { pTonal, 4500 }, { pTrans, 85 } } },
             { "Chords (Ultra)",      { { pQuality, 2 } } },
-            { "Voice Up (Locked)",   { { pPitch, 4 }, { pLock, 1 }, { pMode, 1 }, { pFTrack, 1 }, { pBody, 40 } } },
+            { "Voice Up (Throat Kept)",   { { pPitch, 4 }, { pLock, 1 }, { pMode, 1 }, { pFTrack, 1 }, { pBody, 40 } } },
             { "Voice Down (Grains)", { { pPitch, -5 }, { pLock, 1 }, { pMode, 2 } } },
             { "Singer Up (Grains)",  { { pPitch, 3 }, { pLock, 1 }, { pMode, 2 } } },
             { "Bass Octave Down",    { { pPitch, -12 }, { pLowDetail, 1 }, { pWeight, 35 }, { pPunch, 25 } } },
@@ -131,7 +134,7 @@ namespace aet
             case pPitch:   return "How far to move the pitch, in semitones (12 = an octave). The sound keeps its length: nothing is stretched. Changes glide, so you can automate it without clicks.";
             case pFine:    return "A fine pitch offset in cents (100 = a semitone), added to Pitch. Use it to detune, or with Mix at about half for a chorus.";
             case pFormant: return "Moves the body of the sound (the formants) up or down by itself, in semitones. With Keep Formants on, 0 leaves the voice's character exactly where it was; moving it makes a voice smaller or larger.";
-            case pLock:    return "On: the character of the sound (a voice's vowels and size, an instrument's body) stays where it was while the pitch moves: a voice sings higher without turning into a chipmunk. Off: the character moves with the pitch, like a tape (best for music, chords and effects).";
+            case pLock:    return "On: the character of the sound (a voice's vowels and size, an instrument's body) stays where it was while the pitch moves: a voice sings higher without turning into a chipmunk. Off: the character moves with the pitch, like a tape (best for music, chords and effects). Voice mode always keeps it. In Chord mode it keeps the chord's own tone: you hear it with Pitch and big moves, hardly when one note moves a semitone.";
             case pTonal:   return "Above this frequency the sound is left alone and only the part below it is shifted. Cymbals, hiss and air stay clean, and the shifted part is the part you hear as pitch.";
             case pTrans:   return "How readily a hit (a drum, a consonant, a pick) is kept sharp. Higher keeps hits crisp: the hit is found before it reaches the output and its own attack above about 250 Hz is let through unshifted for a few milliseconds (up to 25 ms, and the whole band above 70 %); lower lets them blend into the shifted sound. 0 turns it off.";
             case pLink:    return "On: both channels move together, so the stereo image and the phase between them survive the shift. Off: each channel is shifted on its own.";
@@ -140,14 +143,15 @@ namespace aet
             case pOutput:  return "Output level.";
             case pWeight:  return "Pitching down makes a sound thinner. This adds the low end back (a shelf below about 150 Hz, up to +18 dB, fully in from a tritone down), more the further you go down. Does nothing when pitching up. 0 is off.";
             case pPunch:   return "Pitching down also softens hits. This lifts the lows (below about 250 Hz) of every hit by up to 15 dB so kicks, thumps and impacts keep their punch. Does nothing when pitching up. 0 is off.";
-            case pMode:    return "Spectral: anything (music, chords, effects). Voice: as Spectral, but while it hears one sung or spoken note its harmonics are moved as one locked set (steadier for a single voice or instrument); anything else is handled as Spectral. PSOLA: cuts the sound into grains at each period (a fixed 9 ms where it finds no voice, so it shifts anything) and lays them closer or further apart; the most natural for speech with Keep Formants on, 33 ms of delay at any Quality; not for chords or music. Chord: changes single notes inside a chord, also when it is already distorted: set the notes that sound and how far each one moves; 181 ms of delay, for guitar and synth chords without drums.";
+            case pMode:    return "Spectral: anything (music, chords, effects). Voice: for one voice. The pitch moves and the singer's throat, breath and consonants stay; use Formant to make the voice smaller or larger. For chords and mixes use Spectral. PSOLA: cuts the sound into grains at each period and lays them closer or further apart; tight and dry on speech, 33 ms of delay at any Quality; not for chords or music. Chord: moves single notes inside a chord, also when it is already distorted; 181 ms of delay, for guitar and synth chords without drums. PSOLA and Chord change the delay, so the sound drops out for a moment when you switch: don't automate Mode while it plays.";
             case pBody:    return "Pitching up spreads the harmonics apart and leaves silent gaps between them. Body fills the gaps with the sound's own breath and noise, moved with the pitch, so a voice keeps its air. 0 is off.";
-            case pFTrack:  return "With Keep Formants or Formant: the voice's character is measured with a detail that follows its pitch, so a high voice keeps an even tone instead of a comb-like one, and the formants can move further (+-30 dB, smoothed).";
-            case pLowDetail: return "A second analysis twice as long for everything below 1 kHz: bass notes and low, close chords stay apart and clean. Doubles the delay (Live 43 ms, Balanced 85 ms, Ultra 171 ms) and the work.";
+            case pFTrack:  return "With Keep Formants or Formant: the voice's character is measured with a detail that follows its pitch, so a high voice keeps an even tone instead of a comb-like one, and the formants can move further (+-30 dB, smoothed). Always on with Keep Formants and in Voice mode (unless Engine Sound is 1.23).";
+            case pLowDetail: return "A second analysis twice as long for everything below 1 kHz: bass notes and low, close chords stay apart and clean. Doubles the delay (Live 43 ms, Balanced 85 ms, Ultra 171 ms) and the work. Not used by Voice, PSOLA and Chord.";
             case pNote1: case pNote2: case pNote3:
-                return "Chord mode: a note that sounds in the chord, at its lowest octave (octaves above it move along). Set the unused ones to Off. Automate these when the chord changes. It must be the note that is really played: within about a quarter tone.";
+                return "Chord mode: a note that sounds in the chord, at its lowest octave (octaves above it move along). Set the unused ones to Off. Automate these when the chord changes. It must be the note that is really played: within about a quarter tone. C4 is middle C.";
             case pMove1: case pMove2: case pMove3:
                 return "Chord mode: how far this note moves, in semitones, with its overtones and the extra tones that distortion made from it. The other notes stay. Pitch moves all of them together.";
+            case pSound:   return "New: Voice keeps the throat, Keep Formants and Formant work in Chord, and Keep Formants holds the level of high voices. 1.23: the sound of Aether 1.23 and before. Sessions and presets saved before 1.24 open with 1.23, so they sound as they did.";
             default:       return "";
         }
     }

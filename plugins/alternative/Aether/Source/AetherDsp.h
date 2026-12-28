@@ -7,6 +7,7 @@
 #include "AetherParams.h"
 #include "AetherEngine.h"
 #include "AetherChord.h"
+#include "AetherListen.h"
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -30,6 +31,7 @@ namespace aet
             sr = sampleRate;
             eng.prepare (sr);
             chord.prepare (sr);
+            ear->prepare (sr);
             prm.fill (0.0f);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
             apply();
@@ -64,6 +66,7 @@ namespace aet
 
         inline void process (double inL, double inR, double* out)
         {
+            ear->push ((float) inL, (float) inR);      // for Listen
             float a = 0.0f, b = 0.0f;
             if (inChord) chord.process ((float) inL, (float) inR, a, b);
             else eng.process ((float) inL, (float) inR, a, b);
@@ -99,6 +102,9 @@ namespace aet
             v.voiceHz = inChord ? 0.0f : eng.voiceHz();
         }
 
+        // the last seconds of the input, for Listen (AetherListen.h; the window reads it, never the audio thread)
+        const aether::Ear& hearing() const { return *ear; }
+
     private:
         void apply()
         {
@@ -110,8 +116,12 @@ namespace aet
             p.weight = prm[pWeight] * 0.01f; p.punch = prm[pPunch] * 0.01f;      // (1.1.0 never passed these on)
             const int md = (int) std::lround (prm[pMode]);
             p.mode = std::min (md, 2); p.body = prm[pBody] * 0.01f;
-            p.formantTrack = prm[pFTrack] > 0.5f; p.lowDetail = prm[pLowDetail] > 0.5f;
+            p.formantTrack = prm[pFTrack] > 0.5f || (prm[pSound] > 0.5f && p.formantLock);      // (1.24.0: without it Keep Formants made a high voice far too quiet)
+            p.lowDetail = prm[pLowDetail] > 0.5f;
+            const bool fresh = prm[pSound] > 0.5f;
+            p.natural = fresh;
             aether::ChordParams c;
+            c.keep = fresh && p.formantLock; c.formant = fresh ? p.formant : 0.0f;
             const int notes[3] = { pNote1, pNote2, pNote3 }, moves[3] = { pMove1, pMove2, pMove3 };
             for (int j = 0; j < 3; ++j) { c.from[j] = (float) noteMidi (prm[(size_t) notes[j]]); c.move[j] = prm[(size_t) moves[j]]; }
             c.shift = p.semitones + p.cents * 0.01f; c.mix = p.mix;
@@ -125,6 +135,7 @@ namespace aet
         std::array<float, kNumParams> prm {};
         aether::Engine eng;
         aether::Chord chord;       // Mode = Chord
+        std::shared_ptr<aether::Ear> ear = std::make_shared<aether::Ear>();      // (shared with the spare copy that Lock Randomness restarts from: what was heard stays)
         bool inChord = false;
     };
 }

@@ -46,6 +46,20 @@ int main()
         std::printf ("     cpu %.1f %% of one core\n", 100 * cpu);
         V z = run (*d, V ((size_t) sr, 0.0f)); double tail = 0; for (size_t i = (size_t) (0.5 * sr); i < z.size(); ++i) tail = std::max (tail, (double) std::fabs (z[i])); check (tail < 1e-5, "silence after", tail);
     }
+    {   // 1.24.0: Keep Formants and Formant in Chord
+        const double sr = 48000; const V x = chord (sr, { A, E, Cs }, 1.6, 6);
+        const auto render = [&] (std::vector<Set> s, const V& in) { auto d = std::make_unique<Dsp>(); d->prepare (sr); s.push_back ({ pMode, 3 }); d->setParams (table (s).data()); d->reset(); return run (*d, in); };
+        const auto apart = [&] (const V& a, const V& b) { double m = 0; for (size_t i = 0; i < a.size(); ++i) m = std::max (m, (double) std::fabs (a[i] - b[i])); return m; };
+        const V up = render ({ { pPitch, 12 } }, x), kept = render ({ { pPitch, 12 }, { pLock, 1 } }, x);
+        check (apart (up, kept) > 0.05, "Keep Formants is heard with Pitch", apart (up, kept));
+        check (apart (render ({ { pMove3, -1 }, { pSound, 0 } }, x), render ({ { pMove3, -1 }, { pSound, 0 }, { pLock, 1 }, { pFormant, 5 } }, x)) == 0, "with the 1.23 sound it does nothing, as before");
+        check (apart (render ({ { pLock, 1 } }, x), render ({}, x)) < 1e-7, "Keep Formants with nothing moved: the input");
+        check (apart (render ({ { pFormant, 5 } }, x), x) > 0.02, "Formant by itself changes the tone", apart (render ({ { pFormant, 5 } }, x), x));
+        // a steady chord whose top opens and closes 3 times a second: what lies above 11 kHz (there is nothing there) shows steps at the frames' borders
+        V m = x; double l = 0; for (size_t i = 0; i < m.size(); ++i) { const double c = 0.03 + 0.25 * (0.5 + 0.5 * std::sin (2 * PI * 3 * i / sr)); l += c * (m[i] - l); m[i] = (float) l; }
+        const auto high = [&] (const V& q) { double a[8] = {}, s = 0; size_t n = 0; for (size_t i = (size_t) (0.4 * sr); i < (size_t) (1.4 * sr); ++i) { double v = q[i]; for (int k = 0; k < 8; ++k) { const double c = 1 - std::exp (-2 * PI * 11000 / sr); a[k] += c * (v - a[k]); v -= a[k]; } s += v * v; ++n; } return 10 * std::log10 (s / n + 1e-14); };
+        const double h0 = high (render ({ { pPitch, 5 } }, m)), h1 = high (render ({ { pPitch, 5 }, { pLock, 1 } }, m)); check (h1 < h0 + 6.0, "no steps at the frames' borders: change above 11 kHz, dB", h1 - h0);
+    }
     {   // changing everything while it runs
         auto d = std::make_unique<Dsp>(); d->prepare (48000); std::mt19937 g (5); std::uniform_real_distribution<float> U (0, 1); const V x = chord (48000, { A, E, Cs }, 1.5, 9); double pk = 0; bool fin = true; double o[8]; auto p = table ({ { pMode, 3 } });
         for (int k = 0; k < 48000 * 40; ++k) { if (k % 3001 == 0) { const int j = (int) (U (g) * kNumParams) % kNumParams; const auto& q = kParams[j]; p[(size_t) j] = q.lo + U (g) * (q.hi - q.lo); if (q.kind) p[(size_t) j] = std::round (p[(size_t) j]); if (U (g) < .7f) p[pMode] = 3; d->setParams (p.data()); } const double v = k % 200000 < 72000 ? x[(size_t) (k % 72000)] : U (g) * .4 - .2; d->process (v, v * .8, o); fin = fin && std::isfinite (o[0]); pk = std::max (pk, std::fabs (o[0])); }
