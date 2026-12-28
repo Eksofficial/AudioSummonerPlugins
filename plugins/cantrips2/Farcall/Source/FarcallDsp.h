@@ -16,6 +16,8 @@
 //   Jitter     early reflections ahead of the place, each tap nudged in time (seeded, so renders repeat)
 //   Motion     GO sends the sound along a path (Approach, Recede or Pass By) at a speed, with true
 //              Doppler from the changing distance and a pan that sweeps on a pass.
+//   Angle      (4.0) where it is round you, 0 = straight ahead. Stereo pans by level (behind is a little duller), the place leans the same
+//              way; surround and headphones put it at a real point and the place all around. The whole path of a pass turns with it.
 // The barrier fades in and out (never switches), so the Distance and Barrier
 // dials can be automated. It runs live on the track, and it plays a stored
 // sound (ARM INPUT or a dropped file) through the same chain for auditioning
@@ -45,7 +47,7 @@ namespace fcl
             bool playing = false, armed = false, recording = false, hasSound = false;
             int captures = 0, memVersion = 0;
             float recProgress = 0.0f, seconds = 0.0f;
-            bool moving = false; float motionU = 0.0f;
+            bool moving = false; float motionU = 0.0f; float angle = 0.0f;   // angle: where it is round you now (radians, 0 = ahead, + = right)
             float matW = 0.0f, openW = 0.0f, pathB = 0.0f, pathA = 0.0f, pathC = 0.0f, ring = 0.0f, jitter = 0.0f;   // 2.0 (the pictures)
             int material = 0;
         };
@@ -59,9 +61,10 @@ namespace fcl
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             capture.prepare (sr, 6.0); capture.setTidy (true);
             limiter.prepare (sr);
-            spatial.prepare (sr);
-            spatial.place (panL, -0.4, 0.0, 1.0, 0.0);
-            spatial.place (panR, 0.4, 0.0, 0.0, 1.0);
+            spatial.prepare (sr); head.prepare (sr);
+            kGlide = 1.0 - std::exp (-1.0 / (0.003 * sr)); kTurn = 1.0 - std::exp (-kCtl / (0.0104 * sr));
+            rearC = 1.0 - std::exp (-sk::twoPi * 3500.0 / sr);
+            dopDec = std::exp (-1.0 / (0.07 * sr)); dopDec2 = std::exp (-1.0 / (2.1 * sr));
             rev.prepare (sr, 2.2, 40009u);
             sendRing.init ((int) (sr * 0.05));
             echoRing.init ((int) (sr * 1.2));
@@ -72,7 +75,7 @@ namespace fcl
             pipeRing.init ((int) (sr * 0.03));
             erRing.init ((int) (sr * 0.07));
             for (auto& r : itdRing) r.init ((int) (sr * 0.005));
-            mc[0].lo.lowpass (sr, 240.0, 0.7071); coef (mc[1].lo, mc[0].lo);
+            mc[0].lo.lowpass (sr, 240.0, 0.7071); coef (mc[1].lo, mc[0].lo); coef (mc[2].lo, mc[0].lo);
             fillJitter (1u);
             envOut.set (sr, 0.01, 0.15);
             envIn.set (sr, 0.005, 0.2);
@@ -84,7 +87,9 @@ namespace fcl
 
         void reset()
         {
-            haunt.reset(); dopRing.clear(); moving = false; held = false; dopNow = 0.0; motionSide = 0.0; goPrev = false;
+            haunt.reset(); dopRing.clear(); moving = false; held = false; dopNow = dopOld = dopX = dopIn = dopEnv = dopPk = 0.0; motionSide = 0.0; goPrev = false;
+            for (auto& c : sch) { for (auto& f : c.f) f.reset(); c.dc = 0.0; }
+            head.reset(); spatial.reset(); rearLp = 0.0;
             erRing.clear(); erWas = false; resetMat(); matW = openW = 0.0; matActive = matWas = false; matEnv = 0.0;
             sendRing.clear(); echoRing.clear(); pipeRing.clear(); tapRing.clear(); wobRing.clear();
             for (auto& b : airLp) b.reset();
@@ -107,7 +112,7 @@ namespace fcl
         {
             spatial.setLfe (lfe);
             haunt.setOutput (m, lfe);
-            if (m != spatial.mode()) spatial.setMode (m);
+            if (m != spatial.mode()) { spatial.setMode (m); head.reset(); panSnap = true; ctl = 0; }
         }
 
         void regenerate (unsigned int s) { haunt.regenerate (s * 5u + 11u); fillJitter (s); }
@@ -171,9 +176,20 @@ namespace fcl
             double x = 0.5 * (inL + pl + inR + pl);
             // Doppler: the travel time of the changing distance
             if (moving) dopNow += (dopTgt - dopNow) * 0.002;
-            else dopNow = std::max (0.0, dopNow - 0.012 / sr);
+            else if (dopNow > 0.0)
+            {   // the move is over: keep the travel time until the sound pauses, then let go of it unheard
+                // (what is still on its way counts: the delayed sound has to be quiet too; sound that never pauses catches up at 5 cents)
+                dopIn = std::max (std::abs (x), dopIn * dopDec); dopEnv = std::max (std::abs (dopRing.read (dopNow * sr)), dopEnv * dopDec); dopPk = std::max (dopEnv, dopPk * dopDec2);
+                const double th = std::max (1.0e-4, dopPk * 0.004);
+                if ((dopEnv < th && dopIn < th) || ! held) { dopOld = dopNow; dopNow = 0.0; dopX = 1.0; }
+                else dopNow = std::max (0.0, dopNow - 0.003 / sr);
+            }
             dopRing.push (x);
-            if (dopNow > 1.0e-6) x = dopRing.read (dopNow * sr);
+            {
+                const double a0 = x, now = dopNow > 1.0e-6 ? dopRing.read (dopNow * sr) : a0;
+                if (dopX > 0.0) { const double was = dopOld > 1.0e-6 ? dopRing.read (dopOld * sr) : a0; x = now + (was - now) * dopX; dopX -= 1.0 / (0.02 * sr); }
+                else x = now;
+            }
             inLvl = envIn.process (x);
             if (scatG > 1.0e-4)     // 2.1 Scatter: gusts and heat bend the sound as it crosses the field: a slow, uneven flutter that grows with the distance
             {
@@ -186,6 +202,12 @@ namespace fcl
 
             // ---- direct sound: air, then the corner's reflections, the water's wobble ----
             double d = airLp[1].process (airLp[0].process (x));
+            if (rearK > 1.0e-6)     // behind you in stereo: a little duller and quieter (speakers in front cannot do more)
+            {
+                rearLp += (d - rearLp) * rearC;
+                d = (rearLp + (d - rearLp) * (1.0 - 0.45 * rearK)) * (1.0 - 0.11 * rearK);
+            }
+            else rearLp = d;
             tapRing.push (d);
             d += tapRing.read (0.0053 * sr) * tapG1 + tapRing.read (0.0091 * sr) * tapG2;
             if (groundG > 1.0e-4)   // 2.1 Ground: the sound that bounces off the ground arrives a hair late and out of phase, so a comb walks through the highs as it moves
@@ -229,31 +251,39 @@ namespace fcl
             }
             else erWas = false;
 
-            const double dl = d * dirG * panGl, dr = d * dirG * panGr;
-            double oL = dl + wl * wetG, oR = dr + wr * wetG;
-            // whatever stands between
-            oL = barLp[1].process (barLp[0].process (oL));
-            oR = wetLp[1].process (wetLp[0].process (oR));
-            oL = watPk.process (oL);
-            oR = watPkR.process (oR);
-            oL = glassPk.process (hpL.process (oL));
-            oR = glassPkR.process (hpR.process (oR));
-            oL = bodyPk.process (bodySh.process (oL));
-            oR = bodyPkR.process (bodyShR.process (oR));
-            if (matActive) { oL = matProc (0, oL); oR = matProc (1, oR); }
-            dcS[0] = dcC * dcS[0] + (1.0 - dcC) * oL; oL -= dcS[0];
-            dcS[1] = dcC * dcS[1] + (1.0 - dcC) * oR; oR -= dcS[1];
             gainS += (gainT - gainS) * 0.0033;
-            oL *= kTrim * gainS * bodyG; oR *= kTrim * gainS * bodyG;
+            double hin = 0.0;
+            if (! spatial.stereo()) hin = surround (d * dirG, wl * wetG, wr * wetG, out);
+            else
+            {
+                panGl += (panTl - panGl) * kGlide; panGr += (panTr - panGr) * kGlide;   // (per sample: a jump of the angle does not tick)
+                wetPl += (wetTl - wetPl) * kGlide; wetPr += (wetTr - wetPr) * kGlide;
+                wl *= wetPl; wr *= wetPr;
+                const double dl = d * dirG * panGl, dr = d * dirG * panGr;
+                double oL = dl + wl * wetG, oR = dr + wr * wetG;
+                // whatever stands between
+                oL = barLp[1].process (barLp[0].process (oL));
+                oR = wetLp[1].process (wetLp[0].process (oR));
+                oL = watPk.process (oL);
+                oR = watPkR.process (oR);
+                oL = glassPk.process (hpL.process (oL));
+                oR = glassPkR.process (hpR.process (oR));
+                oL = bodyPk.process (bodySh.process (oL));
+                oR = bodyPkR.process (bodyShR.process (oR));
+                if (matActive) { oL = matProc (0, oL); oR = matProc (1, oR); }
+                dcS[0] = dcC * dcS[0] + (1.0 - dcC) * oL; oL -= dcS[0];
+                dcS[1] = dcC * dcS[1] + (1.0 - dcC) * oR; oR -= dcS[1];
+                oL *= kTrim * gainS * bodyG; oR *= kTrim * gainS * bodyG;
 
-            spatial.begin (bus);
-            bus.add (oL, panL);
-            bus.add (oR, panR);
-            spatial.render (bus, out);
+                spatial.begin (bus);
+                bus.add (oL, panL);
+                bus.add (oR, panR);
+                spatial.render (bus, out);
+                hin = 0.5 * (oL + oR);
+            }
             if (hauntOn)   // the haunted place: Haunt's engine hears what you hear, and its wet sound is added
             {
                 double ho[8] = {};
-                const double hin = 0.5 * (oL + oR);
                 haunt.process (hin, hin, ho);
                 for (int c = 0; c < spatial.outputs(); ++c) out[c] += ho[c];
             }
@@ -281,7 +311,7 @@ namespace fcl
             v.pathB = (float) std::min (1.0, gB * matW * 1.2); v.pathA = (float) std::min (1.0, gA * matW); v.pathC = (float) std::min (1.0, gC * 2.0);
             v.ring = (float) std::min (1.0, matBoost / 7.5); v.jitter = (float) std::min (1.0, erG * 3.0);
             v.cutoff = (float) cutNow;
-            v.side = (float) sideNow;
+            v.side = (float) sideNow; v.angle = (float) azNow;
             v.playing = playing; v.armed = capture.armed; v.recording = capture.recording;
             v.hasSound = mMeta.size() >= 3 && mMeta[0] >= 64.0f;
             v.captures = capture.captures; v.memVersion = memVersion;
@@ -292,6 +322,109 @@ namespace fcl
         double matchGainDb() const { return matchDb; }
 
     private:
+        // Surround and headphones (4.0): the sound itself is one point round you, the place is all around, each through the same barrier.
+        // Returns what a haunted place hears.
+        double surround (double direct, double wl, double wr, double* out)
+        {
+            double y[3] = { direct, wl, wr };
+            const sk::Biquad* const src[7] = { &barLp[0], &barLp[1], &watPk, &hpL, &glassPk, &bodySh, &bodyPk };   // (stereo's filters, own states)
+            for (int c = 0; c < 3; ++c)
+            {
+                auto& ch = sch[(size_t) c];
+                for (int k = 0; k < 7; ++k) { coef (ch.f[k], *src[k]); y[c] = ch.f[k].process (y[c]); }
+                if (matActive) y[c] = matProc (c, y[c]);
+                ch.dc = dcC * ch.dc + (1.0 - dcC) * y[c];
+                y[c] = (y[c] - ch.dc) * kTrim * gainS * bodyG;
+            }
+            const int n = spatial.channels();
+            sk::approach (dirPan, dirPanT, kGlide, n); sk::approach (wetL, wetLT, kGlide, n); sk::approach (wetR, wetRT, kGlide, n);
+            spatial.begin (bus);
+            if (spatial.binaural()) head.process (y[0], bus.earL, bus.earR);
+            else bus.add (y[0], dirPan);
+            bus.add (y[1], wetL); bus.add (y[2], wetR);
+            spatial.render (bus, out);
+            return y[0] + 0.5 * (y[1] + y[2]);
+        }
+
+        // where everything stands, once per control tick
+        void place (double a)
+        {
+            const double turn = sk::wrapPi (P_ (pAngle) * sk::pi / 180.0);
+            angle = snap ? turn : sk::wrapPi (angle + sk::wrapPi (turn - angle) * kTurn);   // (the short way round, so 180 to -180 is one small step)
+            const double pass = std::asin (sk::clampd (motionSide, -1.0, 1.0));
+            azNow = sk::wrapPi (angle + pass);                                              // the path of a pass turns with the angle
+            const double t = std::sin (angle), way = angle == 0.0 ? motionSide : std::sin (azNow);
+            // the corner pushes the sound to the right by itself; that gives way as the angle takes it to a side
+            const double corner = pw[1] * 0.6 * a * (t >= 0.0 ? 1.0 - t : std::max (0.0, 1.0 + 4.0 * t));
+            sideNow = sk::clampd (corner + way * 0.9, -1.0, 1.0);
+            earSide = spatial.stereo() ? sk::clampd (corner + motionSide * 0.9, -1.0, 1.0) : 0.0;   // (a material's delay between the ears: not from the angle, so mono stays clean)
+            if (spatial.stereo())
+            {
+                const double th = (0.5 + sideNow * 0.5) * sk::pi * 0.5;   // equal power pan, 0.5 = centre
+                panTl = std::cos (th) * 1.4142; panTr = std::sin (th) * 1.4142;
+                // far away you mostly hear the place: it leans the way the sound comes from
+                const double lean = t * 0.9 * kLean, tw = (0.5 + lean * 0.5) * sk::pi * 0.5;
+                wetTl = lean == 0.0 ? 1.0 : std::cos (tw) * 1.41421356237; wetTr = lean == 0.0 ? 1.0 : std::sin (tw) * 1.41421356237;
+                rearK = std::max (0.0, -std::cos (azNow));
+                if (snap || panSnap) { panGl = panTl; panGr = panTr; wetPl = wetTl; wetPr = wetTr; spatial.place (panL, 0.0, 0.0, 1.0, 0.0); spatial.place (panR, 0.0, 0.0, 0.0, 1.0); }
+            }
+            else
+            {
+                rearK = 0.0;
+                const double az = azNow + std::asin (corner);
+                spatial.place (dirPanT, az, 0.0, 1.0, 1.0);
+                head.go (az, snap || panSnap);
+                for (int side = 0; side < 2; ++side)
+                {
+                    sk::Pan& q = side == 0 ? wetLT : wetRT;
+                    spatial.bed (q, side == 0 ? -1 : 1, side == 0 ? 1.0 : 0.0, side == 0 ? 0.0 : 1.0);
+                    double pwr = 0.0;
+                    for (int i = 0; i < spatial.channels(); ++i) { q.g[i] *= 1.0 + kLean * std::cos (spatial.azimuth (i) - angle); pwr += q.g[i] * q.g[i]; }
+                    for (int i = 0; i < spatial.channels(); ++i) q.g[i] /= std::sqrt (std::max (1.0e-9, pwr));
+                }
+                if (snap || panSnap) { dirPan = dirPanT; wetL = wetLT; wetR = wetRT; }
+            }
+            panSnap = false;
+        }
+        double P_ (int i) const { return (double) prm[(size_t) i]; }
+
+        static constexpr double kLean = 0.6;
+
+        // The sound at your ears (headphones). The kit's BinObj ticks when it is moved while it plays, so there are two: the silent one is put at
+        // the new place, given 5 ms to settle, and faded in over 10 ms.
+        struct Head
+        {
+            void prepare (double r) { sr = r; for (auto& o : obj) o.prepare (sr); reset(); }
+            void reset() { for (auto& o : obj) o.reset(); on = 0; wait = 0.0; mix = 1.0; fresh = true; }
+            void go (double az, bool now)
+            {
+                if (now || fresh) { for (auto& o : obj) o.set (az, 0.0, 1.0); at = az; mix = 1.0; wait = 0.0; fresh = false; return; }
+                if (mix < 1.0 || std::abs (sk::wrapPi (az - at)) < 0.01) return;
+                on ^= 1; obj[(size_t) on].set (az, 0.0, 1.0); at = az; mix = 0.0; wait = 0.005 * sr;
+            }
+            void process (double x, double& l, double& r)
+            {
+                double a[2] = {}, b[2] = {};
+                obj[(size_t) on].process (x, 1.0, a[0], a[1]); obj[(size_t) (on ^ 1)].process (x, 1.0, b[0], b[1]);
+                if (wait > 0.0) wait -= 1.0; else if (mix < 1.0) mix = std::min (1.0, mix + 1.0 / (0.01 * sr));
+                const double m = mix * mix * (3.0 - 2.0 * mix);
+                l += b[0] + (a[0] - b[0]) * m; r += b[1] + (a[1] - b[1]) * m;
+            }
+            std::array<sk::BinObj, 2> obj;
+            double sr = 48000.0, at = 0.0, mix = 1.0, wait = 0.0;
+            int on = 0;
+            bool fresh = true;
+        };
+        struct Chain { std::array<sk::Biquad, 7> f; double dc = 0.0; };
+        std::array<Chain, 3> sch;
+        sk::Pan dirPan, dirPanT, wetL, wetLT, wetR, wetRT;
+        Head head;
+        double angle = 0.0, azNow = 0.0, earSide = 0.0, rearK = 0.0, rearC = 0.3, rearLp = 0.0;
+        double panTl = 1.0, panTr = 1.0, wetPl = 1.0, wetPr = 1.0, wetTl = 1.0, wetTr = 1.0, kGlide = 0.007, kTurn = 0.12;
+        bool panSnap = false;
+        // the travel time after a move
+        double dopOld = 0.0, dopX = 0.0, dopEnv = 0.0, dopIn = 0.0, dopPk = 0.0, dopDec = 0.9997, dopDec2 = 0.99999, heldAngle = 0.0, heldDoppler = 0.0, heldMotion = 0.0;
+
         // 3.7 Match levels: the loudness (highs lifted, lows eased) of what comes in against what goes out, over about 1.2 s, only while
         // something comes in, so a pause or a ringing tail does not move it. The first moments are a plain average, so it settles at once.
         void resetMatch()
@@ -355,6 +488,8 @@ namespace fcl
             const double len = kind == 3 ? 2.0 * std::sqrt (std::max (0.0, mFar * mFar - mClose * mClose)) : (mFar - mClose);
             mDur = sk::clampd (len / std::max (1.0, (double) prm[pSpeed]), 0.5, 60.0);
             mT = 0.0; moving = true; held = false;
+            dopOld = dopNow; dopX = 1.0; dopEnv = dopIn = 1.0; dopPk = 0.0;
+            dopNow = dopTgt = kind == 2 ? 0.0 : sk::clampd ((mFar - mClose) / 343.0 * prm[pDoppler] * 0.01, 0.0, 0.95);
             heldKnob = prm[pDistance];
             if (! playing) startPlay();   // plays the bound sound, if there is one
         }
@@ -377,7 +512,7 @@ namespace fcl
             {
                 mT += kCtl / sr;
                 double u = mT / mDur;
-                if (u >= 1.0) { u = 1.0; moving = false; held = true; }
+                if (u >= 1.0) { u = 1.0; moving = false; held = true; heldAngle = P (pAngle); heldDoppler = P (pDoppler); heldMotion = P (pMotion); }
                 if (mKind == 1) dT = mFar + (mClose - mFar) * u;
                 else if (mKind == 2) dT = mClose + (mFar - mClose) * u;
                 else
@@ -391,7 +526,7 @@ namespace fcl
             }
             else if (held)
             {
-                if (std::abs (P (pDistance) - heldKnob) > 0.5) held = false;   // the dial moved: back to the dial
+                if (std::abs (P (pDistance) - heldKnob) > 0.5 || std::abs (P (pAngle) - heldAngle) > 0.5 || (dopNow > 0.0 && (P (pDoppler) != heldDoppler || P (pMotion) != heldMotion))) held = false;   // the puck or its dials moved: back to them
                 else { dT = heldMetres; sideT = heldSide; }
             }
             metres += (dT - metres) * (moving ? 0.5 : k);
@@ -486,11 +621,9 @@ namespace fcl
             tapG1 = pw[1] * (0.25 + 0.3 * a);
             tapG2 = pw[1] * (0.18 + 0.25 * a);
             wobDepth = pw[2] * (0.4 + 1.6 * a);
-            sideNow = sk::clampd (pw[1] * 0.6 * a + motionSide * 0.9, -1.0, 1.0);
-            const double th = (0.5 + sideNow * 0.5) * sk::pi * 0.5;   // equal power pan, 0.5 = centre
-            panGl = std::cos (th) * 1.4142; panGr = std::sin (th) * 1.4142;
+            place (a);
 
-            // the haunted place (Haunt, simplified): a place, echoes, whispers, a presence and a weather bed; only its wet sound is used
+            // the haunted place (Haunt, simplified): a place, echoes, whispers, a presence; only its wet sound is used
             {
                 const int hp = std::max (0, std::min (6, (int) std::lround (P (pHaunt))));
                 hauntOn = hp > 0;
@@ -500,7 +633,7 @@ namespace fcl
                     for (int i = 0; i < hnt::kNumParams; ++i) w[i] = hnt::kParams[i].def;
                     w[hnt::pSpace] = (float) (hp - 1); w[hnt::pDirect] = 0.0f; w[hnt::pRoom] = 80.0f;
                     w[hnt::pEchoes] = (float) P (pHEchoes); w[hnt::pWhispers] = (float) P (pHWhispers); w[hnt::pPresence] = (float) P (pHPresence);
-                    w[hnt::pWeather] = (float) P (pHWeather);
+                    w[hnt::pWeather] = 0.0f;   // (4.0: Farcall has no weather any more)
                     haunt.setParams (w);
                 }
             }
@@ -541,12 +674,15 @@ namespace fcl
             for (auto& r : itdRing) r.clear();
         }
 
-        // (the filters of channel 0 are the master; channel 1 copies the coefficients and keeps its own state)
+        // (the filters of channel 0 are the master; the others copy the coefficients and keep their own state)
         void copyMat()
         {
-            coef (mc[1].lp1, mc[0].lp1); coef (mc[1].lp2, mc[0].lp2); coef (mc[1].dl1, mc[0].dl1); coef (mc[1].dl2, mc[0].dl2);
-            coef (mc[1].dsh, mc[0].dsh); coef (mc[1].hp, mc[0].hp); coef (mc[1].bp, mc[0].bp);
-            for (int m = 0; m < 3; ++m) coef (mc[1].mod[(size_t) m], mc[0].mod[(size_t) m]);
+            for (size_t c = 1; c < mc.size(); ++c)
+            {
+                coef (mc[c].lp1, mc[0].lp1); coef (mc[c].lp2, mc[0].lp2); coef (mc[c].dl1, mc[0].dl1); coef (mc[c].dl2, mc[0].dl2);
+                coef (mc[c].dsh, mc[0].dsh); coef (mc[c].hp, mc[0].hp); coef (mc[c].bp, mc[0].bp);
+                for (size_t m = 0; m < 3; ++m) coef (mc[c].mod[m], mc[0].mod[m]);
+            }
         }
 
         inline double matProc (int ch, double x)
@@ -641,10 +777,10 @@ namespace fcl
             gC = std::pow (openW, 0.85) * 0.8;   // (the smoothed opening: the leak fades in with the filters, it does not step)
             copyMat();
             // Woodworth: the far ear hears it later
-            const double th = sk::clampd (sideNow, -1.0, 1.0) * 1.2;
+            const double th = earSide * 1.2;
             const double itd = (0.0875 / 343.0) * (std::abs (th) + std::sin (std::abs (th))) * sr;
-            const double dT[2] = { 0.0006 * sr + (sideNow > 0.0 ? itd : 0.0), 0.0006 * sr + (sideNow < 0.0 ? itd : 0.0) };
-            for (int c = 0; c < 2; ++c) itdSm[(size_t) c] += (dT[c] - itdSm[(size_t) c]) * (snap ? 1.0 : 0.2);
+            const double dT[3] = { 0.0006 * sr + (earSide > 0.0 ? itd : 0.0), 0.0006 * sr + (earSide < 0.0 ? itd : 0.0), 0.0006 * sr };
+            for (int c = 0; c < 3; ++c) itdSm[(size_t) c] += (dT[c] - itdSm[(size_t) c]) * (snap ? 1.0 : 0.2);
             // level: what the material takes off a programme-like sound (flat to 1 kHz, then -3 dB/oct) is put back, less a touch for the thickness
             double pIn = 0.0, pOut = 0.0;
             for (int i = 0; i < 28; ++i)
@@ -686,9 +822,9 @@ namespace fcl
         bool matActive = false, matWas = false, erWas = false;
         int matIdxUsed = 0, matIdxShown = 0;
         double matW = 0.0, openW = 0.0, gA = 0.0, gB = 0.0, gC = 0.0, matG = 1.0, matEnv = 0.0, matBoost = 0.0, erG = 0.0;
-        std::array<MatCh, 2> mc;
-        std::array<double, 2> itdSm { 30.0, 30.0 };
-        std::array<sk::Ring, 2> itdRing;
+        std::array<MatCh, 3> mc;   // left, right; in surround the sound, the place left, the place right
+        std::array<double, 3> itdSm { 30.0, 30.0, 30.0 };
+        std::array<sk::Ring, 3> itdRing;
         sk::Ring erRing;
         std::array<double, kErTaps> erDl {}, erDr {}, erGn {};
         std::array<double, 2 * kErTaps> jit01 {};

@@ -317,9 +317,9 @@ void BodyPicker::paint (juce::Graphics& g)
         const auto r = cell (i).toFloat().reduced (2.0f, 0.0f);
         const bool on = i == sel, over = i == hover;
         g.setColour (on ? skc::panel.interpolatedWith (skc::brass, 0.22f) : skc::panel);
-        g.fillRoundedRectangle (r, 3.0f);
+        grimoire::fillBox (g, r, 3.0f);
         g.setColour (on ? skc::brass : (over ? skc::dim : skc::border));
-        g.drawRoundedRectangle (r, 3.0f, on ? 1.4f : 1.0f);
+        grimoire::drawBox (g, r, 3.0f, on ? 1.4f : 1.0f);
         const float s = juce::jmin (r.getWidth() - 8.0f, r.getHeight() - 17.0f);
         drawSigil (g, i, { r.getCentreX() - s * 0.5f, r.getY() + 3.0f, s, s },
                    on ? bodyColour (i) : bodyColour (i).withAlpha (over ? 0.8f : 0.5f), on ? 1.4f : 1.1f);
@@ -355,9 +355,9 @@ void Pick::paint (juce::Graphics& g)
     const auto box = (stacked ? getLocalBounds().withTrimmedTop (15) : getLocalBounds().withTrimmedLeft (lw)).toFloat().reduced (0.5f);
     const bool over = on && isMouseOver();
     g.setColour (skc::panel.withMultipliedAlpha (on ? 1.0f : 0.6f));
-    g.fillRoundedRectangle (box, 3.0f);
+    grimoire::fillBox (g, box, 3.0f);
     g.setColour (over ? skc::brass : skc::border);
-    g.drawRoundedRectangle (box, 3.0f, 1.0f);
+    grimoire::drawBox (g, box, 3.0f, 1.0f);
     if (on)
     {
         juce::Path tri;
@@ -428,14 +428,14 @@ void PadCell::paint (juce::Graphics& g)
     if (model.haveView && ((model.view.held >> i) & 1u)) gl = juce::jmax (gl, 0.35f);   // a loop held down
     const auto face = skc::panel.darker (0.15f).interpolatedWith (bone(), gl * 0.8f);
     g.setColour (hover && gl < 0.05f ? face.brighter (0.08f) : face);
-    g.fillRoundedRectangle (r, 5.0f);
+    grimoire::fillBox (g, r, 5.0f);
     if (on)
     {
         g.setColour (bone().withAlpha (0.10f));
-        g.fillRoundedRectangle (r, 5.0f);
+        grimoire::fillBox (g, r, 5.0f);
     }
     g.setColour (on ? bone() : (hover ? bone().withAlpha (0.6f) : skc::border));
-    g.drawRoundedRectangle (r, 5.0f, on ? 1.6f : 1.0f);
+    grimoire::drawBox (g, r, 5.0f, on ? 1.6f : 1.0f);
     const auto& P = model.bank.pads[i];
     const bool lit = gl > 0.5f;
     if (P.n > 0)
@@ -487,9 +487,9 @@ void LayerTab::paint (juce::Graphics& g)
     const auto& B = bodyInfo (L.body);
     const bool on = model.layer == l, quiet = ! L.on;
     g.setColour (on ? skc::panel.interpolatedWith (skc::brass, 0.16f) : skc::panel.darker (0.15f));
-    g.fillRoundedRectangle (r, 5.0f);
+    grimoire::fillBox (g, r, 5.0f);
     g.setColour (on ? skc::brass : (hover ? skc::dim : skc::border));
-    g.drawRoundedRectangle (r, 5.0f, on ? 1.5f : 1.0f);
+    grimoire::drawBox (g, r, 5.0f, on ? 1.5f : 1.0f);
     drawSigil (g, L.body, { r.getRight() - 19.0f, r.getY() + 4.0f, 15.0f, 15.0f }, bodyColour (L.body).withAlpha (quiet ? 0.35f : 0.95f), 1.0f);
     g.setColour ((on ? skc::text : skc::text.withAlpha (0.85f)).withMultipliedAlpha (quiet ? 0.45f : 1.0f));
     g.setFont (disp (13.0f));
@@ -730,9 +730,9 @@ void FilesChip::paint (juce::Graphics& g)
     const bool ready = ! list.isEmpty();
     const bool hot = dragging || (ready && isMouseOver());
     g.setColour (hot ? skc::panel.interpolatedWith (skc::brass, 0.18f) : skc::panel.darker (0.15f));
-    g.fillRoundedRectangle (r, 4.0f);
+    grimoire::fillBox (g, r, 4.0f);
     g.setColour (ready ? (hot ? skc::brass : bone()) : skc::border);
-    g.drawRoundedRectangle (r, 4.0f, 1.0f);
+    grimoire::drawBox (g, r, 4.0f, 1.0f);
     // a rolled scroll
     const float sx = r.getX() + 8.0f, sy = r.getCentreY() - 8.0f;
     g.setColour (bone().withAlpha (ready ? 0.9f : 0.35f));
@@ -843,9 +843,9 @@ void CarrionEditor::buildPlate()
     nameLabel->setJustificationType (juce::Justification::centredLeft);
     nameLabel->setBorderSize (juce::BorderSize<int> (0, 2, 0, 2));
     nameLabel->setFont (disp (19.0f));
-    nameLabel->setColour (juce::Label::textColourId, skc::text);
-    nameLabel->setColour (juce::Label::textWhenEditingColourId, skc::text);
-    nameLabel->setColour (juce::Label::backgroundWhenEditingColourId, skc::bg);
+    nameLabel->setColour (juce::Label::textColourId, skc::screenText);   // (it sits on the dark plate, in Light too)
+    nameLabel->setColour (juce::Label::textWhenEditingColourId, skc::screenText);
+    nameLabel->setColour (juce::Label::backgroundWhenEditingColourId, skc::screenBg);
     nameLabel->setColour (juce::Label::outlineWhenEditingColourId, skc::brass);
     nameLabel->setTooltip ("The chosen pad's name: double-click to rename it.");
     nameLabel->onTextChange = [this]

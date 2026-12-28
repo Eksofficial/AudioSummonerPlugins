@@ -188,9 +188,9 @@ namespace
                 const auto r = cell (k).toFloat().reduced (2.0f);
                 const bool on = k == sel, over = k == hover;
                 g.setColour (on ? col.withAlpha (isDim ? 0.08f : 0.16f) : skc::bg.withAlpha (over ? 0.75f : 0.5f));
-                g.fillRoundedRectangle (r, 4.0f);
+                grimoire::fillBox (g, r, 4.0f);
                 g.setColour (on ? col.withAlpha (isDim ? 0.5f : 1.0f) : (over ? skc::dim : skc::border));
-                g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, on ? 1.4f : 1.0f);
+                grimoire::drawBox (g, r.reduced (0.5f), 4.0f, on ? 1.4f : 1.0f);
                 const auto ic = on ? col.withAlpha (isDim ? 0.55f : 1.0f) : skc::dim.withAlpha (over ? 0.95f : 0.7f);
                 drawKind (g, k, r.reduced (5.0f, 3.0f), ic);
             }
@@ -247,14 +247,14 @@ namespace
             const float run = juce::jlimit (0.0f, 1.0f, running());
             const bool over = isMouseOver();
             g.setColour (skc::bg.withAlpha (0.6f));
-            g.fillRoundedRectangle (r, 4.0f);
+            grimoire::fillBox (g, r, 4.0f);
             if (held || run > 0.0f)
             {
                 g.setColour (skc::brass.withAlpha (0.18f + 0.22f * (held ? 1.0f : run)));
-                g.fillRoundedRectangle (r.withWidth (juce::jmax (8.0f, r.getWidth() * (held ? 1.0f : run))), 4.0f);
+                grimoire::fillBox (g, r.withWidth (juce::jmax (8.0f, r.getWidth() * (held ? 1.0f : run))), 4.0f);
             }
             g.setColour (run > 0.0f || held ? skc::brass : (over ? skc::brass.withAlpha (0.8f) : skc::brass.withAlpha (0.45f)));
-            g.drawRoundedRectangle (r, 4.0f, run > 0.0f ? 1.5f : 1.0f);
+            grimoire::drawBox (g, r, 4.0f, run > 0.0f ? 1.5f : 1.0f);
             const int mid = getHeight() / 2;
             g.setColour (skc::text);
             g.setFont (grimoire::on() ? grimoire::display (13.0f) : skc::sans (11.0f, true));
@@ -373,11 +373,11 @@ namespace
             g.drawText (juce::String (db, 1) + " dB", getWidth() - 60, 0, 60, 15, juce::Justification::centredRight, false);
             const auto bar = juce::Rectangle<float> (2.0f, 19.0f, (float) getWidth() - 4.0f, 5.0f);
             g.setColour (skc::bg.withAlpha (0.8f));
-            g.fillRoundedRectangle (bar, 2.5f);
+            grimoire::fillBox (g, bar, 2.5f);
             g.setColour (skc::border);
-            g.drawRoundedRectangle (bar, 2.5f, 1.0f);
+            grimoire::drawBox (g, bar, 2.5f, 1.0f);
             const float w = bar.getWidth() * juce::jlimit (0.0f, 1.0f, -db / 12.0f);
-            if (w > 0.5f) { g.setColour (skc::rust); g.fillRoundedRectangle (bar.withLeft (bar.getRight() - w), 2.5f); }
+            if (w > 0.5f) { g.setColour (skc::rust); grimoire::fillBox (g, bar.withLeft (bar.getRight() - w), 2.5f); }
             last = db;
         }
         void refresh() { if (std::abs (dbOf (gr()) - last) > 0.05f) repaint(); }
@@ -428,15 +428,15 @@ namespace
             const bool old = ready && stale && stale();
             const bool hover = isMouseOver() || dragging;
             g.setColour (skc::bg.withAlpha (hover && ready ? 0.9f : 0.65f));
-            g.fillRoundedRectangle (r, 4.0f);
+            grimoire::fillBox (g, r, 4.0f);
             if (isBusy)
             {
                 const float pr = progress ? juce::jlimit (0.0f, 1.0f, progress()) : 0.0f;
                 g.setColour (skc::brass.withAlpha (0.22f));
-                g.fillRoundedRectangle (r.withWidth (juce::jmax (8.0f, r.getWidth() * pr)), 4.0f);
+                grimoire::fillBox (g, r.withWidth (juce::jmax (8.0f, r.getWidth() * pr)), 4.0f);
             }
             g.setColour (ready ? (hover ? skc::brass : skc::brass.withAlpha (0.7f)) : skc::border);
-            g.drawRoundedRectangle (r, 4.0f, 1.0f);
+            grimoire::drawBox (g, r, 4.0f, 1.0f);
 
             // a small stack of sheets
             const float sx = r.getX() + 8.0f, sy = r.getCentreY() - 8.0f;
@@ -1011,7 +1011,7 @@ PestilenceEditor::PestilenceEditor (PestilenceProcessor& p)
     }
 
     // under the swarm: Run, Hold, Silence
-    plate (std::make_unique<Caption> ("RUN"), { 244, 186, 36, 22 });
+    plate (std::make_unique<Caption> ("RUN"), { 238, 186, 42, 22 });
     plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pRun, 3), { 280, 184, 186, 26 });
     {
         auto h = std::make_unique<sk::ui::TextButton> ("HOLD");
@@ -1079,7 +1079,7 @@ PestilenceEditor::PestilenceEditor (PestilenceProcessor& p)
         auto b = std::make_unique<CardBody> (proc, pHeft);
         b->add (rowOf (pSmash));
         b->add (rowOf (pPunch));
-        b->setNote ("The weight under the swarm, as in Carrion.");
+        b->setNote ("The swarm's weight.");
         body (std::move (b));
     }
 

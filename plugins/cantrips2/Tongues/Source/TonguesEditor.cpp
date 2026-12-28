@@ -393,9 +393,9 @@ void TonguesStage::draw (juce::Graphics& g)
             g.drawLine (c.x, c.y, r.getCentreX(), r.getCentreY(), 1.0f);
         }
         g.setColour (P.panel.interpolatedWith (P.accent.withAlpha (1.0f), 0.15f * lit));
-        g.fillRoundedRectangle (r, 4.0f);
+        grimoire::fillBox (g, r, 4.0f);
         g.setColour ((hot ? P.accent2 : P.line).interpolatedWith (P.accent, lit));
-        g.drawRoundedRectangle (r, 4.0f, 1.0f + lit);
+        grimoire::drawBox (g, r, 4.0f, 1.0f + lit);
         g.setColour (P.ink.withAlpha (0.55f + 0.45f * lit));
         g.setFont (cinzel (9.5f).withExtraKerningFactor (0.1f));
         g.drawFittedText (juce::String (kLanguageNames[i]).toUpperCase(), r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.6f);
@@ -465,10 +465,10 @@ void TonguesStage::draw (juce::Graphics& g)
         const bool have = i < (int) infos.size() && infos[(size_t) i].have;
         const bool playing = haveView && view.playing && view.playSlot == i + 1;
         const bool hot = hover == 100 + i;
-        g.setColour (P.panel.withAlpha (have ? 1.0f : 0.4f));
-        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (P.panel.withAlpha (have || sk::lightmode::on() ? 1.0f : 0.4f));   // (on paper an empty card is a dark one, not a grey veil)
+        grimoire::fillBox (g, r, 3.0f);
         g.setColour (playing ? P.accent2 : (hot ? P.accent : P.line.withAlpha (have ? 1.0f : 0.5f)));
-        g.drawRoundedRectangle (r, 3.0f, playing ? 1.8f : 1.0f);
+        grimoire::drawBox (g, r, 3.0f, playing ? 1.8f : 1.0f);
         if (have)
         {
             const auto& pk = infos[(size_t) i].peaks;
@@ -492,7 +492,7 @@ void TonguesStage::draw (juce::Graphics& g)
 
     // readout
     g.setColour (P.bg.withAlpha (0.88f));
-    g.fillRoundedRectangle (c.x - 125.0f, c.y + 83.0f, 250.0f, 16.0f, 3.0f);
+    grimoire::fillBox (g, c.x - 125.0f, c.y + 83.0f, 250.0f, 16.0f, 3.0f);
     g.setColour (P.accent);
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
     g.drawText (juce::String (kLanguageBlurb[lang]).toUpperCase(), juce::Rectangle<float> (c.x - 150.0f, c.y + 84.0f, 300.0f, 14.0f), juce::Justification::centred, false);
@@ -515,7 +515,12 @@ void TonguesStage::draw (juce::Graphics& g)
 
 //==============================================================================
 TonguesEditor::TonguesEditor (TonguesProcessor& p)
-    : Editor (p, { "Tongues", kAbout, drawMark }), typed (p), set (p), stage (p, set)
+    : Editor (p, []
+      {
+          sk::rite::Spec s { "Tongues", kAbout, drawMark };
+          s.sub = "your voice in an invented tongue";
+          return s;
+      }()), typed (p), set (p), stage (p, set)
 {
     setStage (stage);
     sk::rite::dialsOnCard() = true;

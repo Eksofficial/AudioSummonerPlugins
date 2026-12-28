@@ -16,7 +16,7 @@ All synthetic. The list of faults and fixes is in VERSIONS.md under the same ver
 - **After Masonry**: input gain 1 / sqrt(1 + s x E), where E is the reflections' energy (`earlyEnergy` in `SkRoom.h`, within 1.1 dB of what Masonry plays) and s is the share that reaches Hollow's (L+R)/2 input: 0.38 on a stereo track, 0.08 on a surround one (only the front pair is heard). It assumes Masonry at its default level and 100 % of its reflections in the signal: a low Mix in Masonry makes it turn down too much.
 - **Natural Level is right**: against the dry sound as it plays (a centred sound on L and R, energy 2) the 1 kHz tail is within +0.4 / -2.4 dB of theory over 30 presets. `room_audit.cpp` compared the whole band with a dry energy of 1; its check now uses the 1 kHz octave and both channels. A sound in one channel only gets a tail about 3 dB lower than that.
 - **Chain for 7.1**: Masonry, then Hollow, on an 8-channel track. The front pair feeds the tail unless Hear All Channels is on.
-- **Still weak**: After Masonry does not read Masonry's Mix, Exaggerate or Reflect; four bounces off the same surface are up to 1.9 dB off the table; room modes are still not modelled.
+- **Still weak**: After Masonry does not read Masonry's Mix, Exaggerate or Reflect (it follows Room Level since Hollow 1.27.0); four bounces off the same surface are up to 1.9 dB off the table; room modes are still not modelled.
 
 ## Summary
 

@@ -7,11 +7,11 @@
    "semitones"
   ],
   [
-   "3",
+   "4",
    "engine modes"
   ],
   [
-   "23",
+   "38",
    "presets"
   ],
   [
@@ -37,8 +37,9 @@
    "steps": [
     "Insert Aether on a track and pick a preset, or drag the dial up or down to set the pitch.",
     "Choose a **Quality**. Live has the least delay, Ultra is the cleanest.",
-    "For a voice that should stay itself, switch **Keep Formants** on.",
-    "Pitching down? Raise **Weight** and **Punch** to keep the low end and the hits."
+    "One voice that should stay itself? Set **Mode** to **Voice**. For anything else, switch **Keep Formants** on to keep its character.",
+    "Pitching down? Raise **Weight** and **Punch** to keep the low end and the hits.",
+    "To change one note of a chord, set **Mode** to **Chord**, play the chord and press **LISTEN**."
    ]
   },
   {
@@ -54,6 +55,32 @@
    "paras": [
     "Aether listens to the sound in short slices, finds every strong partial, moves each one to its new pitch and continues its phase from the last slice. The body of the sound (its formants) is then kept where it was, or moved by itself. Above the Tonality Limit the original is used. When you pitch down, Weight and Punch add low end back."
    ]
+  },
+  {
+   "title": "Voice",
+   "paras": [
+    "Voice is for one voice at a time. It moves the pitch and leaves the singer's throat, breath and consonants where they were, so a line can go up or down and still sound like the same person.",
+    "**Formant** makes the voice smaller or larger. Keep Formants reads ALWAYS in this mode, because the throat is always kept. Chords and mixes are shifted as in Spectral, so use Spectral for those."
+   ]
+  },
+  {
+   "title": "Chord",
+   "paras": [
+    "Chord moves one note inside a chord and leaves the others, even when the chord is already distorted: an A major can become an A minor after the amp. It is made for guitar and synth chords without drums."
+   ],
+   "steps": [
+    "Set **Mode** to **Chord**. The chord shows on the dial in three columns: the note, how far it moves, and what it becomes.",
+    "Play the chord and press **LISTEN**. Aether fills in the notes it heard. **PUT BACK** returns to the notes you had.",
+    "Click a note to change it, and drag the middle of its column up or down to move it.",
+    "If the chord changes in the song, automate the notes and the moves."
+   ],
+   "figures": [
+    {
+     "src": "Aether/chord.png",
+     "caption": "A major with its third moved down a semitone, which makes it A minor"
+    }
+   ],
+   "note": "LISTEN is a best guess. A note marked ? may be an octave off, and heavily distorted power chords are the hardest to read. When no chord is clear, your notes stay as they are."
   },
   {
    "title": "The controls",
@@ -82,7 +109,7 @@
      [
       "Keep Formants",
       "on / off",
-      "On: the character of the sound (a voice's vowels and size, an instrument's body) stays where it was while the pitch moves: a voice sings higher without turning into a chipmunk. Off: the character moves with the pitch, like a tape (best for music, chords and effects)."
+      "On: the character of the sound (a voice's vowels and size, an instrument's body) stays where it was while the pitch moves: a voice sings higher without turning into a chipmunk. Off: the character moves with the pitch, like a tape (best for music, chords and effects). Voice mode always keeps it. In Chord mode it keeps the chord's own tone: you hear it with Pitch and big moves, hardly when one note moves a semitone."
      ],
      [
       "Tonality Limit",
@@ -102,7 +129,7 @@
      [
       "Quality",
       "Live / Balanced / Ultra",
-      "Live: 21 ms of delay, for playing through it. Balanced: 43 ms. Ultra: 85 ms and the cleanest, and the only one that keeps chords of low, close notes apart (or turn on Low Detail)."
+      "Live: 21 ms of delay, for playing through it. Balanced: 43 ms. Ultra: 85 ms and the cleanest, and the only one that keeps chords of low, close notes apart (or turn on Low Detail). PSOLA (33 ms) and Chord (181 ms) have their own delay at any Quality."
      ],
      [
       "Mix",
@@ -126,8 +153,8 @@
      ],
      [
       "Mode",
-      "Spectral / Voice / PSOLA",
-      "Spectral: anything (music, chords, effects). Voice: as Spectral, but while it hears one sung or spoken note its harmonics are moved as one locked set (steadier for a single voice or instrument); anything else is handled as Spectral. PSOLA: cuts the sound into grains at each period (a fixed 9 ms where it finds no voice, so it shifts anything) and lays them closer or further apart; the most natural for speech with Keep Formants on, 33 ms of delay at any Quality; not for chords or music."
+      "Spectral / Voice / PSOLA / Chord",
+      "**Spectral:** anything (music, chords, effects). **Voice:** one voice. The pitch moves and the singer's throat, breath and consonants stay. **PSOLA:** cuts the sound into grains at each period; tight and dry on speech, not for chords or music. **Chord:** moves single notes inside a chord, also a distorted one. PSOLA and Chord change the delay, so the sound drops out for a moment when you switch: don't automate Mode while it plays."
      ],
      [
       "Body",
@@ -137,12 +164,27 @@
      [
       "Formant Tracking",
       "on / off",
-      "With Keep Formants or Formant: the voice's character is measured with a detail that follows its pitch, so a high voice keeps an even tone instead of a comb-like one, and the formants can move further (+-30 dB, smoothed)."
+      "With Keep Formants or Formant: the voice's character is measured with a detail that follows its pitch, so a high voice keeps an even tone instead of a comb-like one, and the formants can move further (+-30 dB, smoothed). Always on with Keep Formants and in Voice mode (unless Engine Sound is 1.23)."
      ],
      [
       "Low Detail",
       "on / off",
-      "A second analysis twice as long for everything below 1 kHz: bass notes and low, close chords stay apart and clean. Doubles the delay (Live 43 ms, Balanced 85 ms, Ultra 171 ms) and the work."
+      "A second analysis twice as long for everything below 1 kHz: bass notes and low, close chords stay apart and clean. Doubles the delay (Live 43 ms, Balanced 85 ms, Ultra 171 ms) and the work. Not used by Voice, PSOLA and Chord."
+     ],
+     [
+      "Chord notes 1, 2, 3",
+      "Off, E1–E5",
+      "Chord mode: a note that sounds in the chord, at its lowest octave (octaves above it move along). Set the unused ones to Off. It must be the note that is really played, within about a quarter tone. C4 is middle C."
+     ],
+     [
+      "Move notes 1, 2, 3",
+      "-12–12 st",
+      "Chord mode: how far that note moves, with its overtones and the extra tones that distortion made from it. The other notes stay. Pitch moves all of them together."
+     ],
+     [
+      "Engine Sound",
+      "1.23 / New",
+      "New: Voice keeps the throat, Keep Formants and Formant work in Chord, and Keep Formants holds the level of high voices. 1.23: the sound of Aether 1.23 and before. Sessions and presets saved before 1.24 open with 1.23, so they sound as they did."
      ]
     ]
    }
@@ -152,47 +194,53 @@
    "bullets": [
     "0 st and 0 formant gives the input back exactly, only delayed.",
     "Pitch changes glide over a few slices, so you can automate them without clicks.",
-    "Aether is a real-time effect: it works on a live track and in a bounce."
-   ]
-  },
-  {
-   "title": "New in 1.19.0",
-   "bullets": [
-    "Keep Formants works: its id clashed with the kit's Lock Randomness, so clicking it used to freeze pitch and formant.",
-    "The window draws carved stone behind the dials, fading out toward the middle, with embers that rise when the sound is loud. Always at its calm level; the sound is unchanged."
+    "Aether is a real-time effect: it works on a live track and in a bounce.",
+    "Dials and buttons that a mode does not use are dimmed."
    ]
   },
   {
    "title": "Dark and Light",
    "paras": [
-    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the dials sit over a splash of dark ink. Turn it on with the Light mode row at the top of the settings (the diamond button). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
+    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink. Turn it on with the Light mode row at the top of the settings (the diamond button). The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
+   ]
+  },
+  {
+   "title": "New in 1.24",
+   "bullets": [
+    "Voice has a sound of its own: it keeps the singer's throat, breath and consonants.",
+    "The chord is on the main dial, with LISTEN to read it for you.",
+    "Keep Formants and Formant work in Chord mode.",
+    "Keep Formants no longer makes high voices too quiet.",
+    "Projects and presets you saved before 1.24 open with the 1.23 sound, so they sound as they did. The window says so, and one click takes the new sound."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Aether is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.23.0."
+    "Aether is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.24.3."
    ]
   }
  ],
  "readme": {
   "intro": "Aether is a live pitch and formant shifter for any sound. It keeps the length, keeps hits sharp, leaves the top end alone, keeps the stereo image and can keep a voice's character.",
   "install": [
-   "Copy Aether.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Windows: copy Aether.vst3 from the Windows folder into C:\\Program Files\\Common Files\\VST3.",
+   "macOS (beta, Apple silicon): copy Aether.vst3 from the macOS folder into ~/Library/Audio/Plug-Ins/VST3, and see \"macOS - read me first.txt\".",
    "Rescan plugins in your DAW.",
    "Insert Aether on any track."
   ],
   "quickstart": [
    "Pick a preset, or drag the dial up or down to set the pitch.",
    "Pick a Quality: Live (21 ms), Balanced (43 ms) or Ultra (85 ms).",
-   "Switch Keep Formants on for voices.",
-   "For a single voice try Mode Voice or PSOLA; raise Body when pitching up.",
+   "For one voice, set Mode to Voice. For anything else, switch Keep Formants on to keep its character.",
+   "To change one note of a chord, set Mode to Chord, play it and press LISTEN.",
    "When pitching down, raise Weight and Punch for low end and impact."
   ],
   "notes": [
    "The delay of the Quality setting is reported to the host.",
    "0 st and 0 formant is the input, delayed.",
-   "Low, close chords are cleanest at Ultra or with Low Detail."
+   "Low, close chords are cleanest at Ultra or with Low Detail.",
+   "Projects saved before 1.24 open with the 1.23 sound; one click in the window takes the new one."
   ]
  }
 }

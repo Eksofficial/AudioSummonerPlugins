@@ -11,3 +11,6 @@ summoner_add_plugin(Liturgy Ltgy "Fx|Modulation"
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Liturgy PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look (SkGrimoireHand.h): cut corners, fine lines, Cormorant Garamond; dark keeps its own colours
+summoner_grimoire_cards(Liturgy)

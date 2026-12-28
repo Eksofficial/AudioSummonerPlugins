@@ -47,3 +47,6 @@ target_compile_definitions(Scribe PRIVATE "SK_PLUGIN_VERSION=\"${Scribe_VERSION}
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Scribe PUBLIC GRIMOIRE_LIGHT=1)
+
+# The grimoire look (Grimoire.h): cut corners, Cormorant Garamond, the grimoire parchment in Light
+summoner_grimoire_window(Scribe)

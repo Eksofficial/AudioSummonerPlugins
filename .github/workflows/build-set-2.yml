@@ -56,10 +56,6 @@ on:
         description: '36. Loot'
         type: boolean
         default: false
-      masquerade:
-        description: '38. Masquerade'
-        type: boolean
-        default: false
       matterize:
         description: '39. Matterize'
         type: boolean
@@ -171,14 +167,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Loot
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  masquerade:
-    if: ${{ inputs.masquerade }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Masquerade
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

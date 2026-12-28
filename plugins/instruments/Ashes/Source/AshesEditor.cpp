@@ -675,9 +675,9 @@ void PageView::paint (juce::Graphics& g)
     {
         if (r.isEmpty()) return;
         g.setColour (over ? col.withAlpha (0.2f) : juce::Colours::transparentBlack);
-        g.fillRoundedRectangle (r, 3.0f);
+        grimoire::fillBox (g, r, 3.0f);
         g.setColour (col.withAlpha (over ? 1.0f : 0.75f));
-        g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 3.0f, 1.0f);
         g.setFont (smallCap (11.0f));
         g.drawText (t, r, juce::Justification::centred, false);
     };
@@ -686,11 +686,11 @@ void PageView::paint (juce::Graphics& g)
 
     // ---- the page itself
     g.setColour (kInk.withAlpha (0.85f));
-    g.fillRoundedRectangle (pic, 3.0f);
+    grimoire::fillBox (g, pic, 3.0f);
     {
         // a faint parchment warmth from the middle
         g.setGradientFill (juce::ColourGradient (col.withAlpha (0.07f), pic.getCentreX(), pic.getCentreY(), col.withAlpha (0.0f), pic.getX(), pic.getY(), true));
-        g.fillRoundedRectangle (pic, 3.0f);
+        grimoire::fillBox (g, pic, 3.0f);
     }
     g.saveState();
     g.reduceClipRegion (pic.toNearestInt());
@@ -868,11 +868,11 @@ void PageView::paint (juce::Graphics& g)
     g.restoreState();
 
     g.setColour (col.withAlpha (dropping ? 0.9f : 0.35f));
-    g.drawRoundedRectangle (pic.reduced (0.5f), 3.0f, dropping ? 2.0f : 1.0f);
+    grimoire::drawBox (g, pic.reduced (0.5f), 3.0f, dropping ? 2.0f : 1.0f);
     if (dropping)
     {
         g.setColour (col.withAlpha (0.16f));
-        g.fillRoundedRectangle (pic, 3.0f);
+        grimoire::fillBox (g, pic, 3.0f);
         g.setColour (skc::text);
         g.setFont (capFont());
         g.drawText ("DROP: THIS PAGE BURNS, THE SCRIBE COPIES YOURS", pic.reduced (6.0f), juce::Justification::centred, true);
@@ -894,12 +894,12 @@ void PageView::paint (juce::Graphics& g)
             const auto r = toolHit[(size_t) i];
             const bool on = i < 5 && map.tool == i, over = overTool == i;
             g.setColour (on ? col.withAlpha (0.9f) : kInk.withAlpha (over ? 0.9f : 0.65f));
-            g.fillRoundedRectangle (r, 3.0f);
+            grimoire::fillBox (g, r, 3.0f);
             g.setColour (col.withAlpha (over || on ? 1.0f : 0.6f));
-            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+            grimoire::drawBox (g, r.reduced (0.5f), 3.0f, 1.0f);
             g.setFont (smallCap (10.0f));
             g.setColour (on ? kInk : col.brighter (over ? 0.4f : 0.0f));
-            if (i < 5) g.drawText (names[i], r, juce::Justification::centred, false);
+            if (i < 5) g.drawFittedText (names[i], r.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
             else
             {
                 g.drawText (juce::String (map.brush), r.withTrimmedRight (9.0f), juce::Justification::centredRight, false);
@@ -1068,6 +1068,7 @@ AshesMap::AshesMap (AshesProcessor& p) : MapBase (p), typed (p)
 
 void AshesMap::paintOverChildren (juce::Graphics& g)
 {
+    MapBase::paintOverChildren (g);   // (Light: gives the page its paper colours back, which beginClip swapped for the dark plate's)
     if (showImage) return;
     // the pointer's crosshair with a comet of light while the illumination is dragged (Blend left to right, Formant up and down)
     if (xyGesture && sk::motion::on())
@@ -1089,8 +1090,8 @@ void AshesMap::paintOverChildren (juce::Graphics& g)
         const int st = exportState.load();
         const bool busy = st == 1;
         const juce::Colour gold (0xffe0a93b);
-        g.setColour (juce::Colour (0xff0b0907).withAlpha (overExport ? 0.9f : 0.7f)); g.fillRoundedRectangle (r, 3.0f);
-        g.setColour (gold.withAlpha (overExport || busy ? 1.0f : 0.6f)); g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+        g.setColour (juce::Colour (0xff0b0907).withAlpha (overExport ? 0.9f : 0.7f)); grimoire::fillBox (g, r, 3.0f);
+        g.setColour (gold.withAlpha (overExport || busy ? 1.0f : 0.6f)); grimoire::drawBox (g, r.reduced (0.5f), 3.0f, 1.0f);
         if (busy)
         {
             g.setColour (gold.withAlpha (0.35f));
@@ -1103,9 +1104,9 @@ void AshesMap::paintOverChildren (juce::Graphics& g)
     }
     if (! dropOver) return;
     const auto r = scene.expanded (4.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRoundedRectangle (r, 6.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.55f)); grimoire::fillBox (g, r, 6.0f);
     const float pulse = 0.5f + 0.5f * std::sin (t * 9.0f);
-    g.setColour (juce::Colour (0xffe0a93b).withAlpha (0.6f + 0.4f * pulse)); g.drawRoundedRectangle (r.reduced (1.0f), 6.0f, 2.0f);
+    g.setColour (juce::Colour (0xffe0a93b).withAlpha (0.6f + 0.4f * pulse)); grimoire::drawBox (g, r.reduced (1.0f), 6.0f, 2.0f);
     g.setFont (juce::Font (juce::FontOptions (13.0f)));
     g.drawFittedText ("DROP A SOUND HERE\none fills a page, two fill A and B", r.toNearestInt(), juce::Justification::centred, 2);
 }
@@ -1287,7 +1288,7 @@ void AshesMap::paint (juce::Graphics& g)
     // the panel under the illumination, torn between A (gold) and B (ash) where Blend says
     {
         g.setColour (kInk.withAlpha (0.8f));
-        g.fillRoundedRectangle (r, 4.0f);
+        grimoire::fillBox (g, r, 4.0f);
         const float bx = r.getX() + r.getWidth() * juce::jlimit (0.0f, 1.0f, v.blend);
         g.saveState();
         g.reduceClipRegion (juce::Rectangle<float> (r).toNearestInt());
@@ -1329,7 +1330,7 @@ void AshesMap::paint (juce::Graphics& g)
         g.drawText ("press to hear it", r.reduced (8.0f, 4.0f), juce::Justification::bottomRight, false);
     }
     g.setColour (skc::brass.withAlpha (0.35f + 0.4f * levelSm));
-    g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f);
+    grimoire::drawBox (g, r.reduced (0.5f), 4.0f, 1.0f);
     endClip (g);
 }
 
@@ -1605,11 +1606,11 @@ void ImageView::paint (juce::Graphics& g)
         const float far = (float) k / 8.0f, gl = glow[(size_t) k];
         const auto edge = kAccent.interpolatedWith (kAsh, juce::jmin (1.0f, 0.25f + far)).withAlpha ((0.75f - 0.45f * far) * (0.4f + 0.6f * shown));
         g.setGradientFill (juce::ColourGradient (kInk.interpolatedWith (kEmber, 0.05f + 0.14f * gl), r.getCentreX(), r.getBottom(), kInk.interpolatedWith (juce::Colours::black, 0.4f), r.getCentreX(), r.getY(), false));
-        g.fillRoundedRectangle (r, 4.0f);
+        grimoire::fillBox (g, r, 4.0f);
         // the light across the glass
         juce::Path sh; sh.addQuadrilateral (r.getX() + r.getWidth() * 0.62f, r.getY(), r.getX() + r.getWidth() * 0.8f, r.getY(), r.getX() + r.getWidth() * 0.45f, r.getBottom(), r.getX() + r.getWidth() * 0.27f, r.getBottom());
         g.setColour (kFrost.withAlpha (0.035f)); g.fillPath (sh);
-        g.setColour (edge); g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, k == 0 ? 1.4f : 1.0f);
+        g.setColour (edge); grimoire::drawBox (g, r.reduced (0.5f), 4.0f, k == 0 ? 1.4f : 1.0f);
     };
     // the repeats, the furthest first
     for (int k = kIL - 1; k >= 1; --k)

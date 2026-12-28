@@ -25,7 +25,8 @@
    "title": "What it is",
    "paras": [
     "Atlas builds a small world for sound: up to **four rooms**, **six doors**, **four objects**, **eight sources** and a **listener**, drawn on a plan seen from above. Every input channel of the track is a source: mono is one, stereo two, 7.1 eight. The listener stands still or **walks a timed path**.",
-    "Sound finds its way as it would in a game engine: through the doors, bent and darkened at each frame; through the walls, quieter by the material; off the walls of the room you are in; and as the reverb of every room. Atlas is not a ray tracer; it uses formulas for doors, walls and corners, and the reverb is Hollow's."
+    "Sound finds its way as it would in a game engine: through the doors, bent and darkened at each frame; through the walls, quieter by the material; off the walls of the room you are in; and as the reverb of every room. Atlas is not a ray tracer; it uses formulas for doors, walls and corners, and the reverb is Hollow's.",
+    "Atlas builds the place. To move just one sound, far away, behind a wall or past you, with one drag, use **Farcall**."
    ]
   },
   {

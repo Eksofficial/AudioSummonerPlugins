@@ -21,9 +21,9 @@ namespace
     void drawDisplay (juce::Graphics& g, juce::Rectangle<float> r)
     {
         g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, r.getY(), fab::displayBot, 0.0f, r.getBottom(), false));
-        g.fillRoundedRectangle (r, 10.0f);
+        grimoire::fillBox (g, r, 10.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 10.0f, 1.0f);
     }
 
     void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r)
@@ -183,9 +183,9 @@ void EchogramView::paint (juce::Graphics& g)
             if (s == fw)
             {
                 g.setColour (masonrySurfaceColour (s).withAlpha (0.25f));
-                g.fillRoundedRectangle (x - 4.0f, 19.0f, w + 12.0f, 17.0f, 4.0f);
+                grimoire::fillBox (g, x - 4.0f, 19.0f, w + 12.0f, 17.0f, 4.0f);
                 g.setColour (masonrySurfaceColour (s));
-                g.drawRoundedRectangle (x - 4.0f, 19.0f, w + 12.0f, 17.0f, 4.0f, 1.2f);
+                grimoire::drawBox (g, x - 4.0f, 19.0f, w + 12.0f, 17.0f, 4.0f, 1.2f);
             }
             g.setColour (s == fw ? fab::text : fab::dim);
             g.drawText (nm[s], juce::Rectangle<float> (x + 10.0f, 21.0f, w, 13.0f), juce::Justification::centredLeft, false);
@@ -198,7 +198,7 @@ void EchogramView::paint (juce::Graphics& g)
         const auto r = rangeButton();
         const juce::Colour acc = grimoire::on() ? grimoire::col::ember : fab::blue;
         g.setColour (acc.withAlpha (0.6f));
-        g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 4.0f, 1.0f);
         g.setColour (fab::text);
         g.setFont (fab::caps (8.5f));
         const float cur = slap ? slapRange : roomRange;
@@ -400,7 +400,7 @@ void PlanView::paint (juce::Graphics& g)
         {
             const float y = slapY (dist);
             g.setColour (c);
-            g.fillRoundedRectangle (a.getX(), y - 2.0f, a.getWidth(), 4.0f, 2.0f);
+            g.fillRoundedRectangle (a.getX(), y - 2.0f, a.getWidth(), 4.0f, 1.0f);
             g.setColour (c.withAlpha (0.7f));
             g.drawLine (lx + xo - 5.0f, ly - 12.0f, lx + xo - 5.0f, y + 4.0f, 1.5f);   // out
             g.drawLine (lx + xo + 5.0f, y + 4.0f, lx + xo + 5.0f, ly - 12.0f, 1.5f);   // and back
@@ -510,7 +510,7 @@ void PlanView::paint (juce::Graphics& g)
         {
             const bool on = w == fw, upright = r.getWidth() < r.getHeight();
             const auto band = r.expanded (upright ? 4.0f : 3.0f, upright ? 3.0f : 4.0f);   // as thick as a wall, in its material
-            if (on) { g.setColour (masonrySurfaceColour (w).withAlpha (0.35f)); g.fillRoundedRectangle (band.expanded (4.0f), 4.0f); }
+            if (on) { g.setColour (masonrySurfaceColour (w).withAlpha (0.35f)); grimoire::fillBox (g, band.expanded (4.0f), 4.0f); }
             if (matOf (w) != 7) { sk::matart::fill (g, band, matOf (w), 1.0f, 0.45f); g.setColour (juce::Colours::black.withAlpha (0.6f)); g.drawRect (band, 1.0f); }
             // a thin line of the surface's colour along the inside (the one its rays and echoes are drawn in); alone, and dashed, for open air
             const auto c = room.getCentre();
@@ -534,9 +534,9 @@ void PlanView::paint (juce::Graphics& g)
             const bool on = w == fw;
             sk::matart::fill (g, r, matOf (w), on ? 0.85f : 0.55f, 0.5f);
             g.setColour (juce::Colours::black.withAlpha (0.35f));
-            g.fillRoundedRectangle (r, 4.0f);
+            grimoire::fillBox (g, r, 4.0f);
             g.setColour (masonrySurfaceColour (w).withAlpha (on ? 1.0f : 0.7f));
-            g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, on ? 1.6f : 1.0f);
+            grimoire::drawBox (g, r.reduced (0.5f), 4.0f, on ? 1.6f : 1.0f);
             g.setColour (juce::Colours::white.withAlpha (on ? 1.0f : 0.9f));
             g.setFont (fab::caps (8.0f));
             g.drawFittedText (nm[w - 4], r.toNearestInt(), juce::Justification::centred, 1, 0.7f);
@@ -913,6 +913,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
     proc.gate.recheck();
     licenseButton.setVisible (! proc.gate.isOk());
+    licenseButton.setLookAndFeel (&fab::lnf());
     addChildComponent (licenseButton);
     addChildComponent (storeLink);
     setWantsKeyboardFocus (true);
@@ -1041,6 +1042,10 @@ void MasonryAudioProcessorEditor::showOptions()
     const char* const wet[3] = { "Headphones, dry too (as before 1.23)", "Headphones (the dry sound stays as it is)", "Speakers (the dry sound stays as it is)" };
     for (int i : { 1, 2, 0 }) m.addItem (40 + i, wet[i], true, (int) std::lround (proc.raw (mp::StereoWet)) == i);
     m.addSeparator();
+    m.addSectionHeader ("ROOM LEVEL");
+    m.addItem (31, "Normal", true, proc.raw (mp::Level) > 0.5f);
+    m.addItem (30, "As before 1.28 (10 dB louder, for older projects)", true, proc.raw (mp::Level) < 0.5f);
+    m.addSeparator();
     m.addSectionHeader ("BOUNCES");
     for (int i = 1; i <= 4; ++i) m.addItem (10 + i, "Up to " + juce::String (i), true, (int) std::lround (proc.raw (mp::MaxOrder)) == i);
     m.addSeparator();
@@ -1057,6 +1062,7 @@ void MasonryAudioProcessorEditor::showOptions()
                          else if (r == 2) e.setParamGesture (mp::Stereo, e.proc.raw (mp::Stereo) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 3) e.setParamGesture (mp::Physical, e.proc.raw (mp::Physical) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 4) e.setParamGesture (mp::FeedAll, e.proc.raw (mp::FeedAll) > 0.5f ? 0.0f : 1.0f);
+                         else if (r == 30 || r == 31) e.setParamGesture (mp::Level, (float) (r - 30));
                          else if (r >= 40 && r <= 42) e.setParamGesture (mp::StereoWet, (float) (r - 40));
                          else if (r >= 11 && r <= 14) e.setParamGesture (mp::MaxOrder, (float) (r - 10));
                          else if (r >= 20 && r <= 23) e.setParamGesture (mp::LfeSend, lfe[r - 20]);
@@ -1269,9 +1275,9 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
     auto panel = [&g] (juce::Rectangle<float> r, const char* name)
     {
         g.setColour (fab::strip);
-        g.fillRoundedRectangle (r, 10.0f);
+        grimoire::fillBox (g, r, 10.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 10.0f, 1.0f);
         caption (g, name, { r.getX() + 12.0f, r.getY() + 6.0f, r.getWidth() - 24.0f, 16.0f });
     };
     panel (panelA, shownSlap ? "ECHO TIMING" : "SURFACES");
@@ -1318,7 +1324,7 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
             lines.add ("taps " + juce::String (view.numTaps) + ", order " + juce::String ((int) std::lround (proc.raw (mp::MaxOrder))) + (proc.raw (mp::Physical) > 0.5f ? ", physical" : ", classic"));
         }
         for (int i = 0; i < lines.size(); ++i)
-            g.drawFittedText (lines[i], juce::Rectangle<float> (x, y + 19.0f * (float) i, 112.0f, 18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (lines[i], juce::Rectangle<float> (x, y + 19.0f * (float) i, juce::jmin (112.0f, panelC.getRight() - 96.0f - x), 18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.62f)   /* (stops short of the meters) */;
 
         // output meters (the 8 speakers, wet only)
         const int nOut = proc.outputChannels();   // 1.13.0: only the speakers the track has show a level
@@ -1329,10 +1335,10 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
             const float f = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
             const juce::Rectangle<float> r (panelC.getRight() - 12.0f - 8.0f * 10.0f + 10.0f * (float) i, panelC.getY() + 28.0f, 8.0f, 90.0f);
             g.setColour (fab::barBg);
-            g.fillRoundedRectangle (r, 2.0f);
+            g.fillRoundedRectangle (r, 1.0f);
             const juce::Colour c = i <= 2 ? fab::blue : (i == 3 ? fab::violet : fab::teal);
             g.setColour (c);
-            if (exists (i)) g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max (2.0f, r.getHeight() * f)), 2.0f);
+            if (exists (i)) g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max (2.0f, r.getHeight() * f)), 1.0f);
             static const char* names[8] = { "L", "R", "C", "LF", "Lb", "Rb", "Ls", "Rs" };   // 2026-12-14: the meters were unlabeled
             g.setColour (fab::dim.withAlpha (exists (i) ? 1.0f : 0.5f));
             g.setFont (fab::sans (7.5f));
@@ -1342,9 +1348,9 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
 
     // ---------- Bottom strip ----------
     g.setColour (fab::strip);
-    g.fillRoundedRectangle (stripRect, 10.0f);
+    grimoire::fillBox (g, stripRect, 10.0f);
     g.setColour (fab::border);
-    g.drawRoundedRectangle (stripRect.reduced (0.5f), 10.0f, 1.0f);
+    grimoire::drawBox (g, stripRect.reduced (0.5f), 10.0f, 1.0f);
 
     struct Section { const char* name; int start; int count; juce::Colour col; };
     // 12 knobs of 69 px (Size Dist | Pre Fade Reflect | Exaggerate Brightness Giant Diffuse | Seed Mix Output); the headers were laid out for 9 knobs of 92 px

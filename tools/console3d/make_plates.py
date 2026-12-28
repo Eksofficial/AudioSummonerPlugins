@@ -1,10 +1,14 @@
 """Turn console_scene.py's renders into a console's Assets: base and lit JPEGs and the glass sheen PNG for every page and skin.
-python3 -I make_plates.py <renders dir> <layouts dir> <Assets dir> [dark back profile .json]
+python3 -I make_plates.py <renders dir> <layouts dir> <Assets dir> [dark back profile .json] [--band 410,135 0,4,5]
+--band top,height pages: these pages' pictures keep only that part of the window (Console::bandPage; Chisel's tabs).
 renders: <skin>_<base|lit>_p<n>/plate.png + readout.json; layouts: <skin>_p<n>.json (the plugin's SK_LAYOUT dumps).
 The dark skin's back plate takes the 2D dark skin's plain grey, row by row, from the profile (keeps the render's light and shade)."""
 import sys, os, json, re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+BAND, BANDED = None, ()
+if "--band" in sys.argv:
+    i = sys.argv.index("--band"); BAND = tuple(int(v) for v in sys.argv[i + 1].split(",")); BANDED = tuple(int(v) for v in sys.argv[i + 2].split(",")); del sys.argv[i:i + 3]
 src, laydir, dst = sys.argv[1], sys.argv[2], sys.argv[3]
 BACK = json.load(open(sys.argv[4])) if len(sys.argv) > 4 else None
 W, H = 900, 624
@@ -17,6 +21,9 @@ def back_mask(size, lay):
         if e["well"]: continue
         x, y, w, h = e["r"]
         d.rounded_rectangle([x * k, y * k, (x + w) * k - 1, (y + h) * k - 1], radius=10 * k, fill=0)
+    for e in lay["keys"]:                                    # keys that sit in a well keep their own faces (Chisel's strip of tabs)
+        x, y, w, h = e["r"]
+        d.rounded_rectangle([(x - 2) * k, (y - 2) * k, (x + w + 2) * k - 1, (y + h + 2) * k - 1], radius=6 * k, fill=0)
     return np.asarray(m.filter(ImageFilter.GaussianBlur(k * 0.6))).astype(np.float32)[..., None] / 255.0
 
 def retint_back(img, lay):
@@ -47,13 +54,14 @@ for skin, pg in jobs:
     base = Image.open(f"{bdir}/plate.png").convert("RGB"); lit = Image.open(f"{ldir}/plate.png").convert("RGB")
     k = base.width / W
     if skin == "dark" and BACK: base = retint_back(base, lay)
-    base.save(f"{dst}/plate_{skin}_base{sfx}.jpg", quality=90, optimize=True, progressive=False, subsampling=0)
+    part = (lambda im: im.crop((0, round(BAND[0] * k), im.width, round((BAND[0] + BAND[1]) * k)))) if pg in BANDED else (lambda im: im)
+    part(base).save(f"{dst}/plate_{skin}_base{sfx}.jpg", quality=90, optimize=True, progressive=False, subsampling=0)
     # lit: only the keys and the fader thumbs matter; the rest is black so the JPEG stays small
     rep = json.load(open(f"{ldir}/readout.json"))
     m = Image.new("L", lit.size, 0); d = ImageDraw.Draw(m)
     for x, y, w, h in rep["keys"]["rects"] + rep.get("thumbs", []):
         d.rectangle([int((x - 2) * k), int((y - 2) * k), int((x + w + 2) * k), int((y + h + 2) * k)], fill=255)
-    Image.composite(lit, Image.new("RGB", lit.size, 0), m).save(f"{dst}/plate_{skin}_lit{sfx}.jpg", quality=90, optimize=True, subsampling=0)
+    part(Image.composite(lit, Image.new("RGB", lit.size, 0), m)).save(f"{dst}/plate_{skin}_lit{sfx}.jpg", quality=90, optimize=True, subsampling=0)
     # the sheen: what the glass reflects over a black screen, as light with alpha (the plugin draws the screen under it)
     a = np.asarray(base).astype(np.float32) / 255.0
     fm = Image.new("L", base.size, 0); d = ImageDraw.Draw(fm)
@@ -64,7 +72,7 @@ for skin, pg in jobs:
     alpha = 0.6 * np.clip((v - floor) / (1.0 - floor), 0.0, 1.0) ** 1.4 * fmask   # kept light: the screens must stay readable
     rgb = np.where(v[..., None] > 1e-4, a / np.maximum(v[..., None], 1e-4), 0.0)
     rgba = np.dstack([rgb * (alpha[..., None] > 0), alpha])       # nothing where there's no glass, so the PNG packs small
-    Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), "RGBA").save(f"{dst}/plate_{skin}_sheen{sfx}.png", optimize=True)
+    part(Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), "RGBA")).save(f"{dst}/plate_{skin}_sheen{sfx}.png", optimize=True)
     print(skin + sfx, "sheen alpha max %.3f" % alpha.max())
 tot = 0
 for f in sorted(os.listdir(dst)):

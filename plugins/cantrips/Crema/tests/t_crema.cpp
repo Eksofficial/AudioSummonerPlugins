@@ -3,6 +3,7 @@
 #include "CremaDsp.h"
 #include <chrono>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 using namespace crm;
@@ -10,18 +11,24 @@ using namespace crm;
 static int fails = 0;
 static void check (bool ok, const char* what) { std::printf ("%s %s\n", ok ? "ok  " : "FAIL", what); if (! ok) ++fails; }
 
-static std::vector<float> defaults()
+static std::vector<float> fresh()      // a new instance
 {
     std::vector<float> v (kNumParams);
     for (int i = 0; i < kNumParams; ++i) v[(size_t) i] = kParams[i].def;
     return v;
 }
+static std::vector<float> defaults()   // the lines at fixed levels (Follow Level off), as before 2.3.0: what the ratio tests need
+{
+    auto v = fresh(); v[pFollow] = 0;
+    return v;
+}
 static std::vector<float> preset (int k)
 {
-    auto v = defaults();
+    auto v = fresh();
     for (auto& pv : presets()[(size_t) k].values) v[(size_t) pv.first] = pv.second;
     return v;
 }
+static int named (const char* n) { for (int k = 0; k < (int) presets().size(); ++k) if (std::string (presets()[(size_t) k].name) == n) return k; std::printf ("no preset %s\n", n); ++fails; return 0; }
 static double db (double x) { return 20.0 * std::log10 (std::max (1.0e-12, x)); }
 
 // runs a stereo signal through a fresh Multi; returns the output (latency removed)
@@ -172,11 +179,18 @@ int main()
         for (int k = 0; k < (int) presets().size(); ++k)
             for (double lvl : { -30.0, -18.0, -10.0 })
             {
-                auto v = preset (k); v[pPull] = 100; v[pLoLevel] = v[pMidLevel] = v[pHiLevel] = 0; v[pOutput] = 0; v[pCeiling] = 0;
+                auto v = preset (k); v[pPull] = 100; v[pLoLevel] = v[pMidLevel] = v[pHiLevel] = 0; v[pOutput] = 0; v[pCeiling] = 0; v[pMatch] = 1;
                 std::vector<double> x (240000); sk::Rng rng { 7 };
                 double b1 = 0.0, b2 = 0.0;
                 for (auto& s : x) { const double w = rng.bip(); b1 = 0.99 * b1 + 0.1 * w; b2 = 0.6 * b2 + 0.4 * w; s = (b1 + b2) * sk::dbToLin (lvl) * 0.5; }
                 std::vector<double> oL, oR; run (v, sr, x, x, oL, oR);
+                const double by = db (rms (oL, 144000, 240000) / rms (x, 144000, 240000));
+                if (std::abs (by) > 1.0)      // only where it has reached its 12 dB
+                {
+                    Dsp d; d.prepare (sr); d.setParams (v.data()); double o[8]; for (double q : x) d.process (q, q, o);
+                    std::printf ("     %s at %.0f: %+.2f dB with the match at %.2f dB\n", presets()[(size_t) k].name, lvl, by, d.matchGainDb());
+                    if (std::abs (d.matchGainDb()) > 11.9) continue;
+                }
                 worst = std::max (worst, std::abs (db (rms (oL, 144000, 240000) / rms (x, 144000, 240000))));
             }
         std::printf ("     Level match, Pull 100, every preset, noise at -30/-18/-10: largest difference %.2f dB\n", worst);
@@ -198,7 +212,7 @@ int main()
 
     // 10. block sizes 1 to 4096 give the same output
     {
-        auto v = preset (6); std::vector<double> x (48000); sk::Rng rng { 3 };
+        auto v = preset (named ("Thick and Dark")); std::vector<double> x (48000); sk::Rng rng { 3 };
         for (auto& s : x) s = 0.3 * rng.bip();
         std::vector<double> a, aR, b, bR; run (v, sr, x, x, a, aR, 512);
         double worst = 0.0;
@@ -208,7 +222,7 @@ int main()
 
     // 11. no denormals in a long tail
     {
-        auto v = preset (9); auto x = sine (60.0, 0.5, sr, 480000);
+        auto v = preset (named ("Crushed to Grit")); auto x = sine (60.0, 0.5, sr, 480000);
         for (int i = 24000; i < 480000; ++i) x[(size_t) i] = 0.0;
         std::vector<double> oL, oR; run (v, sr, x, x, oL, oR);
         int den = 0; for (double s : oL) if (s != 0.0 && std::abs (s) < 2.2250738585072014e-308) ++den;
@@ -219,7 +233,7 @@ int main()
 
     // 12. surround: 5.1 and 7.1 (LFE only delayed; unused channels silent)
     {
-        auto v = preset (4);
+        auto v = preset (named ("Trailer Slab"));
         for (int nIn : { 6, 8 })
         {
             Multi m; m.prepare (sr); m.setParams (v.data()); const int lat = m.getLatencySamples();
@@ -270,9 +284,65 @@ int main()
         check (level (x, 1, -30.0) == level (y, 1, -30.0), "an Up line above the Down line counts as being on it");
     }
 
-    // 13. CPU
+    // 15. every preset has its line; the names differ
     {
-        auto v = preset (0); Multi m; m.prepare (sr); m.setParams (v.data());
+        bool ok = sizeof (kPresetLines) / sizeof (kPresetLines[0]) == presets().size();
+        for (size_t a = 0; a < presets().size(); ++a) for (size_t b = a + 1; b < presets().size(); ++b) if (std::string (presets()[a].name) == presets()[b].name) ok = false;
+        check (ok, "a line for every preset, no name twice");
+    }
+
+    // 16. Follow Level: a preset does the same to a sound 18 dB quieter; without it, not. Input still pushes. A quiet rear pair stays quiet
+    {
+        std::vector<double> x (240000); sk::Rng rng { 11 }; double lo = 0.0;
+        for (int i = 0; i < 240000; ++i) { const int j = i % 12000; const double w = rng.bip(); lo = 0.98 * lo + 0.2 * w; x[(size_t) i] = (0.5 * std::sin (sk::twoPi * 70.0 * i / sr) * std::exp (-j / 3000.0) + 0.3 * (w + lo) * std::exp (-j / 900.0)) + 0.004 * w; }
+        auto gains = [&] (std::vector<float> v, double g) { Dsp d; d.prepare (sr); d.setParams (v.data()); double o[8]; std::vector<double> r; for (int i = 0; i < 240000; ++i) { d.process (x[(size_t) i] * g, x[(size_t) i] * g, o); if (i > 96000 && i % 480 == 0) for (int b = 0; b < 3; ++b) r.push_back (d.bandGainDb (b)); } return r; };
+        auto apart = [] (const std::vector<double>& a, const std::vector<double>& b) { double s = 0; for (size_t i = 0; i < a.size(); ++i) s += std::abs (a[i] - b[i]); return s / (double) a.size(); };
+        auto v = preset (named ("Flatten the Hits")); auto off = v; off[pFollow] = 0;
+        const double on18 = apart (gains (v, 1.0), gains (v, 0.126)), off18 = apart (gains (off, 1.0), gains (off, 0.126));
+        auto push = v; push[pInput] = 12; const double inp = apart (gains (v, 0.3), gains (push, 0.3));
+        std::printf ("     18 dB quieter moves the bands' gains by %.2f dB with Follow Level, %.2f without; Input +12 by %.2f\n", on18, off18, inp);
+        check (on18 < 0.3 && off18 > 3.0 && inp > 3.0, "Follow Level: the same preset at any level, and Input still pushes");
+
+        Multi m; m.prepare (sr); m.setParams (v.data()); double in[8] = {}, out[8]; double rear = 0.0; int nr = 0;
+        for (int i = 0; i < 240000; ++i) { const double s = x[(size_t) i]; in[0] = in[1] = s; in[4] = in[5] = s * 0.01; m.processMulti (in, 6, out); if (i > 96000) { rear = std::min (rear, m.engine (2).bandGainDb (1)); ++nr; } }
+        std::printf ("     rears 40 dB under the front: pressed by %.2f dB at most\n", -rear);
+        check (rear > -0.5, "one memory for all the speakers: quiet rears are not squeezed as if they were loud");
+    }
+
+    // 17. reset() forgets everything: the same sound after a loud pass and a reset
+    {
+        bool same = true;
+        for (int k = 0; k < (int) presets().size(); ++k)
+        {
+            auto v = preset (k); Multi a, b; a.prepare (sr); b.prepare (sr); a.setParams (v.data()); b.setParams (v.data());
+            double in[8] = {}, o1[8], o2[8]; sk::Rng r1 { 5 };
+            for (int i = 0; i < 24000; ++i) { in[0] = in[1] = 0.8 * r1.bip(); a.processMulti (in, 2, o1); }
+            a.reset(); a.setParams (v.data());
+            for (int i = 0; i < 24000; ++i) { in[0] = in[1] = 0.03 * r1.bip(); a.processMulti (in, 2, o1); b.processMulti (in, 2, o2); if (o1[0] != o2[0]) same = false; }
+        }
+        check (same, "reset() leaves nothing behind (every preset)");
+    }
+
+    // 18. Roast moves without clicks, adds no offset, and is gone at 0
+    {
+        auto x = sine (200.0, 0.3, sr, 96000); auto v = fresh(); v[pPull] = 100; Dsp d; d.prepare (sr); d.setParams (v.data()); double o[8], last = 0.0, step = 0.0, dc = 0.0;
+        for (int i = 0; i < 96000; ++i)
+        {
+            if (i == 30000) v[pRoast] = 100; if (i == 50000) v[pRoast] = -100; if (i == 70000) v[pRoast] = 0;
+            if (i % 64 == 0) d.setParams (v.data());
+            d.process (x[(size_t) i], x[(size_t) i], o); if (i > 24000) step = std::max (step, std::abs (o[0] - last)); last = o[0]; if (i >= 40800 && i < 48000) dc += o[0] / 7200.0;
+        }
+        std::printf ("     Roast 0, 100, -100, 0 in steps: largest sample step %.4f; offset at 100: %.5f\n", step, dc);
+        check (step < 0.06 && std::abs (dc) < 0.003, "Roast turns without clicks and without an offset");
+        auto a = defaults(), b = defaults(); b[pRoast] = 60; Dsp p, q; p.prepare (sr); q.prepare (sr); p.setParams (a.data()); q.setParams (b.data());
+        double u[8], w[8], worst = 0.0;
+        for (int i = 0; i < 240000; ++i) { const double z = x[(size_t) (i % 96000)]; if (i == 100) q.setParams (a.data()); p.process (z, z, u); q.process (z, z, w); if (i > 230000) worst = std::max (worst, std::abs (u[0] - w[0])); }
+        std::printf ("     difference %.2e\n", worst); check (worst < 1.0e-4, "Roast back at 0 is the plain squeeze");
+    }
+
+    // 13. CPU (dark Roast, the heaviest)
+    {
+        auto v = preset (named ("Thick and Dark")); Multi m; m.prepare (sr); m.setParams (v.data());
         double in[8] = {}, out[8]; sk::Rng rng { 9 };
         for (int nIn : { 2, 8 })
         {

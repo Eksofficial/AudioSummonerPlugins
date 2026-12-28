@@ -20,7 +20,7 @@ namespace
 
     juce::String dbText (float db, int dec = 1)
     {
-        return db <= -100.0f ? juce::String ("--") : juce::String (db, dec);
+        return db <= -100.0f ? juce::String ("--") : (dec > 0 ? juce::String (db, dec) : juce::String (juce::roundToInt (db)));   // (juce::String (db, 0) would write every decimal)
     }
 
     juce::Colour speakerColour (int ch)

@@ -11,3 +11,6 @@ summoner_add_plugin(Revenant Rvnt "Reverb|Modulation"
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Revenant PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look: cut corners, fine lines, Cormorant Garamond; dark keeps its own colours
+summoner_grimoire_rite(Revenant)

@@ -11,3 +11,6 @@ summoner_add_plugin(Throng Thro "Fx"
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Throng PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look: cut corners, fine lines, Cormorant Garamond; dark keeps its own colours
+summoner_grimoire_rite(Throng)

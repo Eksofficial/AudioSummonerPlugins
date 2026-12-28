@@ -19,3 +19,6 @@ summoner_add_instrument(Ashes Ashe "Instrument|Synth"
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Ashes PUBLIC SK_LIGHT_PARCHMENT=1)
+
+# The grimoire look (SkGrimoireHand.h): cut corners, fine lines, Cormorant Garamond; dark keeps its own colours
+summoner_grimoire_cards(Ashes)

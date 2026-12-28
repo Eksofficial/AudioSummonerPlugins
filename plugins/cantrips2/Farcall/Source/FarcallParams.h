@@ -20,7 +20,7 @@ namespace fcl
         pOutput, pCeiling,
         // 2.0: motion (merged from Distance)
         pMotion, pSpeed, pClosest, pDoppler, pGo,
-        // 1.4: Haunt folded in (simplified): a haunted place, echoes, whispers, a presence and a weather bed
+        // 1.4: Haunt folded in (simplified): a haunted place, echoes, whispers, a presence (4.0: pHWeather does nothing any more; it keeps its place for old projects, automation and Puppeteer)
         pHaunt, pHEchoes, pHWhispers, pHPresence, pHWeather,
         // 2.1: the field itself
         pGround, pScatter,
@@ -30,6 +30,8 @@ namespace fcl
         pMaterial, pOpening, pJitter,
         // 2.4: make-up gain: how much of the level the distance takes off is put back
         pMakeup,
+        // 4.0: where it is round you
+        pAngle,
         kNumParams
     };
 
@@ -65,7 +67,7 @@ namespace fcl
         sk::cont ("hEchoes",     "Haunt Echoes",   0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
         sk::cont ("hWhispers",   "Haunt Whispers", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
         sk::cont ("hPresence",   "Haunt Presence", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
-        sk::cont ("hWeather",    "Haunt Weather",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("hWeather",    "Unused (was Weather)", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("ground",      "Ground",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("scatter",     "Scatter",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("body",        "Barrier Body",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
@@ -73,6 +75,7 @@ namespace fcl
         sk::cont ("opening",     "Opening",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("jitter",      "Jitter",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("makeup",      "Make-up",        0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont ("angle",       "Angle",       -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -100,11 +103,11 @@ namespace fcl
             { "Bullet Whizz",        { { pDistance, 25 }, { pRange, 200 }, { pMotion, 3 }, { pSpeed, 340 }, { pClosest, 2 }, { pAir, 20 }, { pRoom, 15 }, { pDoppler, 100 } } },
             { "Monster Closing In",  { { pDistance, 80 }, { pRange, 120 }, { pMotion, 1 }, { pSpeed, 4 }, { pClosest, 2 }, { pSpace, 4 }, { pRoom, 60 }, { pAir, 55 }, { pGround, 45 }, { pScatter, 30 }, { pDoppler, 55 } } },
             { "Behind the Wall, Moving", { { pDistance, 20 }, { pRange, 40 }, { pMotion, 3 }, { pSpeed, 3 }, { pClosest, 2 }, { pBarrier, 1 }, { pAmount, 75 }, { pSpace, 3 }, { pAir, 25 }, { pBody, 70 }, { pMakeup, 60 }, { pDoppler, 55 } } },
-            { "Crypt Across the Field",  { { pDistance, 35 }, { pRange, 120 }, { pHaunt, 1 }, { pHEchoes, 30 }, { pHWhispers, 25 }, { pHPresence, 30 }, { pRoom, 20 }, { pAir, 30 }, { pDoppler, 80 }, { pHWeather, 5 } } },
-            { "Cathedral Far Away",      { { pDistance, 60 }, { pRange, 300 }, { pHaunt, 2 }, { pHEchoes, 35 }, { pHWhispers, 15 }, { pHPresence, 20 }, { pAir, 55 }, { pGround, 35 }, { pScatter, 25 }, { pDoppler, 80 }, { pHWeather, 10 } } },
-            { "Something in the Cave",   { { pDistance, 25 }, { pRange, 80 }, { pSpace, 4 }, { pHaunt, 3 }, { pHEchoes, 45 }, { pHWhispers, 20 }, { pHPresence, 55 }, { pAir, 30 }, { pDoppler, 80 }, { pHWeather, 10 } } },
-            { "Voices in the Catacombs", { { pDistance, 20 }, { pRange, 60 }, { pBarrier, 2 }, { pAmount, 55 }, { pHaunt, 5 }, { pHEchoes, 50 }, { pHWhispers, 60 }, { pHPresence, 25 }, { pAir, 25 }, { pBody, 60 }, { pMakeup, 65 }, { pDoppler, 80 }, { pHWeather, 10 } } },
-            { "The Abyss, in a Storm",   { { pDistance, 50 }, { pRange, 400 }, { pHaunt, 6 }, { pHEchoes, 40 }, { pHWhispers, 10 }, { pHPresence, 20 }, { pHWeather, 55 }, { pAir, 40 }, { pGround, 30 }, { pScatter, 20 }, { pDoppler, 80 } } },
+            { "Crypt Across the Field",  { { pDistance, 35 }, { pRange, 120 }, { pHaunt, 1 }, { pHEchoes, 30 }, { pHWhispers, 25 }, { pHPresence, 30 }, { pRoom, 20 }, { pAir, 30 }, { pDoppler, 80 } } },
+            { "Cathedral Far Away",      { { pDistance, 60 }, { pRange, 300 }, { pHaunt, 2 }, { pHEchoes, 35 }, { pHWhispers, 15 }, { pHPresence, 20 }, { pAir, 55 }, { pGround, 35 }, { pScatter, 25 }, { pDoppler, 80 } } },
+            { "Something in the Cave",   { { pDistance, 25 }, { pRange, 80 }, { pSpace, 4 }, { pHaunt, 3 }, { pHEchoes, 45 }, { pHWhispers, 20 }, { pHPresence, 55 }, { pAir, 30 }, { pDoppler, 80 } } },
+            { "Voices in the Catacombs", { { pDistance, 20 }, { pRange, 60 }, { pBarrier, 2 }, { pAmount, 55 }, { pHaunt, 5 }, { pHEchoes, 50 }, { pHWhispers, 60 }, { pHPresence, 25 }, { pAir, 25 }, { pBody, 60 }, { pMakeup, 65 }, { pDoppler, 80 } } },
+            { "The Abyss",               { { pDistance, 50 }, { pRange, 400 }, { pHaunt, 6 }, { pHEchoes, 50 }, { pHWhispers, 10 }, { pHPresence, 45 }, { pAir, 40 }, { pGround, 30 }, { pScatter, 45 }, { pDoppler, 80 } } },
             { "Open Ground, Far",        { { pDistance, 65 }, { pRange, 300 }, { pAir, 45 }, { pRoom, 30 }, { pGround, 70 }, { pScatter, 40 }, { pDoppler, 80 } } },
             { "Heat Haze Horn",          { { pDistance, 85 }, { pRange, 700 }, { pAir, 55 }, { pRoom, 40 }, { pSpace, 2 }, { pGround, 50 }, { pScatter, 85 }, { pDoppler, 80 } } },
             { "Wind on the Field",       { { pDistance, 55 }, { pRange, 250 }, { pSpace, 1 }, { pRoom, 45 }, { pGround, 40 }, { pScatter, 100 }, { pAir, 40 }, { pDoppler, 80 } } },
@@ -114,7 +117,7 @@ namespace fcl
             { "Iron Portcullis",     { { pDistance, 10 }, { pRange, 40 }, { pSpace, 3 }, { pMaterial, 2 }, { pAmount, 55 }, { pOpening, 35 }, { pRoom, 45 }, { pJitter, 30 }, { pAir, 20 }, { pBody, 60 }, { pMakeup, 65 }, { pDoppler, 80 } } },
             { "Oak Door, Ajar",      { { pDistance, 8 }, { pRange, 30 }, { pSpace, 3 }, { pMaterial, 3 }, { pAmount, 65 }, { pOpening, 18 }, { pRoom, 35 }, { pAir, 20 }, { pBody, 70 }, { pMakeup, 60 }, { pDoppler, 80 }, { pJitter, 15 } } },
             { "Through the Hide",    { { pDistance, 5 }, { pRange, 20 }, { pMaterial, 4 }, { pAmount, 85 }, { pRoom, 25 }, { pAir, 20 }, { pBody, 80 }, { pMakeup, 55 }, { pDoppler, 80 }, { pJitter, 10 }, { pOpening, 0 } } },
-            { "Eldritch Veil",       { { pDistance, 40 }, { pRange, 150 }, { pSpace, 1 }, { pMaterial, 5 }, { pAmount, 70 }, { pAir, 75 }, { pRoom, 60 }, { pHaunt, 1 }, { pHEchoes, 30 }, { pHWhispers, 40 }, { pGround, 30 }, { pBody, 70 }, { pMakeup, 60 }, { pDoppler, 80 }, { pJitter, 5 }, { pOpening, 0 }, { pHWeather, 5 } } },
+            { "Eldritch Veil",       { { pDistance, 40 }, { pRange, 150 }, { pSpace, 1 }, { pMaterial, 5 }, { pAmount, 70 }, { pAir, 75 }, { pRoom, 60 }, { pHaunt, 1 }, { pHEchoes, 30 }, { pHWhispers, 40 }, { pGround, 30 }, { pBody, 70 }, { pMakeup, 60 }, { pDoppler, 80 }, { pJitter, 5 }, { pOpening, 0 } } },
             { "Cathedral Window",    { { pDistance, 15 }, { pRange, 60 }, { pSpace, 3 }, { pMaterial, 6 }, { pAmount, 60 }, { pOpening, 10 }, { pRoom, 55 }, { pJitter, 50 }, { pAir, 20 }, { pBody, 65 }, { pMakeup, 60 }, { pDoppler, 80 } } },
             { "Keyhole Whistle",     { { pDistance, 6 }, { pRange, 20 }, { pSpace, 3 }, { pMaterial, 3 }, { pAmount, 95 }, { pOpening, 8 }, { pRoom, 20 }, { pAir, 20 }, { pBody, 80 }, { pMakeup, 50 }, { pDoppler, 80 }, { pJitter, 15 } } },
             { "Crack in the Stone",  { { pDistance, 18 }, { pRange, 50 }, { pSpace, 4 }, { pMaterial, 1 }, { pAmount, 90 }, { pOpening, 25 }, { pRoom, 60 }, { pJitter, 55 }, { pAir, 25 }, { pBody, 80 }, { pMakeup, 55 }, { pDoppler, 80 } } },
@@ -140,13 +143,14 @@ namespace fcl
             case pHEchoes: return "Drifting echoes that answer the sound inside the haunted place.";
             case pHWhispers: return "A soft, smeared, whispered copy of the sound that trails behind it.";
             case pHPresence: return "Something else in the place that follows the sound, an octave below, now and then coming closer.";
-            case pHWeather: return "A bed of wind, rain and far thunder under everything, to hide the seams of the place. 0 is off.";
-            case pMotion: return "What the sound does when you press GO: Approach (from the Distance dial's spot to Closest), Recede (back out), or Pass By (along a straight line that passes you at Closest, sweeping across the stereo field). Still does nothing.";
+            case pHWeather: return "Does nothing any more: the weather was taken out in 4.0. It is kept so that old projects and automation still load.";
+            case pAngle: return "Where the sound is round you: 0 is straight ahead, 90 is on your right, -90 on your left, 180 behind. In stereo it pans left and right, and behind only sounds a little duller; in surround and on headphones it is all round you. A Pass By turns with it. Automation that jumps from 180 to -180 takes the short way behind you; a slow ramp between those two passes in front.";
+            case pMotion: return "What the sound does when you press GO: Approach (from the Distance dial's spot to Closest), Recede (back out), or Pass By (along a straight line that passes you at Closest, sweeping across the stereo field). Angle turns the path: at 90 it passes on your right from front to back, which stereo can hardly show. Still does nothing.";
             case pSpeed: return "How fast it travels, in metres per second (a walk is 1.5, a car 20, a bullet 340).";
             case pClosest: return "How close it gets to you: where Approach ends, and how near a Pass By goes.";
-            case pDoppler: return "How much the pitch bends as it moves (true Doppler, from the changing distance). 0 is none.";
+            case pDoppler: return "How much the pitch bends as it moves (true Doppler, from the changing distance). 0 is none. After a move the sound stays as late as its distance makes it until it pauses, or until you move the puck.";
             case pGo: return "Sends the sound on its way (Motion, Speed, Closest). Turn it on in your DAW's automation to start it at a set point.";
-            case pDistance: return "How far away it is, as a share of the Range. Drag the sound out on the stage, or the ring.";
+            case pDistance: return "How far away it is, as a share of the Range. Drag the puck out on the disc, or turn the dial.";
             case pRange:    return "How many metres Distance 100% is. The same sound at 40 m or at 800 m.";
             case pAir:      return "How much the air eats the highs on the way (more with distance). 0 is perfectly clear air; at the top, anything far away is a dull thud.";
             case pRoom:     return "How much of the place you hear. Near, the sound is dry; far, the place takes over.";

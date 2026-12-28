@@ -331,7 +331,7 @@ void Exporter::saveAll()
 }
 
 //==============================================================================
-WayfarerEditor::WayfarerEditor (WayfarerProcessor& p) : Window (p, sk::rite::wide::spec ("Wayfarer", kAbout, drawMark)), typed (p), scene (p), exporter (p)
+WayfarerEditor::WayfarerEditor (WayfarerProcessor& p) : Window (p, sk::rite::wide::spec ("Wayfarer", kAbout, drawMark, "footsteps for games and film")), typed (p), scene (p), exporter (p)
 {
     enableLightMode (wayfarerPalette);
     choice (pSurface, { 20, 72, 840, 48 }, false)->columns = 6;

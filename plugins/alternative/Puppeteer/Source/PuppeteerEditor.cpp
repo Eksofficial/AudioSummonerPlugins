@@ -232,9 +232,9 @@ namespace
             g.drawText (skc::tr (label), 0, 0, getWidth(), 15, juce::Justification::centredLeft, true);
             const auto box = juce::Rectangle<float> (0.0f, 16.0f, (float) getWidth(), (float) getHeight() - 16.0f).reduced (0.5f);
             g.setColour (skc::bg.withAlpha (0.6f));
-            g.fillRoundedRectangle (box, 3.0f);
+            grimoire::fillBox (g, box, 3.0f);
             g.setColour (hover ? gold() : skc::border);
-            g.drawRoundedRectangle (box, 3.0f, 1.0f);
+            grimoire::drawBox (g, box, 3.0f, 1.0f);
             for (int side = 0; side < 2; ++side)
             {
                 const float x = side == 0 ? box.getX() + 8.0f : box.getRight() - 8.0f, d = side == 0 ? 1.0f : -1.0f, cy = box.getCentreY();
@@ -343,16 +343,16 @@ namespace pptui
                 const bool learning = proc.isLearning() && proc.learnSource() == s;
                 const int n = threadCount (proc, s);
                 g.setColour ((on ? gold().withAlpha (0.16f) : (s == hover ? skc::panel.brighter (0.12f) : skc::panel.withAlpha (0.88f))));
-                g.fillRoundedRectangle (r, 3.0f);
+                grimoire::fillBox (g, r, 3.0f);
                 if (on)
                 {
                     // the chosen tile glows from within, slowly breathing
                     const float br = 0.5f + 0.5f * std::sin ((float) nowSec() * 2.2f);
                     g.setColour (gold().withAlpha (0.10f + 0.10f * br));
-                    g.drawRoundedRectangle (r.expanded (1.5f), 4.0f, 3.0f);
+                    grimoire::drawBox (g, r.expanded (1.5f), 4.0f, 3.0f);
                 }
                 g.setColour (learning ? crimson().withAlpha (0.5f + 0.5f * pulse) : (on ? gold() : (s == hover ? skc::dim : skc::border)));
-                g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, on || learning ? 1.6f : 1.0f);
+                grimoire::drawBox (g, r.reduced (0.5f), 3.0f, on || learning ? 1.6f : 1.0f);
                 g.setColour (on ? skc::text : (n > 0 ? skc::text.withAlpha (0.85f) : skc::dim));
                 g.setFont (skc::sans (strlen (kSourceShort[s]) > 4 ? 8.5f : 10.0f, true));
                 g.drawFittedText (kSourceShort[s], r.reduced (4.0f, 2.0f).withHeight (14.0f).withTrimmedRight (10.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
@@ -419,7 +419,7 @@ namespace pptui
             const auto& L = proc.linked();
             const int sel = shared != nullptr ? shared->sel : 0;
             g.setColour (skc::panel.withAlpha (0.42f));
-            g.fillRoundedRectangle (getLocalBounds().toFloat().withTrimmedLeft (60.0f), 4.0f);
+            grimoire::fillBox (g, getLocalBounds().toFloat().withTrimmedLeft (60.0f), 4.0f);
 
             // the header: what LINK waits for, or how many plugins are linked
             g.setFont (skc::sans (11.0f, true));
@@ -445,9 +445,9 @@ namespace pptui
                 for (auto& th : proc.threads())
                     if (th.target == l.id) { ++nAll; if (th.src == sel) { ++nSel; amt = juce::jmax (amt, std::abs (th.amount)); } }
                 g.setColour (first + i == hover ? skc::panel.brighter (0.15f) : skc::panel);
-                g.fillRoundedRectangle (r, 3.0f);
+                grimoire::fillBox (g, r, 3.0f);
                 g.setColour (nSel > 0 ? gold() : skc::border);
-                g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, nSel > 0 ? 1.4f : 1.0f);
+                grimoire::drawBox (g, r.reduced (0.5f), 3.0f, nSel > 0 ? 1.4f : 1.0f);
                 g.setColour (l.colour.getAlpha() > 0 ? l.colour : skc::dim);
                 g.fillRect (r.getX() + 3.0f, r.getY() + 5.0f, 4.0f, r.getHeight() - 10.0f);
                 g.setColour (skc::text);
@@ -643,9 +643,9 @@ namespace pptui
                 const auto r = juce::Rectangle<float> (0.0f, (float) (i * kRowH), (float) getWidth(), (float) kRowH - 3.0f);
                 const bool liveT = proc.threadLive (t);
                 g.setColour (skc::panel);
-                g.fillRoundedRectangle (r, 2.5f);
+                grimoire::fillBox (g, r, 2.5f);
                 g.setColour (skc::border);
-                g.drawRoundedRectangle (r.reduced (0.5f), 2.5f, 1.0f);
+                grimoire::drawBox (g, r.reduced (0.5f), 2.5f, 1.0f);
                 g.setColour (liveT ? skc::text : skc::dim);
                 g.setFont (skc::sans (10.5f, true));
                 g.drawFittedText (proc.threadTitle (t), juce::Rectangle<int> (4, (int) r.getY() + 1, getWidth() - 50, 13), juce::Justification::centredLeft, 1, 0.7f);
@@ -744,7 +744,7 @@ namespace pptui
             const float pos = shared != nullptr && shared->have ? shared->v.stepPos[k] : -1.0f;
             const int playing = pos >= 0.0f ? juce::jlimit (0, len - 1, (int) (pos * (float) len)) : -1;
             g.setColour (skc::bg.withAlpha (0.6f));
-            g.fillRoundedRectangle (getLocalBounds().toFloat(), 3.0f);
+            grimoire::fillBox (g, getLocalBounds().toFloat(), 3.0f);
             g.setColour (skc::line);
             g.drawHorizontalLine ((int) mid, 0.0f, (float) getWidth());
             for (int s = 0; s < 16; ++s)
@@ -806,9 +806,9 @@ namespace pptui
         {
             const auto b = getLocalBounds().toFloat();
             g.setColour (juce::Colour (0xff0b0708));
-            g.fillRoundedRectangle (b, 3.0f);
-            g.setColour (skc::line.withAlpha (0.6f));
-            g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
+            grimoire::fillBox (g, b, 3.0f);
+            g.setColour (skc::screenLine.withAlpha (0.6f));
+            grimoire::drawBox (g, b.reduced (0.5f), 3.0f, 1.0f);
             if (shared == nullptr) return;
             const int s = shared->sel;
             const bool bi = srcBipolar (proc, s);
@@ -816,10 +816,10 @@ namespace pptui
             // the grid: quarters of the cycle (or of the trace), the centre line
             for (int i = 1; i < 8; ++i)
             {
-                g.setColour ((i % 2 == 0 ? skc::line : skc::line.withAlpha (0.4f)));
+                g.setColour ((i % 2 == 0 ? skc::screenLine : skc::screenLine.withAlpha (0.4f)));
                 g.drawVerticalLine ((int) (scr.getX() + scr.getWidth() * (float) i / 8.0f), scr.getY(), scr.getBottom());
             }
-            g.setColour (skc::line);
+            g.setColour (skc::screenLine);
             g.drawHorizontalLine ((int) (bi ? scr.getCentreY() : scr.getBottom()), scr.getX(), scr.getRight());
 
             const auto pic = picture (s, scr, bi, Shared::kHist);
@@ -862,7 +862,7 @@ namespace pptui
 
             // the header: the source's sigil, its name and range, its value now
             sk::sigilui::draw (g, kSourceNames[s], juce::Rectangle<float> (b.getX() + 4.0f, b.getY() + 1.0f, 12.0f, 12.0f), crimson().brighter (0.2f), 0.9f);
-            g.setColour (skc::text);
+            g.setColour (skc::screenText);
             g.setFont (skc::sans (10.0f, true));
             g.drawText (juce::String (kSourceNames[s]).toUpperCase() + (bi ? "   -1..1" : "   0..1"), juce::Rectangle<float> (b.getX() + 19.0f, b.getY() + 1.0f, 200.0f, 12.0f), juce::Justification::centredLeft, false);
             g.setColour (juce::Colour (0xffffd27a));
@@ -1101,11 +1101,11 @@ namespace pptui
             // the page: soot, a gold edge, a summoning circle watermark, embers
             const auto P = panel.translated (0.0f, (1.0f - a) * 10.0f);
             g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.06f), P.getX(), P.getY(), skc::bg, P.getX(), P.getBottom(), false));
-            g.fillRoundedRectangle (P, 6.0f);
+            grimoire::fillBox (g, P, 6.0f);
             g.setColour (gold().withAlpha (0.55f * a));
-            g.drawRoundedRectangle (P.reduced (0.5f), 6.0f, 1.2f);
+            grimoire::drawBox (g, P.reduced (0.5f), 6.0f, 1.2f);
             g.setColour (gold().withAlpha (0.18f * a));
-            g.drawRoundedRectangle (P.reduced (4.0f), 4.0f, 0.8f);
+            grimoire::drawBox (g, P.reduced (4.0f), 4.0f, 0.8f);
             for (int c = 0; c < 4; ++c)
             {
                 // a diamond in each corner
@@ -1184,9 +1184,9 @@ namespace pptui
                 const auto r = plugRect (v);
                 const bool on = L[(size_t) i].id == chosen, hov = i == hoverPlug;
                 g.setColour ((on ? gold().withAlpha (0.16f) : (hov ? skc::panel.brighter (0.15f) : skc::panel)).withMultipliedAlpha (a));
-                g.fillRoundedRectangle (r, 3.0f);
+                grimoire::fillBox (g, r, 3.0f);
                 g.setColour ((on ? gold() : skc::border).withAlpha (a));
-                g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, on ? 1.4f : 1.0f);
+                grimoire::drawBox (g, r.reduced (0.5f), 3.0f, on ? 1.4f : 1.0f);
                 g.setColour ((L[(size_t) i].colour.getAlpha() > 0 ? L[(size_t) i].colour : skc::dim).withAlpha (a));
                 g.fillRect (r.getX() + 4.0f, r.getY() + 6.0f, 3.0f, r.getHeight() - 12.0f);
                 g.setColour (skc::text.withAlpha (a));
@@ -1326,10 +1326,10 @@ namespace pptui
         void drawTile (juce::Graphics& g, const Tile& t, juce::Rectangle<float> r, bool hov, float a)
         {
             g.setColour ((t.bound ? gold().withAlpha (0.15f) : (hov ? skc::panel.brighter (0.18f) : skc::panel.withAlpha (0.92f))).withMultipliedAlpha (a));
-            g.fillRoundedRectangle (r, 3.0f);
-            if (hov) { g.setColour (gold().withAlpha (0.18f * a)); g.drawRoundedRectangle (r.expanded (1.5f), 4.0f, 3.0f); }
+            grimoire::fillBox (g, r, 3.0f);
+            if (hov) { g.setColour (gold().withAlpha (0.18f * a)); grimoire::drawBox (g, r.expanded (1.5f), 4.0f, 3.0f); }
             g.setColour ((t.bound || hov ? gold() : skc::border).withAlpha (a));
-            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, t.bound || hov ? 1.3f : 1.0f);
+            grimoire::drawBox (g, r.reduced (0.5f), 3.0f, t.bound || hov ? 1.3f : 1.0f);
             // a small mark for what it is: a dial, a switch, a list, a signal
             const auto m = juce::Rectangle<float> (r.getX() + 8.0f, r.getCentreY() - 8.0f, 16.0f, 16.0f);
             const auto mc = (t.bound || hov ? juce::Colour (0xffffd27a) : gold().withAlpha (0.7f)).withMultipliedAlpha (a);
@@ -1342,7 +1342,7 @@ namespace pptui
             }
             else if (t.kind == 1)
             {
-                g.drawRoundedRectangle (m.reduced (1.0f, 4.5f), 3.5f, 1.2f);
+                grimoire::drawBox (g, m.reduced (1.0f, 4.5f), 3.5f, 1.2f);
                 g.fillEllipse (m.getRight() - 8.0f, m.getCentreY() - 2.5f, 5.0f, 5.0f);
             }
             else if (t.kind == 2)
@@ -1462,13 +1462,13 @@ namespace pptui
             g.fillAll();
             const auto B = box.translated (0.0f, (1.0f - a) * 6.0f);
             g.setColour (juce::Colours::black.withAlpha (0.45f * a));
-            g.fillRoundedRectangle (B.translated (3.0f, 5.0f), 6.0f);
+            grimoire::fillBox (g, B.translated (3.0f, 5.0f), 6.0f);
             g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.07f), B.getX(), B.getY(), skc::bg, B.getX(), B.getBottom(), false));
-            g.fillRoundedRectangle (B, 5.0f);
+            grimoire::fillBox (g, B, 5.0f);
             g.setColour (gold().withAlpha (0.55f * a));
-            g.drawRoundedRectangle (B.reduced (0.5f), 5.0f, 1.2f);
+            grimoire::drawBox (g, B.reduced (0.5f), 5.0f, 1.2f);
             g.setColour (gold().withAlpha (0.16f * a));
-            g.drawRoundedRectangle (B.reduced (3.5f), 3.5f, 0.8f);
+            grimoire::drawBox (g, B.reduced (3.5f), 3.5f, 0.8f);
             for (int c = 0; c < 4; ++c)
             {
                 const float x = c % 2 == 0 ? B.getX() + 8.0f : B.getRight() - 8.0f, y = c < 2 ? B.getY() + 8.0f : B.getBottom() - 8.0f;
@@ -1501,9 +1501,9 @@ namespace pptui
                 if (hov)
                 {
                     g.setColour ((cut ? crimson() : gold()).withAlpha (0.16f * a));
-                    g.fillRoundedRectangle (r, 3.0f);
+                    grimoire::fillBox (g, r, 3.0f);
                     g.setColour ((cut ? crimson() : gold()).withAlpha (0.45f * a));
-                    g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+                    grimoire::drawBox (g, r.reduced (0.5f), 3.0f, 1.0f);
                     const float u = std::fmod (tt * 0.9f, 1.0f);
                     glowDot (g, { r.getX() + 30.0f + u * (r.getWidth() - 40.0f), r.getBottom() - 2.0f }, 0.9f, cut ? crimson() : gold(), 0.8f * a);
                 }
@@ -1683,12 +1683,13 @@ void PuppeteerMap::tick()
 
 void PuppeteerMap::paint (juce::Graphics& g)
 {
+    beginClip (g);   // (the kit's plate: its cut frame, and in Light the dark palette for everything on it)
     const auto b = getLocalBounds().toFloat();
     const float t = (float) time;
     // a velvet stage: dark, a little crimson at the foot
     juce::ColourGradient grad (skc::mapBg.brighter (0.05f), b.getCentreX(), b.getY(), skc::mapBg.interpolatedWith (crimson(), 0.12f), b.getCentreX(), b.getBottom(), false);
     g.setGradientFill (grad);
-    g.fillRoundedRectangle (b, 3.0f);
+    grimoire::fillBox (g, b, 3.0f);
 
     // a summoning circle behind the plugins, turning very slowly: two rings, a seven-point star, the sources' sigils
     {
@@ -1724,7 +1725,7 @@ void PuppeteerMap::paint (juce::Graphics& g)
     {
         g.setGradientFill (juce::ColourGradient (crimson().withAlpha (0.0f), 0.0f, b.getBottom() - 90.0f,
                                                  crimson().withAlpha ((0.10f + 0.22f * hunger) * (0.6f + 0.4f * pulse)), 0.0f, b.getBottom(), false));
-        g.fillRoundedRectangle (b, 3.0f);
+        grimoire::fillBox (g, b, 3.0f);
     }
 
     // embers rising from the foot, more of them as the hunger grows
@@ -1740,6 +1741,7 @@ void PuppeteerMap::paint (juce::Graphics& g)
         const float r = 0.6f + 1.0f * h3;
         g.fillEllipse (x - r, y - r, 2.0f * r, 2.0f * r);
     }
+    endClip (g);
 }
 
 //==============================================================================

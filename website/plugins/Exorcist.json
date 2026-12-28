@@ -11,7 +11,7 @@
    "hauntings"
   ],
   [
-   "2.5.0",
+   "2.5.1",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Exorcist 2.5.0",
+ "caption": "Exorcist 2.5.1",
  "cover": {
   "motif": "wave",
   "seed": 10
@@ -155,7 +155,7 @@
   {
    "title": "Presets",
    "paras": [
-    "**23 presets** ship with Exorcist 2.5.0."
+    "**23 presets** ship with Exorcist 2.5.1."
    ],
    "bullets": [
     "Exorcist",
@@ -189,7 +189,7 @@
     "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
-   "note": "Version 2.5.0."
+   "note": "Version 2.5.1."
   },
   {
    "title": "New in 2.4.0",
@@ -200,9 +200,9 @@
    ]
   },
   {
-   "title": "Presets and version 2.5.0",
+   "title": "Presets and version 2.5.1",
    "paras": [
-    "**29 presets** ship with Exorcist 2.5.0."
+    "**29 presets** ship with Exorcist 2.5.1."
    ],
    "bullets": [
     "Exorcist",
@@ -239,7 +239,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Exorcist is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.5.0."
+    "Exorcist is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.5.1."
    ]
   }
  ],
@@ -256,7 +256,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 2.5.0."
+   "Version 2.5.1."
   ]
  }
 }

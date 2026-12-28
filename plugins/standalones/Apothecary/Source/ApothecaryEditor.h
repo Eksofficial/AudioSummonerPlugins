@@ -26,9 +26,9 @@ namespace apui
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name)
     {
         g.setColour (fab::strip);
-        g.fillRoundedRectangle (r, 8.0f);
+        grimoire::fillBox (g, r, 8.0f);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 1.0f);
+        grimoire::drawBox (g, r.reduced (0.5f), 8.0f, 1.0f);
         if (name.isNotEmpty())
         {
             g.setColour (accent().interpolatedWith (fab::dim, 0.25f));
@@ -53,9 +53,9 @@ public:
         if (grimoire::on()) corners.set (over, down);   // four small runes in the corners wake on hover, in Grimoire only (SkTactile.h); drawn last
         juce::ScopeGuard cornersLast { [&] { if (grimoire::on()) corners.paint (g, b, fab::dim, acc, getToggleState()); } };
         g.setColour (down ? acc.withAlpha (0.35f) : (over ? acc.withAlpha (0.18f) : acc.withAlpha (0.06f)));
-        g.fillRoundedRectangle (b, 4.0f);
+        grimoire::fillBox (g, b, 4.0f);
         g.setColour (acc);
-        g.drawRoundedRectangle (b, 4.0f, 1.0f);
+        grimoire::drawBox (g, b, 4.0f, 1.0f);
         g.setColour (over ? fab::text : acc.interpolatedWith (fab::text, 0.35f));
         g.setFont (fab::sans (fontH, true));
         fab::fitText (g, getButtonText(), b.reduced (grimoire::on() ? 14.0f : 4.0f, 0.0f), juce::Justification::centred, 0.7f);   // (clear of the corner runes)
@@ -121,12 +121,12 @@ public:
         sk::tactile::drawDetents (g, tac, x0, x1, y, fab::dim, fab::text);
         const float lift = tac.bump * 2.2f;
         g.setColour (fab::track);
-        g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
+        grimoire::fillBox (g, x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
         const juce::Colour acc = *accentRef;
         const float xv = x0 + pos * (x1 - x0);
         sk::motion::drawHalo (g, { xv, y }, 5.0f, acc, mo.hot, mo.flash);
         g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc);
-        g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
+        grimoire::fillBox (g, x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
         if (grimoire::on())
         {
             juce::Path d;   // diamond thumb (design system: Slider)
@@ -164,15 +164,15 @@ public:
         const juce::Colour acc = apui::accent();
         const float r = grimoire::on() ? 2.0f : b.getHeight() * 0.5f, seg = b.getWidth() / (float) names.size();
         g.setColour (fab::pillOff);
-        g.fillRoundedRectangle (b, r);
+        grimoire::fillBox (g, b, r);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (b, r, 1.0f);
+        grimoire::drawBox (g, b, r, 1.0f);
         slide.to ((float) index);   // choice slide (SkAnim.h)
         const juce::Rectangle<float> sel (b.getX() + seg * juce::jlimit (0.0f, (float) names.size() - 1.0f, slide.get()), b.getY(), seg, b.getHeight());
         g.setColour (acc.withAlpha (0.30f));
-        g.fillRoundedRectangle (sel.reduced (1.5f), juce::jmax (1.0f, r - 1.5f));
+        grimoire::fillBox (g, sel.reduced (1.5f), juce::jmax (1.0f, r - 1.5f));
         g.setColour (acc);
-        g.drawRoundedRectangle (sel.reduced (1.5f), juce::jmax (1.0f, r - 1.5f), 1.0f);
+        grimoire::drawBox (g, sel.reduced (1.5f), juce::jmax (1.0f, r - 1.5f), 1.0f);
         g.setFont (fab::caps (pt));
         for (int i = 0; i < names.size(); ++i)
         {
@@ -212,9 +212,9 @@ public:
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
         const bool over = isMouseOver();
         g.setColour (over ? fab::pillOff.brighter (0.08f) : fab::pillOff);
-        g.fillRoundedRectangle (b, grimoire::on() ? 2.0f : 5.0f);
+        grimoire::fillBox (g, b, grimoire::on() ? 2.0f : 5.0f);
         g.setColour (over ? apui::accent() : fab::border);
-        g.drawRoundedRectangle (b, grimoire::on() ? 2.0f : 5.0f, 1.0f);
+        grimoire::drawBox (g, b, grimoire::on() ? 2.0f : 5.0f, 1.0f);
         juce::Path tri;   // the menu mark
         const float cx = b.getRight() - 12.0f, cy = b.getCentreY();
         tri.addTriangle (cx - 4.0f, cy - 2.5f, cx + 4.0f, cy - 2.5f, cx, cy + 3.0f);
@@ -290,8 +290,8 @@ public:
         }
         else
         {
-            g.setColour (over ? fab::strip : fab::bg.withAlpha (0.7f)); g.fillRoundedRectangle (b, 6.0f);
-            g.setColour (over ? apui::accent() : fab::border); g.drawRoundedRectangle (b, 6.0f, 1.0f);
+            g.setColour (over ? fab::strip : fab::bg.withAlpha (0.7f)); grimoire::fillBox (g, b, 6.0f);
+            g.setColour (over ? apui::accent() : fab::border); grimoire::drawBox (g, b, 6.0f, 1.0f);
         }
         const juce::Rectangle<float> dot (10.5f, 12.5f, 7.0f, 7.0f);
         if (level > 0) { g.setColour (lit); g.fillEllipse (dot); }
@@ -319,8 +319,8 @@ public:
     void paintButton (juce::Graphics& g, bool over, bool) override
     {
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
-        g.setColour (picked ? apui::accent().withAlpha (0.16f) : fab::bg.withAlpha (0.5f)); g.fillRoundedRectangle (b, 5.0f);
-        g.setColour (picked || over ? apui::accent() : fab::border); g.drawRoundedRectangle (b, 5.0f, 1.0f);
+        g.setColour (picked ? apui::accent().withAlpha (0.16f) : fab::bg.withAlpha (0.5f)); grimoire::fillBox (g, b, 5.0f);
+        g.setColour (picked || over ? apui::accent() : fab::border); grimoire::drawBox (g, b, 5.0f, 1.0f);
         const float w = b.getWidth(), th = b.getHeight() - 12.0f;
         g.setColour (picked ? fab::text : fab::dim); g.setFont (fab::caps (10.5f));
         fab::fitText (g, label, { 10.0f, 2.0f, 60.0f, th }, juce::Justification::centredLeft, 0.7f);
@@ -329,9 +329,9 @@ public:
         g.setColour (fab::dim); g.setFont (fab::sans (8.5f));
         fab::fitText (g, levelDb <= -119.0f ? juce::String ("-inf dB") : juce::String ((int) std::round (levelDb)) + " dB", { w - 54.0f, 2.0f, 44.0f, th }, juce::Justification::centredRight, 0.7f);
         const juce::Rectangle<float> bar (10.0f, b.getBottom() - 9.0f, w - 20.0f, 4.0f);
-        g.setColour (fab::track); g.fillRoundedRectangle (bar, 2.0f);
+        g.setColour (fab::track); g.fillRoundedRectangle (bar, 1.0f);
         const float f = juce::jlimit (0.0f, 1.0f, (levelDb + 60.0f) / 60.0f);
-        g.setColour (fab::dim); if (f > 0.0f) g.fillRoundedRectangle (bar.withWidth (juce::jmax (2.0f, bar.getWidth() * f)), 2.0f);
+        g.setColour (fab::dim); if (f > 0.0f) g.fillRoundedRectangle (bar.withWidth (juce::jmax (2.0f, bar.getWidth() * f)), 1.0f);
     }
 };
 

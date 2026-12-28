@@ -52,3 +52,6 @@ target_compile_definitions(Apothecary PRIVATE "SK_PLUGIN_VERSION=\"${Apothecary_
 
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Apothecary PUBLIC GRIMOIRE_LIGHT=1)
+
+# The grimoire look (Grimoire.h): cut corners, Cormorant Garamond, the grimoire parchment in Light
+summoner_grimoire_window(Apothecary)

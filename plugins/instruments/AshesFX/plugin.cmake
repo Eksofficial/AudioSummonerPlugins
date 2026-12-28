@@ -18,3 +18,6 @@ summoner_add_plugin(AshesFX AshX "Delay|Spatial|Pitch Shift"
 )
 
 target_compile_definitions(AshesFX PUBLIC ASHES_FX=1 SK_LIGHT_PARCHMENT=1)   # the effect; light mode (docs/design-system/light-skin.md)
+
+# The grimoire look (SkGrimoireHand.h): cut corners, fine lines, Cormorant Garamond; dark keeps its own colours
+summoner_grimoire_cards(AshesFX)

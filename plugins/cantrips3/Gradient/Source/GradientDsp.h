@@ -6,6 +6,7 @@
 
 #include "GradientBuild.h"
 #include "SkSpatial.h"
+#include <algorithm>
 #include <cstring>
 
 namespace grd
@@ -66,6 +67,85 @@ namespace grd
             else fadeGains (f, law == lawAuto ? s.rho[(size_t) i] : 0.0, a, b);
         }
         double rate (const Set& s, double x) const { return std::min (8.0, std::max (0.125, s.rateAt (x) * std::pow (2.0, rise * x / 12.0))); }
+    };
+
+    // For the picture: how much of the sound at x (0..1) each layer is, 0..1, all together 1. The crossfade times each loop's own
+    // loudness and level, as the player mixes them; a made step counts for the two layers it stands between.
+    // `before`: the same for the plain files (Dsp::control mixes them at equal power).
+    struct Heard
+    {
+        std::array<float, kLayers> layer {};
+        int loop = -1; float low = 0;        // the lower of the two loops that sound, and its part (the next one has the rest)
+    };
+    inline Heard heardAt (const Set& s, const Ladder& ld, double x, bool before)
+    {
+        Heard h;
+        const int n = std::min ((int) s.loops.size(), (int) ld.gain.size()), m = (int) s.order.size();
+        if (n == 0 || m == 0) return h;
+        auto part = [] (double a, double b) { return a + b > 1.0e-30 ? a / (a + b) : 0.5; };
+        if (before)
+        {
+            const double p = x * (m - 1); const int i = std::min (std::max (0, m - 2), std::max (0, (int) p)); const double f = m > 1 ? p - i : 0.0;
+            const int lo = s.order[(size_t) i], hi = s.order[(size_t) std::min (m - 1, i + 1)];
+            const double c = std::cos (0.5 * kPi * f), d = std::sin (0.5 * kPi * f);
+            const double a = part (c * c * std::pow (10.0, s.layers[(size_t) lo].own / 10.0), d * d * std::pow (10.0, s.layers[(size_t) hi].own / 10.0));
+            h.layer[(size_t) lo] += (float) a; h.layer[(size_t) hi] += (float) (1 - a);
+            return h;
+        }
+        int i = 0; while (i < n - 2 && x > s.loops[(size_t) i + 1].x) ++i;
+        double pa = 1;
+        if (n > 1)
+        {
+            const auto& A = s.loops[(size_t) i]; const auto& B = s.loops[(size_t) i + 1];
+            double a, b; ld.fade (s, i, (x - A.x) / std::max (1.0e-9, B.x - A.x), a, b);
+            a *= ld.gain[(size_t) i] * std::pow (10.0, A.db / 20.0); b *= ld.gain[(size_t) i + 1] * std::pow (10.0, B.db / 20.0);
+            pa = part (a * a, b * b);
+        }
+        auto add = [&] (const Loop& l, double w)
+        {
+            int up = l.layer;
+            for (int k = 0; k + 1 < m; ++k) if (s.order[(size_t) k] == l.layer) up = s.order[(size_t) k + 1];
+            h.layer[(size_t) l.layer] += (float) (w * (1 - l.between)); h.layer[(size_t) up] += (float) (w * l.between);
+        };
+        add (s.loops[(size_t) i], pa);
+        if (n > 1) add (s.loops[(size_t) i + 1], 1 - pa);
+        h.loop = i; h.low = (float) pa;
+        return h;
+    }
+
+    // Which cards are lit, from what is heard, once a picture (30 a second). Eased, so nothing flickers.
+    struct Marks
+    {
+        std::array<float, kLayers> bar {}, edge {}, solid {};   // the share shown, the outline, the solid fill: 0..1
+        int lead = -1;                                          // the layer heard most (-1: none)
+        void next (const std::array<float, kLayers>& heard, bool playing)
+        {
+            ++now;
+            const int top = (int) (std::max_element (heard.begin(), heard.end()) - heard.begin());
+            if (heard[(size_t) top] <= 0) lead = -1;
+            else if (lead < 0 || heard[(size_t) lead] <= 0 || heard[(size_t) top] > heard[(size_t) lead] + 0.02f)
+            {
+                if (lead >= 0 && lead != top) { for (int i = 0; i < 4; ++i) turns[(size_t) i] = turns[(size_t) i + 1]; turns[4] = now; }
+                lead = top;
+            }
+            // more than about three changes a second (five in 1.5 s): only the bars and outlines, until it has been calm for 0.8 s
+            if (turns[4] - turns[0] < 45 && now - turns[4] < 24) fast = true;
+            else if (now - turns[4] >= 24) fast = false;
+            for (int i = 0; i < kLayers; ++i)
+            {
+                const auto k = (size_t) i; const float h = heard[k];
+                on[k] = h >= (on[k] ? 0.37f : 0.42f);           // about equal: both
+                ease (bar[k], h, h > bar[k] ? 0.45f : 0.25f);
+                ease (edge[k], playing ? std::min (1.0f, bar[k] * 8.0f) : i == lead ? 1.0f : 0.0f, 0.4f);
+                ease (solid[k], playing && on[k] && ! fast ? 1.0f : 0.0f, 0.45f);
+            }
+        }
+    private:
+        static void ease (float& v, float to, float by) { v += (to - v) * by; if (std::abs (to - v) < 0.004f) v = to; }
+        std::array<bool, kLayers> on {};
+        std::array<int, 5> turns { -1000, -800, -600, -400, -200 };
+        int now = 0;
+        bool fast = false;
     };
 
     //==========================================================================

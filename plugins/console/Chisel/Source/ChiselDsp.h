@@ -23,6 +23,7 @@
 #include "SkSpatial.h"
 #include "ChiselParams.h"
 #include "ChiselLink.h"
+#include "ChiselRoom.h"
 #include "ChiselMb.h"
 #include <algorithm>
 #include <array>
@@ -164,6 +165,8 @@ namespace rkn
             // 1.16.0: Gale: how far the EQ is from the Calm curve toward the Gale curve now (0..1, before the Gale amount), and the level that drives it (dB)
             std::array<float, kNodes> nodeLoud {};                  // 1.27.0: what the Loud EQ adds to each node now (dB)
             float galeMorph = 0.0f, galeLevelDb = -120.0f;
+            // 1.29.0: the rate the filters run at (the curve is drawn at it), Carve's Q, and which of the tracks it makes room for are heard now
+            float rate = 48000.0f, carveQ = 0.8f; std::array<bool, 3> roomLive {};
         };
 
         // ---- the shared maths (also for the window)
@@ -176,6 +179,27 @@ namespace rkn
             if (v[pLP] < 19990.0f) db += magDb (lowpass (sr, v[pLP], 0.7071 + 0.07 * v[pLPRes]), f, sr);
             return db;
         }
+        // 1.29.0: the whole EQ as it is NOW, for the window: the nodes where they are (chasing, reacting, the Loud EQ), the low and high cut, the auto cuts
+        // and what Make room takes off. v: the parameters as they are set. It is the first pair's; the compressor is not in it.
+        static void liveNodes (float* v, const View& w)
+        {
+            applyAll (v);
+            for (int k = 0; k < kNodes; ++k)
+            {
+                if (w.trkOn[(size_t) k]) { v[pF (k)] = w.nodeF[(size_t) k]; v[pQ (k)] = w.nodeQ[(size_t) k]; v[pG (k)] = w.nodeG[(size_t) k]; }
+                else v[pG (k)] += w.nodeOffset[(size_t) k];
+                v[pG (k)] += w.nodeLoud[(size_t) k];
+            }
+        }
+        static double extraDb (const float* v, const View& w, double f)                   // the auto cuts and Make room alone
+        {
+            double db = 0.0; const double sr = w.rate;
+            for (int h = 0; h < kHelpers; ++h) if (w.helperGain[(size_t) h] < -0.02f) db += magDb (peaking (sr, v[pHelper0 + 3 * h], w.helperGain[(size_t) h], std::max (0.3f, v[pHelper0 + 3 * h + 1])), f, sr);
+            for (int i = 0; i < 8; ++i) if (w.carveCut[(size_t) i] > 0.02f) db += magDb (peaking (sr, bandHz (i * 4 + 2), -w.carveCut[(size_t) i], w.carveQ), f, sr);
+            return db;
+        }
+        // live: from liveNodes()
+        static double liveDb (const float* live, const View& w, double f) { return (live[pEqOn] > 0.5f ? responseDb (live, f, w.rate) : 0.0) + extraDb (live, w, f); }
         // ALL NODES (1.9.0): the global dials folded into a copy of the parameters (used by the engine and by the window's drawing)
         static void applyAll (float* v)
         {
@@ -293,6 +317,7 @@ namespace rkn
             if (v != raw) std::memcpy (raw, v, sizeof raw);
             dirty = true; moving = true;
             thresh = v[pCompThresh]; ratio = v[pRatio]; knee = v[pKnee]; character = v[pCharacter] * 0.01; compMix = v[pCompMix] * 0.01; compOn = v[pCompOn] > 0.5f;
+            eqOn = v[pEqOn] > 0.5f;
             makeupDb = v[pMakeup]; autoOn = v[pAuto] > 0.5f; order = v[pOrder] > 0.5f ? 1 : 0; eqMode = std::clamp ((int) (v[pEqMode] + 0.5f), 0, 2);
             carveMode = std::clamp ((int) (v[pCarveMode] + 0.5f), 0, 2); carveSlot = std::clamp ((int) (v[pCarveSlot] + 0.5f), 0, 7); carveDepth = v[pCarveDepth] * 0.01;
             outG = sk::dbToLin (v[pOutput]);
@@ -343,6 +368,7 @@ namespace rkn
         // for the multichannel wrapper (Multi, below)
         void setEqOverride (int m) { eqOvWant = m; if (! gSnap) eqOv = m; else if (m != eqOv) dipState = 1; }
         void setFollower (bool f) { follower = f; }
+        void setRoom (RoomClient* r) { room.p = r; }                                       // Make room: the first pair's (it belongs to Multi)
         void setThru (bool t) { thru = t; ceil(); }
         void setTrim (double lin) { pairTrim = lin; }
         void setExtGr (double g) { extGr = g; }
@@ -379,6 +405,7 @@ namespace rkn
             }
             v.galeMorph = (float) galeM; v.galeLevelDb = (float) (10.0 * std::log10 (galePw + 1.0e-12) + 3.01);
             v.gr = (float) grApplied(); v.autoMakeup = compActive() ? (float) autoDb : 0.0f; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.lufs = (float) meter.momentary(); v.carveLive = linkOn;
+            v.rate = (float) sr; v.carveQ = (float) cvQ; for (int i = 0; i < 3; ++i) v.roomLive[(size_t) i] = roomLive[i];
         }
 
         inline void process (double inL, double inR, double* out)
@@ -387,10 +414,15 @@ namespace rkn
             if (! std::isfinite (inR)) inR = 0.0;
             if ((tick++ & 15) == 0) update();
             autoDb = autoOn ? std::min (18.0, 0.5 * grMean) : 0.0;
-            if (! gSnap) { outS = outG * pairTrim; cmS = compMix; mkS = autoDb + makeupDb; compW = compOn ? 1.0 : 0.0; listenW = listen ? 1.0 : 0.0; thruW = thru ? 1.0 : 0.0; ceil(); gSnap = true; }
+            if (! gSnap) { outS = outG * pairTrim; cmS = compMix; mkS = autoDb + makeupDb; compW = compOn ? 1.0 : 0.0; eqW = eqOn ? 1.0 : 0.0; listenW = listen ? 1.0 : 0.0; thruW = thru ? 1.0 : 0.0; ceil(); gSnap = true; }
             if (dipState != 0) dip();
             // Compressor, Listen and a pair's On fade over 8 ms instead of switching from one sample to the next
             if (compW != (compOn ? 1.0 : 0.0)) { if (compOn && compW == 0.0 && mbN > 0) mb.reset(); step (compW, compOn); }
+            if (eqW != (eqOn ? 1.0 : 0.0))
+            {
+                if (eqOn && eqW == 0.0) { for (auto& ch : eq) for (auto& b : ch) b.reset(); for (auto& b : hp) b.reset(); for (auto& b : lp) b.reset(); }
+                step (eqW, eqOn);
+            }
             if (listenW != (listen ? 1.0 : 0.0)) step (listenW, listen);
             if (thruW != (thru ? 1.0 : 0.0)) { step (thruW, thru); if (thruW >= 1.0) ceil(); }
             outS += (outG * pairTrim - outS) * smK; cmS += (compMix - cmS) * smK; mkS += (autoDb + makeupDb - mkS) * smK;   // 1.20.0: Output, Trim, Mix and Makeup glide
@@ -625,11 +657,14 @@ namespace rkn
                 else
                 {
                                 linkOn = false;
+                const bool byName = room != nullptr && room->active();             // 1.29.0: tracks picked by name; without any, the letters of before
+                if (room != nullptr) room->publish (ownDb);
+                for (auto& r : roomLive) r = false;
                 if (link && link->ok())
                 {
                     float b8[8];
                     if (carveMode == 1) { float o[8]; for (int i = 0; i < 8; ++i) o[i] = (float) ownDb[i]; link->write (carveSlot, o); }
-                    else if (carveMode == 2)
+                    else if (carveMode == 2 && ! byName)
                     {
                         for (int i = 0; i < 8; ++i) cutWant[i] = 0.0;
                         const int slots[3] = { carveSlot, cv2Slot, cv3Slot }; const double depths[3] = { carveDepth, cv2Depth, cv3Depth };
@@ -644,6 +679,23 @@ namespace rkn
                                 cutWant[i] = std::max (cutWant[i], rangeOn[i] ? w : 0.0);
                             }
                         }
+                    }
+                }
+                if (carveMode == 2 && byName)
+                {
+                    float b8[8]; bool shown = false;                         // one How Much for every track in the list
+                    for (int i = 0; i < 8; ++i) { cutWant[i] = 0.0; partnerDb[i] = -120.0; }
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        if (! room->read (k, b8)) continue;
+                        linkOn = true; roomLive[k] = true;
+                        for (int i = 0; i < 8; ++i)
+                        {
+                            partnerDb[i] = shown ? std::max (partnerDb[i], (double) b8[i]) : (double) b8[i];
+                            const double over = (b8[i] - ownDb[i] + 12.0) / 12.0, w = b8[i] > -70.0 ? carveDepth * 18.0 * std::clamp (over, 0.0, 1.0) : 0.0;
+                            cutWant[i] = std::max (cutWant[i], rangeOn[i] ? w : 0.0);
+                        }
+                        shown = true;
                     }
                 }
                 if (! linkOn) for (int i = 0; i < 8; ++i) cutWant[i] = 0.0;
@@ -682,10 +734,15 @@ namespace rkn
             for (int c = first; c <= last; ++c)
             {
                 double y = *tgt[c];
-                if (hpOn) { const double f = hp[(size_t) c].process (y); y = hpW >= 1.0 ? f : y + (f - y) * hpW; }
-                for (int k = 0; k < kNodes; ++k) y = eq[(size_t) c][(size_t) k].process (y);
+                if (eqW > 0.0)                                                    // (the EQ's own switch fades over 8 ms; the auto cuts between its two parts stay)
+                {
+                    const double in = y;
+                    if (hpOn) { const double f = hp[(size_t) c].process (y); y = hpW >= 1.0 ? f : y + (f - y) * hpW; }
+                    for (int k = 0; k < kNodes; ++k) y = eq[(size_t) c][(size_t) k].process (y);
+                    if (eqW < 1.0) y = in + (y - in) * eqW;
+                }
                 for (int h = 0; h < kHelpers; ++h) if (hAct[h]) y = hq[(size_t) c][(size_t) h].process (y);
-                if (lpOn) { const double f = lp[(size_t) c].process (y); y = lpW >= 1.0 ? f : y + (f - y) * lpW; }
+                if (lpOn && eqW > 0.0) { const double f = lp[(size_t) c].process (y), w = lpW * eqW; y = w >= 1.0 ? f : y + (f - y) * w; }
                 *tgt[c] = y;
             }
             if (em != 0) { x[0] = a + b; x[1] = a - b; } else { x[0] = a; x[1] = b; }
@@ -756,6 +813,13 @@ namespace rkn
         double ncKey[kNodes][5] {}, detF[kNodes] {}, detQ[kNodes] {};
         float cur[kNumParams] {}, last[kNumParams] {};
         std::array<float, kNumParams> pv {};
+        double eqW = 1.0; bool eqOn = true, roomLive[3] = { false, false, false };
+        struct RoomPtr                                                          // stays this engine's own when Lock Randomness copies the clean engine over it
+        {
+            RoomClient* p = nullptr;
+            RoomPtr() = default; RoomPtr (const RoomPtr&) {} RoomPtr& operator= (const RoomPtr&) { return *this; }
+            RoomClient* operator->() const { return p; } bool operator!= (std::nullptr_t) const { return p != nullptr; }
+        } room;
         bool cached = false, snapped = false, dirty = true, compOn = true, autoOn = true, linkOn = false;
         double thresh = -18.0, ratio = 2.0, knee = 6.0, character = 0.3, compMix = 1.0, makeupDb = 0.0, autoDb = 0.0, carveDepth = 0.5, outG = 1.0;
         MbComp mb; int mbN = 0;
@@ -792,6 +856,12 @@ namespace rkn
     public:
         enum Command { cmdNone = 0 };
         struct View : Dsp::View { int slots = 2; std::array<float, kPairs> pairGr {}, pairLevel {}; };
+
+        Multi() { eng[0].setRoom (room.p.get()); }
+        Multi (const Multi& o) : Multi() { *this = o; }
+        Multi& operator= (const Multi&) = default;                               // (each engine keeps its own place among the Chisels: RoomRef, RoomPtr)
+        // Make room: this Chisel's place among the others. The plugin feeds it from the message thread; it lives as long as anyone holds it
+        const std::shared_ptr<RoomClient>& roomClient() const { return room.p; }
 
         void prepare (double sampleRate) { for (auto& e : eng) e.prepare (sampleRate); eng[0].setFollower (false); for (int i = 1; i < kPairs; ++i) eng[(size_t) i].setFollower (true); reset(); }
         void reset() { for (auto& e : eng) e.reset(); tick = 0; tlTick = 0; for (auto& v : lvl) v = 0.0; }
@@ -928,6 +998,7 @@ namespace rkn
         void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
 
     private:
+        struct RoomRef { std::shared_ptr<RoomClient> p = std::make_shared<RoomClient>(); RoomRef() = default; RoomRef (const RoomRef&) {} RoomRef& operator= (const RoomRef&) { return *this; } } room;
         std::array<Dsp, kPairs> eng;
         std::vector<int8_t> tlTab = std::vector<int8_t> ((size_t) kCells * kHelpers, 0);
         std::vector<uint8_t> tlValid = std::vector<uint8_t> ((size_t) kCells, 0);

@@ -17,11 +17,12 @@ Free, group `cantrips3`, Rite 2.0 window (560 x 660), plugin code `Grdn`. Two to
 - New Steps are a spectral morph: the harmonics' levels and the noise move from one shape to the other, so brightness travels instead of two sounds being mixed.
 - Fade Law "Measured" picks the curve from the measured likeness: linear for the same waveform, equal power for unrelated noise, in between otherwise.
 - `GradientDsp.h`: the ladder, the player, the hand-over of a new set to the audio thread (no locks, a 40 ms fade), the recorder. `GradientNotes.h`: the text file. The builder lives in the processor, so a session plays with the window closed and an offline render waits for the loops.
+- The lit cards: `heardAt` (`GradientDsp.h`) gives each layer's part of the sound, the crossfade times each loop's loudness and level; a made step counts for the two layers around it. `Marks` turns that into the bar, the outline and the solid card (from about 40 %), eased, and keeps the solid card away while the layer changes more than about three times a second. Nothing is lit while the set is still made of other sounds than the tiles show. Drawing only.
 - Rebuild parameters (pitch mode, steps, length, Brighten, Grit, Drift, lock, join, layer pitch and mute) are not automatable. Intensity, Rise, Swell, Even Out, Overlap, Fade Law, Inertia, Auto Sweep, Output and the layer levels are live.
 - Presets are ways of working: they keep the sounds, the Intensity, the Output and the layer settings.
 
 ## Tests
-`tests/t_align.cpp` (pitch, alignment, seam, morph, noise level) and `tests/t_play.cpp` (`1`: every preset on four sets of sounds; `2`: rates, CPU, clicks, recorder, odd input, seeds, block sizes). All sounds in them are synthetic, so they cannot show how a real recording behaves.
+`tests/t_align.cpp` (pitch, alignment, seam, morph, noise level) and `tests/t_play.cpp` (`1`: every preset on four sets of sounds; `2`: rates, CPU, clicks, recorder, odd input, seeds, block sizes). `tests/t_share.cpp`: the lit cards against the player's own gains, and how they behave in sweeps. All sounds in them are synthetic, so they cannot show how a real recording behaves.
 
 ## Known limits
 - A pitch can be read an octave off, mostly on engines with a weak fundamental: the tile's Pitch menu corrects it.

@@ -4,6 +4,7 @@
 #include "HollowDsp.h"
 #include "MasonryDsp.h"
 #include "SkOutStage.h"
+#include "SkRoomLevel.h"
 #include "SkRoomPresets.h"
 #include <complex>
 #include <cstdio>
@@ -89,6 +90,31 @@ int main()
             std::printf ("  %-14s tail in series: stereo %+5.1f dB, with After Masonry %+4.1f; 7.1 %+5.1f dB, with it %+4.1f\n", name, s0, s1, f0, f1);
             worst = std::max ({ worst, std::abs (s1), std::abs (f1) }); off = std::max (off, s0);
         }
+    // 2b. the quieter Room (Masonry 1.28): Hollow told of it keeps its tail, Hollow left with the old level would come out too quiet
+    double worstNew = 0, wrong = 0;
+    for (const char* name : { "Tavern", "Cathedral", "Prison Corridor", "Crypt", "Padded Booth", "Warehouse" })
+        for (const auto& rp : roomPresets())
+        {
+            if (std::string (rp.name) != name) continue;
+            masonry::Params mp; setPresetRoom (mp, rp); mp.fadeOutMs = 3000; mp.roomLevel = kLowerGain;
+            hollow::Params hp; setPresetRoom (hp, rp); hp.natural = hp.autoTiming = 1;
+            const int n = 48000 * 3;
+            masonry::Engine m; m.setParams (mp); m.prepare (48000, 512);
+            const auto om = run (m, n, imp, imp);
+            sk::sa::OutputStage st; st.prepare (48000, 50, 0);
+            std::vector<float> d ((size_t) n), l ((size_t) n), r ((size_t) n); d[0] = 1;
+            const float* eo[8]; for (int c = 0; c < 8; ++c) eo[c] = om[(size_t) c].data();
+            float* ch[2] = { l.data(), r.data() }; st.render (eo, d.data(), d.data(), 1.f, ch, 2, false, 0, n);
+            auto tail = [&] (int after, float level, Sig a, Sig b) { hp.afterMasonry = after; hp.masonryLevel = level; hollow::Engine h; h.setParams (hp); h.prepare (48000, 512); return mid (run (h, n, a, b)); };
+            auto sl = [&] (int i) { return l[(size_t) i]; }; auto sr = [&] (int i) { return r[(size_t) i]; };
+            auto fl = [&] (int i) { return om[0][(size_t) i] + imp (i); }; auto fr = [&] (int i) { return om[1][(size_t) i] + imp (i); };
+            const double alone = tail (0, 1.f, imp, imp), s1 = dB (tail (1, kLowerGain, sl, sr) / alone), f1 = dB (tail (2, kLowerGain, fl, fr) / alone), old = dB (tail (1, 1.f, sl, sr) / alone);
+            std::printf ("  %-16s quieter Room, After Masonry: stereo %+4.1f dB, 7.1 %+4.1f; with the old level %+4.1f\n", name, s1, f1, old);
+            worstNew = std::max ({ worstNew, std::abs (s1), std::abs (f1) }); wrong = std::min (wrong, old);
+        }
+    check (worstNew < 1.5, "after the quieter Room the tail keeps its level within 1.5 dB");
+    check (wrong < -5.0, "and it would not without being told");
+
     std::printf ("  the reflections' energy is predicted within %.1f dB\n", worstE);
     check (off > 4.0, "without After Masonry the tail is several dB too loud in a hard room");
     check (worst < 2.0, "with it the tail keeps its level within 2 dB");

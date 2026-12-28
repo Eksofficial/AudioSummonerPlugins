@@ -48,9 +48,9 @@ public:
         if (grimoire::on()) corners.set (over, down);   // four small runes in the corners wake on hover, in Grimoire only (SkTactile.h); drawn last
         juce::ScopeGuard cornersLast { [&] { if (grimoire::on()) corners.paint (g, b, fab::dim, acc, getToggleState()); } };
         g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.12f) : juce::Colours::transparentBlack));
-        g.fillRoundedRectangle (b, 4.0f);
+        grimoire::fillBox (g, b, 4.0f);
         g.setColour (acc);
-        g.drawRoundedRectangle (b, 4.0f, 1.0f);
+        grimoire::drawBox (g, b, 4.0f, 1.0f);
         g.setFont (fab::sans (10.5f, true));
         g.drawFittedText (getButtonText(), b.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
@@ -86,12 +86,12 @@ public:
         sk::tactile::drawDetents (g, tac, x0, x1, y, fab::dim, fab::text);
         const float lift = tac.bump * 2.2f;
         g.setColour (fab::track);
-        g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
+        grimoire::fillBox (g, x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
         const juce::Colour acc = *accentRef;
         const float xv = x0 + pos * (x1 - x0);
         sk::motion::drawHalo (g, { xv, y }, 6.0f, acc, mo.hot, mo.flash);
         g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc);
-        g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
+        grimoire::fillBox (g, x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
         g.fillEllipse (xv - 5.0f, y - 5.0f - lift, 10.0f, 10.0f);
     }
     void setReason (const juce::String& r, bool dimmed)   // docs/design-system: dim to 42 %, the reason in the value slot
@@ -123,15 +123,15 @@ public:
         const juce::Colour acc = grimoire::on() ? grimoire::col::ember : fab::blue;
         const float r = b.getHeight() * 0.5f, seg = b.getWidth() / (float) names.size();
         g.setColour (fab::pillOff);
-        g.fillRoundedRectangle (b, r);
+        grimoire::fillBox (g, b, r);
         g.setColour (fab::border);
-        g.drawRoundedRectangle (b, r, 1.0f);
+        grimoire::drawBox (g, b, r, 1.0f);
         slide.to ((float) index);   // choice slide (SkAnim.h)
         const juce::Rectangle<float> sel (b.getX() + seg * juce::jlimit (0.0f, (float) names.size() - 1.0f, slide.get()), b.getY(), seg, b.getHeight());
         g.setColour (acc.withAlpha (0.30f));
-        g.fillRoundedRectangle (sel.reduced (1.5f), r - 1.5f);
+        grimoire::fillBox (g, sel.reduced (1.5f), r - 1.5f);
         g.setColour (acc);
-        g.drawRoundedRectangle (sel.reduced (1.5f), r - 1.5f, 1.0f);
+        grimoire::drawBox (g, sel.reduced (1.5f), r - 1.5f, 1.0f);
         g.setFont (fab::caps (9.0f));
         for (int i = 0; i < names.size(); ++i)
         {
@@ -169,9 +169,9 @@ public:
         const bool over = isMouseOver();
         const bool lit = focus != nullptr && surface >= 0 && focus->shown() == surface;   // its wall is hovered / selected elsewhere
         g.setColour (over || lit ? fab::pillOff.brighter (0.08f) : fab::pillOff);
-        g.fillRoundedRectangle (b, 5.0f);
+        grimoire::fillBox (g, b, 5.0f);
         g.setColour (lit ? masonrySurfaceColour (surface) : (isEnabled() ? (over ? fab::dim : fab::border) : fab::faint));
-        g.drawRoundedRectangle (b, 5.0f, lit ? 1.8f : 1.0f);
+        grimoire::drawBox (g, b, 5.0f, lit ? 1.8f : 1.0f);
         auto inner = b.reduced (6.0f, 2.0f);
         if (surface >= 0)
         {

@@ -39,9 +39,9 @@ public:
         if (grimoire::on()) corners.set (over, down);   // four small runes in the corners wake on hover, in Grimoire only (SkTactile.h); drawn last
         juce::ScopeGuard cornersLast { [&] { if (grimoire::on()) corners.paint (g, b, fab::dim, acc, getToggleState()); } };
         g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.12f) : juce::Colours::transparentBlack));
-        g.fillRoundedRectangle (b, 4.0f);
+        grimoire::fillBox (g, b, 4.0f);
         g.setColour (acc);
-        g.drawRoundedRectangle (b, 4.0f, 1.0f);
+        grimoire::drawBox (g, b, 4.0f, 1.0f);
         g.setFont (fab::sans (11.0f, true));
         g.drawText (getButtonText(), b, juce::Justification::centred, false);
     }
@@ -67,7 +67,7 @@ public:
         const float valueW = juce::GlyphArrangement::getStringWidth (valueFont, valueText) + 6.0f;
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
-        fab::fitText (g, label, b.withHeight (14.0f).withTrimmedRight (valueW), juce::Justification::centredLeft);   // label gives way to the value
+        fab::fitText (g, label, b.withHeight (14.0f).withTrimmedRight (valueW), juce::Justification::centredLeft, 0.62f);   // label gives way to the value
         vtick.changed (valueText);   // value tick (SkAnim.h)
         g.setColour (vtick.colour (fab::text, *accentRef));
         g.setFont (valueFont);
@@ -79,12 +79,12 @@ public:
         sk::tactile::drawDetents (g, tac, x0, x1, y, fab::dim, fab::text);
         const float lift = tac.bump * 2.2f;
         g.setColour (fab::track);
-        g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
+        grimoire::fillBox (g, x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
         const juce::Colour acc = *accentRef;
         const float xv = x0 + pos * (x1 - x0);
         sk::motion::drawHalo (g, { xv, y }, 6.0f, acc, mo.hot, mo.flash);
         g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc);
-        g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
+        grimoire::fillBox (g, x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
         g.fillEllipse (xv - 5.0f, y - 5.0f - lift, 10.0f, 10.0f);
     }
     void setReason (const juce::String& r, bool dimmed)   // docs/design-system: dim to 42 %, the reason in the value slot
@@ -119,9 +119,9 @@ public:
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
         const bool over = isMouseOver();
         g.setColour (over ? fab::pillOff.brighter (0.08f) : fab::pillOff);
-        g.fillRoundedRectangle (b, 5.0f);
+        grimoire::fillBox (g, b, 5.0f);
         g.setColour (isEnabled() ? (over ? fab::dim : fab::border) : fab::faint);
-        g.drawRoundedRectangle (b, 5.0f, 1.0f);
+        grimoire::drawBox (g, b, 5.0f, 1.0f);
         auto inner = b.reduced (6.0f, 2.0f);
         if (surface >= 0)
         {

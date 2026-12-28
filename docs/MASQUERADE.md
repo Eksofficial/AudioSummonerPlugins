@@ -1,5 +1,7 @@
 # Masquerade
 
+(RETIRED 2026-12-28: moved to `retired/Masquerade` (last 2.5.1), not built.)
+
 > **1.1.0**: the engine below is now pitch-synchronous (TD-PSOLA, see the header of `MasqueradeDsp.h`) in place of the phase vocoder this document describes (`Voicer`, N = 2048, hop, phase locking). Parameters, presets, the analysis, the verdict and the editor API are unchanged. - Voice
 
 NPC variants: one voice actor becomes many characters. Drop or record a voice
@@ -22,7 +24,7 @@ ogres, imps). Cross-gender changes from one actor (male to female or back,
 +-5 to 7 st and 15-20 % formant) read as a different person in a crowd, not
 in a solo line. Characters are relative to the actor's own voice.
 
-Files (`plugins/alternative/Masquerade/`): `Source/MasqueradeParams.h` (parameters,
+Files (`retired/Masquerade/`): `Source/MasqueradeParams.h` (parameters,
 characters, presets, help, `characterFix`), `MasqueradeAnalysis.h` (FFT, pitch,
 frame classes, cepstral envelope, `takeSettings`, `analyseLine` and the line
 report, `verdict`), `MasqueradeDsp.h` (the vocoder `Voicer`, the plugin engine
@@ -31,7 +33,7 @@ report, `verdict`), `MasqueradeDsp.h` (the vocoder `Voicer`, the plugin engine
 it lists `MasqueradeEditor.h/.cpp`, which the editor adds). Not yet in CMakeLists,
 workflows, names or descriptions.
 
-Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Masquerade/Source plugins/alternative/Masquerade/tests/t_mum.cpp -o /tmp/t_mum && /tmp/t_mum` (about 35 s).
+Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Masquerade/Source retired/Masquerade/tests/t_mum.cpp -o /tmp/t_mum && /tmp/t_mum` (about 35 s).
 
 ## Signal path
 

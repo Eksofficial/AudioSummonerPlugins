@@ -284,8 +284,8 @@ namespace grimoire
 
     // A box with a corner radius. Under the grimoire look (summoner_grimoire_stand) its corners are cut; pills, dots and thin tracks stay
     // round. Without the look these are fillRoundedRectangle and drawRoundedRectangle.
-   #if defined (SK_GRIMOIRE_STAND) || (defined (SK_GRIMOIRE_R2) && defined (SK_GRIMOIRE_KEEP))
-    #define SK_GRIMOIRE_CUT_BOX 1   // (the standalones, and the Rites that draw boxes of their own: summoner_grimoire_rite)
+   #if defined (SK_GRIMOIRE_STAND) || defined (SK_GRIMOIRE_R2)
+    #define SK_GRIMOIRE_CUT_BOX 1   // (the standalones, and every window that joined later: summoner_grimoire_cards, _rite, _window)
    #endif
     inline juce::Path boxPath (juce::Rectangle<float> r, float radius)
     {
@@ -294,7 +294,11 @@ namespace grimoire
        #ifdef SK_GRIMOIRE_CUT_BOX
         if (radius > 0.0f && m >= 10.0f && radius < m * 0.45f)
         {
+           #if defined (SK_GRIMOIRE_R2) && ! defined (SK_GRIMOIRE_STAND)
+            const float c = juce::jmin (juce::jlimit (3.0f, 10.0f, radius * 1.6f), m * 0.2f);   // (the kit's windows have many small keys and steps: a deep cut turns them into pills)
+           #else
             const float c = juce::jmin (juce::jlimit (3.0f, 10.0f, radius * 1.6f), m * 0.3f);
+           #endif
             p.startNewSubPath (r.getX() + c, r.getY()); p.lineTo (r.getRight() - c, r.getY()); p.lineTo (r.getRight(), r.getY() + c);
             p.lineTo (r.getRight(), r.getBottom() - c); p.lineTo (r.getRight() - c, r.getBottom()); p.lineTo (r.getX() + c, r.getBottom());
             p.lineTo (r.getX(), r.getBottom() - c); p.lineTo (r.getX(), r.getY() + c); p.closeSubPath();

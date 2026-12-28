@@ -40,6 +40,9 @@ namespace sk::lightmode
     inline bool& loaded() { static bool l = false; return l; }
     inline bool on()
     {
+       #ifdef SK_NO_LIGHT
+        return false;   // a window that has no Light mode of its own (Sanctum's rendered cards): the shared setting does not touch it
+       #endif
         if (! loaded()) { loaded() = true; const auto f = file(); flag() = f.existsAsFile() && f.loadFileAsString().contains ("light=1"); }
         return flag();
     }

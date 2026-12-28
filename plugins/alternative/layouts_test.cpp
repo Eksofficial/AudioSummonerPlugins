@@ -1,6 +1,6 @@
 // Channel layouts of the four per-channel engines (Exorcist, Herald, Masquerade, Coven), synthetic noise only.
 // Build one engine at a time:  g++ -std=c++17 -O2 -DENG_EXO -I Common/Source/SummonerKit -I plugins/alternative/Exorcist/Source plugins/alternative/layouts_test.cpp
-// (-DENG_HRL / -DENG_MUM / -DENG_COV with their Source folders). Quad is L R Ls Rs: the kit gives it as 5.1 with the centre and LFE slots empty.
+// (-DENG_HRL / -DENG_MUM / -DENG_COV with their Source folders; Masquerade's is retired/Masquerade/Source). Quad is L R Ls Rs: the kit gives it as 5.1 with the centre and LFE slots empty.
 #if defined(ENG_EXO)
  #include "ExorcistDsp.h"
  using namespace exo;

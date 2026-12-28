@@ -16,6 +16,10 @@ namespace
         return c[i].interpolatedWith (c[i + 1], u - (float) i);
     }
 
+    // a card that is heard: the solid fill and the dark words of a chosen key (its screen is dark in both looks)
+    juce::Colour lit() { return juce::Colour (sk::gm::screenTheme().fill); }
+    juce::Colour litInk() { return juce::Colour (sk::gm::screenTheme().fillInk); }
+
     void gradientPalette()
     {
         sk::rite2::slate (kAmber, kPale, juce::Colour (0xffffb45a), juce::Colour (0xff090a10));
@@ -115,7 +119,7 @@ juce::AudioProcessorEditor* GradientTraits::createEditor (sk::SkProcessorBase& p
 GradientStage::GradientStage (GradientProcessor& p) : typed (p)
 {
     ladder.gain.assign ((size_t) Player::kMaxLoops, 0.0);
-    setTooltip ("Drop your sounds on the tiles, lowest first. Drag on the ladder to move the Intensity; drag a tile to change the order; its dots open a menu.");
+    setTooltip ("Drop your sounds on the tiles, lowest first. The solid tile is the layer you hear, and its bar shows how much of the sound it is. Drag on the ladder to move the Intensity; drag a tile to change the order; its dots open a menu.");
 }
 
 void GradientStage::filesDropped (const juce::StringArray& files, int x, int y)
@@ -205,12 +209,19 @@ void GradientStage::update()
     if (view.steps != lastSteps) { lastSteps = view.steps; stale = 0; }
     else if (++stale > 15) { view.x = was + (p[pIntensity] / 100.0 - was) * 0.3; view.playing = false; }   // no audio is running: show where the Intensity stands
     for (int i = 0; i < kLayers; ++i) view.length[(size_t) i] = typed.layerLength (i);
+    if (typed.settled()) marksFor = typed.soundsVersion();   // (asked before the set is fetched)
     set = typed.latestSet();
     ladder.params (p.data());
     juce::uint64 k = set != nullptr ? set->key : 0;
     k = k * 31u + (juce::uint64) std::lround (p[pOverlap]) * 7u + (juce::uint64) std::lround (p[pLaw]) + 1u;
     if (set != nullptr && ! set->loops.empty()) ladder.fit (*set);
     if (k != pictureKey) { pictureKey = k; buildPicture(); }
+
+    // which layers are heard; none while the set is still made of other sounds than the tiles show
+    heard = {};
+    if (haveView && set != nullptr && ! set->loops.empty() && marksFor == typed.soundsVersion()) heard = heardAt (*set, ladder, view.x, view.before > 0.5f);
+    for (int i = 0; i < kLayers; ++i) if (view.length[(size_t) i] == 0 || p[(size_t) (pMute1 + i)] > 0.5f || (view.recState != 0 && view.recSlot == i)) heard.layer[(size_t) i] = 0.0f;
+    marks.next (heard.layer, view.playing);
 
     const float lvl = haveView && view.playing ? juce::jlimit (0.0f, 1.0f, view.level * 2.2f) : 0.0f, x = (float) view.x;
     glow += (lvl - glow) * 0.35f;
@@ -267,11 +278,13 @@ void GradientStage::drawLadder (juce::Graphics& g)
                 if (! started) { c.startNewSubPath (pt); started = true; } else c.lineTo (pt);
             }
             const bool made = l.between > 0;
-            const auto col = heat ((float) l.x).brighter (0.5f);
+            const float w = juce::jlimit (0.0f, 1.0f, 6.0f * (i == heard.loop ? heard.low : heard.loop >= 0 && i == heard.loop + 1 ? 1.0f - heard.low : 0.0f));   // heard now
+            const auto col = heat ((float) l.x).brighter (0.5f).interpolatedWith (lit(), w);
             juce::Path area (c); area.lineTo (pic.getX() + (float) x1 * pic.getWidth(), pic.getBottom()); area.lineTo (pic.getX() + (float) x0 * pic.getWidth(), pic.getBottom()); area.closeSubPath();
             g.setColour (juce::Colour (0xff06070c).withAlpha (0.20f)); g.fillPath (area);
-            g.setColour (col.withAlpha ((made ? 0.45f : 0.95f) * (1.0f - 0.7f * before)));
-            g.strokePath (c, juce::PathStrokeType (made ? 0.9f : 1.5f));
+            const float a0 = made ? 0.45f : 0.95f, w0 = made ? 0.9f : 1.5f;
+            g.setColour (col.withAlpha ((a0 + (0.95f - a0) * w) * (1.0f - 0.7f * before)));
+            g.strokePath (c, juce::PathStrokeType (w0 + (2.2f - w0) * w));
         }
         // the pitch curve
         if (set->anyPitch && before < 0.5f)
@@ -295,6 +308,22 @@ void GradientStage::drawLadder (juce::Graphics& g)
             g.setColour (heat ((float) l.x).brighter (0.3f));
             if (l.between > 0) g.drawEllipse (x - 2.0f, y - 2.0f, 4.0f, 4.0f, 1.0f);
             else { juce::Path q; q.addQuadrilateral (x, y - 4.0f, x + 4.0f, y, x, y + 4.0f, x - 4.0f, y); g.fillPath (q); }
+        }
+        // the layers that are heard: lit like their cards, with their number (of two marks of one sound, the nearer one)
+        for (int k = 0; k < kLayers; ++k)
+        {
+            const float edge = marks.edge[(size_t) k], solid = marks.solid[(size_t) k];
+            if (edge < 0.02f) continue;
+            const Loop* at = nullptr;
+            for (auto& l : set->loops) if (l.layer == k && l.between <= 0 && (at == nullptr || std::abs (l.x - view.x) < std::abs (at->x - view.x))) at = &l;
+            if (at == nullptr) continue;
+            const juce::Point<float> c (juce::jlimit (r.getX() + 9.0f, r.getRight() - 9.0f, pic.getX() + (float) at->x * pic.getWidth()), r.getBottom() - 7.1f);
+            const juce::Colour dark (0xff06070c);
+            g.setColour (dark.withAlpha (edge)); g.fillPath (sk::gm::diamondPath (c, 7.4f));
+            g.setColour (lit().withAlpha (solid)); g.fillPath (sk::gm::diamondPath (c, 7.4f));
+            g.setColour (lit().withAlpha (edge)); g.strokePath (sk::gm::diamondPath (c, 6.8f), juce::PathStrokeType (1.2f));
+            g.setColour (lit().interpolatedWith (litInk(), solid).withAlpha (edge)); g.setFont (mono (8.1f, 0.0f));
+            g.drawText (juce::String (k + 1), juce::Rectangle<float> (12.0f, 12.0f).withCentre (c), juce::Justification::centred, false);
         }
         // the playhead
         const float x = pic.getX() + (float) view.x * pic.getWidth();
@@ -360,15 +389,22 @@ void GradientStage::drawTile (juce::Graphics& g, int k)
     const auto col = heat (at);
     if (moving && held == k) r = r.translated (juce::jlimit (-r.getX(), 314.0f - r.getRight(), grab.x - r.getCentreX()), 0.0f);
 
-    g.setColour (juce::Colour (0xff0f1119)); g.fillRoundedRectangle (r, 5.0f);
-    if (full && ! muted) { g.setGradientFill (juce::ColourGradient (col.withAlpha (0.30f), 0.0f, r.getY(), col.withAlpha (0.03f), 0.0f, r.getBottom(), false)); g.fillRoundedRectangle (r, 5.0f); }
-    const float here = placed && haveView && set->order.size() > 1 ? juce::jlimit (0.0f, 1.0f, 1.0f - std::abs ((float) view.x - at) * (float) (set->order.size() - 1)) : 0.0f;
-    g.setColour (rec ? juce::Colour (0xffff5a4a) : target ? P.ink : full ? col.withAlpha (muted ? 0.25f : 0.45f + 0.55f * here) : (hover == k ? P.line.brighter (0.4f) : P.line));
-    g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, target || rec ? 1.8f : 1.0f + 0.6f * here);
+    // what is heard of it: the outline, the bar, and the solid fill (0..1 each, eased)
+    const bool plain = rec || target || ! full;
+    const float edge = plain ? 0.0f : marks.edge[(size_t) k], solid = plain ? 0.0f : marks.solid[(size_t) k], share = marks.bar[(size_t) k];
+    const float strong = marks.lead < 0 ? 1.0f : 0.8f + 0.2f * edge;     // the words of the others step back
+    auto words = [solid, strong] (juce::Colour c, float a = 1.0f, float onLit = 1.0f) { return c.interpolatedWith (litInk().withAlpha (onLit), solid).withMultipliedAlpha (a * strong); };
+    const auto card = r.withTop (r.getY() - 4.0f * solid).expanded (solid, 0.0f);
+
+    g.setColour (juce::Colour (0xff0f1119)); g.fillRoundedRectangle (card, 5.0f);
+    if (full && ! muted) { g.setGradientFill (juce::ColourGradient (col.withAlpha (0.10f + 0.28f * edge), 0.0f, r.getY(), col.withAlpha (0.03f), 0.0f, r.getBottom(), false)); g.fillRoundedRectangle (card, 5.0f); }
+    if (solid > 0.0f) { g.setColour (lit().withAlpha (solid)); g.fillRoundedRectangle (card, 5.0f); }
+    g.setColour (rec ? juce::Colour (0xffff5a4a) : target ? kAmber : full ? col.withAlpha (muted ? 0.25f : 0.5f).interpolatedWith (lit(), edge) : (hover == k ? P.line.brighter (0.4f) : P.line));
+    g.drawRoundedRectangle (card.reduced (0.5f), 5.0f, target || rec ? 1.8f : 1.0f + (view.playing ? 0.4f : 0.9f) * edge);
     // the number and the menu's dots
-    g.setColour (full ? col.brighter (0.4f) : P.dim); g.setFont (cinzel (10.5f));
+    g.setColour (full ? col.brighter (0.8f).interpolatedWith (P.ink, edge).interpolatedWith (litInk(), solid) : P.dim); g.setFont (cinzel (10.5f));
     g.drawText (juce::String (k + 1), r.reduced (6.0f, 2.0f).withHeight (12.0f), juce::Justification::centredLeft, false);
-    g.setColour (hover == k ? P.ink : P.dim);
+    g.setColour ((hover == k ? P.ink : P.dim).interpolatedWith (litInk(), solid));
     for (int i = 0; i < 3; ++i) g.fillEllipse (r.getRight() - 15.0f + 4.0f * (float) i, r.getY() + 7.5f, 1.9f, 1.9f);
 
     const auto body = r.withTrimmedTop (15.0f).reduced (3.0f, 1.0f);
@@ -385,18 +421,27 @@ void GradientStage::drawTile (juce::Graphics& g, int k)
         g.drawFittedText (k == 0 ? "lowest\ndrop / click" : "drop / click", body.toNearestInt(), juce::Justification::centred, 2);
         return;
     }
+    // the foot: its colour, or the bar for how much of the sound it is
+    if (! muted)
+    {
+        const juce::Rectangle<float> foot (r.getX() + 5.0f, r.getBottom() - 5.0f, r.getWidth() - 10.0f, 3.0f);
+        const float bar = view.playing ? edge : 0.0f;
+        g.setColour (col.withAlpha (0.55f * (1.0f - bar))); g.fillRect (foot.reduced (0.0f, 1.0f));
+        g.setColour (words (P.ink).withAlpha (0.22f * bar)); g.fillRoundedRectangle (foot, 1.5f);
+        if (share > 0.005f) { g.setColour (words (lit()).withAlpha (bar)); g.fillRoundedRectangle (foot.withWidth (juce::jmax (3.0f, foot.getWidth() * share)), 1.5f); }
+    }
     const auto name = typed.layerName (k);
-    g.setColour (P.ink.withAlpha (muted ? 0.4f : 1.0f)); g.setFont (mono (8.5f, 0.0f));
-    g.drawFittedText (name.isNotEmpty() ? name.replaceCharacter ('_', ' ') : "Layer " + juce::String (k + 1), body.withHeight (24.0f).toNearestInt(), juce::Justification::centred, 2, 0.8f);
+    g.setColour (words (P.ink, muted ? 0.65f : 1.0f)); g.setFont (mono (8.5f, 0.0f));
+    g.drawFittedText (name.isNotEmpty() ? name.replaceCharacter ('_', ' ') : "Layer " + juce::String (k + 1), body.withHeight (22.0f).toNearestInt(), juce::Justification::centred, 2, 0.8f);
     g.setFont (mono (9.0f, 0.0f));
-    if (muted) { g.setColour (P.dim); g.drawText ("MUTED", body.withTrimmedTop (25.0f).withHeight (12.0f), juce::Justification::centred, false); }
+    if (muted) { g.setColour (P.dim); g.drawText ("MUTED", body.withTrimmedTop (22.5f).withHeight (12.0f), juce::Justification::centred, false); }
     else if (set != nullptr && set->layers[(size_t) k].used)
     {
-        g.setColour (col.brighter (0.7f));
-        g.drawText (pitchText (set->layers[(size_t) k]), body.withTrimmedTop (25.0f).withHeight (12.0f), juce::Justification::centred, false);
+        g.setColour (words (col.brighter (0.7f)));
+        g.drawText (pitchText (set->layers[(size_t) k]), body.withTrimmedTop (22.5f).withHeight (12.0f), juce::Justification::centred, false);
         const float lv = param (pLevel1 + k);
-        g.setColour (P.dim); g.setFont (mono (8.0f, 0.0f));
-        g.drawText (std::abs (lv) > 0.05f ? (lv > 0 ? "+" : "") + juce::String (lv, 1) + " dB" : juce::String (set->layers[(size_t) k].seconds, 1) + " s", body.withTrimmedTop (37.0f).withHeight (11.0f), juce::Justification::centred, false);
+        g.setColour (words (P.dim, 1.0f, 0.8f)); g.setFont (mono (8.0f, 0.0f));
+        g.drawText (std::abs (lv) > 0.05f ? (lv > 0 ? "+" : "") + juce::String (lv, 1) + " dB" : juce::String (set->layers[(size_t) k].seconds, 1) + " s", body.withTrimmedTop (33.8f).withHeight (11.0f), juce::Justification::centred, false);
     }
 }
 

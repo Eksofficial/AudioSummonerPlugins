@@ -81,6 +81,7 @@ struct Params
     float giant         = 1.0f;   // 1..10: stretches every reflection's excess delay, so the same room sounds that many times bigger (the tail window stays as set)
     float character     = 0.0f;   // 0..1: the materials as measured (0) to as a game would have them (SkRoom.h)
     float bassModes     = 0.0f;   // 1.24: 0..2, the room's own bass resonances (SkRoomModes.h); 0 = off, as before
+    float roomLevel     = 1.0f;   // 1.28: 0..1, the level of all that Room makes (reflections and Bass Modes), after every other control; 1 = as before (SkRoomLevel.h)
     float diffuse       = 0.3f;   // 0..1: seeded per-tap delay/level jitter + sparse micro-taps on order 1-2 taps
     int   seed          = 1;      // any int. 0 = exact geometry (no wall jitter); != 0 = walls jittered up to +-1.5 % each (dims up to ~3 %)
     int   material[6]   = { MatPlaster, MatPlaster, MatPlaster, MatPlaster, MatFlagstone, MatWood }; // W E N S Floor Ceiling, 0..numMaterials()-1
@@ -404,6 +405,7 @@ public:
         q.brightness = fin (q.brightness, 0.f, -100.f, 100.f);
         q.giant = fin (q.giant, 1.f, 1.f, 10.f);
         q.bassModes = fin (q.bassModes, 0.f, 0.f, 2.f);
+        q.roomLevel = fin (q.roomLevel, 1.f, 0.f, 1.f);
         q.character = fin (q.character, 0.f, 0.f, 1.f);
         q.diffuse    = fin (q.diffuse, 0.f, 0.f, 1.f);
         for (int& m : q.material) m = std::clamp (m, 0, kNumMaterials - 1);
@@ -529,7 +531,7 @@ public:
             {
                 float mono[P];
                 for (int i = 0; i < len; ++i) mono[i] = lm[(w_ + (uint32_t) i) & mask_];
-                modes_.process (mono, out[0] + done, out[1] + done, len, trimE_);
+                modes_.process (mono, out[0] + done, out[1] + done, len, trimE_ * roomLvlE_);
             }
 
             w_ += (uint32_t) len;
@@ -880,7 +882,7 @@ private:
         {
             Slot& s = slots_[si];
             if (! sel[si]) { s.tGain = 0.f; continue; }
-            s.tGain = lvl_[si];
+            s.tGain = lvl_[si] * p_.roomLevel;
             az_[si] = std::atan2 (vx_[si], -vy_[si]) * (180.f / kPi);
             s.tDelay = msToSamples (vDelayMs_[si]);
             panRing (az_[si], h_[si], useC, s.tPan);
@@ -989,6 +991,12 @@ private:
             if (std::fabs (lfeE_ - p_.lfeSend) < 1e-6f && std::fabs (lfeM_ - p_.lfeSend) < 1e-6f) lfeE_ = lfeM_ = p_.lfeSend;
         }
         if (snap_) { trimS_ = trimE_; lfeS_ = lfeE_; }
+        if (snap_) roomLvlM_ = roomLvlE_ = p_.roomLevel;   // (for Bass Modes; the reflections take the level in their own gains)
+        else
+        {
+            roomLvlM_ += (p_.roomLevel - roomLvlM_) * kG; roomLvlE_ += (roomLvlM_ - roomLvlE_) * kG;
+            if (std::fabs (roomLvlE_ - p_.roomLevel) < 1e-6f && std::fabs (roomLvlM_ - p_.roomLevel) < 1e-6f) roomLvlE_ = roomLvlM_ = p_.roomLevel;
+        }
         lfeA_ = (float) (1.0 - std::exp (-2.0 * 3.14159265358979 * 120.0 / sr_));
         if (std::fabs (lfeZ1_) < 1e-15f) lfeZ1_ = 0.f;
         if (std::fabs (lfeZ2_) < 1e-15f) lfeZ2_ = 0.f;
@@ -1342,7 +1350,7 @@ private:
     float vSrc_[3] = {}, vLis_[3] = {}, vDirect_ = 0.f;
 
     float roomFadeS_ = 1.f, roomFadeE_ = 1.f, slapFadeS_ = 0.f, slapFadeE_ = 0.f;
-    float trimM_ = 1.f, lfeM_ = 0.f, roomRate_ = 0.f;
+    float trimM_ = 1.f, lfeM_ = 0.f, roomRate_ = 0.f, roomLvlM_ = 1.f, roomLvlE_ = 1.f;
     float trimS_ = 1.f, trimE_ = 1.f, lfeS_ = 0.f, lfeE_ = 0.f, lfeA_ = 0.f, lfeZ1_ = 0.f, lfeZ2_ = 0.f;
     float xfStep_ = 0.05f;
 

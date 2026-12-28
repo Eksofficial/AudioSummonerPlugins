@@ -2,7 +2,7 @@
 
 *The walls around the sound: early reflections from a room you build, or one clean echo off a distant wall.*
 
-**96** reflections at once · **38** presets · **0 ms** latency · **1.23.1** current version
+**96** reflections at once · **52** presets · **0 ms** latency · **1.28.0** current version
 
 ## What it is
 

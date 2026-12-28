@@ -19,6 +19,8 @@ namespace crm
         // 2.0.0: each band's two lines (at the end, so the order of the others stays)
         pLoUpLine, pMidUpLine, pHiUpLine,
         pLoDownLine, pMidDownLine, pHiDownLine,
+        // 2.3.0: the squeezed part's colour, and lines that follow how loud the sound is
+        pRoast, pFollow,
         kNumParams
     };
 
@@ -61,35 +63,56 @@ namespace crm
         sk::cont ("loDownLine", "Low Down Line",  -60.0f, 0.0f, 0.5f, -24.0f, 1, "dB"),
         sk::cont ("midDownLine","Mid Down Line",  -60.0f, 0.0f, 0.5f, -24.0f, 1, "dB"),
         sk::cont ("hiDownLine", "High Down Line", -60.0f, 0.0f, 0.5f, -24.0f, 1, "dB"),
+        sk::cont ("roast",    "Roast",        -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("follow", "Follow Level",  true),     // off in a session or user preset from before 2.3.0 (CremaTraits::upgradeState, upgradePreset)
     };
 
     inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p =
         {
-            { "House Blend",     {} },
-            { "Gentle Crema",    { { pPull, 20 }, { pUp, 35 }, { pDown, 30 }, { pTime, 65 } } },
-            { "Morning Cup",     { { pPull, 30 }, { pUp, 45 }, { pDown, 40 }, { pTime, 55 }, { pHiLevel, 1.5f } } },
-            { "Voice Forward",   { { pPull, 35 }, { pUp, 55 }, { pDown, 45 }, { pTime, 45 }, { pLoUp, 40 }, { pLoLevel, -2 }, { pMidUp, 120 }, { pHiDown, 130 }, { pFloor, -55 } } },
-            { "Drum Bus Glue",   { { pPull, 35 }, { pUp, 30 }, { pDown, 65 }, { pTime, 40 }, { pLoDown, 120 }, { pHiUp, 80 } } },
-            { "Pad Shimmer",     { { pPull, 55 }, { pUp, 75 }, { pDown, 40 }, { pTime, 80 }, { pHiUp, 150 }, { pHiLevel, 2 }, { pLoLevel, -1.5f } } },
-            { "Ristretto",       { { pPull, 70 }, { pUp, 40 }, { pDown, 85 }, { pTime, 25 }, { pMidDown, 130 } } },
-            { "Double Shot",     { { pPull, 100 }, { pUp, 70 }, { pDown, 70 }, { pTime, 50 } } },
-            { "Lungo",           { { pPull, 45 }, { pUp, 60 }, { pDown, 35 }, { pTime, 90 }, { pFloor, -66 } } },
-            { "Sci-fi Grit",     { { pPull, 85 }, { pUp, 90 }, { pDown, 80 }, { pTime, 10 }, { pHiUp, 170 }, { pMidLevel, 1.5f }, { pFloor, -70 } } },
-            { "Riser Lift",      { { pPull, 60 }, { pUp, 85 }, { pDown, 45 }, { pTime, 60 }, { pHiUp, 140 }, { pLoUp, 60 } } },
-            { "Impact Bloom",    { { pPull, 65 }, { pUp, 80 }, { pDown, 55 }, { pTime, 70 }, { pLoUp, 130 }, { pLoLevel, 1.5f }, { pFloor, -64 } } },
-            { "UI Crisp",        { { pPull, 50 }, { pUp, 50 }, { pDown, 60 }, { pTime, 20 }, { pLoUp, 30 }, { pLoLevel, -3 }, { pHiUp, 130 }, { pHiLevel, 1 } } },
-            // 2.1.0: presets that move the bands' own lines
-            { "Whisper Lift",    { { pPull, 60 }, { pUp, 75 }, { pDown, 30 }, { pTime, 55 }, { pLoUp, 0 }, { pFloor, -66 }, { pLoUpLine, -60 }, { pMidUpLine, -28 }, { pHiUpLine, -34 }, { pMidDownLine, -14 }, { pHiDownLine, -20 } } },
-            { "Room Behind the Drums", { { pPull, 55 }, { pUp, 85 }, { pDown, 20 }, { pTime, 20 }, { pLoUp, 40 }, { pFloor, -62 }, { pMidUpLine, -24 }, { pHiUpLine, -28 }, { pLoDownLine, -8 }, { pMidDownLine, -8 }, { pHiDownLine, -10 } } },
-            { "Hold the Boom",   { { pPull, 100 }, { pUp, 0 }, { pDown, 80 }, { pTime, 60 }, { pXLo, 140 }, { pLoDownLine, -34 }, { pMidDownLine, 0 }, { pHiDownLine, 0 } } },
-            { "Tame the Harsh Top", { { pPull, 100 }, { pUp, 0 }, { pDown, 70 }, { pTime, 25 }, { pXHi, 3500 }, { pLoDownLine, 0 }, { pMidDownLine, 0 }, { pHiDownLine, -42 } } },
-            { "Footstep Detail", { { pPull, 65 }, { pUp, 90 }, { pDown, 45 }, { pTime, 30 }, { pLoUp, 0 }, { pFloor, -72 }, { pMidUpLine, -30 }, { pHiUpLine, -26 }, { pMidDownLine, -18 }, { pHiDownLine, -18 } } },
-            { "Trailer Slab",    { { pPull, 90 }, { pUp, 80 }, { pDown, 90 }, { pTime, 35 }, { pLoLevel, 1.5f }, { pLoUpLine, -30 }, { pMidUpLine, -32 }, { pHiUpLine, -36 }, { pLoDownLine, -28 }, { pMidDownLine, -30 }, { pHiDownLine, -34 } } },
+            // 2.3.0: 16 presets with one job each, in place of 19 that sounded alike. kPresetLines below has a sentence for each, in this order.
+            { "House Blend", {} },
+            { "Loud and Close", { { pPull, 100 }, { pUp, 80 }, { pDown, 80 }, { pTime, 50 } } },
+            { "Lift the Quiet Parts", { { pPull, 100 }, { pUp, 90 }, { pDown, 0 }, { pTime, 40 }, { pLoUpLine, -34 }, { pMidUpLine, -24 }, { pHiUpLine, -28 }, { pLoDownLine, 0 }, { pMidDownLine, 0 }, { pHiDownLine, 0 }, { pFloor, -62 }, { pLoUp, 60 }, { pOutput, -1 } } },
+            { "Flatten the Hits", { { pPull, 100 }, { pUp, 0 }, { pDown, 100 }, { pTime, 3 }, { pLoDownLine, -24 }, { pMidDownLine, -26 }, { pHiDownLine, -30 }, { pOutput, 1 } } },
+            { "Hits Jump Out", { { pPull, 100 }, { pUp, 0 }, { pDown, 85 }, { pTime, 72 }, { pLoDownLine, -28 }, { pMidDownLine, -32 }, { pHiDownLine, -38 }, { pHiLevel, 1.5f }, { pLoLevel, 1.5f } } },
+            { "Pump and Breathe", { { pPull, 100 }, { pUp, 70 }, { pDown, 100 }, { pTime, 42 }, { pXLo, 60 }, { pXHi, 8000 }, { pLoUpLine, -40 }, { pMidUpLine, -34 }, { pHiUpLine, -40 }, { pLoDownLine, -18 }, { pMidDownLine, -28 }, { pHiDownLine, -34 }, { pLoLevel, 3 }, { pFloor, -56 }, { pOutput, 1 } } },
+            { "Voice Up Close", { { pPull, 80 }, { pUp, 70 }, { pDown, 70 }, { pTime, 45 }, { pXLo, 160 }, { pXHi, 4000 }, { pLoUp, 0 }, { pLoLevel, -5 }, { pMidUpLine, -32 }, { pMidDownLine, -24 }, { pHiUpLine, -44 }, { pHiDownLine, -34 }, { pMidLevel, 1 }, { pHiLevel, 3 }, { pFloor, -54 }, { pOutput, 1.5f } } },
+            { "Room Behind the Drums", { { pPull, 75 }, { pUp, 100 }, { pDown, 70 }, { pTime, 8 }, { pXHi, 5000 }, { pLoUp, 0 }, { pFloor, -66 }, { pMidUpLine, -16 }, { pHiUpLine, -34 }, { pLoDownLine, -14 }, { pMidDownLine, -16 }, { pHiDownLine, -26 }, { pLoLevel, -3 }, { pMidLevel, 3 }, { pHiLevel, -6 }, { pOutput, -1 } } },
+            { "Footstep Detail", { { pPull, 85 }, { pUp, 100 }, { pDown, 75 }, { pTime, 10 }, { pLoUp, 0 }, { pLoLevel, -6 }, { pFloor, -74 }, { pMidUpLine, -34 }, { pHiUpLine, -26 }, { pMidDownLine, -22 }, { pHiDownLine, -24 }, { pHiLevel, 1 }, { pOutput, -1 } } },
+            { "Tail Bloom", { { pPull, 100 }, { pUp, 100 }, { pDown, 0 }, { pTime, 88 }, { pLoUp, 130 }, { pLoUpLine, -10 }, { pMidUpLine, -20 }, { pHiUpLine, -34 }, { pLoDownLine, 0 }, { pMidDownLine, 0 }, { pHiDownLine, 0 }, { pFloor, -70 }, { pLoLevel, 4 }, { pHiLevel, -5 }, { pOutput, -1.5f } } },
+            { "Hold the Boom", { { pPull, 100 }, { pUp, 0 }, { pDown, 90 }, { pTime, 60 }, { pXLo, 140 }, { pLoDownLine, -32 }, { pMidDownLine, 0 }, { pHiDownLine, 0 }, { pMatch, 0 } } },
+            { "Tame the Harsh Top", { { pPull, 100 }, { pUp, 0 }, { pDown, 80 }, { pTime, 25 }, { pXHi, 3000 }, { pLoDownLine, 0 }, { pMidDownLine, 0 }, { pHiDownLine, -46 } } },
+            { "Thick and Dark", { { pPull, 100 }, { pUp, 40 }, { pDown, 60 }, { pTime, 50 }, { pXLo, 120 }, { pLoUpLine, -30 }, { pLoDownLine, -20 }, { pMidDownLine, -26 }, { pLoLevel, 2 }, { pHiLevel, 1 }, { pRoast, 85 } } },
+            { "Air on Top", { { pPull, 90 }, { pUp, 60 }, { pDown, 30 }, { pTime, 65 }, { pXHi, 3000 }, { pLoUp, 0 }, { pMidUp, 30 }, { pHiUp, 170 }, { pHiUpLine, -34 }, { pLoLevel, -2 }, { pHiLevel, 2 }, { pMidDownLine, -14 }, { pLoDownLine, -10 }, { pHiDownLine, -24 }, { pRoast, -90 }, { pOutput, -1 } } },
+            { "Crushed to Grit", { { pPull, 100 }, { pUp, 100 }, { pDown, 100 }, { pTime, 0 }, { pXLo, 200 }, { pXHi, 1500 }, { pLoUpLine, -34 }, { pMidUpLine, -32 }, { pHiUpLine, -32 }, { pLoDownLine, -32 }, { pMidDownLine, -32 }, { pHiDownLine, -32 }, { pFloor, -72 }, { pMidLevel, 3 }, { pRoast, 60 }, { pOutput, -1 } } },
+            { "Trailer Slab", { { pPull, 95 }, { pUp, 80 }, { pDown, 90 }, { pTime, 35 }, { pLoLevel, 3 }, { pLoUpLine, -30 }, { pMidUpLine, -32 }, { pHiUpLine, -36 }, { pLoDownLine, -24 }, { pMidDownLine, -26 }, { pHiDownLine, -32 }, { pRoast, 25 } } },
         };
         return p;
     }
+
+    // what each preset does, in a sentence (the window shows it while the preset is untouched)
+    inline const char* const kPresetLines[] =
+    {
+        "A little thicker and closer. A good place to start.",   // House Blend
+        "The full squeeze in all three bands: everything loud, everything near.",   // Loud and Close
+        "Only the quiet detail comes up. What is loud is left alone.",   // Lift the Quiet Parts
+        "The strike is pressed into the body, so nothing sticks out.",   // Flatten the Hits
+        "The strike comes through sharp, and what follows is pushed down behind it.",   // Hits Jump Out
+        "The sound ducks and swells after every hit.",   // Pump and Breathe
+        "Speech near the ear: less chest, more words and air.",   // Voice Up Close
+        "The room comes up between the hits.",   // Room Behind the Drums
+        "Scuffs, cloth and grit come forward, and the thump steps back.",   // Footstep Detail
+        "The hit stays, and a dark tail swells after it.",   // Tail Bloom
+        "Only the lows are held. The rest is left alone.",   // Hold the Boom
+        "Only the top is pressed, when it gets sharp.",   // Tame the Harsh Top
+        "Heavy lows and low mids under a soft top.",   // Thick and Dark
+        "A new shine made from the mids, with less weight below.",   // Air on Top
+        "Flat, noisy and broken up.",   // Crushed to Grit
+        "Big, dense and all at the front.",   // Trailer Slab
+    };
+    inline const char* presetLine (int i) { return i >= 0 && i < (int) (sizeof (kPresetLines) / sizeof (kPresetLines[0])) ? kPresetLines[i] : ""; }
 
     inline const char* help (int p)
     {
@@ -119,6 +142,8 @@ namespace crm
             case pDelta: return "Plays only what Crema adds or takes away (the output minus your sound).";
             case pOutput: return "Output level.";
             case pCeiling: return "The most the output may reach (a 1.5 ms look-ahead limiter).";
+            case pRoast: return "The colour of the squeezed sound. 0 adds none. Toward dark (right) lows and mids thicken and the top folds down; toward light (left) a new top is made from the mids, with less weight below.";
+            case pFollow: return "The lines move with how loud your sound is, so a setting does the same to a quiet sound as to a loud one. It holds in the gaps and comes down when a quieter part stays. Floor moves half as far. Off: the lines stay at the levels they show.";
             case pLoUpLine: case pMidUpLine: case pHiUpLine: return "This band's Up line: sound quieter than this is lifted toward it (never below Floor). It cannot pass the Down line.";
             case pLoDownLine: case pMidDownLine: case pHiDownLine: return "This band's Down line: sound louder than this is pressed down toward it.";
             default: return "";

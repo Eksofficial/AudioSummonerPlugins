@@ -155,11 +155,11 @@ namespace skc
     inline void applyStyle()
     {
         applyStyleDark();
+        screenBg = bg; screenText = text; screenDim = dim;   // (set in Dark too: a part that always sits on the plate can use them in both looks)
+        screenPanel = panel; screenBorder = border; screenLine = line; screenBrass = brass;
         if (! sk::lightmode::on()) return;
         // like the console plugins' light look: a light body with lighter cards and dark text, while the screens (the plate, the picture
         // boxes) stay dark in the plugin's own colours with their light text
-        screenBg = bg; screenText = text; screenDim = dim;
-        screenPanel = panel; screenBorder = border; screenLine = line; screenBrass = brass;
        #ifdef SK_GRIMOIRE_HAND
         {
             const auto& L = sk::gm::kLight; const auto& S = sk::gm::kSlate;
@@ -1104,6 +1104,9 @@ namespace sk::ui
             setColour (juce::TextButton::textColourOffId, skc::text);
             setColour (juce::TextButton::textColourOnId, skc::bg);
             setColour (juce::ComboBox::outlineColourId, skc::brass);
+           #ifdef SK_GRIMOIRE_R2
+            setColour (juce::ScrollBar::thumbColourId, skc::brass.withAlpha (0.7f));
+           #endif
             setColour (juce::TooltipWindow::backgroundColourId, skc::menuBg);
             setColour (juce::TooltipWindow::textColourId, skc::text);
             setColour (juce::TooltipWindow::outlineColourId, skc::brass.withAlpha (0.6f));
@@ -1122,6 +1125,15 @@ namespace sk::ui
             const auto r = b.getLocalBounds().toFloat().reduced (1.5f);
             sk::gm::hand::key (g, r, false, over, down);
         }
+       #endif
+       #if defined (SK_GRIMOIRE_R2) && defined (SK_GRIMOIRE_HAND)
+        // the gear pop-ups: their box in the window's own colours (it was the system's dark blue, in Light too)
+        void drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics& g, const juce::Path& path, juce::Image&) override
+        {
+            g.setColour (skc::panel); g.fillPath (path);
+            g.setColour (skc::brass.withAlpha (0.8f)); g.strokePath (path, juce::PathStrokeType (1.2f));
+        }
+        float getCallOutBoxCornerSize (const juce::CallOutBox&) override { return 3.0f; }
        #endif
 
         void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float sliderPos, float minPos, float,

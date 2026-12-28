@@ -32,6 +32,7 @@
 #include <memory>
 #include "SkLink.h"
 #include "SkRoom.h"
+#include "SkRoomLevel.h"
 
 namespace sk::roomlink
 {
@@ -44,7 +45,8 @@ namespace sk::roomlink
         std::atomic<uint32_t> seq;
         std::atomic<int64_t> beat;
         uint64_t writer;
-        int32_t version, pad;
+        int32_t version;
+        std::atomic<int32_t> level;   // how loud Masonry's Room is (SkRoomLevel.h); it was a spare word, 0, before 2026-12-28
         float v[kFloats];
     };
 
@@ -177,6 +179,11 @@ namespace sk::roomlink
 
         void tickForTest() { timerCallback(); }
 
+        // Opt-in, set right after the constructor: Masonry says how loud its Room is, Hollow hears it (SkRoomLevel.h). Not part of the room itself:
+        // a different level never makes two rooms different.
+        std::function<int()> levelToSay;
+        std::function<void (int)> levelHeard;
+
     private:
         struct Seen { sk::room::RoomData r; int32_t ver = 0; uint64_t writer = 0; bool alive = false; };
         enum class Look { ok, busy, none };
@@ -240,6 +247,17 @@ namespace sk::roomlink
         }
 
         void timerCallback() override
+        {
+            follow();
+            if (joining || ! synced || ! linked()) { teller.left(); return; }
+            auto* sh = levelToSay || levelHeard ? mapShared (fileOf (inRoom)) : nullptr;
+            if (sh == nullptr) return;
+            const int64_t now = sk::link::nowUs();
+            if (levelToSay) teller.tell (sh->level, inRoom, levelToSay(), now);
+            if (levelHeard) if (const int l = sk::room::levelSaid (sh->level.load(), now); l >= 0) levelHeard (l);
+        }
+
+        void follow()
         {
             if (restored.exchange (false) && (! synced || sk::link::nowUs() - born < 10000000)) { guard = true; joining = true; holdSince = 0; }   // (later than that it is the host's undo or a preset: an edit like any other)
             if (! linked()) { joining = true; guard = false; synced = false; return; }
@@ -334,5 +352,6 @@ namespace sk::roomlink
         int inRoom = 0;
         int32_t lastVersion = 0;
         sk::room::RoomData lastSync;
+        sk::room::LevelTeller teller;
     };
 }

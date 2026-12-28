@@ -358,7 +358,7 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "mix")         return "Balance between the dry sound and the tail. At 50% both are at their natural level; above, the dry sound fades out; 100% is the tail only (for a send).";
     if (id == "character")   return "MATERIAL CHARACTER: how far apart the materials sound. At 0% they behave as measured, where stone, metal and vaulted stone differ very little. At 100% they behave as a game would have them: stone long, wood warm, glass thin and bright, metal ringing, cloth and carpet dead, earth muffled.";
     if (id == "bassModes")   return "BASS MODES: the room rings at its own low frequencies, as a real box room does below about 200 Hz. Which notes boom follows the room's size; how strongly follows where the source and the listener stand; how long follows the surfaces. 100% is the level of the room, 0% is off. A large hall has few or none. With Masonry and Hollow on the same track, turn it on in one of them only.";
-    if (id == "afterMasonry") return "After Masonry: turn it on when Hollow comes after Masonry on the same track. The tail is then also fed by Masonry's reflections, which makes it several dB too loud (more in hard rooms and at a distance); this turns the feed down by just that much, worked out from the room, for Masonry at Mix 50% and Reflect 100%. Leave it off when the two are on parallel sends.";
+    if (id == "afterMasonry") return "After Masonry: turn it on when Hollow comes after Masonry on the same track. The tail is then also fed by Masonry's reflections, which makes it several dB too loud (more in hard rooms and at a distance); this turns the feed down by just that much, worked out from the room, for Masonry at Mix 50% and Reflect 100%. Link the two, and it also follows Masonry's Room Level. Leave it off when the two are on parallel sends.";
     if (id == "stereoTrack") return "What a stereo track gets. Headphones: the dry sound is untouched and the tail goes round your head. Speakers: the dry sound is untouched and the surround channels are folded into left and right. Headphones, dry too: the way it was before (the dry sound passes the headphone model as well, about 6 dB quieter), kept for older sessions. No effect on a surround track.";
     if (id == "feedAll")     return "Off: the room hears the front left and right of a surround track. On: it hears the centre and the surrounds too (3 dB down, never the LFE). Either way the other channels stay in the track as dry sound.";
     if (id == "preview")     return "Hear the surround result on headphones: all the speakers are rendered binaurally to outputs 1 and 2. For checking only, turn it off to render.";
@@ -479,6 +479,8 @@ HollowAudioProcessor::HollowAudioProcessor()
     roomSide = std::make_unique<sk::roomlink::Side> (apvts.state,
         [this] (sk::room::RoomData& rd) { currentRoom (rd); },
         [this] (const sk::room::RoomData& rd) { applyRoom (rd, true); });
+    setMasonryLevel (sk::room::kLevelLower);   // a new instance: a new Masonry (a session from before 1.27 has no such note and means the louder one)
+    roomSide->levelHeard = [this] (int l) { if (l != masonryLevel.load()) setMasonryLevel (l); };
 }
 
 bool HollowAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -509,6 +511,7 @@ hollow::Params HollowAudioProcessor::readParams() const
     p.sourceChamber = n (hp::SourceRoom); p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn); p.natural = n (hp::Natural); p.autoTiming = n (hp::AutoTiming);
     p.tailLevelDb = f (hp::TailLevel); p.lfeSend = f (hp::LfeSend);
     p.afterMasonry = f (hp::AfterMasonry) < 0.5f ? 0 : (outChannels.load() == 2 || f (hp::FeedAll) > 0.5f) ? 1 : 2;
+    p.masonryLevel = sk::room::roomLevelGain (masonryLevel.load());
     p.bassModes = f (hp::BassModes) * 0.01f;
     p.character = f (hp::Character) * 0.01f;
     p.trimDb = 0.0f;   // the output trim is applied here, to dry and tail together
@@ -675,6 +678,7 @@ void HollowAudioProcessor::setStateInformation (const void* data, int sizeInByte
     if (p < 0) return;
     currentPreset.store (p);
     linkDist.store (juce::jlimit (0.25f, 4.0f, (float) (double) apvts.state.getProperty ("linkDist", 1.0)));
+    masonryLevel.store ((int) apvts.state.getProperty ("masonryLevel", (int) sk::room::kLevelFull) == sk::room::kLevelFull ? sk::room::kLevelFull : sk::room::kLevelLower);
     if (! sk::sa::stateHasParam (data, sizeInBytes, hp::ids[hp::StereoWet]))   // a session from before it existed keeps its sound on a stereo track
         if (auto* q = param (hp::StereoWet)) q->setValueNotifyingHost (0.0f);
     if (! sk::sa::stateHasParam (data, sizeInBytes, hp::ids[hp::Character]))   // and one from before the game materials keeps the measured ones

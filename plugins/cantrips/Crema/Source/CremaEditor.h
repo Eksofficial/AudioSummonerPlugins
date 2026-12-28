@@ -53,7 +53,8 @@ public:
 
 private:
     void tick() override;
-    void status (juce::String& s) override;
+    void status (juce::String&) override {}
+    void footer (juce::String& left, juce::String& right) override;
     CremaProcessor& typed;
     CremaScene scene;
     sk::rite::wide::ParamUndo undo;
@@ -61,6 +62,7 @@ private:
     std::array<std::unique_ptr<cremaui::BandMeter>, 3> meters;
     std::array<std::unique_ptr<sk::rite::RiteButton>, 3> solos;
     std::vector<sk::rite::Node*> bandDials, dials;   // (owned by the base window)
-    sk::rite::RiteButton *shotButton = nullptr, *matchButton = nullptr, *deltaButton = nullptr;
+    sk::rite::RiteButton *shotButton = nullptr, *matchButton = nullptr, *followButton = nullptr, *deltaButton = nullptr;
+    juce::String line;   // what the preset does (empty once it is changed)
     bool ready = false;
 };

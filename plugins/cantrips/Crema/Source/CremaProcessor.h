@@ -19,6 +19,23 @@ struct CremaTraits
     static double tailSeconds() { return 0.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return crm::help (i); }
+    // before 2.3.0 there was no Follow Level and no Roast, and the factory presets were others: the sound stays, the preset's number means nothing now
+    static void upgradeState (juce::ValueTree& tree)
+    {
+        if (tree.getChildWithProperty ("id", crm::kParams[crm::pFollow].id).isValid()) return;
+        for (int i : { (int) crm::pFollow, (int) crm::pRoast })
+        {
+            juce::ValueTree p ("PARAM");
+            p.setProperty ("id", crm::kParams[i].id, nullptr); p.setProperty ("value", 0.0, nullptr);
+            tree.appendChild (p, nullptr);
+        }
+        tree.setProperty ("preset", -1, nullptr);   // (a user preset is found again by its name)
+    }
+    static void upgradePreset (const juce::XmlElement& xml, float* v)
+    {
+        for (auto* e : xml.getChildIterator()) if (e->getStringAttribute ("id") == crm::kParams[crm::pFollow].id) return;
+        v[crm::pFollow] = 0.0f; v[crm::pRoast] = 0.0f;
+    }
 };
 
 using CremaProcessor = sk::SkProcessor<CremaTraits>;

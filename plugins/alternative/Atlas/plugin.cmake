@@ -15,3 +15,6 @@ summoner_add_plugin(Atlas Atls "Spatial|Reverb"
 
 # light mode (docs/design-system/light-skin.md): the standalones' Dark | Light switch
 target_compile_definitions(Atlas PUBLIC GRIMOIRE_LIGHT=1 GRIMOIRE_SWITCH=1)
+
+# The grimoire look (Grimoire.h): cut corners, Cormorant Garamond, the grimoire parchment in Light
+summoner_grimoire_window(Atlas)

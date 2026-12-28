@@ -5,7 +5,7 @@
 namespace
 {
     using namespace grimoire::col;
-    const juce::Colour kRibbonColours[] = { bone, fg, ember, emberHi, blood };
+    juce::Colour ribbonColour (int i) { return i == 0 ? bone : (i == 1 ? fg : (i == 2 ? ember : (i == 3 ? emberHi : blood))); }   // (read when it is drawn: Light changes them)
 
     void styleEditor (juce::Component& parent, juce::TextEditor& t, const juce::String& tip)
     {
@@ -28,7 +28,7 @@ void ScribeEditor::Btn::paintButton (juce::Graphics& g, bool over, bool down)
     if (grimoire::on()) corners.set (over, down);   // four small runes in the corners wake on hover, in Grimoire only (SkTactile.h); drawn last
     juce::ScopeGuard cornersLast { [&] { if (grimoire::on()) corners.paint (g, r.reduced (0.5f), grimoire::col::muted, ember, lit); } };
     if (! isEnabled()) g.setOpacity (0.4f);
-    if (lit) { g.setColour (ember.withAlpha (0.28f)); g.fillRoundedRectangle (r.reduced (0.5f), 2.0f); }
+    if (lit) { g.setColour (ember.withAlpha (0.28f)); grimoire::fillBox (g, r.reduced (0.5f), 2.0f); }
     grimoire::button (g, down ? r.translated (0, 1) : r, getButtonText(), primary, over || down, 14.0f);
 }
 
@@ -69,8 +69,34 @@ struct ScribeEditor::CatModel : juce::ListBoxModel
     }
 };
 
+namespace
+{
+    // the two tick boxes: a cut box and a filled diamond, in the window's own type
+    struct TickLook : juce::LookAndFeel_V4
+    {
+        void drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool over, bool) override
+        {
+            const auto h = (float) b.getHeight();
+            const juce::Rectangle<float> box (2.0f, h * 0.5f - 7.5f, 15.0f, 15.0f);
+            g.setColour (bg2); grimoire::fillBox (g, box, 2.0f);
+            g.setColour (over || b.getToggleState() ? ember : line.interpolatedWith (fg, 0.25f)); grimoire::drawBox (g, box, 2.0f, 1.1f);
+            if (b.getToggleState())
+            {
+                juce::Path d; const auto c = box.getCentre();
+                d.addQuadrilateral (c.x, c.y - 4.4f, c.x + 4.4f, c.y, c.x, c.y + 4.4f, c.x - 4.4f, c.y);
+                g.setColour (ember); g.fillPath (d);
+            }
+            g.setColour (fg.withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.5f));
+            g.setFont (grimoire::body (14.0f));
+            g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft (24), juce::Justification::centredLeft, 1, 0.7f);
+        }
+    };
+    TickLook& tickLook() { static TickLook l; return l; }
+}
+
 ScribeEditor::ScribeEditor (ScribeAudioProcessor& p) : juce::AudioProcessorEditor (&p), proc (p)
 {
+    (void) grimoire::on();   // reads Dark or Light now: the boxes and lists below take their colours once, here
     setSize (780, 720);
     catModel = std::make_unique<CatModel> (*this);
 
@@ -102,6 +128,7 @@ ScribeEditor::ScribeEditor (ScribeAudioProcessor& p) : juce::AudioProcessorEdito
     styleEditor (*this, startNum, "Number of the first file (and the next take when recording).");
     startNum.setInputRestrictions (5, "0123456789");
     addAndMakeVisible (metaToggle);
+    metaToggle.setLookAndFeel (&tickLook()); numbering.setLookAndFeel (&tickLook());
     metaToggle.setColour (juce::ToggleButton::textColourId, fg);
     metaToggle.setColour (juce::ToggleButton::tickColourId, ember);
     metaToggle.setTooltip ("Puts the category, FX name, description, keywords, Creator and Source IDs in the file as iXML, so library tools can read them. The audio is copied untouched.");
@@ -118,6 +145,7 @@ ScribeEditor::ScribeEditor (ScribeAudioProcessor& p) : juce::AudioProcessorEdito
         l->setColour (juce::ListBox::backgroundColourId, bg);
         l->setColour (juce::ListBox::outlineColourId, line);
         l->setOutlineThickness (1);
+        l->getVerticalScrollBar().setColour (juce::ScrollBar::thumbColourId, ember.withAlpha (0.7f));   // (it was the system's blue)
         addAndMakeVisible (*l);
     }
     catList.setModel (catModel.get());
@@ -468,7 +496,7 @@ void ScribeEditor::drawRibbon (juce::Graphics& g, juce::Rectangle<float> r)
     for (int i = 0; i < parts.size(); ++i)
     {
         const float w = juce::GlyphArrangement::getStringWidth (font, parts[i]);
-        g.setColour (kRibbonColours[juce::jmin (i, 4)]);
+        g.setColour (ribbonColour (i));
         g.drawText (parts[i], juce::Rectangle<float> (x, y, w + 2, h), juce::Justification::centredLeft, false);
         x += w;
         if (i + 1 < parts.size())
@@ -513,8 +541,8 @@ void ScribeEditor::paint (juce::Graphics& g)
                 if (x + w > leftR.getRight()) break;
                 const juce::Rectangle<int> a (x, y, w, 20);
                 const bool on = proc.fields.catId == sk::ucs::kList[idx].id;
-                g.setColour (on ? col.withAlpha (0.35f) : bg); g.fillRoundedRectangle (a.toFloat(), 3.0f);
-                g.setColour (col); g.drawRoundedRectangle (a.toFloat().reduced (0.5f), 3.0f, 1.0f);
+                g.setColour (on ? col.withAlpha (0.35f) : bg); grimoire::fillBox (g, a.toFloat(), 3.0f);
+                g.setColour (col); grimoire::drawBox (g, a.toFloat().reduced (0.5f), 3.0f, 1.0f);
                 g.drawText (sk::ucs::kList[idx].id, a, juce::Justification::centred);
                 chipHits.push_back ({ idx, a });
                 x += w + 6;
@@ -540,8 +568,8 @@ void ScribeEditor::paint (juce::Graphics& g)
         {
             const float pulse = dragOver ? 1.0f : 0.5f + 0.5f * (float) std::sin (now * 2.0);
             g.setColour (ember.withAlpha (dragOver ? 0.20f : 0.04f + 0.04f * pulse));
-            g.fillRoundedRectangle (z, 4.0f);
-            juce::Path p; p.addRoundedRectangle (z.reduced (1.0f), 4.0f);
+            grimoire::fillBox (g, z, 4.0f);
+            juce::Path p; p.addPath (grimoire::boxPath (z.reduced (1.0f), 4.0f));
             juce::Path dashed; const float dl[] = { 7.0f, 5.0f };
             juce::PathStrokeType (1.5f).createDashedStroke (dashed, p, dl, 2);
             g.setColour (ember.withAlpha (dragOver ? 1.0f : 0.45f + 0.25f * pulse));
@@ -556,7 +584,7 @@ void ScribeEditor::paint (juce::Graphics& g)
         }
         else if (dragOver)
         {
-            g.setColour (ember.withAlpha (0.12f)); g.fillRoundedRectangle (z, 4.0f);
+            g.setColour (ember.withAlpha (0.12f)); grimoire::fillBox (g, z, 4.0f);
         }
     }
     else
@@ -577,10 +605,10 @@ void ScribeEditor::paint (juce::Graphics& g)
         g.drawText (rec ? juce::String (proc.recordedSeconds(), 1) + " s" : "Ready", juce::Rectangle<float> (c.x + 36, c.y - 24, 200, 48), juce::Justification::centredLeft);
         // level meter
         const auto m = juce::Rectangle<float> (z.getX() + 24, z.getBottom() - 56, z.getWidth() - 48, 12);
-        g.setColour (bg); g.fillRoundedRectangle (m, 2.0f);
+        g.setColour (bg); g.fillRoundedRectangle (m, 1.0f);
         const float lvl = juce::jlimit (0.0f, 1.0f, std::pow (proc.peakLevel(), 0.5f));
         g.setGradientFill (juce::ColourGradient (bone, m.getX(), 0, blood, m.getRight(), 0, false));
-        g.fillRoundedRectangle (m.withWidth (m.getWidth() * lvl), 2.0f);
+        g.fillRoundedRectangle (m.withWidth (m.getWidth() * lvl), 1.0f);
         g.setColour (line); g.drawRoundedRectangle (m, 2.0f, 1.0f);
         g.setColour (muted); g.setFont (grimoire::italic (13.0f));
         g.drawText ("Whatever plays through this track is recorded as 24-bit WAV, and passes on untouched.", z.withTrimmedTop (z.getHeight() - 34).reduced (20, 0), juce::Justification::centredLeft);

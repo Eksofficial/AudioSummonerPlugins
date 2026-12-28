@@ -56,6 +56,16 @@ namespace rvl
         for (auto* k : c.getChildren()) repaintAll (*k);
     }
 
+    // a box of the window: its corners are cut in the grimoire look (SkGrimoireHand.h)
+    inline juce::Path boxPath (juce::Rectangle<float> r, float radius)
+    {
+       #ifdef SK_GRIMOIRE_HAND
+        return sk::gm::cut (r, radius * 1.7f);
+       #else
+        juce::Path p; p.addRoundedRectangle (r, radius); return p;
+       #endif
+    }
+
     //==========================================================================
     // SWING | SPELL, under the plugin's name
     class ModeSwitch : public juce::Component, public juce::SettableTooltipClient
@@ -73,14 +83,14 @@ namespace rvl
             const int on = proc.side();
             const float half = b.getWidth() * 0.5f;
             g.setColour (skc::bg.withAlpha (0.55f));
-            g.fillRoundedRectangle (b, 3.5f);
+            g.fillPath (boxPath (b, 3.5f));
             for (int i = 0; i < 2; ++i)
             {
                 const juce::Rectangle<float> r (b.getX() + half * (float) i, b.getY(), half, b.getHeight());
                 if (i == on)
                 {
                     g.setColour (skc::brass.withAlpha (0.42f));
-                    g.fillRoundedRectangle (r.reduced (2.0f), 2.5f);
+                    g.fillPath (boxPath (r.reduced (2.0f), 2.5f));
                     const juce::Point<float> c (r.getX() + 15.0f, r.getCentreY());
                     juce::Path d;
                     d.addQuadrilateral (c.x, c.y - 4.0f, c.x + 4.0f, c.y, c.x, c.y + 4.0f, c.x - 4.0f, c.y);
@@ -92,7 +102,7 @@ namespace rvl
                 g.drawText (rvm::kModes[i], i == on ? r.withTrimmedLeft (12.0f) : r, juce::Justification::centred, false);
             }
             g.setColour (skc::brass.withAlpha (0.95f));
-            g.drawRoundedRectangle (b, 3.5f, 1.3f);
+            g.strokePath (boxPath (b, 3.5f), juce::PathStrokeType (1.3f));
         }
         void mouseMove (const juce::MouseEvent& e) override { hover (e.x < getWidth() / 2 ? 0 : 1); }
         void mouseExit (const juce::MouseEvent&) override { hover (-1); }
@@ -105,16 +115,16 @@ namespace rvl
         ReaverProcessor& proc;
         int over = -1;
     };
-    inline constexpr int kSwitchX = 75, kSwitchY = 35, kSwitchW = 176, kSwitchH = 21;
+    inline constexpr int kSwitchX = 75, kSwitchY = 38, kSwitchW = 176, kSwitchH = 20;   // (clear of the name above it)
 
     //==========================================================================
     // Two short lines on the field: how this mode works, and what happens to the track
     inline void drawFieldNote (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& a, const juce::String& b)
     {
         g.setColour (skc::bg.withAlpha (0.82f));
-        g.fillRoundedRectangle (r, 3.5f);
+        g.fillPath (boxPath (r, 3.5f));
         g.setColour (skc::brass.withAlpha (0.4f));
-        g.drawRoundedRectangle (r.reduced (0.5f), 3.5f, 1.0f);
+        g.strokePath (boxPath (r.reduced (0.5f), 3.5f), juce::PathStrokeType (1.0f));
         g.setFont (skc::sans (10.5f));
         g.setColour (skc::text.withAlpha (0.86f));
         const auto t = r.reduced (8.0f, 2.0f).toNearestInt();
