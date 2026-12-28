@@ -62,7 +62,7 @@ namespace cfl
             const double wow = param (3);
             const double mod = wow * ((drift.process (rng) - 0.5) * 0.02 + 0.002 * std::sin (6.2831853 * 0.4 * (double) n++ / sr)) * cur;
             const double d = std::clamp (cur + mod, 8.0, (double) ringL.size - 8.0);
-            const double eL = ringL.read (d), eR = ringR.read (d);
+            const double kept = fresh (d), eL = ringL.read (d) * kept, eR = ringR.read (d) * kept;
             const double damp = sk::lpCoef (800.0 * std::pow (20.0, param (2)), sr);                    // Tone: 800 Hz .. 16 kHz
             lpL = damp * lpL + (1.0 - damp) * eL; lpR = damp * lpR + (1.0 - damp) * eR;
             const double fb = param (1) * 0.95;
@@ -94,9 +94,12 @@ namespace cfl
                 fdn.set (0.5 + param (0) * 1.9, 0.3 * std::pow (40.0, param (1)), 1500.0 * std::pow (10.0, param (2)), 1.0);   // Decay 0.3 .. 12 s, Tone 1.5 .. 15 kHz
             }
             double l, r; fdn.process (0.5 * (in[0].l + in[0].r), l, r);
+            if (const double k = oldTail(); k < 1.0) { l *= k; r *= k; }
             const double m = param (3);
             out[0] = { in[0].l * (1.0 - m * 0.6) + l * m * 1.4, in[0].r * (1.0 - m * 0.6) + r * m * 1.4 };
         }
+    protected:
+        void clearTail() override { fdn.reset(); }
     private:
         sk::Fdn8 fdn; double last[3] { -1, -1, -1 }; int tick = 0;
     };

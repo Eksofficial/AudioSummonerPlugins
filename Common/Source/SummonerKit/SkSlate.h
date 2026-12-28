@@ -6,6 +6,9 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Grimoire.h"
 #include "SkTactile.h"
+#ifdef SK_GRIMOIRE_CON
+ #include "SkGrimoire.h"   // opt-in lettering (summoner_grimoire_lettering in plugin.cmake)
+#endif
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -45,6 +48,72 @@ namespace sk::slate
     }
 
     inline juce::Font font (float h) { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h * 0.92f, juce::Font::bold)); }   // the title's face, everywhere
+
+    //==========================================================================
+    // The grimoire lettering on a console window (opt-in, summoner_grimoire_lettering): Cormorant Garamond on the panels, the keys and the name
+    // plate, and a diamond on the dials. The plates stay 3D and what stands on a screen stays in the console's mono face.
+   #ifdef SK_GRIMOIRE_CON
+    inline constexpr bool kBook = true;
+    inline juce::Font book (float px) { return sk::gm::book (px).withExtraKerningFactor (0.04f); }
+    inline juce::Font bookItalic (float px) { return sk::gm::italic (px); }
+   #else
+    inline constexpr bool kBook = false;
+    inline juce::Font book (float px) { return font (px); }
+    inline juce::Font bookItalic (float px) { return font (px); }
+   #endif
+    // "FRONT/BACK" -> "Front/Back". Short names with no vowel ("LP", "RND"), words with a figure ("7.1", "2X") and the ones below keep their letters.
+    inline juce::String titled (const juce::String& s)
+    {
+        static const juce::StringArray own { "dB", "dBTP", "dBFS", "Hz", "kHz", "ms", "st", "LFE", "LFO", "LUFS", "RMS", "MIDI", "BPM", "EQ", "WAV", "FX", "OTA", "OTT", "AM", "FIR", "IIR", "IR", "II", "III", "IV", "VI", "VII", "VIII" };
+        static const juce::StringArray small { "AND", "OF", "THE", "TO", "ITS", "IT", "IN", "OR", "THEN", "A", "BY", "AT" };
+        juce::String out, word;
+        const auto put = [&]
+        {
+            if (word.isEmpty()) return;
+            const auto up = word.toUpperCase();
+            bool done = false;
+            if (word == up)
+            {
+                for (const auto& o : own) if (word.equalsIgnoreCase (o)) { out << o; done = true; break; }
+                if (! done && (! up.containsAnyOf ("AEIOUY") || up.containsAnyOf ("0123456789"))) { out << word; done = true; }
+            }
+            if (! done && word == up && out.isNotEmpty() && small.contains (word)) { out << word.toLowerCase(); done = true; }
+            if (! done) out << (word == up ? word.substring (0, 1) + word.substring (1).toLowerCase() : word);
+            word.clear();
+        };
+        for (auto p = s.getCharPointer(); ! p.isEmpty(); )
+        {
+            const auto c = p.getAndAdvance();
+            if (juce::CharacterFunctions::isLetterOrDigit (c) || c == '\'') word << juce::String::charToString (c);
+            else { put(); out << juce::String::charToString (c); }
+        }
+        put();
+        return out;
+    }
+    inline void letter (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, float px, juce::Justification j)
+    {
+        g.setFont (book (px)); g.drawFittedText (t, r.toNearestInt(), j, 1, 0.7f);
+    }
+    inline void namePlate (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name, const juce::String& sub, juce::Colour ink, juce::Colour dimInk)
+    {
+        g.setColour (ink); g.setFont (book (19.5f)); g.drawText (titled (name.toUpperCase()), r.withTrimmedLeft (12.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+        g.setColour (dimInk); g.setFont (bookItalic (10.0f)); g.drawText (sub.toLowerCase(), r.withTrimmedLeft (13.0f).withTrimmedTop (16.0f).withHeight (11.0f), juce::Justification::centredLeft, false);
+    }
+    inline float bookPx (float monoPx) { return juce::jlimit (10.5f, 14.5f, monoPx * 1.22f); }        // a key's size, from the mono size it asks for
+    inline float nameWidth (const juce::String& label)                                                    // a dial's name as it is drawn under it
+    {
+        return kBook ? juce::GlyphArrangement::getStringWidth (book (11.5f), titled (label)) : font (9.5f).withExtraKerningFactor (0.1f).getStringWidthFloat (label.toUpperCase());
+    }
+    inline void dialDiamond (juce::Graphics& g, juce::Point<float> c, float ring, float angle, juce::Colour fill)
+    {
+        const juce::Point<float> p (c.x + ring * std::sin (angle), c.y - ring * std::cos (angle));
+        const float r = juce::jlimit (3.0f, 4.6f, ring * 0.24f);
+        for (const float k : { 1.4f, 0.0f })
+        {
+            juce::Path d; d.addQuadrilateral (p.x, p.y - r - k, p.x + r + k, p.y, p.x, p.y + r + k, p.x - r - k, p.y);
+            g.setColour (k > 0.0f ? juce::Colours::black.withAlpha (0.55f) : fill); g.fillPath (d);
+        }
+    }
 
     // Menus in the console look (the preset menu, choice keys, the monitor key, RND): a dark screen, the console's mono face, the lit colour for
     // the ticked and hovered rows. The windows' look-and-feel is MenuStyled<theirs>; each window's applySkin() fills menu() with its colours.
@@ -343,6 +412,7 @@ namespace sk::slate
         g.fillRoundedRectangle (face, 5.0f);
         g.setColour (on ? lit.withAlpha (0.9f) : (over ? ember.withAlpha (0.7f) : line)); g.drawRoundedRectangle (face.reduced (0.5f), 5.0f, 1.0f);
         g.setColour (on ? lit.brighter (0.6f) : ink);
+        if (kBook) { letter (g, titled (text), face.reduced (2.0f, 0.0f), bookPx (fontH), juce::Justification::centred); return; }
         g.setFont (font (fontH * 0.95f).withExtraKerningFactor (0.06f));
         g.drawText (text.toUpperCase(), face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
     }

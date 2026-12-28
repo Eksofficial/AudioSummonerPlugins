@@ -52,6 +52,10 @@
 // it and holds it for the block; UI events wait while it is held). loadExtra()
 // stages the state (false: an earlier one is still staged, retried shortly) and
 // the engine takes it in at its next setParams().
+//   Traits `static constexpr bool kExtraLive = true;`: loadExtra() takes effect at once (not at a block), so what is saved is always the engine's
+//   own state, also while the host runs no audio; and the user's own presets carry the extra state too (Conflagration's patch).
+//   Optional Dsp::extraEdited (int factoryPreset) -> bool, message thread: the extra state has changed since that preset (the star by its name).
+// Optional: Traits `static int startPreset()`: the factory preset a new instance holds (its number; default 0). The engine must start on it.
 // Optional, with hasMemory: `using MemPrep = ...; static void prepareMemory (std::vector<float>& audio, const std::vector<float>& meta,
 // double sr, MemPrep&); MemPrep& memPrep();`: what the engine wants to know about the sounds, worked out off the audio thread when they are
 // staged and swapped in with them (it may touch up the audio; it survives a Lock Randomness restart). A default MemPrep holds no memory.
@@ -173,6 +177,10 @@ namespace sk
         // Opt-in (Traits `static const char* presetGroups()`, one letter per factory preset): the group a factory preset is shown under in the
         // preset menu ('-' above the groups, 'M' Music, 'P' Post and mix, 'G' Game and design; SkPresetMenu.h). 0 = not grouped.
         virtual char presetGroup (int index) const { juce::ignoreUnused (index); return 0; }
+        // Opt-in, with presetGroups (Traits `static const char* presetGroupTitle (int n)`, null past the last; its first letter is the group's letter in
+        // presetGroups(), then a space, then the heading): headings of the plugin's own, in this order, for the Rite windows' preset chip.
+        // A heading that starts with '>' is a submenu.
+        virtual juce::StringArray presetGroupTitles() const { return {}; }
 
         // User presets: files in the plugin's preset folder (message thread only).
         virtual juce::File userPresetFolder() const = 0;
@@ -262,6 +270,9 @@ namespace sk
         std::atomic<int> envCount { 0 };
     };
 
+    // Does the engine want the host's bar lines? (optional Dsp::setMeter (double lastBarStartPpq, double quartersPerBar), called just before setTransport)
+    template <class D, class = void> struct HasMeter : std::false_type {};
+    template <class D> struct HasMeter<D, std::void_t<decltype (std::declval<D&>().setMeter (0.0, 4.0))>> : std::true_type {};
     // Does the engine want the host's tempo? (optional Dsp::setTransport)
     template <class D, class = void> struct HasTransport : std::false_type {};
     template <class D>
@@ -307,6 +318,17 @@ namespace sk
     template <class X, class = void> struct IsInstrument : std::false_type {};
     template <class X> struct IsInstrument<X, std::void_t<decltype (X::isInstrument)>> : std::bool_constant<X::isInstrument> {};
     // Opt-in: a Traits type may declare `static constexpr float kDefaultUiScale = 2.0f;` to open its window larger by default
+    // opt-in: Traits::tailFor (const float* values, double bpm): the tail with the settings as they are, instead of tailSeconds() (Horizon's fall is 2 to 30 s)
+    template <class X, class = void> struct HasTailFor : std::false_type {};
+    template <class X> struct HasTailFor<X, std::void_t<decltype (X::tailFor ((const float*) nullptr, 120.0))>> : std::true_type {};
+    // opt-in: Traits `static constexpr bool kLatencyFromParams = true; static int latencyFor (const float* params, double sr);`: the latency depends on
+    // parameters, and the host is told the right one before audio runs (prepareToPlay, a loaded session, a change from the window) (Forsaken).
+    // The engine gets its parameters once in prepareToPlay for that, right after its own prepare().
+    template <class X, class = void> struct LatencyFromParams : std::false_type {};
+    template <class X> struct LatencyFromParams<X, std::void_t<decltype (X::kLatencyFromParams)>> : std::bool_constant<X::kLatencyFromParams> {};
+    // opt-in: Traits `static constexpr int kLinkKeepFirst = ..., kLinkKeepLast = ...;`: parameters Summoner Link never moves (Forsaken).
+    template <class X, class = void> struct LinkKeeps : std::false_type { static constexpr int first = 0, last = -1; };
+    template <class X> struct LinkKeeps<X, std::void_t<decltype (X::kLinkKeepFirst), decltype (X::kLinkKeepLast)>> : std::true_type { static constexpr int first = X::kLinkKeepFirst, last = X::kLinkKeepLast; };
     // opt-in: Traits::upgradeState (ValueTree&) fills in what an older session lacks, before it is loaded
     template <class X, class = void> struct HasUpgradeState : std::false_type {};
     template <class X> struct HasUpgradeState<X, std::void_t<decltype (X::upgradeState (std::declval<juce::ValueTree&>()))>> : std::true_type {};
@@ -369,6 +391,14 @@ namespace sk
     // Opt-in: Traits `static constexpr bool kBinaural = true;` (and an engine with processMulti): the BIN key (see SkProcessorBase::setBinaural).
     template <class X, class = void> struct HasPresetGroups : std::false_type {};
     template <class X> struct HasPresetGroups<X, std::void_t<decltype (X::presetGroups())>> : std::true_type {};
+    template <class X, class = void> struct HasGroupTitles : std::false_type {};
+    template <class X> struct HasGroupTitles<X, std::void_t<decltype (X::presetGroupTitle (0))>> : std::true_type {};
+    template <class X, class = void> struct ExtraLive : std::false_type {};
+    template <class X> struct ExtraLive<X, std::void_t<decltype (X::kExtraLive)>> : std::bool_constant<X::kExtraLive> {};
+    template <class D, class = void> struct HasExtraEdited : std::false_type {};
+    template <class D> struct HasExtraEdited<D, std::void_t<decltype (bool (std::declval<const D&>().extraEdited (0)))>> : std::true_type {};
+    template <class X, class = void> struct StartPreset { static int get() { return 0; } };
+    template <class X> struct StartPreset<X, std::void_t<decltype (X::startPreset())>> { static int get() { return X::startPreset(); } };
     template <class X, class = void> struct HasBinaural : std::false_type {};
     template <class X> struct HasBinaural<X, std::void_t<decltype (X::kBinaural)>> : std::bool_constant<X::kBinaural> {};
     // Optional Dsp::setLayoutMask (int mask): with kAllLayouts, which kit slots (L R C LFE Ls Rs Lsr Rsr = bits 0 to 7) the host has.
@@ -386,6 +416,10 @@ namespace sk
     // Does the engine want to know about an offline bounce? (optional Dsp::setOffline (bool), before every setParams)
     template <class D, class = void> struct HasOffline : std::false_type {};
     template <class D> struct HasOffline<D, std::void_t<decltype (std::declval<D&>().setOffline (true))>> : std::true_type {};
+
+    // Does the engine want to know that Lock Randomness or Bypass is on? (optional Dsp::setHostFlags (bool locked, bool bypassed), before every setParams)
+    template <class D, class = void> struct HasHostFlags : std::false_type {};
+    template <class D> struct HasHostFlags<D, std::void_t<decltype (std::declval<D&>().setHostFlags (true, true))>> : std::true_type {};
 
     // Does the engine want a call at the end of prepareToPlay, once its saved sounds are back in memory? (optional Dsp::memoryReady(),
     // not on the audio thread: slow work on the sounds, so that a render starts with it done)
@@ -673,6 +707,7 @@ namespace sk
                 if constexpr (HasMemoryReady<Dsp>::value) dsp.memoryReady();
             }
 
+            if constexpr (LatencyFromParams<T>::value) { float v[N]; for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load(); dsp.setParams (v); }
             latency = dsp.getLatencySamples();
             setLatencySamples (latency);
             int maxLat = latency;
@@ -797,6 +832,17 @@ namespace sk
                         if (T::kMuster == sk::muster::kWall && (q.getNoteNumber() == 41 || q.getNoteNumber() == 42)) musterSide->side.shutAt (at);
                     }
             }
+            if constexpr (HasMeter<Dsp>::value)
+            {
+                double start = 0.0, length = 4.0;
+                if (auto* ph = getPlayHead())
+                    if (const auto pos = ph->getPosition())
+                    {
+                        if (const auto ts = pos->getTimeSignature()) if (ts->numerator > 0 && ts->denominator > 0) length = 4.0 * ts->numerator / ts->denominator;
+                        if (const auto b = pos->getPpqPositionOfLastBarStart()) start = *b;
+                    }
+                dsp.setMeter (start, length);
+            }
             if constexpr (HasTransport<Dsp>::value)
                 dsp.setTransport (bpm, ppq, playing);
             if constexpr (HasPlayhead<Dsp>::value)
@@ -840,9 +886,12 @@ namespace sk
                     linked = linkSide->target.beginBlock (currentSr, playing, bpm, ppq);
                     if (linked) linkSide->target.modulate (v, vMod, 0);
                     if constexpr (TwoSides<T>::value) if (linked) vMod[TwoSides<T>::param] = v[TwoSides<T>::param];
+                    if constexpr (LinkKeeps<T>::value) if (linked) for (int k = LinkKeeps<T>::first; k <= LinkKeeps<T>::last; ++k) vMod[k] = v[k];
                 }
             if constexpr (HasOffline<Dsp>::value)
                 dsp.setOffline (isNonRealtime());
+            if constexpr (HasHostFlags<Dsp>::value)
+                dsp.setHostFlags (locked, bypassParam != nullptr && bypassParam->getValue() >= 0.5f);
             dsp.setParams (linked ? vMod : v);
             if constexpr (HasExtra<Dsp>::value)
             {
@@ -916,6 +965,7 @@ namespace sk
                     {
                         linkSide->target.modulate (v, vMod, i);
                         if constexpr (TwoSides<T>::value) vMod[TwoSides<T>::param] = v[TwoSides<T>::param];
+                        if constexpr (LinkKeeps<T>::value) for (int k = LinkKeeps<T>::first; k <= LinkKeeps<T>::last; ++k) vMod[k] = v[k];
                         dsp.setParams (vMod);
                         if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) vMod[T::kGameDistance] / 100.0);
                         if constexpr (GameDistanceCeiling<T>::value >= 0) distCeil = sk::dbToLin ((double) vMod[GameDistanceCeiling<T>::value]);
@@ -1138,7 +1188,8 @@ namespace sk
             {
                 const juce::SpinLock::ScopedLockType lock (memoryLock);
                 // a restore the engine has not taken in yet is saved as it came
-                return extraState.load() == 0 ? dsp.saveExtra() : extraText;
+                if constexpr (ExtraLive<T>::value) return extraState.load() != 2 ? dsp.saveExtra() : extraText;
+                else return extraState.load() == 0 ? dsp.saveExtra() : extraText;
             }
             else return {};
         }
@@ -1184,7 +1235,15 @@ namespace sk
         bool acceptsMidi() const override { return IsInstrument<T>::value || TakesMidi<T>::value; }
         bool producesMidi() const override { return SendsMidi<T>::value; }
         bool isMidiEffect() const override { return false; }
-        double getTailLengthSeconds() const override { return T::tailSeconds(); }
+        double getTailLengthSeconds() const override
+        {
+            if constexpr (HasTailFor<T>::value)
+            {
+                float v[N > 0 ? N : 1]; for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load();
+                return T::tailFor (v, hostBpm.load (std::memory_order_relaxed));
+            }
+            else return T::tailSeconds();
+        }
 
         // Host programs are the factory presets only (their number never changes).
         int getNumPrograms() override { return numFactoryPresets(); }
@@ -1276,6 +1335,13 @@ namespace sk
                 p->setValueNotifyingHost (p->convertTo0to1 (plain));
                 p->endChangeGesture();
             }
+            tellLatency();
+        }
+        // (kLatencyFromParams) the host hears of the latency the parameters ask for, also while no audio runs
+        void tellLatency()
+        {
+            if constexpr (LatencyFromParams<T>::value)
+                if (prepared) { float v[N]; for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load(); setLatencySamples (T::latencyFor (v, currentSr)); }
         }
 
         int numFactoryPresets() const override { return (int) T::presets().size(); }
@@ -1326,6 +1392,8 @@ namespace sk
                 // a user preset brings back its own personalities / random sequence too
                 const auto sd = userSeeds[(size_t) (index - numFactoryPresets())];
                 if (sd != 0u) pendingSeed.store (sd);
+                if constexpr (HasExtra<Dsp>::value && ExtraLive<T>::value)
+                    if (const auto& ex = userExtras[(size_t) (index - numFactoryPresets())]; ! ex.empty()) putExtra (ex);   // (none in a preset saved before it was kept)
                 currentUserName = userNames[index - numFactoryPresets()];
             }
             else currentUserName.clear();
@@ -1398,6 +1466,13 @@ namespace sk
             return 0;
         }
 
+        juce::StringArray presetGroupTitles() const override
+        {
+            juce::StringArray s;
+            if constexpr (HasGroupTitles<T>::value) for (int i = 0; T::presetGroupTitle (i) != nullptr; ++i) s.add (T::presetGroupTitle (i));
+            return s;
+        }
+
         bool presetIsEdited() const override
         {
             const int idx = currentPreset.load();
@@ -1415,6 +1490,17 @@ namespace sk
                 if constexpr (TwoSides<T>::value) if (T::paramSide (i) != presetSideOf (idx)) continue;
                 const float span = T::params()[i].hi - T::params()[i].lo;
                 if (std::abs (raw[(size_t) i]->load() - v[(size_t) i]) > span * 0.002f) return true;
+            }
+            if constexpr (HasExtraEdited<Dsp>::value && ExtraLive<T>::value)
+            {
+                const auto now = juce::Time::getMillisecondCounter();           // (asked for at every repaint: worked out a few times a second)
+                if (idx != extraEditedFor || now - extraEditedAt > 250u)
+                {
+                    const auto* own = isUserPreset (idx) ? &userExtras[(size_t) (idx - numFactoryPresets())] : nullptr;
+                    extraEditedNow = own == nullptr ? dsp.extraEdited (idx) : ! own->empty() && dsp.saveExtra() != *own;
+                    extraEditedFor = idx; extraEditedAt = now;
+                }
+                return extraEditedNow;
             }
             return false;
         }
@@ -1437,6 +1523,7 @@ namespace sk
             juce::StringArray names;
             std::vector<std::vector<float>> values;
             std::vector<unsigned int> seeds;
+            std::vector<std::string> extras;
             auto files = userPresetFolder().findChildFiles (juce::File::findFiles, false, "*" + juce::String (presetExt));
             std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
                        { return a.getFileNameWithoutExtension().compareIgnoreCase (b.getFileNameWithoutExtension()) < 0; });
@@ -1455,10 +1542,12 @@ namespace sk
                 names.add (xml->getStringAttribute ("name", f.getFileNameWithoutExtension()));
                 values.push_back (std::move (v));
                 seeds.push_back ((unsigned int) xml->getStringAttribute ("seed", "0").getLargeIntValue());
+                extras.push_back (xml->getStringAttribute ("extra").toStdString());
             }
             userNames = names;
             userValues = std::move (values);
             userSeeds = std::move (seeds);
+            userExtras = std::move (extras);
             ++userPresetGen;
 
             // keep pointing at the current user preset if it still exists
@@ -1493,6 +1582,11 @@ namespace sk
                 auto* e = xml.createNewChildElement ("Param");
                 e->setAttribute ("id", T::params()[i].id);
                 e->setAttribute ("value", (double) raw[(size_t) i]->load());
+            }
+            if constexpr (HasExtra<Dsp>::value && ExtraLive<T>::value)
+            {
+                const std::string extra = extraNow();
+                xml.setAttribute ("extra", juce::String::fromUTF8 (extra.c_str(), (int) extra.size()));
             }
             if (! xml.writeTo (folder.getChildFile (fileName + presetExt))) return false;
 
@@ -1569,6 +1663,9 @@ namespace sk
         // A seed of your choice (a plugin that shares sounds as codes uses it); taken in at the next block, saved like any other.
         void setSeed (unsigned int s) { pendingSeed.store ((s & 0x7fffffffu) | 1u); }
 
+        // The seed as it is, all 32 bits (opt-in: Loot marks its new takes with the top bit). 0 is ignored.
+        void setWholeSeed (unsigned int s) { if (s != 0u) pendingSeed.store (s); }
+
         //======================================================================
         void getStateInformation (juce::MemoryBlock& destData) override
         {
@@ -1640,6 +1737,7 @@ namespace sk
                             if (auto c = tree.getChildWithProperty ("id", old); c.isValid()) c.setProperty ("id", T::params()[i].id, nullptr);
             if constexpr (HasUpgradeState<T>::value) T::upgradeState (tree);
             apvts.replaceState (tree);
+            tellLatency();
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
             rolled = false;                                      // (the dice's Undo and the steps' belong to what was there before)
             if constexpr (HasMuster<T>::value) { dsp.pattern().forgetUndo(); musterSide->forgetSong(); }
@@ -2068,6 +2166,8 @@ namespace sk
         juce::StringArray userNames;
         std::vector<std::vector<float>> userValues;
         std::vector<unsigned int> userSeeds;
+        std::vector<std::string> userExtras;                                 // (kExtraLive: the extra state in each)
+        mutable int extraEditedFor = -1; mutable juce::uint32 extraEditedAt = 0; mutable bool extraEditedNow = false;
         juce::String currentUserName;
         int userPresetGen = 0;
         mutable std::vector<float> editedCache;
@@ -2087,7 +2187,7 @@ namespace sk
         juce::SmoothedValue<float> wetSmooth;
         sk::motion::Dip presetDip;                 // click-free preset changes (SkMotion.h)
         std::atomic<bool> dipRequest { false };
-        std::atomic<int> currentPreset { 0 };
+        std::atomic<int> currentPreset { StartPreset<T>::get() };
         std::atomic<unsigned int> pendingSeed { 0 };
         unsigned int seed = 20240917u;
         bool prepared = false;

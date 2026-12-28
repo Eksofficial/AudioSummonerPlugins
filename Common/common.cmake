@@ -79,6 +79,12 @@ function(summoner_grimoire_cantrip NAME)
     target_link_libraries(${NAME} PRIVATE GrimoireSkinFonts)
 endfunction()
 
+# The Pillars (SkConsole.h) stay 3D: they borrow only the lettering (Cormorant on the panels, the keys and the name plate) and the diamond on the dials.
+function(summoner_grimoire_lettering NAME)
+    target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_CON=1 SK_GRIMOIRE_FONTS=1)
+    target_link_libraries(${NAME} PRIVATE GrimoireSkinFonts)
+endfunction()
+
 # The same look for a window with its own drawing (the standalones): cut corners on its boxes, Cormorant, the grimoire parchment.
 function(summoner_grimoire_stand NAME)
     target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_STAND=1 SK_GRIMOIRE_FONTS=1)

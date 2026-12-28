@@ -22,10 +22,18 @@ namespace hzn
         pEchoLvl,                      // level of the last echo
         pLoop,                         // a short sound repeats while it falls (off: it plays once)
         pOutput,
+        // (1.7.0) live, on the track as it plays: how it is used, not how it sounds, so presets leave these alone
+        pFall,                         // on: the track falls
+        pFallBeats,                    // how long: Fall Time, or beats of the host
+        pBack,                         // when the track is heard again
+        pMidi,                         // MIDI notes start it
         kNumParams
     };
 
-    enum Command { cmdNone = 0, cmdArm = 1, cmdPlay = 2 };
+    enum Command { cmdNone = 0, cmdArm = 1, cmdPlay = 2, cmdFall = 3 };   // cmdFall: a click: fall, or come back if it is falling
+    enum Back { bAtHorizon = 0, bReleased, bNextSound, kNumBack };
+    inline const char* const kBeatNames[8] = { "Fall Time", "4 beats", "6 beats", "8 beats", "12 beats", "16 beats", "24 beats", "32 beats" };
+    inline const char* const kBackNames[kNumBack] = { "At the horizon", "When released", "On the next sound" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -42,6 +50,10 @@ namespace hzn
         sk::cont   ("echolvl",  "Last Echo Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
         sk::toggle ("loop",     "Repeat While Falling", true),
         sk::cont   ("output",   "Output",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::toggle ("fall",     "Fall", false),
+        sk::choice ("fallbeats", "Fall Length", kBeatNames, 0),
+        sk::choice ("back",     "Track Returns", kBackNames, bAtHorizon),
+        sk::toggle ("midinotes", "MIDI Notes Start It", false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -79,6 +91,10 @@ namespace hzn
             case pEchoLvl:  return "Level of the last echo.";
             case pLoop:     return "On: a short sound repeats while it falls, slowing as it goes. Off: it plays once and the echoes and the disc carry on.";
             case pOutput:   return "Output level.";
+            case pFall:     return "Live: the track falls in from this instant. Automate it, click it, or play a MIDI note. A click while it falls brings the track back.";
+            case pFallBeats: return "Live: how long the track falls. Fall Time is the dial, in seconds; in beats it lands on a beat of the song. One longer than 30 s takes the next shorter length.";
+            case pBack:     return "Live: when the track is heard again. At the horizon: as the fall ends, over its last echo. When released: Fall (or the MIDI note) is let go. On the next sound: after the horizon, once the track has gone quiet and something new starts, or when the last echo is over.";
+            case pMidi:     return "Live: any MIDI note makes the track fall; the note's end releases it.";
             default:        return "";
         }
     }

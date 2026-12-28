@@ -3,9 +3,11 @@
 // The patch generator: Roll builds a patch from a seed and a style, Breed mixes two patches. Both work on a scratch Graph (never the one the audio thread
 // runs), render a second or two to be sure the result makes sound, place the cards so no cable crosses one, and hand back the patch as text. No JUCE here.
 
+#include <array>
 #include <atomic>
 #include "ConflagrationAutoLayout.h"
 #include "ConflagrationRack.h"
+#include "ConflagrationLevel.h"
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -18,11 +20,11 @@ namespace cfl::gen
     enum class Style { Drone, Rhythm, Pad, Drums, Fx, Wild };
     inline const char* styleName (Style s)
     {
-        switch (s) { case Style::Drone: return "Drone"; case Style::Rhythm: return "Rhythm"; case Style::Pad: return "Pad"; case Style::Drums: return "Drums"; case Style::Fx: return "FX chain"; default: return "Wild"; }
+        switch (s) { case Style::Drone: return "Drone"; case Style::Rhythm: return "Rhythm"; case Style::Pad: return "Pad"; case Style::Drums: return "Drums"; case Style::Fx: return "On your sound"; default: return "Wild"; }
     }
     constexpr int kStyles = 6;
 
-    struct Options { unsigned seed = 1; Style style = Style::Drone; int size = 8; std::set<int> locked; };
+    struct Options { unsigned seed = 1; Style style = Style::Fx; int size = 8; std::set<int> locked; };
     struct Report { bool ok = false; int tries = 0; unsigned seed = 0; std::string text, note; };
 
     struct Rng
@@ -52,7 +54,7 @@ namespace cfl::gen
     // building
     struct Build
     {
-        Graph& g; Rng& rng; std::vector<int> pool;            // locked cards nobody has used yet
+        Graph& g; Rng& rng; std::set<int> kept; std::vector<int> pool;            // the locked cards (their dials stay), and the locked cards nobody has used yet
         Build (Graph& graph, Rng& r) : g (graph), rng (r) {}
 
         int portIn (int id, const char* name) const { const auto& v = g.insOf (id); for (size_t i = 0; i < v.size(); ++i) if (std::strcmp (v[i].id, name) == 0) return (int) i; return -1; }
@@ -69,6 +71,9 @@ namespace cfl::gen
             g.get (id)->setParam (k, stepValue (index, std::max (1, g.get (id)->params()[(size_t) k].nNames)));
         }
 
+        static constexpr float kSemi = 1.0f / 72.0f;                                      // a Siren's Pitch dial is six octaves
+        static float onNote (float v) { return std::clamp (std::round (v * 72.0f) * kSemi, 0.0f, 1.0f); }
+
         // dials at musical places, not anywhere
         void randomise (int id)
         {
@@ -82,7 +87,8 @@ namespace cfl::gen
                     const int c = std::max (1, pd[k].nNames);
                     m->setParam ((int) k, stepValue (rng.i (c), c)); continue;
                 }
-                if (n == "level" || n == "gain") v = rng.range (0.55f, 0.8f);
+                if (n == "level" || (n == "gain" && std::strcmp (m->type(), "shroud") != 0)) v = rng.range (0.55f, 0.8f);
+                else if (n == "gain") v = rng.range (0.0f, 0.3f);                          // (a Shroud's gain is up to 24 dB of drive: leave it somewhere to go)
                 else if (n == "mix") v = rng.range (0.25f, 0.65f);
                 else if (n == "size" || n == "decay" || n == "tithe") v = rng.range (0.3f, 0.75f);
                 else if (n == "res" || n == "fb" || n == "drive" || n == "amt" || n == "doubt" || n == "chaos" || n == "wander" || n == "crackle" || n == "pingamt") v = rng.range (0.05f, 0.55f);
@@ -91,6 +97,9 @@ namespace cfl::gen
                 else if (n == "depth") v = rng.range (0.4f, 0.9f);
                 else if (n == "cut") v = rng.range (0.25f, 0.85f);
                 else v = rng.range (0.12f, 0.88f);
+                // pitches stand on notes: a voice on a semitone, a shifter on an interval
+                if (n == "pitch" && std::strcmp (m->type(), "siren") == 0) v = onNote (v);
+                if (n == "semi" || (n == "pitch" && std::strcmp (m->type(), "canticle") == 0)) { static const std::vector<int> iv = { -12, -12, -5, 0, 7, 7, 12, 12 }; v = 0.5f + (float) rng.pick (iv) / 48.0f; }
                 m->setParam ((int) k, v);
             }
             if (std::strcmp (m->type(), "runes") == 0)                 // a pattern of its own: four rows of eight steps, a few notes of a scale
@@ -146,7 +155,7 @@ namespace cfl::gen
             for (size_t k = 0; k < pd.size(); ++k)
             {
                 const std::string n = pd[k].id;
-                if (pd[k].names == nullptr && n != "level" && n != "gain" && n != "mix" && n != "seed") ok.push_back ((int) k);
+                if (pd[k].names == nullptr && n != "level" && n != "gain" && n != "mix" && n != "seed" && n != "semi" && n != "pitch") ok.push_back ((int) k);
             }
             if (ok.empty()) return false;
             const int k = ok[(size_t) rng.i ((int) ok.size())];
@@ -182,8 +191,10 @@ namespace cfl::gen
             {
                 const int n = std::clamp (1 + size / 5, 1, 3);
                 std::vector<int> v;
+                const float root = Build::onNote (rng.range (0.12f, 0.34f));                                             // one root, the other voices an octave or a fifth from it
                 for (int i = 0; i < n; ++i) v.push_back (note (b.get (Role::Voice, { "siren", "siren", "static", "stair" })));
-                for (int id : v) if (b.has (id) && std::strcmp (b.g.get (id)->type(), "siren") == 0) b.setDial (id, "sustain", rng.range (0.7f, 1.0f));
+                for (size_t i = 0; i < v.size(); ++i)
+                    if (b.has (v[i]) && std::strcmp (b.g.get (v[i])->type(), "siren") == 0) { static const std::vector<int> iv = { 7, 12, 12, 19, 24 }; b.setDial (v[i], "sustain", rng.range (0.7f, 1.0f)); if (! b.kept.count (v[i])) b.setDial (v[i], "pitch", root + (i == 0 ? 0.0f : (float) rng.pick (iv) * Build::kSemi)); }
                 if (v.size() == 1) return v[0];
                 const int mx = b.get (Role::Mixer, { "offering" });
                 static const char* ins[4] = { "a", "b", "c", "d" };
@@ -194,11 +205,13 @@ namespace cfl::gen
             {
                 const int n = std::clamp (2 + size / 8, 2, 3);
                 std::vector<int> v;
-                const float root = rng.range (0.2f, 0.45f);
+                const float root = Build::onNote (rng.range (0.2f, 0.45f));
+                static const std::vector<std::array<int, 3>> chords = { { 0, 7, 12 }, { 0, 3, 7 }, { 0, 3, 10 }, { 0, 5, 12 }, { 0, 4, 7 }, { 0, 7, 15 } };
+                const auto chord = rng.pick (chords);
                 for (int i = 0; i < n; ++i)
                 {
                     int id = b.take (Role::Voice); if (id < 0) id = b.make ("siren");
-                    if (b.has (id) && std::strcmp (b.g.get (id)->type(), "siren") == 0) { b.setDial (id, "pitch", root + (float) i * rng.range (0.02f, 0.09f)); b.setDial (id, "sustain", 1.0f); b.setDial (id, "attack", rng.range (0.2f, 0.5f)); }
+                    if (b.has (id) && std::strcmp (b.g.get (id)->type(), "siren") == 0) { if (! b.kept.count (id)) b.setDial (id, "pitch", root + (float) chord[(size_t) i] * Build::kSemi); b.setDial (id, "sustain", 1.0f); b.setDial (id, "attack", rng.range (0.2f, 0.5f)); }
                     v.push_back (note (id));
                 }
                 const int mx = b.get (Role::Mixer, { "offering" });
@@ -412,6 +425,7 @@ namespace cfl::gen
             for (int id : g.ids()) if (opt.locked.count (id) == 0) g.remove (id);
             Build b (g, rng);
             for (int id : g.ids()) if (opt.locked.count (id) && std::strcmp (g.get (id)->type(), "out") != 0 && ! b.wired (id)) b.pool.push_back (id);
+            b.kept = opt.locked;
             std::vector<int> movable, gates;
             const int size = std::clamp (opt.size, 4, 14);
             int src;
@@ -424,7 +438,7 @@ namespace cfl::gen
             autolay::place (g, 2, 3500);
             const std::string text = g.saveText();
             std::string why;
-            if (makesSound (text, why)) { rep.ok = true; rep.text = text; rep.note = ""; return rep; }
+            if (makesSound (text, why)) { rep.ok = true; rep.text = level::evened (text, stop); rep.note = ""; return rep; }
             rep.note = why;
         }
         return rep;
@@ -526,7 +540,7 @@ namespace cfl::gen
             rep.tries = t + 1; rep.seed = seed;
             autolay::place (g, 2, 3500);
             const std::string text = g.saveText(); std::string why;
-            if (makesSound (text, why)) { rep.ok = true; rep.text = text; rep.note = ""; return rep; }
+            if (makesSound (text, why)) { rep.ok = true; rep.text = level::evened (text, stop); rep.note = ""; return rep; }
             rep.note = why;
         }
         return rep;

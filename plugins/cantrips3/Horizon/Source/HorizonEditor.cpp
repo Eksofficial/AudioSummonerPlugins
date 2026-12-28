@@ -1,6 +1,7 @@
 #include "HorizonEditor.h"
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 using namespace hzn;
 using sk::rite::kPi;
@@ -34,11 +35,11 @@ namespace
     float hash01 (unsigned x) { return (float) (hash (x) & 0xffffff) / 16777216.0f; }
 
     const char* const kAbout =
-        "Horizon drops your sound into a black hole.\n\n"
-        "Press ARM INPUT and play your sound once on the track (or drop a file on the plate). Horizon plays it as it falls in over Fall Time: time dilates, so the sound starts at normal speed and then plays slower and slower, and never quite stops. The last moments stretch across seconds. Pull is how hard time dilates. Redshift decides whether the pitch falls with the slowing (100: a tape stopping) or holds (0: the sound smears and hangs).\n\n"
-        "As it falls the highs close (Darkness), the dry sound is swallowed, and four things grow: Lensing, echoes that bend and darken, and that ring on after the horizon as the last echo; the Disc, a cloud of small grains of your sound orbiting round the stereo field, faster and faster; Decay, an erosion that eats the sound (a lower sample rate, fewer bits, holes) and leaves it eaten; and the Tidal Sub, a low rumble.\n\n"
-        "A short sound repeats while it falls (switch Repeat While Falling off to play it once). AUDITION plays it on the track. The track passes straight through the rest of the time, with no delay.\n\n"
-        "Drag the takes out: the full take (the fall and the last echo), the fall only (it ends at the horizon) and the last echo only (it starts at the horizon). A game cannot know when a fall ends, so it can use the two halves apart. The drawer holds Darkness, Disc, Orbit Speed, Tidal Sub, how long the last echo rings and its level.";
+        "Horizon drops a sound into a black hole: the track as it plays, or a sound you keep.\n\n"
+        "LIVE: click the plate, press LET IT FALL, automate Fall or play a MIDI note (switch MIDI Notes Start It on first). The track goes on, slower and slower, with no delay, and comes back at the horizon over the last echo. Click again and it comes back at once. Fall Length is the Fall Time dial, or beats of your song: then it lands on the beat. Track Returns chooses when the track is heard again.\n\n"
+        "SOUND: press ARM INPUT and play your sound once (or drop a file on the plate). AUDITION plays its fall on the track. Drag the takes out: the full take, the fall only and the last echo only. A game cannot know when a fall ends, so it can use the two halves apart.\n\n"
+        "Pull is how hard time dilates: the last moments stretch across seconds. Redshift decides whether the pitch falls with the slowing (100: a tape stopping) or holds (0: the sound smears and hangs). As it falls the highs close (Darkness) and four things grow: Lensing, echoes that bend and darken and ring on as the last echo; the Disc, small grains of the sound orbiting the speakers; Decay, an erosion that eats it; and the Tidal Sub, a low rumble. A short sound repeats while it falls (switch Repeat While Falling off to play it once).\n\n"
+        "The rest is under the gear. For short cuts with ten different endings, see Forsaken.";
 }
 
 juce::AudioProcessorEditor* HorizonTraits::createEditor (sk::SkProcessorBase& p)
@@ -57,15 +58,43 @@ void HorizonStage::filesDropped (const juce::StringArray& files, int, int)
         if (sk::render::isAudioFile (f)) { if (onFile) onFile (juce::File (f)); return; }
 }
 
+void HorizonStage::mouseDown (const juce::MouseEvent& e)
+{
+    for (int i = 0; i < 2; ++i) if (tab (i).contains (e.position)) { live = i == 1; if (onTab) onTab(); repaint(); return; }
+    if (live && ! e.mods.isPopupMenu() && kPlate.contains (e.position)) typed.sendCommand (cmdFall);
+}
+
+void HorizonStage::mouseMove (const juce::MouseEvent& e)
+{
+    overTab = -1;
+    for (int i = 0; i < 2; ++i) if (tab (i).contains (e.position)) overTab = i;
+    setMouseCursor (overTab >= 0 || (live && kPlate.contains (e.position)) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+juce::String HorizonStage::getTooltip()
+{
+    if (overTab == 0) return "Your own sound: arm or drop one, hear it fall and drag out the takes.";
+    if (overTab == 1) return "The track as it plays: let it fall, and it comes back.";
+    if (live) return "Click to let the track fall. Click again and it comes back at once.";
+    return "Drop a sound here to fall with it.";
+}
+
+// is anything coming into the track (the last quarter of a second)?
+bool HorizonStage::passing() const
+{
+    for (int i = 0; i < 25; i += 2) if (typed.envAgo (10.0f * (float) i, false) > 0.002f) return true;
+    return false;
+}
+
 void HorizonStage::update (float dt)
 {
     if (typed.copyView (view)) haveView = true;
-    const bool playing = haveView && view.playing;
-    const float u = playing ? view.u : 0.0f;
+    const bool playing = haveView && (live ? view.sounding : view.playing);
+    const float u = ! playing ? 0.0f : live ? view.liveU : view.u;
     levelSm += ((haveView ? view.level : 0.0f) - levelSm) * 0.3f;
     uSm += (u - uSm) * 0.4f;
-    rateSm += ((playing ? view.rate : 1.0f) - rateSm) * 0.3f;
-    erodeSm += ((playing ? view.erode : param (pDecay) * 0.01f * 0.35f) - erodeSm) * 0.2f;
+    rateSm += ((! playing ? 1.0f : live ? view.liveRate : view.rate) - rateSm) * 0.3f;
+    erodeSm += ((! playing ? param (pDecay) * 0.01f * 0.35f : live ? view.liveErode : view.erode) - erodeSm) * 0.2f;
     // the disc turns at a calm pace for the eye (the real orbit can be several turns a second)
     const float om = 0.10f + (param (pOrbit) - 0.12f) * uSm * uSm;
     phase += (double) dt * sk::rite::kPi * 2.0 * (double) om * 0.3;
@@ -132,6 +161,22 @@ void HorizonStage::drawHole (juce::Graphics& g, juce::Rectangle<float> plate, fl
     g.restoreState();
 }
 
+// LIVE: the passing sound runs into the hole; while it falls, time bunches up in front of it
+void HorizonStage::drawPassing (juce::Graphics& g, juce::Rectangle<float> plate, float u)
+{
+    const float cx = plate.getCentreX(), cy = plate.getCentreY() + 4.0f, rh = 26.0f + 18.0f * u, x1 = cx - rh - 5.0f, x0 = plate.getX() + 4.0f;
+    const int n = 118;
+    for (int i = 0; i < n; ++i)
+    {
+        const float a = (float) i / (float) n, x = x1 - std::pow (1.0f - a, 1.0f + 2.0f * u) * (x1 - x0);   // 0: just arrived, 1: at the hole
+        const float v = juce::jmin (1.0f, std::pow (typed.envAgo (2400.0f * a, false), 0.65f));
+        if (v < 0.02f) continue;
+        const float h = 1.5f + 84.0f * v * (1.0f - 0.55f * a * a);
+        g.setColour (juce::Colours::white.withAlpha (view.cut ? 0.25f + 0.6f * a : 0.7f));
+        g.fillRect (x, cy - h * 0.5f, 1.7f, h);
+    }
+}
+
 void HorizonStage::drawWord (juce::Graphics& g, juce::Rectangle<float> r, float erode)
 {
     using namespace sk::rite;
@@ -170,10 +215,11 @@ void HorizonStage::draw (juce::Graphics& g)
     using namespace sk::rite;
     const auto& P = screenOrPal();   // (light mode: the plate is a dark screen on the paper)
     const auto& T = pal();            // (the title and the lines under the plate are on the paper)
-    const juce::Rectangle<float> plate (22.0f, 16.0f, 476.0f, 208.0f);
+    const auto plate = kPlate;
 
     g.setColour (juce::Colours::black); g.fillRect (plate);
     drawHole (g, plate, uSm, erodeSm, levelSm);
+    if (live && haveView) drawPassing (g, plate, uSm);
 
     // the frame: fine lines with ticks at the corners, the captions of a figure
     g.setColour (juce::Colours::white.withAlpha (0.7f)); g.drawRect (plate, 1.0f);
@@ -186,16 +232,26 @@ void HorizonStage::draw (juce::Graphics& g)
     g.setColour (P.dim);
     const bool playing = haveView && view.playing;
     const float lenS = param (pLength);
-    g.drawText ("FIG. 07   A SOUND FALLING INTO A BLACK HOLE", juce::Rectangle<float> (plate.getX() + 8.0f, plate.getY() + 5.0f, 300.0f, 10.0f), juce::Justification::centredLeft, false);
-    g.drawText ("T = " + juce::String (playing && ! view.after ? view.u * lenS : (playing ? lenS : 0.0f), 1) + " / " + juce::String (lenS, 1) + " S", juce::Rectangle<float> (plate.getRight() - 160.0f, plate.getY() + 5.0f, 152.0f, 10.0f), juce::Justification::centredRight, false);
+    g.drawText (live ? "FIG. 07   THE TRACK, AS IT PLAYS" : "FIG. 07   A SOUND FALLING INTO A BLACK HOLE", juce::Rectangle<float> (plate.getX() + 8.0f, plate.getY() + 5.0f, 300.0f, 10.0f), juce::Justification::centredLeft, false);
+    juce::String time = "T = " + juce::String (playing && ! view.after ? view.u * lenS : (playing ? lenS : 0.0f), 1) + " / " + juce::String (lenS, 1) + " S";
+    if (live)
+    {
+        const float secs = view.nextSeconds, beats = view.nextBeats, done = view.falling ? juce::jlimit (0.0f, 1.0f, 1.0f - view.liveLeft / juce::jmax (0.01f, secs)) : 0.0f;
+        if (beats > 0.0f) time = view.falling ? "BEAT " + juce::String (done * beats, 1) + " / " + juce::String (beats, 0) : juce::String (beats, 0) + " BEATS = " + juce::String (secs, 1) + " S";
+        else time = "T = " + juce::String (done * secs, 1) + " / " + juce::String (secs, 1) + " S";
+    }
+    g.drawText (time, juce::Rectangle<float> (plate.getRight() - 160.0f, plate.getY() + 5.0f, 152.0f, 10.0f), juce::Justification::centredRight, false);
     g.drawText ("RATE " + juce::String (rateSm, 2) + "   CLOCK STOPS AT 0", juce::Rectangle<float> (plate.getX() + 8.0f, plate.getBottom() - 15.0f, 220.0f, 10.0f), juce::Justification::centredLeft, false);
     juce::String state = playing ? (view.after ? "THE LAST ECHO" : "FALLING") : (haveView && view.hasSound ? "READY" : "ARM INPUT OR DROP A SOUND");
-    if (haveView && view.recording) state = "RECORDING";
+    if (live)
+        state = view.falling ? "FALLING: CLICK TO COME BACK" : view.cut ? (juce::roundToInt (param (pBack)) == bNextSound ? "GONE UNTIL THE NEXT SOUND" : "GONE UNTIL YOU LET GO")
+              : passing() ? (view.sounding ? "BACK, OVER THE LAST ECHO" : "PASSING: CLICK TO LET IT FALL") : (view.sounding ? "THE LAST ECHO" : "NOTHING IS PASSING");
+    else if (haveView && view.recording) state = "RECORDING";
     else if (haveView && view.armed) state = "ARMED: PLAY SOMETHING";
-    g.drawText (state, juce::Rectangle<float> (plate.getRight() - 200.0f, plate.getBottom() - 15.0f, 192.0f, 10.0f), juce::Justification::centredRight, false);
+    g.drawText (state, juce::Rectangle<float> (plate.getRight() - 230.0f, plate.getBottom() - 15.0f, 222.0f, 10.0f), juce::Justification::centredRight, false);
 
     // the audio columns along the foot of the plate
-    if (haveView)
+    if (haveView && ! live)
     {
         const int n = (int) view.hist.size();
         for (int i = 0; i < n; ++i)
@@ -214,6 +270,15 @@ void HorizonStage::draw (juce::Graphics& g)
     g.setColour (T.line);
     g.drawLine (30.0f, 316.0f, 498.0f, 316.0f, 0.8f);
 
+    // SOUND and LIVE, above the plate
+    g.setFont (sk::gm::book (11.5f));
+    for (int i = 0; i < 2; ++i)
+    {
+        const bool on = (i == 1) == live;
+        sk::gm::key (g, tab (i), on, overTab == i);
+        g.setColour (sk::gm::keyInk (on)); g.drawText (i == 0 ? "SOUND" : "LIVE", tab (i), juce::Justification::centred, false);
+    }
+
     if (dropping)
     {
         g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillRect (plate);
@@ -223,8 +288,39 @@ void HorizonStage::draw (juce::Graphics& g)
 }
 
 //==============================================================================
+LiveKey::LiveKey (HorizonProcessor& p, int parameter, const juce::String& c) : juce::Button (c), typed (p), param (parameter), caption (c)
+{
+    if (param >= 0) { setTooltip (hzn::help (param)); onClick = [this] { choose(); }; }
+}
+
+void LiveKey::choose()
+{
+    juce::PopupMenu m;
+    const int now = juce::roundToInt (typed.getParam (param)), n = param == pBack ? (int) kNumBack : 8;
+    for (int i = 0; i < n; ++i) m.addItem (i + 1, param == pBack ? kBackNames[i] : kBeatNames[i], true, i == now);
+    juce::Component::SafePointer<LiveKey> safe (this);
+    m.setLookAndFeel (&getLookAndFeel());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [safe] (int k) { if (k > 0 && safe != nullptr) { safe->typed.setParamFromUi (safe->param, (float) (k - 1)); safe->repaint(); } });
+}
+
+void LiveKey::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto r = getLocalBounds().toFloat().reduced (1.5f).withTrimmedBottom (1.5f);
+    const bool on = getToggleState();
+    sk::gm::key (g, r, on, over, down);
+    g.setFont (sk::gm::book (13.5f)); g.setColour (sk::gm::keyInk (on));
+    if (param < 0) { g.drawText (getButtonText(), r, juce::Justification::centred, false); return; }
+    const int v = juce::roundToInt (typed.getParam (param));
+    shown = v;
+    g.drawText (param == pBack ? kBackNames[juce::jlimit (0, (int) kNumBack - 1, v)] : kBeatNames[juce::jlimit (0, 7, v)], r.withTrimmedRight (10.0f), juce::Justification::centredRight, false);
+    g.setColour (sk::rite::pal().dim); g.setFont (sk::gm::italic (12.0f));
+    g.drawText (caption, r.withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
+}
+
+//==============================================================================
 HorizonEditor::HorizonEditor (HorizonProcessor& p)
-    : Editor (p, { "Horizon", kAbout, drawMark, 0, 0, {}, {}, false, 0, "a sound falls into a black hole" }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+    : Editor (p, { "Horizon", kAbout, drawMark, 0, 0, {}, {}, false, 0, "a sound falls into a black hole" }), typed (p), stage (p),
+      fallKey (p, -1, "LET IT FALL"), lengthKey (p, pFallBeats, "Fall Length"), backKey (p, pBack, "Track Returns"), sound (p, Dsp::kMaxSeconds),
       set (p, "Horizon", [] (const sk::rite::TakeSet<HorizonProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<HorizonProcessor>::Out& out)
       {
           const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;
@@ -255,11 +351,12 @@ HorizonEditor::HorizonEditor (HorizonProcessor& p)
       })
 {
     set.useLinkValues (true);   // 1.2.1: the takes render with Summoner Link's moves, as you hear them (they used the knobs alone)
+    set.ignoreParams (pFall, kNumParams - 1);   // (live only)
     setStage (stage);
     enableLightMode (horizonPalette);   // the Light mode row, first in the settings
 
-    auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); };
-    place (pLength,   "Fall Time", 70.0f,  372.0f);
+    auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); return n; };
+    timeDial = place (pLength, "Fall Time", 70.0f, 372.0f);
     place (pPull,     "Pull",      165.0f, 372.0f);
     place (pRedshift, "Redshift",  260.0f, 372.0f);
     place (pLens,     "Lensing",   355.0f, 372.0f);
@@ -278,10 +375,22 @@ HorizonEditor::HorizonEditor (HorizonProcessor& p)
     chip.setTooltip ("Drag out the full take, the fall only and the last echo only. Right-click to save a copy.");
     setDragSet (chip);
 
+    // LIVE has a row of its own in the place of these three
+    fallKey.setTooltip ("Let the track fall. While it falls: bring it back at once.");
+    fallKey.onClick = [this] { typed.sendCommand (cmdFall); };
+    for (auto [key, x, w] : { std::tuple<LiveKey*, int, int> { &fallKey, 0, 140 }, { &lengthKey, 148, 156 }, { &backKey, 312, 212 } })
+    {
+        addChildComponent (*key);
+        key->setBounds (18 + x, armButton->getY(), w, 36);
+    }
+    claimMain (pFall); claimMain (pFallBeats); claimMain (pBack);
+    stage.onTab = [this] { tabChosen = true; showTab(); };
+    showTab();
+
     stage.onFile = [this] (const juce::File& f)
     {
         juce::String err;
-        if (sound.load (f, err)) { msg = "Loaded: " + f.getFileNameWithoutExtension(); playAfter = stage.haveView ? stage.view.memVersion : -2; }   // (1.2.0) plays once the new sound is in
+        if (sound.load (f, err)) { stage.live = false; showTab(); msg = "Loaded: " + f.getFileNameWithoutExtension(); playAfter = stage.haveView ? stage.view.memVersion : -2; }   // (1.2.0) plays once the new sound is in
         else msg = err;
         msgTicks = 30;
     };
@@ -293,9 +402,17 @@ HorizonEditor::HorizonEditor (HorizonProcessor& p)
     setting (pAfter, "Last echo");
     setting (pEchoLvl, "Last echo level");
     setting (pLoop, "Repeat while falling");
+    setting (pMidi, "MIDI notes start it");
     setting (pOutput, "Output");
-    settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
-    settingButton ("FORGET SOUND", [this] { sound.forget(); });
+    settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } else { stage.live = false; showTab(); } }); });
+    settingButton ("FORGET SOUND", [this] { sound.forget(); stage.live = true; showTab(); });
+}
+
+void HorizonEditor::showTab()
+{
+    const bool live = stage.live;
+    armButton->setVisible (! live); playButton->setVisible (! live); chip.setVisible (! live);
+    fallKey.setVisible (live); lengthKey.setVisible (live); backKey.setVisible (live);
 }
 
 void HorizonEditor::tick()
@@ -303,8 +420,14 @@ void HorizonEditor::tick()
     if (stage.haveView)
     {
         const auto& v = stage.view;
+        if (v.cut != fallKey.getToggleState()) { fallKey.setToggleState (v.cut, juce::dontSendNotification); fallKey.setButtonText (v.cut ? "COME BACK" : "LET IT FALL"); }
+        lengthKey.refresh(); backKey.refresh();
+        // in beats the Fall Time dial does nothing live, and shows it
+        const float a = stage.live && typed.getParam (pFallBeats) > 0.5f ? 0.4f : 1.0f;
+        if (timeDial->getAlpha() != a) timeDial->setAlpha (a);
         const bool changed = sound.poll (v.memVersion);
-        if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
+        if (changed && ! tabChosen) { stage.live = ! sound.hasSound(); showTab(); }   // (it opens on the kept sound, if there is one)
+        if (lastCaptures >= 0 && v.captures != lastCaptures) { sound.captured(); stage.live = false; showTab(); }
         lastCaptures = v.captures;
         set.poll (changed, sound.hasSound());
         armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
@@ -325,6 +448,13 @@ void HorizonEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
     const auto& v = stage.view;
+    if (stage.live)
+    {
+        const int back = juce::roundToInt (typed.getParam (pBack));
+        if (v.cut) s = ! v.falling ? "The track is gone for now" : back == bNextSound ? "Falling: back on the next sound" : v.nextBeats > 0.0f ? "Falling: back on beat " + juce::String (v.nextBeats, 0) : "Falling: back at the horizon";
+        else s = typed.getParam (pMidi) > 0.5f ? "Click, play a note or automate Fall" : "Click, or automate Fall";
+        return;
+    }
     if (v.recording) { s = "Recording... (it stops when you stop playing)"; return; }
     if (v.armed) { s = "Armed: play your sound on the track"; return; }
     if (! sound.hasSound()) { s = "Press ARM INPUT and play something, or drop a sound on the plate"; return; }

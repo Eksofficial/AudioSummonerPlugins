@@ -14,3 +14,6 @@ summoner_add_plugin(Warden Wrdn "Fx|Dynamics"
     ${CMAKE_CURRENT_LIST_DIR}/Source/WardenParams.h
 )
 target_link_libraries(Warden PRIVATE WardenAssets)
+
+# The grimoire lettering and the diamond on the dials; the window stays 3D (docs/design-system/grimoire-skin.md)
+summoner_grimoire_lettering(Warden)

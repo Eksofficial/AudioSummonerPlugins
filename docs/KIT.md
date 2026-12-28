@@ -23,6 +23,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkRiteWide.h` | Opt-in **wide Rite**, the shared 880 x 640 layout for a plugin that has outgrown the ring (Loot, Crema, Farcall, Wayfarer, Bramble, Starchaser, Revenant): what shapes everything across the top, the picture on the left, plates of controls on the right, buttons under them, undo in the header, only set-once things in the gear. `wide::spec`, `plate`, `Level`, `Segments`, `Arrow`, `ParamUndo`; the map is at the top of the file. |
 | `SkRite2.h` | Opt-in "Rite 2.0" (Trim, Scour): a compact 560 x 660 Rite: the family header, a screen the plugin draws (a Stage) with three `Cell`s down each side (drag, on / off, menu or action; `valueFn`, `subFn`, `litFn`, `menuFn` hooks; `bind` to another setting at any time), three of the Rite's own dials (`knob (slot, ...)`, a `sk::rite::Node`; the middle one 1.45 times larger; calling it again puts a new dial in the slot; `knobGrey`), `Segments` and `Pill`s, one or two of the Rite's setting rows at the foot (`footRow`, a `sk::rite::Row`), the drawer (`setting`, `settingsPage`, `openSettingsPage`) and the about page. `slate()` sets the greys with an accent; `drawIcon` has the small pictures. Reuses `SkRite.h`'s palette, chip, rows and `Window`. |
 | `SkRiteSound.h` | Opt-in helpers for rites that keep a sound of their own: `SoundBox` (load, forget, thumbnail, version) and `TakeSet` (a background render of a set of files that follows the sound and the settings; keep-or-delete on close). Grindstone, Ouroboros, Farcall. |
+| `SkCutSpot.h` | Opt-in, plain C++: `sk::CutSpot`, where a sound is best cut: a mark every 2 ms from what came before it, `choose (look, early)` for the best of the last moments, `anchor()` lays the grid on the host's timeline. Forsaken's look-ahead (`docs/FORSAKEN.md`). |
 | `SkSigil.h` | Plain C++: a name becomes a pattern on a ring of 12 nodes (`sk::sigil::fromName`, `nodeAt`), the same every time. Matterize draws it in its preset bar and menu (`drawSigil`, `sigilIcon` in `MatterizeUI.h`). Test: `tests/sigil_test.cpp`. |
 | `SkUI.h` map expand | Opt-in: a `MapBase` calls `enableExpand()` for a button that blows it up to fill the wide Hand editor (`isExpanded()`, `expandSpot()`; the Editor lays it out with `mapBoundsFor`). Used by Legion and Siegecraft (they hide most of their writing until the map is expanded). |
 | `SkSlam.h` | Opt-in `sk::Slam`, plain C++: a Matterize-style slam stage for a stereo signal (three-band squash, punch, crunch, a push into the ceiling). `set (squash, punch, crunch, slam)` (0..1), `process (l, r)` per sample; with all four at 0 it is skipped exactly. Used by Behemoth and Lich. |
@@ -60,7 +61,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 
 ## Traits (in `<Plugin>Processor.h`)
 `Dsp`, `View`, `kNumParams`, `hasMemory`, `kCeilingParam` (presets leave it
-alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters presets leave alone: Harbinger's Mute / Solo), optional `factoryKeeps (preset, i)` (factory presets only: Trim), `params()`, `presets()`, `name()`, `tailSeconds()`,
+alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters presets leave alone: Harbinger's Mute / Solo), optional `factoryKeeps (preset, i)` (factory presets only: Trim), `params()`, `presets()`, `name()`, `tailSeconds()` (or, opt-in, `tailFor (values, bpm)`: the tail with the settings as they are; Horizon),
 `createEditor()`, optional `help(i)`, optional `product` (licensed; omit = free), optional `kLink` (Summoner Link: Puppeteer can modulate it). Optional `kSnapToggles` (toggles, Bypass, Headphones and Lock are `SnapBool`, always 0 or 1: a host writing 0.26 no longer breaks a state restore; Vessel). Optional `kSanitizeInput` (a NaN or infinite input sample counts as silence, and an engine whose output turns non-finite is restarted from its clean copy: one bad sample from a failing plugin upstream no longer stays in the engine's filters for good; all opt-in, off by default). Optional `EditorSpec::minScale` (the smallest window of a Hand frame as a share of its design size; default 0.7, the old limit; 0.85 keeps the smallest text at 11 px).
 
 Two modes in one plugin (opt-in; Reaver): `kSideParam` (a two-way choice), `paramSide (i)` (0, 1, or -1 for shared) and `presetSide (i)`. A preset turns its side on and leaves the other's parameters alone, each side remembers its preset, the preset menu and arrows stay on the side that is on, undo starts afresh, and the Summoner Link cannot move the switch. `importsFrom()` with `importId (id)` offers another plugin's user presets in the menu. `kClearMemory`: a session saved without a sound clears the one that is loaded.
@@ -75,7 +76,7 @@ With `hasMemory`: `memSlots()`, `memSlotCap()`, `memAudio()`, `memMeta()` (3
 floats per slot: length, peak, flag), `memorySwapped()`, `setCaptureAllowed()`.
 
 Optional: `setOffline (bool)` hears of an offline bounce; a window can read and replace the saved engine state with `extraNow()` / `putExtra()` (Scour's dropped print). Optional: `memoryReady()` is called at the end of `prepareToPlay`, off the audio thread, once the saved sounds are back. `Kept` with
-`keepSwap()` keeps chosen state through a Lock Randomness restart. `Traits::upgradePreset (xml, values)` puts right a user preset made by an older version (Cataclysm), as `upgradeState (tree)` does a session.
+`keepSwap()` keeps chosen state through a Lock Randomness restart. `Traits::upgradePreset (xml, values)` puts right a user preset made by an older version (Cataclysm), as `upgradeState (tree)` does a session. `Traits::kLatencyFromParams = true` with `static int latencyFor (const float* params, double sr)`: the host hears of a latency that depends on parameters before audio runs. `Traits::kLinkKeepFirst`, `kLinkKeepLast`: parameters Summoner Link never moves (Forsaken). An engine with `setHostFlags (bool locked, bool bypassed)` is told of Lock Randomness and Bypass once per block (Coven).
 `Traits::oldId (id)` names what a parameter was called before, so old
 sessions and user presets still load. A plugin's own parameter must never be called `bypass`, `headphones`, `lfe` or `lock`: the kit has those.
 `sk::Fdn8::restart()` is `reset()` plus the wobble, for engines that must repeat exactly.
@@ -93,7 +94,14 @@ it). `loadExtra()` stages (returns false if an earlier restore is still
 staged: the processor retries every 50 ms) and the engine takes it in at its
 next `setParams()`; until then a save writes the staged text back unchanged.
 Engines without both functions compile exactly as before. Gauntlet (takes,
-best scores).
+best scores). Traits `kExtraLive = true` (Conflagration): `loadExtra()` acts at
+once, saves always ask the engine, user presets carry the extra state, and an
+optional `bool Dsp::extraEdited (int preset) const` drives the edited star.
+`Dsp::setMeter (double lastBarStartPpq, double quartersPerBar)`, called just
+before `setTransport`, gives an engine the host's bar lines.
+Traits `static int startPreset()`: the factory preset a new instance holds.
+Traits `presetGroupTitle (int)` with `presetGroups()`: a plugin's own headings
+in the Rite windows' preset menu, and `<` `>` step in that order.
 
 Cantrips and rites no longer show Headphones or LFE send in the drawer (the parameters remain). Traits may set an optional `kKeepParam`, a second parameter presets leave alone (ONO: Source).
 

@@ -13,3 +13,6 @@ summoner_add_plugin(Thud Thud "Fx|Distortion"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ThudParams.h
 )
 target_link_libraries(Thud PRIVATE ThudAssets)
+
+# The grimoire lettering and the diamond on the dials; the window stays 3D (docs/design-system/grimoire-skin.md)
+summoner_grimoire_lettering(Thud)

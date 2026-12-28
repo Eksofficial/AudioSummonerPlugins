@@ -5,6 +5,8 @@
 #include "ConflagrationRack.h"
 #include "ConflagrationPresets.h"
 #include "ConflagrationLayouts.h"
+#include "ConflagrationBurns.h"
+#include "ConflagrationTrims.h"
 
 namespace cfl
 {
@@ -118,8 +120,8 @@ namespace cfl
                 const int p1 = add ("siren", 20, 40), p2 = add ("siren", 20, 350), mx = add ("offering", 260, 40), fl = add ("filter", 500, 40), vg = add ("vigil", 740, 40), out = add ("out", 980, 40),
                           cd = add ("candle", 260, 350), ks = add ("siren", 500, 350);
                 set (p1, 0, stepValue (2, 5)); set (p1, 1, 0.22f); set (p1, 3, 0.15f); set (p2, 0, stepValue (2, 5)); set (p2, 1, 0.225f); set (p2, 3, 0.15f);
-                set (fl, 0, 0.5f); set (cd, 0, 0.4f); set (cd, 3, 0.5f); set (ks, 0, stepValue (0, 5)); set (ks, 1, 0.3f); set (ks, 2, 0.4f); set (ks, 3, 0.6f);
-                set (vg, 0, 0.1f); set (vg, 1, 0.1f); set (vg, 2, 0.05f); set (vg, 3, 0.5f);
+                set (fl, 0, 0.5f); set (cd, 0, 0.4f); set (cd, 3, 0.5f); set (ks, 0, stepValue (0, 5)); set (ks, 1, 0.3f); set (ks, 2, 0.15f); set (ks, 3, 0.6f);
+                set (vg, 0, 0.62f); set (vg, 1, 0.1f); set (vg, 2, 0.05f); set (vg, 3, 0.5f);
                 ok &= fuse (p1, 0, mx, 0); ok &= fuse (p2, 0, mx, 1); ok &= fuse (mx, 0, fl, 0); ok &= fuse (fl, 0, vg, 0); ok &= fuse (vg, 0, out, 0);
                 ok &= fuse (cd, 0, ks, 1); ok &= fuse (ks, 0, vg, 1);
                 break;
@@ -231,11 +233,12 @@ namespace cfl
             for (const auto& so : soloList()) v.push_back ({ so.name, so.about });
             for (const auto& c : classicList()) v.push_back (c);
             for (const auto& c : creativeList()) v.push_back ({ c.name, c.about });
+            for (const auto& c : burnList()) v.push_back ({ c.name, c.about });
             return v;
         }();
         return all;
     }
-    inline int defaultStarter() { return (int) soloList().size(); }              // First Light
+    inline int defaultStarter() { return (int) (starters().size() - burnList().size()); }     // the first one made to burn
 
     inline bool loadStarterRaw (Graph& g, int which)
     {
@@ -243,8 +246,24 @@ namespace cfl
         if (which < 0) which = 0;
         if (which < ns) { Graph::Batch batched (g); g.removeAll(); return loadSolo (g, which); }
         if (which < ns + nc) return loadClassic (g, which - ns);
+        const int nl = (int) creativeList().size();
         Graph::Batch batched (g); g.removeAll();
-        return loadCreative2 (g, which - ns - nc);
+        if (which < ns + nc + nl) return loadCreative2 (g, which - ns - nc);
+        return loadBurn (g, std::min (which - ns - nc - nl, (int) burnList().size() - 1));
+    }
+
+    // Where a preset sits in the menu: B made to burn, Y on your sound, S plays by itself, L learn the cards. (The numbers never change: sessions keep them.)
+    inline const char* starterGroups()
+    {
+        static const std::string all = []
+        {
+            std::string v;
+            auto of = [] (int i) { Graph g; g.prepare (48000.0); loadStarterRaw (g, i); for (int id : g.ids()) if (g.isLive (id) && std::strcmp (g.get (id)->type(), "input") == 0) return 'Y'; return 'S'; };
+            for (size_t i = 0; i < starters().size(); ++i)
+                v += i < soloList().size() ? 'L' : i >= starters().size() - burnList().size() ? 'B' : of ((int) i);
+            return v;
+        }();
+        return all.c_str();
     }
 
     // the places of a preset's cards, worked out so no cable runs over a card (tests/gen_layouts.cpp writes ConflagrationLayouts.h)
@@ -258,9 +277,11 @@ namespace cfl
     }
     inline bool loadStarter (Graph& g, int which)
     {
-        Graph::Batch batched (g);
+        Graph::OneStep step (g); Graph::Batch batched (g);
         const bool ok = loadStarterRaw (g, which);
         applyLayout (g, which);
+        const auto& trims = presetTrims();                                       // the same loudness for every preset, at every point of the fire (tests/gen_trims.cpp)
+        if (which >= 0 && which < (int) trims.size()) g.setTrim (trims[(size_t) which]);
         return ok;
     }
 }

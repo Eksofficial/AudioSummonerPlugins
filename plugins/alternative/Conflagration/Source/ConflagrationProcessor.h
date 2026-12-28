@@ -18,6 +18,15 @@ struct ConflagrationTraits
     static const std::vector<sk::Preset>& presets() { return cfl::presets(); }
     static const char* name() { return "Conflagration"; }
     static double tailSeconds() { return 4.0; }
+    static constexpr bool kExtraLive = true;                              // the patch is saved as it is now, and the user's own presets carry it
+    static int startPreset() { return cfl::defaultStarter(); }
+    static constexpr bool factoryKeeps (int, int i) { return i != cfl::pFire; }   // a preset is a patch: the Slots, Output and Mix stay, the fire goes out
+    static const char* presetGroups() { return cfl::starterGroups(); }
+    static const char* presetGroupTitle (int n)
+    {
+        static const char* const t[] = { "B Made to burn", "Y On your sound", "S Plays by itself", "L >Learn the cards" };
+        return n >= 0 && n < 4 ? t[n] : nullptr;
+    }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return cfl::help (i); }
 };

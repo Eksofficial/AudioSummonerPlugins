@@ -36,6 +36,7 @@ namespace cov
         float cancelHz = 0, cancelPostDb = 0, mudPostDb = 0, subPostDb = -120, othersSubDb = -120;
         float cancelFoundDb = 0, lowCorrFound = 0;
         int polarity = 1, cancelWith = -1;
+        float lossDb = 0; bool lossKnown = false;   // loudness this layer lost in Coven (K-weighted, measured; > 0 = quieter)
         uint8_t found = 0, still = 0;   // bit k = kind k (raw, before the verdict's hold times)
     };
 
@@ -78,6 +79,15 @@ namespace cov
         float lostDb = 0, madeUpDb = 0; // carve + low cut + shape EQ + shape compressor; Keep Loudness (both) + Make-up
         uint8_t found = 0, still = 0;
 
+        // the Master (1.12): on a Master what Match and Glue do, on a layer what it sees of its Master
+        int matchState = 0;             // MatchState (CovenMaster.h)
+        bool matchReady = false;        // the loudness numbers below are known
+        float matchDb = 0, glueMakeDb = 0, glueGrDb = 0, heldBackDb = 0, masterGainDb = 0;   // Match, the glue's make-up and reduction, what the peak rule keeps back, all gains together
+        float loudInLufs = -120, loudOutLufs = -120, busPeakDb = -120, rawPeakDb = -120, outPeakDb = -120;   // the layers before Coven (at the faders), the stack as it comes in; peaks
+        bool listening = false;         // the listen key is held: the layers play raw
+        bool masterSeen = false; float masterHoldsDb = 0, masterGlueDb = 0;   // a layer: a Master is in the group, what it gives, what its glue takes
+        float stackLossDb = 0; bool stackLossKnown = false;   // a layer: about how much quieter the layers leave Coven together
+        bool holding = false;           // a layer that sees nobody now but keeps what it learned
         LayerView layer[kMaxLayers]; int nLayers = 0;
         int captureState = 0; float captureSeconds = 0;   // 0 idle, 1 armed, 2 recording, 3 ready
         double seconds = 0; float activeSeconds = 0;

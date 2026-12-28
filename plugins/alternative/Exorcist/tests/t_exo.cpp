@@ -6,6 +6,7 @@
 #include <cstring>
 #include <memory>
 #include <random>
+#include <string>
 #include <vector>
 #include "ExorcistDsp.h"
 
@@ -801,6 +802,82 @@ int main (int argc, char** argv)
             CHECK (pkOut > 0.7 * pkIn, "%s: a hit's peak fell from %.2f to %.2f (taken for a click?)", kVoiceNames[type], pkIn, pkOut);
             CHECK (! r.bad, "%s: NaN", kVoiceNames[type]);
         }
+    }
+
+    // 2.6.0: how a take starts, silence between clips, Even-out's first seconds, FIX against Strength, odd channel counts
+    printf ("[19] starts, gaps, Even-out, FIX and Strength (2.6.0)\n");
+    {
+        SR = 48000.0;
+        auto runE = [] (Dsp& d, const Sig& in)
+        {
+            const int lat = d.getLatencySamples(); Sig out (in.size(), 0.0); double o[sk::MaxOut];
+            for (size_t i = 0; i < in.size() + (size_t) lat; ++i) { const double v = i < in.size() ? in[i] : 0.0; d.process (v, v, o); if ((long) i >= lat) out[i - (size_t) lat] = o[0]; }
+            return out;
+        };
+        auto lev = [] (const Sig& x, double a, double b) { double e = 0; const size_t i0 = (size_t) (a * SR), i1 = std::min (x.size(), (size_t) (b * SR)); for (size_t i = i0; i < i1; ++i) e += x[i] * x[i]; return db (std::sqrt (e / std::max<size_t> (1, i1 - i0))); };
+        const auto def = defaults();
+        // a clip that starts on a word
+        auto tk = makeVoice (9.0, 160.0, 21);
+        Sig clip (tk.x.begin() + tk.syl[0].a, tk.x.end()); addPink (clip, -60, 4);
+        { auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setParams (def.data()); const auto o = runE (*d, clip);
+          const double q1 = lev (o, 0, .25) - lev (clip, 0, .25), q2 = lev (o, .25, .5) - lev (clip, .25, .5);
+          printf ("    clip starting on a word: first quarter seconds %.1f, %.1f dB\n", q1, q2); CHECK (q1 > -1.0 && q2 > -1.0, "the first word is turned down (%.1f, %.1f dB)", q1, q2);
+          // the host prepares again (a bounce): the noise it learned stays
+          d->prepare (SR); d->setParams (def.data()); Sig nz ((size_t) (2 * SR), 0.0); addPink (nz, -60, 9); const auto o2 = runE (*d, nz);
+          const double r = lev (o2, .05, .15) - lev (nz, .05, .15); printf ("    prepared again: noise at once %.1f dB\n", r); CHECK (r < -10.0, "forgot the noise on prepare (%.1f dB)", r); }
+        // noise, a gap, noise
+        for (int g = 0; g < 4; ++g)
+        {
+            Sig n ((size_t) (14 * SR), 0.0); addPink (n, -48, 5); std::mt19937 rg (3); std::normal_distribution<double> G (0.0, 1.0); std::uniform_real_distribution<double> U (-1.0, 1.0);
+            const char* nm[] = { "digital silence", "16-bit dither", "a gate's floor (-80)", "0.3 s cuts" };
+            if (g < 3) for (size_t i = (size_t) (4 * SR); i < (size_t) (7 * SR); ++i) n[i] = g == 0 ? 0.0 : (g == 1 ? std::round (U (rg)) / 32768.0 : 1e-4 * G (rg));
+            else for (int c = 2; c < 12; c += 2) std::fill (n.begin() + (long) (c * SR), n.begin() + (long) ((c + .3) * SR), 0.0);
+            auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setParams (def.data()); const auto o = runE (*d, n);
+            const double r = lev (o, 7.5, 7.95) - lev (n, 7.5, 7.95); printf ("    noise after %s: %.1f dB\n", nm[g], r); CHECK (r < -15.0, "hiss came back after %s (%.1f dB)", nm[g], r);
+        }
+        // noisy sound effects between silences are not noise (SFX hits); a long dither gap, then the noise comes back
+        { Sig n ((size_t) (16 * SR), 0.0); std::mt19937 rg (8); std::normal_distribution<double> G (0.0, 0.05); for (int c = 1; c < 15; c += 3) for (size_t i = (size_t) (c * SR); i < (size_t) ((c + 1.2) * SR); ++i) n[i] = G (rg);
+          auto p = def; for (const auto& pr : presets()) if (std::string (pr.name) == "SFX: Clean Hit") for (auto& kv : pr.values) p[(size_t) kv.first] = kv.second;
+          auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setParams (p.data()); const auto o = runE (*d, n); const double r = lev (o, 7, 8.2) - lev (n, 7, 8.2);
+          printf ("    a burst of steam between silences (SFX hits): %.1f dB\n", r); CHECK (r > -2.0, "a noisy effect is taken for noise (%.1f dB)", r); }
+        { Sig n ((size_t) (16 * SR), 0.0); addPink (n, -48, 5); std::mt19937 rg (3); std::uniform_real_distribution<double> U (-1.0, 1.0); for (size_t i = (size_t) (4 * SR); i < (size_t) (12 * SR); ++i) n[i] = std::round (U (rg)) / 32768.0;
+          auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setParams (def.data()); const auto o = runE (*d, n); const double r = lev (o, 13, 14) - lev (n, 13, 14);
+          printf ("    noise after 8 s of dither: %.1f dB\n", r); CHECK (r < -15.0, "hiss came back after a long gap (%.1f dB)", r); }
+        // a dropped word with no noise to learn stays as it is, all through
+        { auto v = makeVoice (6.0, 160.0, 21); Sig w (v.x.begin() + v.syl[0].a, v.x.begin() + v.syl[0].a + (long) (1.2 * SR)); std::vector<std::vector<float>> in (1, std::vector<float> (w.begin(), w.end())), out; renderTake (def.data(), in, SR, false, out);
+          Sig o (out[0].begin(), out[0].end()); double worst = 0; for (double t = 0; t < 1.15; t += .1) worst = std::min (worst, lev (o, t, t + .1) - lev (w, t, t + .1)); printf ("    a dropped 1.2 s phrase: at most %.1f dB\n", worst); CHECK (worst > -4.0, "a short dropped phrase is cut (%.1f dB)", worst); }
+        // steady machines are learned too
+        for (double f : { 83.0, 180.0 })
+        {
+            Sig n ((size_t) (6 * SR), 0.0); for (size_t i = 0; i < n.size(); ++i) for (int h = 1; h < 9; ++h) n[i] += 0.01 / h * std::sin (2 * kPi * f * h * (double) i / SR + h); addWhite (n, -65, 2);
+            auto p = def; p[pVoiceType] = 6; auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setParams (p.data()); const auto o = runE (*d, n);
+            const double r = lev (o, 4, 5.5) - lev (n, 4, 5.5); printf ("    a %.0f Hz drone: %.1f dB\n", f, r); CHECK (r < -12.0, "a steady drone is not learned (%.1f dB)", r);
+        }
+        // Even-out: the first seconds against the rest
+        { auto v = makeVoice (24.0, 125.0, 7); auto p = def; p[pEvenOut] = 60; auto q = def; Sig a, b;
+          { auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setParams (p.data()); a = runE (*d, v.x); } { auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setParams (q.data()); b = runE (*d, v.x); }
+          const double r = lev (a, .5, 6) - lev (b, .5, 6); printf ("    Even-out 60 %%, first 6 s: %.1f dB\n", r); CHECK (std::abs (r) < 1.5, "Even-out moves the start by %.1f dB", r); }
+        // a dropped file that ends in silence is as clean at its start
+        { auto v = makeVoice (8.0, 125.0, 9); addPink (v.x, -48, 6); std::fill (v.x.end() - (long) (1.2 * SR), v.x.end(), 0.0);
+          std::vector<std::vector<float>> in (1, std::vector<float> (v.x.begin(), v.x.end())), out; renderTake (def.data(), in, SR, false, out);
+          Sig o (out[0].begin(), out[0].end()); const double r = lev (o, .1, .5) - lev (v.x, .1, .5); printf ("    dropped file with a silent end: its start %.1f dB\n", r); CHECK (r < -14.0, "the silent end spoiled the start (%.1f dB)", r);
+          std::vector<std::vector<float>> four (4, in[0]), o4; const bool ok = renderTake (def.data(), four, SR, false, o4); CHECK (ok && o4.size() == 4 && o4[3].size() == in[0].size(), "4 channels"); }
+        // FIX at every Strength: the haunted things are gone after one press each, and the counts are judged again both ways
+        for (float st : { 50.0f, 100.0f, 200.0f })
+        {
+            auto p = only ({ { pStrength, st } }); for (int i : { (int) pMouthClicks, (int) pDeEss, (int) pDePlosive, (int) pBreathReduce, (int) pHissReduce, (int) pHumDepth, (int) pRoomReduce }) p[(size_t) i] = 0;
+            View v; v.seconds = 10; v.humBase = 50; v.humFound = v.humTop = 4; v.humOverDb = 29; v.floorInDb = -45; v.sExcessDb = 9; v.plosStrengthDb = 14; v.breathRelDb = -10; v.rtIn = 0.8f;
+            for (int k = 0; k < kNumKinds; ++k)
+            {
+                Line l; auto q = p; l.nFix = makeFix (k, v, p.data(), l.fix, l.fixLabel, sizeof (l.fixLabel)); applyFix (l, q.data());
+                const double S = q[pStrength] / 100.0; double got = 0, need = 0;
+                if (k == kHum) { got = .48 * q[pHumDepth] * S; need = 37; } if (k == kHiss) { got = q[pHissFloor] * S; need = 18; } if (k == kClicks) { got = q[pMouthClicks] * S; need = 100; }
+                if (k == kBreaths) { got = q[pBreathReduce] * S; need = 17; } if (k == kHarshS) { got = q[pDeEss] * S; need = 82; } if (k == kPlosives) { got = q[pDePlosive] * S; need = 61; } if (k == kRoom) { got = q[pRoomReduce] * S; need = 100; }
+                CHECK (got >= need - 0.01 && q[pStrength] >= st, "FIX %s at Strength %.0f gives %.1f of %.1f", kKindNames[k], (double) st, got, need);
+                Line m; CHECK (makeFix (k, v, q.data(), m.fix, m.fixLabel, sizeof (m.fixLabel)) == 0, "FIX %s twice moves more", kKindNames[k]);
+            }
+        }
+        { Analysis an; an.prepare (.005); for (int i = 0; i < 5; ++i) an.addEvent (kHarshS, true, (float) (2 + 2 * i)); an.rejudge (kHarshS, [] (float x) { return x > 5; }); CHECK (an.v.heard[kHarshS].remain == 3, "judged again, down"); an.rejudge (kHarshS, [] (float) { return true; }); CHECK (an.v.heard[kHarshS].remain == 5, "judged again, up"); }
     }
 
     printf ("\n%d checks, %d failed\n", checks, fails);

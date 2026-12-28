@@ -296,9 +296,9 @@
    ]
   },
   {
-   "title": "Presets and version 2.0.0",
+   "title": "Presets and version 2.1.0",
    "paras": [
-    "**33 presets** ship with Chantry 2 2.0.0, in three groups: music, voice and post, and game."
+    "**33 presets** ship with Chantry 2 2.1.0, in three groups: music, voice and post, and game."
    ],
    "bullets": [
     "Evensong",
@@ -357,7 +357,7 @@
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
    "It installs beside the first Chantry, so old projects keep their sound.",
-   "Version 2.0.0."
+   "Version 2.1.0."
   ]
  }
 }

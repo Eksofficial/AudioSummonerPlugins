@@ -22,3 +22,6 @@ if(CHANTRY2_ASSETS)
     target_link_libraries(Chantry2 PRIVATE Chantry2Assets)
     target_compile_definitions(Chantry2 PRIVATE CHANTRY2_PLATES=1)
 endif()
+
+# The grimoire lettering and the diamond on the dials; the window stays 3D (docs/design-system/grimoire-skin.md)
+summoner_grimoire_lettering(Chantry2)
