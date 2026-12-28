@@ -26,6 +26,19 @@ struct PrismTraits
     static double tailSeconds() { return 30.0; }   // Feedback and Freeze ring on
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return prm::help (i); }
+
+    // A session or a preset file from before 4.2 has no "oldstone": it keeps the stone of 4.0 and 4.1, so it sounds the same. The window offers the new one.
+    static void upgradeState (juce::ValueTree& tree)
+    {
+        const juce::String id (prm::params()[prm::pOldStone].id); if (tree.getChildWithProperty ("id", id).isValid()) return;
+        juce::ValueTree c ("PARAM"); c.setProperty ("id", id, nullptr); c.setProperty ("value", 1.0, nullptr); tree.appendChild (c, nullptr);
+    }
+    static void upgradePreset (const juce::XmlElement& xml, float* v)
+    {
+        for (auto* e : xml.getChildWithTagNameIterator ("Param")) if (e->getStringAttribute ("id") == prm::params()[prm::pOldStone].id) return;
+        v[prm::pOldStone] = 1.0f;
+    }
+    static const char* hadOldStone() { return "hadOldStone"; }     // set when the old stone was left for the new one: the way back stays open
 };
 
 using PrismProcessor = sk::SkProcessor<PrismTraits>;

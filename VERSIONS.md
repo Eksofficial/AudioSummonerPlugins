@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.7.0 |
 | | | Reach | 1.6.2 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 4.1.0 |
+| | | Prism | 4.2.0 |
 | | | Vane | 1.27.0 |
 | | | Chantry 2 | 2.1.0 |
 | | | Chantry (retired) | 1.31.0 |
@@ -150,6 +150,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Retro** (new key, parameter `retro`) is Ono 1 unchanged. Sessions and user presets from before 2.0.0 open with it on.
 - The level is held to Ono 1's loudness (measured on the 17 presets, within about 3 dB). A take that is cancelled while recording no longer spoils the sound that was there, and a grunt recorded during a render is kept.
 - First tests: `t_takes`, `t_grunts`. Drawn and run in the real window on Linux (record, drop, remove, save, reopen, old session); not built as a VST3. Tuned by measurement on game recordings, not by ear.
+
+### Prism 4.2.0 (2026-12-28): one Drawn / Terrain switch, and a truer stone
+- **What makes the echoes** is one switch, in the same place on MAIN and EXTRAS, and the glass only shows the one in charge: Terrain puts the ground and the falling stone on MAIN, Drawn takes them off both pages (EXTRAS then has Cast). The switch replaces the Times From cell and the TERRAIN and CAST tabs; the host still calls it Times From.
+- **The stone** has a size, a shape (new: Shape, round to jagged) and a spin, and each surface bounces, grips and slides in its own way. Harder hits give back less. Checked against published measurements (`docs/PRISM.md`). The loudest landings are heard, and a long fall runs out instead of stopping dead.
+- The window draws the throw heard last, also with Humanise (it used to draw one that was never heard), and marks the landings that Grid or Tighten have moved.
+- **Sessions and presets saved with 4.0 and 4.1 keep the old stone** and sound the same (43 presets, bit for bit). A key on the ground changes to the new one and back.
+- The eight terrain presets are retuned for the new stone and keep their level.
+
 
 ### Lich 4.0.0 (2026-12-28): a clean voice, and a smaller plugin
 - The buzz and grit came from the pitch shift, not the effects: its pulse marks jumped between the two sides of the wave and its pitch came 20 ms late. Both are fixed. On the low test voice, 5 semitones down, there is about 8 dB less noise between the harmonics (-11.3 dB, it was -3.6).
