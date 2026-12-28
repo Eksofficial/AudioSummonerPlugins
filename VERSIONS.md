@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.10.3 |
 | | | Conflux (retired) | 1.23.4 |
 | | | Vessel | 2.13.1 |
-| | | Exorcist | 2.5.1 |
+| | | Exorcist | 2.6.0 |
 | | | Herald | 1.10.0 |
 | | | Coven | 1.12.0 |
 | | | Masquerade (retired) | 2.5.1 |
@@ -144,6 +144,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Exorcist 2.6.0 (2026-12-28): clip starts, silence between clips, dropped files, the fix buttons
+- **A clip that starts on a word** keeps it: the first half second was learned as noise and came out about 20 dB down. Nothing is taken away now until a noise has been heard (0.1 s of steady sound that is not a voice, or the quietest moments of the first 1.5 s). So the very start of a fresh play can hold a short piece of hiss.
+- **Silence between clips** (digital, dither, a gate's floor) no longer makes the hiss come back (SFX hits still starts afresh after each gap, because there every clip is its own sound). What it learned also stays when the host prepares the plugin again at the same rate, as some do before a bounce.
+- **Level Even-out** no longer turns the start of a take down (Game Barks was 5 dB down for 8 s).
+- **Dropped files**: each render has its own name and one that was dragged out or saved is never written over or deleted; only the take in the window, with the settings of now, can be dragged; 1 to 8 channels stay as they are (5.1 lost its centre); the file's name, its length and "Could not read that file" stand beside CLEAR, which covered them. Without a licence the render has the same 5 seconds of silence in every 50 as the track.
+- **The fix buttons** count Strength in, and raise it when the dial alone is not enough. What is left is judged again when a dial or Strength moves, up or down. Presets that name no voice type leave yours alone.
+- Wording: "1 plosive pop remains"; the noise floor line goes at -60, as it says. The gear opens through `GearPopup`. 172 engine checks (58 new).
+
 ### Loot 3.2.0 (2026-12-28): takes you can tell apart
 - **ANOTHER TAKE** only moved the tuning, timing, levels and brightness a little, so it sounded like PLAY. Now each take has its own melody (eight per Kind), rhythm, leading layer and sparkle. The Kind, the key, the number of notes, the last note and the closing chord stay. It never repeats one of the last five melodies.
 - **8 TAKES** are eight different melodies; the first is still the one PLAY gives. Input Hits rolls a new melody on every hit, once the take is a new one.

@@ -60,14 +60,26 @@ ExorcistMap::ExorcistMap (ExorcistProcessor& p) : MapBase (p), typed (p)
     chip.readyText = "DROP A TAKE";
     chip.busyText = "CLEANING...";
     chip.setTooltip ("Drop an audio file on the plate and Exorcist renders it clean with these settings (it follows them). Drag the result onto a track in your DAW. Right-click to save a copy.");
-    chip.file = [this] { return renderer.latest(); };
+    // only the take in the window, and only once it is rendered with the settings of now
+    chip.file = [this]
+    {
+        if (take == nullptr || renderer.busy() || renderDirty.load()) return juce::File();
+        const juce::ScopedLock sl (rendered->lock);
+        return rendered->current == take->id ? rendered->file : juce::File();
+    };
+    chip.onDragged = [this] (const juce::File& f) { const juce::ScopedLock sl (rendered->lock); rendered->kept.addIfNotAlreadyThere (f.getFullPathName()); };
     chip.busy = [this] { return renderer.busy() || renderDirty.load(); };
     chip.onFile = [this] (const juce::File& f) { loadTake (f); };
     addAndMakeVisible (chip);
     lastParams.fill (-1.0e9f);
 }
 
-ExorcistMap::~ExorcistMap() { renderer.stop(); }
+ExorcistMap::~ExorcistMap()
+{
+    renderer.stop();
+    const juce::ScopedLock sl (rendered->lock);
+    rendered->drop();   // a clean file nobody took
+}
 
 void ExorcistMap::resized()
 {
@@ -96,23 +108,28 @@ void ExorcistMap::loadTake (const juce::File& f)
     juce::AudioFormatManager fm;
     fm.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (f));
-    if (rd == nullptr || rd->lengthInSamples < 2048 || rd->sampleRate < 8000.0)
+    if (rd == nullptr || rd->lengthInSamples < 2048 || rd->sampleRate < 8000.0 || rd->numChannels < 1 || rd->numChannels > 8)
     {
-        takeError = "Could not read that file"; errorAge = 0.0f; repaint();
+        takeError = rd == nullptr ? "Could not read that file" : (rd->numChannels > 8 ? "More than 8 channels" : (rd->sampleRate < 8000.0 ? "Sample rate under 8 kHz" : "That file is too short"));
+        errorAge = 0.0f; repaint();
         return;
     }
     auto t = std::make_shared<Take>();
     t->sr = rd->sampleRate;
     t->name = f.getFileNameWithoutExtension();
-    const juce::int64 cap = (juce::int64) (rd->sampleRate * 600.0);   // ten minutes
+    t->id = ++takeCount;
+    // ten minutes, less for many channels at a high rate (240 million samples in all, about 1 GB)
+    const juce::int64 cap = std::min<juce::int64> ((juce::int64) (rd->sampleRate * 600.0), 240000000 / (juce::int64) rd->numChannels);
     const juce::int64 n = std::min<juce::int64> (rd->lengthInSamples, cap);
-    t->cut = rd->lengthInSamples > cap;
     t->seconds = (double) n / rd->sampleRate;
-    const int nc = std::min<int> (2, (int) rd->numChannels);
-    juce::AudioBuffer<float> buf (nc, (int) n);
-    rd->read (&buf, 0, (int) n, 0, true, nc > 1);
-    t->ch.resize ((size_t) nc);
-    for (int c = 0; c < nc; ++c) t->ch[(size_t) c].assign (buf.getReadPointer (c), buf.getReadPointer (c) + n);
+    t->fullSeconds = (double) rd->lengthInSamples / rd->sampleRate;
+    const int nc = (int) rd->numChannels;                             // the file's own channels, in its own order
+    t->layout = rd->getChannelLayout();
+    t->ch.assign ((size_t) nc, std::vector<float> ((size_t) n));
+    std::vector<float*> to;
+    for (auto& c : t->ch) to.push_back (c.data());
+    if (! rd->read (to.data(), nc, 0, (int) n)) { takeError = "Could not read that file"; errorAge = 0.0f; repaint(); return; }
+    { const juce::ScopedLock sl (rendered->lock); rendered->drop(); rendered->current = t->id; rendered->failed = false; }
     take = t;
     errorAge = 99.0f;
     renderDirty.store (true);
@@ -124,8 +141,29 @@ void ExorcistMap::forgetTake()
 {
     renderer.request ([] (juce::File&, const std::atomic<bool>&) { return false; });   // drop a render in flight
     take.reset();
+    { const juce::ScopedLock sl (rendered->lock); rendered->drop(); rendered->current = 0; }
     renderDirty.store (false);
     repaint();
+}
+
+namespace
+{
+    // 24-bit WAV with the channels (and the speaker layout) of the file that came in
+    bool writeTake (const juce::File& f, const std::vector<std::vector<float>>& ch, const juce::AudioChannelSet& layout, double sr)
+    {
+        std::unique_ptr<juce::OutputStream> os (f.createOutputStream().release());
+        if (os == nullptr) return false;
+        juce::WavAudioFormat wav;
+        const int nc = (int) ch.size();
+        std::unique_ptr<juce::AudioFormatWriter> w (nc > 2 && layout.size() == nc && ! layout.isDiscreteLayout()
+                                                        ? wav.createWriterFor (os.get(), sr, layout, 24, {}, 0)
+                                                        : wav.createWriterFor (os.get(), sr, (unsigned int) nc, 24, {}, 0));
+        if (w == nullptr) return false;
+        os.release();   // the writer owns the stream now
+        std::vector<const float*> p;
+        for (const auto& c : ch) p.push_back (c.data());
+        return w->writeFromFloatArrays (p.data(), nc, (int) ch[0].size()) && w->flush();
+    }
 }
 
 void ExorcistMap::requestRender()
@@ -136,16 +174,27 @@ void ExorcistMap::requestRender()
     for (int i = 0; i < kNumParams; ++i) params[(size_t) i] = param (i);
     const bool removed = params[(size_t) pListen] > 0.5f;
     const auto folder = sk::render::renderFolder ("Exorcist");
-    renderer.request ([t, params, removed, folder] (juce::File& out, const std::atomic<bool>& cancel)
+    const bool licensed = proc.licensed.load();
+    auto res = rendered;
+    renderer.request ([t, params, removed, folder, licensed, res] (juce::File& out, const std::atomic<bool>& cancel)
     {
-        std::vector<std::vector<float>> res;
-        if (! exo::renderTake (params.data(), t->ch, t->sr, removed, res, &cancel) || cancel.load()) return false;
-        const auto& L = res[0];
-        const auto& R = res.size() > 1 ? res[1] : res[0];
-        const auto f = folder.getChildFile (t->name + (removed ? " removed.wav" : " clean.wav"));
-        if (! sk::render::writeWav (f, L, R, t->sr)) return false;
-        sk::render::pruneRenders (folder, 12);
-        out = f;
+        std::vector<std::vector<float>> clean;
+        if (! exo::renderTake (params.data(), t->ch, t->sr, removed, clean, &cancel) || cancel.load()) return false;
+        if (! licensed)   // as on a track: 5 seconds of silence in every 50
+        {
+            sk::lic::Nag nag;
+            nag.prepare (t->sr);
+            for (size_t i = 0; i < clean[0].size(); ++i) { const float g = nag.next (false); if (g < 1.0f) for (auto& c : clean) c[i] *= g; }
+        }
+        folder.createDirectory();
+        const auto f = folder.getNonexistentChildFile (juce::File::createLegalFileName (t->name) + (removed ? " removed" : " clean"), ".wav");
+        const bool ok = writeTake (f, clean, t->layout, t->sr);
+        const juce::ScopedLock sl (res->lock);
+        if (cancel.load() || res->current != t->id) { f.deleteFile(); return false; }   // another take came meanwhile
+        res->failed = ! ok;
+        if (! ok) { f.deleteFile(); return false; }
+        res->drop();                                                                      // the last try, unless it went to the DAW
+        res->file = out = f;
         return true;
     });
 }
@@ -173,6 +222,15 @@ void ExorcistMap::tick()
     }
     if (haveView) verdict = keeper.update (view, p, 1.0 / 30.0);
     else verdict = exo::Verdict();
+
+    // a key entered since the last render: the dropped take is rendered again, without the silences
+    const bool lic = proc.licensed.load();
+    if (lic != lastLicensed) { lastLicensed = lic; changed = true; }
+    {
+        const juce::ScopedLock sl (rendered->lock);
+        if (rendered->failed) { rendered->failed = false; takeError = "Could not write the clean file"; errorAge = 0.0f; }
+    }
+    if (hasNote() != noteShown) { noteShown = hasNote(); if (onNote) onNote(); repaint(); }
 
     // the rendered take follows the settings: a quiet half second after the last change, render again
     if (take != nullptr)
@@ -233,19 +291,23 @@ void ExorcistMap::paint (juce::Graphics& g)
     g.setColour (skc::brass);
     g.setFont (captionFont());
     g.drawText ("VOICE", 658, 6, 120, 18, juce::Justification::centredLeft, false);
-    if (take != nullptr)
+    if (hasNote())   // CLEAR stands at the right of this line
     {
-        g.setColour (skc::dim);
+        const bool err = errorAge < kErrorSeconds;
+        g.setColour (err ? skc::rust : skc::dim);
         g.setFont (skc::sans (9.5f));
-        const int m = (int) take->seconds / 60, s = (int) take->seconds % 60;
-        g.drawFittedText (take->name + "  " + juce::String (m) + ":" + juce::String (s).paddedLeft ('0', 2) + (take->cut ? " (first 10 min)" : ""),
-                          { 656, 166, 190, 14 }, juce::Justification::centredLeft, 1, 0.7f);
-    }
-    else if (errorAge < 4.0f)
-    {
-        g.setColour (skc::rust);
-        g.setFont (skc::sans (9.5f));
-        g.drawText (takeError, 656, 166, 190, 14, juce::Justification::centredLeft, false);
+        if (err) g.drawFittedText (takeError, { 656, 166, 132, 14 }, juce::Justification::centredLeft, 1, 0.75f);
+        else
+        {
+            auto mmss = [] (double t) { const int s = (int) t; return juce::String (s / 60) + ":" + juce::String (s % 60).paddedLeft ('0', 2); };
+            const bool cut = take->fullSeconds > take->seconds + 0.5;
+            const auto len = mmss (take->seconds) + (cut ? " of " + mmss (take->fullSeconds) : juce::String());
+            const int lw = cut ? 70 : 30;
+            g.setColour (cut ? skc::rust : skc::dim);
+            g.drawFittedText (len, { 788 - lw, 166, lw, 14 }, juce::Justification::centredRight, 1, 0.75f);
+            g.setColour (skc::dim);
+            g.drawText (take->name, 656, 166, 128 - lw, 14, juce::Justification::centredLeft, true);
+        }
     }
 
     if (dropHover)
@@ -278,28 +340,27 @@ void ExorcistMap::paintHears (juce::Graphics& g)
         const bool listening = ! haveView || view.seconds < VerdictRules::readySeconds;
         const bool found = haveView && foundRaw (view, k);
         juce::String f = "-", r = "-";
-        bool left = false;
+        const bool left = haveView && keeper.isBad (k);   // the same word as the verdict
         if (haveView)
         {
             const auto& h = view.heard[k];
             switch (k)
             {
                 case kHum:
-                    if (found) { f = juce::String (view.humBase) + " Hz"; r = juce::String (juce::roundToInt (std::max (0.0f, view.humRemainDb))) + " dB"; left = view.humRemainDb > VerdictRules::humOffDb; }
+                    if (found) { f = juce::String (view.humBase) + " Hz"; r = juce::String (juce::roundToInt (std::max (0.0f, view.humRemainDb))) + " dB"; }
                     break;
                 case kHiss:
                     if (found || view.floorInDb > -90.0f)
                     {
                         f = juce::String (juce::roundToInt (view.floorInDb));
                         r = juce::String (juce::roundToInt (view.floorOutDb));
-                        left = view.floorOutDb > VerdictRules::floorOffDb;
                     }
                     break;
                 case kRoom:
-                    if (found) { f = juce::String (view.rtIn, 1) + " s"; r = juce::String (view.rtOut, 1) + " s"; left = view.rtOut > VerdictRules::rtOff; }
+                    if (found) { f = juce::String (view.rtIn, 1) + " s"; r = juce::String (view.rtOut, 1) + " s"; }
                     break;
                 default:
-                    if (h.count > 0) { f = juce::String (h.count); r = juce::String (h.remain); left = h.remain > 0; }
+                    if (h.count > 0) { f = juce::String (h.count); r = juce::String (h.remain); }
                     break;
             }
         }
@@ -692,7 +753,8 @@ ExorcistEditor::ExorcistEditor (ExorcistProcessor& p)
         auto cb = std::make_unique<sk::ui::TextButton> ("CLEAR");
         cb->setTooltip ("Start again: clears what Exorcist has heard (the counts, the take picture and the verdict) and forgets a dropped take and its render. Your settings stay.");
         cb->onClick = [this] { proc.sendCommand (Dsp::cmdResetAnalysis); map.forgetTake(); };
-        plate (std::move (cb), { 656, 164, 188, 18 });
+        clear = plate (std::move (cb), { 656, 164, 188, 18 });
+        map.onNote = [this] { placeClear(); };
     }
     {
         auto gb = std::make_unique<ExorcistGear>();
@@ -740,10 +802,16 @@ ExorcistEditor::ExorcistEditor (ExorcistProcessor& p)
     finish();
 }
 
+// CLEAR gives up the left of its line while the dropped file's name (or what went wrong with it) stands there
+void ExorcistEditor::placeClear()
+{
+    if (clear != nullptr) clear->setBounds (map.hasNote() ? 794 : 656, 164, map.hasNote() ? 50 : 188, 18);
+}
+
 void ExorcistEditor::openSettings()
 {
     if (gear != nullptr)
-        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc, [this] { map.forgetTake(); }, map.hasTake()), getLocalArea (gear, gear->getLocalBounds()), this);
+        popup.open (std::make_unique<SettingsPanel> (proc, [this] { map.forgetTake(); }, map.hasTake()), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void ExorcistEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
