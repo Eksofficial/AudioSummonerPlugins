@@ -307,6 +307,10 @@ namespace sk
     template <class X, class = void> struct IsInstrument : std::false_type {};
     template <class X> struct IsInstrument<X, std::void_t<decltype (X::isInstrument)>> : std::bool_constant<X::isInstrument> {};
     // Opt-in: a Traits type may declare `static constexpr float kDefaultUiScale = 2.0f;` to open its window larger by default
+    // opt-in: Traits::tailFor (const float* values, double bpm): the tail with the settings as they are, instead of tailSeconds() (Horizon's fall is 2 to 30 s)
+    template <class X, class = void> struct HasTailFor : std::false_type {};
+    template <class X> struct HasTailFor<X, std::void_t<decltype (X::tailFor ((const float*) nullptr, 120.0))>> : std::true_type {};
+
     // opt-in: Traits::upgradeState (ValueTree&) fills in what an older session lacks, before it is loaded
     template <class X, class = void> struct HasUpgradeState : std::false_type {};
     template <class X> struct HasUpgradeState<X, std::void_t<decltype (X::upgradeState (std::declval<juce::ValueTree&>()))>> : std::true_type {};
@@ -1184,7 +1188,15 @@ namespace sk
         bool acceptsMidi() const override { return IsInstrument<T>::value || TakesMidi<T>::value; }
         bool producesMidi() const override { return SendsMidi<T>::value; }
         bool isMidiEffect() const override { return false; }
-        double getTailLengthSeconds() const override { return T::tailSeconds(); }
+        double getTailLengthSeconds() const override
+        {
+            if constexpr (HasTailFor<T>::value)
+            {
+                float v[N > 0 ? N : 1]; for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load();
+                return T::tailFor (v, hostBpm.load (std::memory_order_relaxed));
+            }
+            else return T::tailSeconds();
+        }
 
         // Host programs are the factory presets only (their number never changes).
         int getNumPrograms() override { return numFactoryPresets(); }
