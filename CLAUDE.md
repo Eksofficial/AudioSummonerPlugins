@@ -50,7 +50,7 @@ Tune from my listening notes:
 - **Acolyte** 0.2.0 (`docs/ACOLYTE.md`): the 56 melodies against Cabal's presets by ear.
 - **Cabal** 1.16.0: the six front instruments' sounds by ear (presets, controls, loops); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
-- **Prism** 3.0.0 (`docs/PRISM.md`): preset levels and taste, the colours' Depth, the shifter on voices and drums, CPU at 96 kHz.
+- **Prism** 4.0.0 (`docs/PRISM.md`): on Hailstone's engine; preset levels, Feedback and Reverse by ear; Hailstone to be retired later (Cabal includes its patterns).
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
 - **Hailstone** 0.1.1 (`docs/HAILSTONE.md`): preset levels, Shatter, the surfaces and Terrain's feel; echoes are mono inside.

@@ -1,5 +1,5 @@
-# Prism: a delay that can also be a crystallizer: reversed grains and a pitch that steps with every repeat, tempo sync, ping-pong, duck and freeze (wide Hand, VST3)
-# 2.25: the 3D look (a test, off by default): plates rendered in Blender for the MAIN page, in Assets/ (made by prism_scene.py --plate)
+# Prism: sixteen echoes you draw, throw (a falling stone) or cast (a recording's rhythm), with feedback, shatter and surfaces; Pillars console, VST3
+# the 3D look: plates rendered in Blender (tools/console3d), in Assets/
 
 file(GLOB PRISM_ASSETS CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/Assets/*.png ${CMAKE_CURRENT_LIST_DIR}/Assets/*.jpg)
 juce_add_binary_data(PrismAssets HEADER_NAME PrismAssets.h NAMESPACE PrismAssets SOURCES ${PRISM_ASSETS})

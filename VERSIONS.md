@@ -90,7 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.6.0 |
 | | | Reach | 1.6.0 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 3.0.0 |
+| | | Prism | 4.0.0 |
 | | | Vane | 1.26.1 |
 | | | Chantry | 1.31.0 |
 | | | Chisel | 1.28.0 |
@@ -141,6 +141,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Prism 4.0.0 (2026-12-27): rebuilt on Hailstone's engine, three pages
+- **Sixteen echoes** on Hailstone's engine (copied into Prism; Hailstone itself is unchanged): drawn lanes (Time, Level, Pitch, Filter, Place), the falling stone over ground you draw, Cast (a recording's rhythm), Shatter, surfaces, Grid and Tighten, On Hits, Humanise, Play and eight exported variations.
+- **What Prism adds to it:** Feedback (the last echo or all of them, with a tone control), Reverse with Grain, Wobble, Freeze and Purge, duck Attack and Release, and the game Distance. With all of these off it matches Hailstone sample for sample on Hailstone's 34 presets.
+- **Three pages** again: MAIN (the echoes), EXTRAS (ground, rhythm, shatter, surfaces, space), GAME (game dial Shatter, Distance, your sound, variations, hits, ducking). New 3D plates.
+- **Old projects and user presets do not load the same** (MAJOR). 43 factory presets replace 3.0's: Hailstone's 34 and nine that use what Prism adds.
+- Gone from 3.0: Pattern, Routing (Ping Pong, Cascade, Adrift), Delay Mode (Doppler, Shimmer, De-Shimmer), Colour, the moving Echo Path, what happens when the song stops.
+
 ### Loot 3.1.0, Horizon 1.6.0, Congregation 1.18.0, Reach 1.6.0, Siegecraft 2.15.0, Lich 3.10.0, Orbit 1.6.0, Biome 1.5.0, GoblinGate 1.16.0, SirLongbody 1.17.0 (2026-12-27): the grimoire look on the next three months' releases
 - **Window:** cut-corner panels and keys with fine lines and hollow diamonds, Cormorant Garamond lettering. Controls and sound unchanged.
 - **Dark:** each plugin keeps its own colours. The cantrips keep their pixel scenes.
