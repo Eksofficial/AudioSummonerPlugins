@@ -3335,7 +3335,10 @@ namespace sk::ui
         // full height; the plugin puts its own switch on the plate and calls selectTab(). (A second set of cards: Legion's two Hands.)
         void hideTabStrip (bool on = true) { tabsHidden = on; }
         // Opt-in (call before the first card): the card pictures this many px tall (default 44, which touches the controls by 1 px)
-        void setPosterArtHeight (int h) { for (auto& pg : pages) pg.posterArtH = h; }
+        // `page` (opt-in): only that page's pictures, when two pages differ
+        void setPosterArtHeight (int h, int page = -1) { for (int i = 0; i < maxTabs; ++i) if (page < 0 || page == i) pages[(size_t) i].posterArtH = h; }
+        // Opt-in: leave `px` of room before the next row of the current card (a taller picture, a big figure drawn by the plugin)
+        void skipRoom (int page, int px) { posterCur[(size_t) page].y += px; }
         // A card of the row: its name and subtitle along the foot, an optional small picture at the top (draw into the rectangle).
         // The rows, choices, toggles, notes and buttons added next stand in this card, stacked; dial() puts a dial in it.
         void wideCard (int page, const juce::String& name, const juce::String& subtitle,

@@ -417,6 +417,10 @@ namespace sk
     template <class D, class = void> struct HasOffline : std::false_type {};
     template <class D> struct HasOffline<D, std::void_t<decltype (std::declval<D&>().setOffline (true))>> : std::true_type {};
 
+    // Does the engine want to know that Lock Randomness or Bypass is on? (optional Dsp::setHostFlags (bool locked, bool bypassed), before every setParams)
+    template <class D, class = void> struct HasHostFlags : std::false_type {};
+    template <class D> struct HasHostFlags<D, std::void_t<decltype (std::declval<D&>().setHostFlags (true, true))>> : std::true_type {};
+
     // Does the engine want a call at the end of prepareToPlay, once its saved sounds are back in memory? (optional Dsp::memoryReady(),
     // not on the audio thread: slow work on the sounds, so that a render starts with it done)
     template <class D, class = void> struct HasMemoryReady : std::false_type {};
@@ -886,6 +890,8 @@ namespace sk
                 }
             if constexpr (HasOffline<Dsp>::value)
                 dsp.setOffline (isNonRealtime());
+            if constexpr (HasHostFlags<Dsp>::value)
+                dsp.setHostFlags (locked, bypassParam != nullptr && bypassParam->getValue() >= 0.5f);
             dsp.setParams (linked ? vMod : v);
             if constexpr (HasExtra<Dsp>::value)
             {
@@ -1656,6 +1662,9 @@ namespace sk
         void reroll() override { pendingSeed.store ((unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u); }
         // A seed of your choice (a plugin that shares sounds as codes uses it); taken in at the next block, saved like any other.
         void setSeed (unsigned int s) { pendingSeed.store ((s & 0x7fffffffu) | 1u); }
+
+        // The seed as it is, all 32 bits (opt-in: Loot marks its new takes with the top bit). 0 is ignored.
+        void setWholeSeed (unsigned int s) { if (s != 0u) pendingSeed.store (s); }
 
         //======================================================================
         void getStateInformation (juce::MemoryBlock& destData) override

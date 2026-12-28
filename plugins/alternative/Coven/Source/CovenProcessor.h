@@ -23,6 +23,26 @@ struct CovenTraits
     static double tailSeconds() { return 0.05; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return cov::help (i); }
+
+    // A session or preset file from before 1.12 has no Match: its Master stays as it was, Match and Glue off.
+    static void upgradeState (juce::ValueTree& tree)
+    {
+        if (tree.getChildWithProperty ("id", cov::kParams[cov::pMatch].id).isValid()) return;
+        // only an old Master keeps its sound this way: a layer may still become a Master, and then starts like a new one
+        const auto role = tree.getChildWithProperty ("id", cov::kParams[cov::pRole].id);
+        const bool wasMaster = role.isValid() && juce::roundToInt ((float) role.getProperty ("value")) == cov::rMaster;
+        for (const int i : { (int) cov::pMatch, (int) cov::pGlue })
+        {
+            juce::ValueTree c ("PARAM");
+            c.setProperty ("id", cov::kParams[i].id, nullptr); c.setProperty ("value", wasMaster ? 0.0 : (double) cov::kParams[i].def, nullptr);
+            tree.appendChild (c, nullptr);
+        }
+    }
+    static void upgradePreset (const juce::XmlElement& xml, float* v)
+    {
+        for (auto* e : xml.getChildWithTagNameIterator ("Param")) if (e->getStringAttribute ("id") == cov::kParams[cov::pMatch].id) return;
+        if (juce::roundToInt (v[cov::pRole]) == cov::rMaster) v[cov::pMatch] = v[cov::pGlue] = 0.0f;
+    }
 };
 
 using CovenProcessor = sk::SkProcessor<CovenTraits>;

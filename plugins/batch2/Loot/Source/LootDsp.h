@@ -24,6 +24,7 @@
 #include "SkSpatial.h"
 #include "SkTake.h"
 #include "LootParams.h"
+#include "LootTake.h"
 #include <array>
 
 namespace lot
@@ -45,6 +46,7 @@ namespace lot
             std::array<float, MAXN> notes {};
             float t = 0, step = 0.07f, sampleSeconds = 0, level = 0, sparkle = 0;
             std::array<bool, 4> slotLoaded {};
+            take::Take take;   // the take that plays, or the one PLAY will give
         };
 
         //======================================================================
@@ -129,11 +131,19 @@ namespace lot
             if (m != spatial.mode()) { spatial.setMode (m); dirty = true; }
         }
 
-        void regenerate (unsigned int newSeed) { curSeed = newSeed; seedStreams(); }
+        void regenerate (unsigned int newSeed)
+        {
+            curSeed = newSeed; seedStreams();
+            if (takeWanted) { takeWanted = false; startPlay(); } else freshSeed = true;
+        }
 
         void command (int c)
         {
             if (c == cmdPlay) { seedStreams(); startPlay(); }   // PLAY is always the take you drag out; RESEED gives another
+            else if (c == cmdPlayTake)
+            {   // the window sends a new seed, then this: if the seed is not here yet, the play waits for it (it could play the old take)
+                if (freshSeed) { freshSeed = false; seedStreams(); startPlay(); } else takeWanted = true;
+            }
             else if (c == cmdArm) armFor (0);
             else if (c >= cmdArmChime && c <= cmdArmShine) armFor (c - cmdArmChime + 1);
             else if (c == cmdDisarm) { armed = false; recording = false; recPending = 0; }
@@ -167,6 +177,7 @@ namespace lot
             cutLoot();
             ++memVersion;
             updateSeedGain();
+            measureSlots();
         }
 
         bool usingStarter() const { return mMeta.size() < 3 || mMeta[0] < 32.0f; }
@@ -209,6 +220,7 @@ namespace lot
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
+            freshSeed = false;
             const double mono = 0.5 * (inL + inR);
             preRing.push (mono);
             const double fe = fastEnv.process (mono), se = slowEnv.process (mono);
@@ -442,6 +454,7 @@ namespace lot
             vw.armed = armed; vw.recording = recording || recPending > 0; vw.usingStarter = usingStarter();
             vw.kind = kind; vw.rarity = rarity;
             vw.numNotes = pattern (kind, rarity, vw.notes, vw.chord);
+            vw.take = tk;
             vw.answers = answersFor (kind, (int) std::lround (rarityF));
             vw.current = playT >= 0 ? nextNote - 1 : -1;
             vw.playCount = playCount; vw.memVersion = memVersion;
@@ -478,7 +491,8 @@ namespace lot
         void seedStreams()
         {
             rng.seed (curSeed);
-            vary.seed (curSeed * 2654435761u + 77u);
+            take::seedVary (vary, curSeed);
+            tk = take::of (curSeed); firstOfSeed = true;
             flavR = curSeed * 1597334677u + 12345u;
         }
         void clearFlavour()
@@ -494,6 +508,50 @@ namespace lot
             if (playT >= 0) { cutV = lastV; cutFrom = cutLen = std::max (1, (int) (0.005 * sr)); }
             finishPlay();
             clearFlavour();
+        }
+        // What a take's colour does here. The gain keeps the notes as loud as in the other takes: it goes by how strong your sound and
+        // the chime are in this loot (measured per Kind; a loaded sound by its own level).
+        take::Look lookOf (int colour) const
+        {
+            static const double tinkOver[8] = { 1.9, -1.0, 2.3, -0.2, 2.2, 0.8, -1.8, 3.3 };   // the built-in tink over the built-in chime, dB
+            const double chimeRef = sk::dbToLin (-tinkOver[kind]);
+            const double y = seedLv * (usingStarter() ? 1.0 : slotRms[0] * kOwnRef), c = chimeLv * (slotLen (1) > 0 ? slotRms[1] * kOwnRef * 0.73 : chimeRef);
+            const bool both = std::min (y, c) > 0.12 * std::max (y, c);   // (nothing to swap when one of them is nearly off)
+            take::Look k; double shrink = 1.0;   // shrink: how much louder or softer the length makes a built-in sound
+            switch (colour)
+            {
+                case take::chimeLeads: if (both) k = { 1.45, 0.45, 1.0, 1.4, 1.0, false }; else k.bright = 1.7; break;
+                case take::yoursLeads: if (both) k = { 0.35, 1.4, 1.0, 0.7, 1.08, false }; else k.bright = 0.3; break;
+                case take::plucked:    k.length = 0.5; k.bright = 1.4; shrink = 0.83; break;
+                case take::ringing:    k.length = 1.7; k.bright = 0.6; shrink = 1.12; break;
+                default:               k.octave = true; k.bright = 0.8; k.gain = 0.87; break;
+            }
+            const double y2 = y * k.yours * (usingStarter() ? shrink : 1.0), c2 = c * k.chime * (slotLen (1) > 0 ? 1.0 : shrink);
+            k.gain *= std::clamp (std::sqrt ((y * y + c * c + 1.0e-9) / (y2 * y2 + c2 * c2 + 1.0e-9)), 0.5, 2.8);
+            static const double trim[8][take::kColours] =
+            {   // what is left, measured over all presets, dB (Coin to Error)
+                { -0.7, 0.2, 0.9, -1.1, 0.1 },
+                { 0.1, -0.1, 0.7, -1.2, -0.1 },
+                { -1.5, 0.3, 0.4, -0.5, 0.1 },
+                { 0.5, 0.3, 1.5, -0.9, 0.6 },
+                { -0.8, 0.3, 0.5, -0.6, 0.3 },
+                { -0.6, 0.3, 0.3, -0.6, 0.2 },
+                { 0.5, -1.1, 1.1, -1.7, -0.1 },
+                { -1.4, -0.4, 0.9, -1.2, 0.7 },
+            };
+            k.gain *= sk::dbToLin (trim[kind][colour]);
+            return k;
+        }
+        // how strong a loaded sound is once its peak is levelled: the RMS of its first quarter of a second
+        void measureSlots()
+        {
+            for (int s = 0; s < 2; ++s)
+            {
+                const int n = std::min (slotLen (s), (int) (0.25 * sr)); double e = 0.0;
+                const float* d = mAudio.data() + (size_t) s * (size_t) cap;
+                for (int i = 0; i < n; ++i) e += (double) d[i] * d[i];
+                slotRms[(size_t) s] = n > 0 ? std::sqrt (e / (0.25 * sr)) * slotGain (s) : 0.0;
+            }
         }
         void startThump (double k)
         {
@@ -567,13 +625,22 @@ namespace lot
             if (again && fadeGain < 1.0) { tailG = std::max (0.0, fadeGain); tailGStep = (1.0 - tailG) / relLen; }
             numNotes = pattern (kind, rarity, notes, chord);
             answers = answersFor (kind, (int) std::lround (rarityF));
-            // this take: a few cents, a little loose timing, its own balance and brightness, left to right or right to left
+            // a take of the new kind (LootTake.h): its melody, rhythm and what leads. PLAY starts from the seed; each Input Hit after it rolls on
+            run = notes; look = {};
+            if (take::isNew (curSeed))
+            {
+                tk = take::draw (vary, firstOfSeed ? -1 : tk.melody);
+                take::melody (kind, tk.melody, numNotes, notes);
+                look = lookOf (tk.colour);
+            }
+            firstOfSeed = false;
+            // and in every take: a few cents, a little loose timing, its own balance and brightness, left to right or right to left
             takeTune = std::pow (2.0, vary.bip() * 6.0 / 1200.0);
             takeSeed = sk::dbToLin (vary.bip() * 1.5); takeChime = sk::dbToLin (vary.bip() * 1.0);
-            takeBright = 1.0 + 0.3 * vary.bip(); takeSide = vary.bip() < 0.0 ? -1.0 : 1.0;
+            takeBright = (1.0 + 0.3 * vary.bip()) * look.bright; takeSide = vary.bip() < 0.0 ? -1.0 : 1.0;
             numEv = numNotes + (chord ? 1 : 0);
             const double loose = std::min (0.06 * step, 0.006);
-            for (int k = 0; k < numEv; ++k) evT[(size_t) k] = noteAt (k) + (k == 0 ? 0 : (long long) (vary.bip() * loose * sr));
+            for (int k = 0; k < numEv; ++k) evT[(size_t) k] = (tk.isNew && k < numNotes ? (long long) (take::when (tk.rhythm, k, numNotes, step) * step * sr) : noteAt (k)) + (k == 0 ? 0 : (long long) (vary.bip() * loose * sr));
             const double ansFrom = (double) noteAt (chord ? numNotes : numNotes - 1) / sr + std::max (0.2, 1.8 * step);
             for (int k = 0; k < answers; ++k) evT[(size_t) numEv++] = (long long) ((ansFrom + k * answerGap()) * sr);
             playT = 0;
@@ -633,10 +700,10 @@ namespace lot
             v->on = true;
             v->rel = 0;
             v->chordVoice = chordVoice;
-            v->semi = notes[(size_t) k] + up;
+            v->semi = (chordVoice ? run : notes)[(size_t) k] + up;   // (the closing chord is the same in every take)
             v->n = 0;
             const double noteS = chordVoice ? 1.3 + 0.5 * rarityF : step * (1.3 + 0.45 * rarityF) + 0.07;
-            v->len = (int) (noteS * sr);
+            v->len = (int) (noteS * (chordVoice ? 1.0 : look.length) * sr);
             v->chimeLen = v->len;
             v->att = (kind == 5 ? 0.012 : 0.0015) * sr;
             const double ratio = rootRat * std::pow (2.0, v->semi / 12.0);
@@ -647,6 +714,7 @@ namespace lot
             v->chimePos = 0.0;
             // your own sound may ring on past the note (up to 1.2 s)
             v->seedLen = usingStarter() ? 0 : (int) std::min (1.2 * sr, seedLen() / std::max (0.25, v->seedInc));
+            if (! chordVoice && look.length < 1.0) v->seedLen = (int) (v->seedLen * 0.6);
             if (k == numNotes - 1 && ! chordVoice && nextNote < numNotes && slotLen (3) > 0) { shineT = 0; shinePos = 0.0; shineRel = 0; }
             const double baseHz = kind == 7 ? 220.0 : (kind == 3 ? 1318.5 : 880.0);
             v->f = baseHz * ratio * takeTune;
@@ -654,6 +722,7 @@ namespace lot
             while (v->f > 9000.0) v->f *= 0.5;
             v->ph = v->mph = 0.0;
             v->amp = (chordVoice ? 0.55 : 1.0) * (k == 0 && ! chordVoice ? 1.0 : sk::dbToLin (vary.bip() * 0.8));
+            if (! chordVoice) v->amp *= look.gain;
             // the run climbs across the stereo field
             const double pos = numNotes > 1 ? ((double) k / (numNotes - 1) * 2.0 - 1.0) * takeSide : 0.0;
             const double pan = chordVoice ? pos * 0.6 * width : pos * 0.7 * width;
@@ -661,9 +730,25 @@ namespace lot
             sk::panGains (pan, gl, gr);
             spatial.place (v->pan, pan * 1.1, 0.0, gl, gr);
             // a little burst of sparkle on each note
-            const int burst = (int) std::lround (sparkleLv * (1.0 + rarityF) * (chordVoice ? 0.5 : 1.0));
+            const double heap = chordVoice || ! tk.isNew || tk.glitter == take::spread ? 1.0 : (k == (tk.glitter == take::onFirst ? 0 : numNotes - 1) ? numNotes : 0.0);
+            const int burst = (int) std::lround (sparkleLv * (1.0 + rarityF) * (chordVoice ? 0.5 : 1.0) * heap);
             for (int i = 0; i < burst; ++i) spawnSpark (1.0);
             lastVoice = (int) (v - voices.data());
+            if (look.octave && ! chordVoice && up == 0.0) startOctave (*v);
+        }
+
+        // the octave colour: the note again, an octave up and quieter
+        void startOctave (const Voice& from)
+        {
+            for (auto& c : voices)
+            {
+                if (c.on) continue;
+                c = from;
+                c.f *= 2.0; while (c.f > 9000.0) c.f *= 0.5;
+                c.seedInc *= 2.0; c.chimeInc *= 2.0; c.seedLen /= 2;
+                c.amp *= 0.5;
+                return;
+            }
         }
 
         // one note of Mythic's answer: the last notes again, an octave up (Error keeps falling), left and right by turns
@@ -772,6 +857,7 @@ namespace lot
                 layered += c * chimeLv * 0.5;
             }
             if (++v.n >= std::max (v.len, v.seedLen)) v.on = false;
+            if (tk.isNew && ! v.chordVoice) { s *= look.yours; layered *= look.chime; }
             return s * 1.15 + layered * takeChime * env * v.amp * 1.15;
         }
 
@@ -831,6 +917,7 @@ namespace lot
             ++captures; ++slotCaptures[(size_t) capSlot];
             ++memVersion;
             updateSeedGain();
+            measureSlots();
             seedStreams();
             startPlay();   // play it straight back as loot
         }
@@ -869,6 +956,10 @@ namespace lot
         std::array<double, sk::MaxV> lastV {}, cutV {};
         std::array<Thump, 4> subs {};
         int lastVoice = 0;
+        take::Take tk; take::Look look; std::array<float, MAXN> run {};   // this take; run: the Kind's own notes
+        static constexpr double kOwnRef = 13.5;   // slotRms 1/13.5 is as loud as the built-in tink
+        std::array<double, 2> slotRms {};
+        bool firstOfSeed = true, freshSeed = false, takeWanted = false;
         double shinePos = 0.0;
         int relLen = 960, shineRel = 0;   // a retrigger's fade of the old notes and your own shine
         double tailG = 1.0, tailGStep = 0.0;   // the room's way back up from a closing fade a retrigger caught

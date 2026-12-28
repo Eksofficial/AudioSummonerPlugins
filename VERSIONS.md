@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
 | Matterize | 1.15.1 | Leviathan | 1.14.0 |
-| Warband | 2.5.1 | Loot | 3.1.2 |
+| Warband | 2.5.1 | Loot | 3.2.0 |
 | Beastiary | 1.37.1 | Lich | 3.10.1 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -58,7 +58,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vessel | 2.13.1 |
 | | | Exorcist | 2.5.1 |
 | | | Herald | 1.10.0 |
-| | | Coven | 1.11.1 |
+| | | Coven | 1.12.0 |
 | | | Masquerade (retired) | 2.5.1 |
 | | | Aether | 1.24.3 |
 | | | Reaver | 2.6.0 |
@@ -144,12 +144,32 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Loot 3.2.0 (2026-12-28): takes you can tell apart
+- **ANOTHER TAKE** only moved the tuning, timing, levels and brightness a little, so it sounded like PLAY. Now each take has its own melody (eight per Kind), rhythm, leading layer and sparkle. The Kind, the key, the number of notes, the last note and the closing chord stay. It never repeats one of the last five melodies.
+- **8 TAKES** are eight different melodies; the first is still the one PLAY gives. Input Hits rolls a new melody on every hit, once the take is a new one.
+- **The window:** the notes under the card show the take's melody and rhythm, and from the second take on two arrows step through the takes you have heard. The list lasts while the plugin is loaded.
+- Old sessions, presets and seeds sound the same until you press ANOTHER TAKE. Exporting 8 TAKES again from an old session gives the same first file and seven new ones.
+- ANOTHER TAKE could now and then play the old take once, when the press fell between two steps of the engine; it waits for the new one now.
+- Kit: `setWholeSeed()` (opt-in, only Loot uses it).
+
 ### Horizon 1.7.0 (2026-12-28): a live mode
 - **LIVE tab:** the track itself falls into the hole, with no delay, and comes back at the horizon over its last echo. A click on the plate, LET IT FALL, the new **Fall** setting or a MIDI note starts it; a second click brings the track back at once. SOUND is the window as it was.
 - **Fall Length** (Fall Time, or 4 to 32 beats of the host: it lands on the beat, through tempo changes and loops), **Track Returns** (at the horizon, when released, on the next sound), **MIDI Notes Start It** (under the gear, off by default). Presets leave the four new settings alone.
 - **Old sessions:** the kept sound, its audition and its takes are bit-identical to 1.6.2. The one difference is on surround tracks: Horizon folded them into the front pair even at rest; now every speaker passes untouched, and all of them fall.
 - The host is told how long a fall and its echo last (kit, opt-in: `Traits::tailFor` and `TakeSet::ignoreParams`; no other plugin changes).
 - `tests/t_live.cpp` on generated sounds: every layout, joins, landing on the beat, the ways back, loops, random settings, cost. Window compiled with JUCE 8.0.6 and drawn on Linux in both looks; not built for a DAW.
+
+### Coven 1.12.0 (2026-12-28): a Master that matches and glues, and layers that remember
+- **The Master matches the level** (Match): it finds the layers in the bus, at your own faders and pans, and gives one steady gain that makes the stack as loud
+  as the layers were. It keeps peaks under -1 dBFS, or adds 2 dB at most where your layers already pass that. Your own Output and Make-up moves stay as you set them.
+- **The Master glues the stack** (Glue 0-100 %, Let Through 10-60 ms): a bus compressor set against the stack's own loudness. It makes up what it takes, 3 dB at most;
+  lows under 90 Hz and the LFE do not trigger it.
+- **A listen key**: hold it on the Master and every layer plays without Coven at the same loudness.
+- **The layers remember what they learned**, saved with the session: the first hit after opening a project, and every export, is as loud as the loop. This is where most of
+  the missing level was. Solo and mute no longer wipe it. Old sessions gain it once they have played.
+- Fixed: Auto Align could stay stuck on a shift that no longer fitted.
+- Window: with the Role on Master, three cards (the match, the glue, the out); a layer says what its Master does, and its own Capture is in the gear.
+- A Master from an older session or preset opens with Match and Glue off and sounds bit for bit as before. The manual's text is new; its PDF is not printed yet.
 
 ### Conflagration 0.17.0 (2026-12-28): the grimoire window
 - The window is in the grimoire look, dark or on paper (the Light key). The sound, the presets and every control are the same.

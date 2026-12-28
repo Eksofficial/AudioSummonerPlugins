@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Coven is for **sound-effect layering** (not for music or voice). A hit is usually built from layers: an impact, a body, a tail, some air, a sub, a texture. Put one Coven on every layer track and give each a **Role**; the instances of one **Group** find each other and clean up the stack together.",
-    "Each layer carves out the bands where the others are strong and its role does not own the band (24 bands, 20 Hz to 20 kHz), leaves the low end to the Sub and Body, lines its transients up with the stack, flips its polarity where the lows cancel, and keeps its loudness. **Role Shape** EQs and compresses the layer into its role's range (Sub 25 to 120 Hz, Air over 4 kHz and so on), and the OUT card shows what the layer lost and what was made up, with a **Make-up** control to give level back by hand. One **Weight** control shifts the balance of the whole stack. A plain verdict names what is wrong (Phase, Timing, Low end, Mud) with a fix button for each. An optional **Master** on the SFX bus only listens: it shows the whole stack, lists each layer's problems and can **capture** a bounce of the stack to drag into the DAW."
+    "Each layer carves out the bands where the others are strong and its role does not own the band (24 bands, 20 Hz to 20 kHz), leaves the low end to the Sub and Body, lines its transients up with the stack, flips its polarity where the lows cancel, and keeps its loudness. **Role Shape** EQs and compresses the layer into its role's range (Sub 25 to 120 Hz, Air over 4 kHz and so on), and the OUT card shows what the layer lost and what was made up, with a **Make-up** control to give level back by hand. One **Weight** control shifts the balance of the whole stack. A plain verdict names what is wrong (Phase, Timing, Low end, Mud) with a fix button for each. A **Master** on the SFX bus keeps the stack as loud as the layers were, holds it together with a gentle bus compressor, shows the whole stack, lists each layer's problems and can **capture** a bounce of it to drag into the DAW."
    ]
   },
   {
@@ -37,8 +37,8 @@
    "steps": [
     "Windows: copy **Coven.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
     "Insert Coven on each layer track of one effect (mono, stereo, 5.1 or 7.1). Pick the layer's **Role** on the left of the plate and give every instance of the effect the same **Group** number. Use another number for each other effect in the session.",
-    "Optionally insert one more Coven on the SFX bus or group track and set its Role to **Master**.",
-    "**Same process (REAPER, Ableton Live, Cubase, Nuendo, Logic, Pro Tools, Studio One and most hosts):** nothing else to do. Instances in one host process see each other through a registry. The plate says *sees 4 layers via registry*.",
+    "Insert one more Coven on the SFX bus or group track where the layers meet and set its Role to **Master**. It finds the layers in the mix, matches the level and glues the stack. Without a Master the stack leaves Coven a little quieter.",
+    "**Same process (REAPER, Ableton Live, Cubase, Nuendo, Logic, Pro Tools, Studio One and most hosts):** nothing else to do. Instances in one host process see each other through a registry. The plate says *sees 4 layers in this process*.",
     "**Bitwig and hosts that sandbox plugins, or REAPER with 'Run as separate process':** the instances cannot see each other. Either set Bitwig's plugin hosting to **Within Bitwig** or **Together**, or use the **sidechain**: send each layer's audio, taken before its plugins (pre-FX send), to the sidechain of the other layers. Set Link to **Sidechain**. Or send all layers pre-FX to one bus, feed that bus to every instance's sidechain, and set **Sidechain Holds** to **All layers** (each layer's own input is subtracted).",
     "REAPER: give the layer track 4 channels, add a Pre-FX send from each other layer to channels 3/4, and use those as Coven's sidechain pins. Bitwig: Coven's device header, Sidechain, pick the other layers' track or group (Pre FX). Ableton Live: Sidechain section, Audio From, tap Pre FX. Cubase and Nuendo: activate Side-Chain and add pre-fader sends. Logic: Side Chain from a bus fed by pre-fader sends.",
     "Play the effect. After about 1.5 s of sound the verdict appears: STACK CLEAN, MUDDLED or N PROBLEMS LEFT. Press the fix buttons, or start from a preset for the layer's role."
@@ -57,17 +57,19 @@
     "Output"
    ],
    "paras": [
-    "Every channel goes through the same chain; the analysis listens to the channel mean. Every 256 samples (at 48 kHz) each instance publishes its raw input to the others; each analyses the stack 2048 samples back, so the result never depends on the order the host runs the tracks in or on the block size. With every module off (and, for the carve, low end, align and Weight, with no other layer in sight), the output is the input delayed by the latency, bit for bit. The Master never changes the audio."
+    "Every channel goes through the same chain; the analysis listens to the channel mean. Every 256 samples (at 48 kHz) each instance publishes its raw input to the others; each analyses the stack 2048 samples back, so the result never depends on the order the host runs the tracks in or on the block size. With every module off (and, for the carve, low end, align and Weight, with no other layer in sight), the output is the input delayed by the latency, bit for bit. A Master runs its own chain: match and make-up gain, glue, Output. With Match off and Glue at 0 it passes the bus bit for bit.",
+    "**What it learns, it keeps.** The carve, the alignment and the make-up are saved with the session, so the first hit after you open a project, and every export, sounds like the loop you mixed. An export changes nothing in that memory. Relearn, Reset or a new Role clears it."
    ]
   },
   {
    "title": "The window",
    "paras": [
-    "The **plate** holds the Role list (each role has its colour), Group, Link and Sidechain Holds (left), **THE STACK** with the verdict (middle) and CAPTURE with the mud meter (right). Under it stand six cards whose pictures follow their settings: I THE CARVE, II THE LOW END, III THE TIME, IV THE PHASE, V THE SHAPE (the role's band at its Role Shape amount, filled in the role colour, and the Weight tilt as a dashed line; COMP shows the shape compressor working) and VI THE OUT (Output, Make-up and Keep Loudness; the line under the scale reads *lost X, made up Y dB*: what the carve, the low cut and the Role Shape took from the layer's loudness, and what Keep Loudness and Make-up gave back). The footer shows LATENCY, LAYERS seen and LINK.",
+    "The **plate** holds the Role list (each role has its colour), Group, Link and Sidechain Holds (left), **THE STACK** with the verdict (middle) and THE MASTER with the mud meter (right): whether this group has a Master, what it gives and what its glue takes. Under it stand six cards whose pictures follow their settings: I THE CARVE, II THE LOW END, III THE TIME, IV THE PHASE, V THE SHAPE (the role's band at its Role Shape amount, filled in the role colour, and the Weight tilt as a dashed line; COMP shows the shape compressor working) and VI THE OUT (Output, Make-up and Keep Loudness; the line under the scale reads *lost X, made up Y dB*: what the carve, the low cut and the Role Shape took from the layer's loudness, and what Keep Loudness and Make-up gave back). The footer shows LATENCY, LAYERS seen and LINK.",
     "**The stack.** Every layer's 24-band spectrum is drawn in its role colour, this layer bright, with the sum as a dashed line. Red notches along the top and the shaded gap under this layer's line show where it gives way (the carve). The amber columns show where layers overlap, and the dashed box marks the mud bands (150 to 500 Hz). A dashed vertical line is this layer's low cut. Under the picture a tag per layer shows its time shift or how late it is, and **INV** where its polarity is flipped. Alone, Coven says so and the hint tells you how to add layers.",
     "**The verdict.** Phase (two layers cancel in the lows), Timing (a layer is 1 ms or more late against the stack), Low end (a layer carries sub the Sub and Body should own) and Mud (a layer piles up at 150 to 500 Hz). Each line has a fix button; a fix is bounded and pressing it twice changes nothing more. On the Master each line names the layer to fix, and has no button.",
-    "**Capture.** On the Master, press CAPTURE and play the effect: the next sound is recorded from the first sample over -60 dBFS until 1.5 s of quiet (at most 8 s). The chip then reads STACK BOUNCE and drags the WAV onto a track; right-click saves a copy.",
-    "The **gear** holds RESET ANALYSIS, RELEARN ALIGNMENT (after you moved a layer's audio) and CLEAR CAPTURE."
+    "**The Master's window.** With the Role on Master three cards take the place of the six. **I THE MATCH** shows how loud your layers were, how loud they arrive and how loud the stack leaves, with the one steady gain in large figures. Hold **HOLD TO HEAR IT WITHOUT COVEN** and every layer plays as it came in, at the same loudness, so you compare the sound and not the level. **II THE GLUE** has Glue and Let through. **III THE OUT** shows the peak of your layers and the peak that leaves, with Output. The numbers beside the layer names are the loudness each one lost.",
+    "**Capture.** On the Master, press CAPTURE and play the effect: the next sound is recorded from the first sample over -60 dBFS until 1.5 s of quiet (at most 8 s). The chip then reads STACK BOUNCE and drags the WAV onto a track; right-click saves a copy. On a layer, Capture is in the gear and bounces that layer alone.",
+    "The **gear** holds RESET ANALYSIS, RELEARN ALIGNMENT (after you moved a layer's audio), CLEAR CAPTURE and, on a layer, CAPTURE."
    ]
   },
   {
@@ -82,7 +84,7 @@
      [
       "Role",
       "Impact / Body / Tail / Air / Sub / Texture / Custom / Master",
-      "What this layer is in the sound effect. Sub owns the lows, Body the low mids, Impact the attack range, Tail the mids after the hit, Air the highs, Texture fills and gives way everywhere. Master goes on the SFX bus: it only listens and shows the whole stack."
+      "What this layer is in the sound effect. Sub owns the lows, Body the low mids, Impact the attack range, Tail the mids after the hit, Air the highs, Texture fills and gives way everywhere. Master goes on the SFX bus: it matches the level, glues the stack and shows all of it."
      ],
      [
       "Group",
@@ -168,6 +170,21 @@
       "Make-up",
       "-12–12 dB",
       "Gives back level by hand after the modules (the carve, the low cut, the Role Shape), in dB. The OUT card shows what the layer lost and what was made up."
+     ],
+     [
+      "Match",
+      "On or off (Master)",
+      "Makes the stack as loud as its layers were before Coven, at the mixer's own faders. One steady gain that moves between hits. It keeps peaks under -1 dB; where your layers already pass that, it adds 2 dB at most."
+     ],
+     [
+      "Glue",
+      "0 to 100 % (Master)",
+      "A bus compressor over the whole stack, set against the stack's own loudness. Lows under 90 Hz and the LFE do not trigger it, all speakers move together, and it makes up what it takes, up to 3 dB."
+     ],
+     [
+      "Let Through",
+      "10 to 60 ms (Master)",
+      "How much of each hit passes before the glue takes hold."
      ]
     ]
    }
@@ -221,7 +238,7 @@
      ],
      [
       "Master",
-      "listens only",
+      "Match and Glue",
       "none (never changes the audio)"
      ]
     ]
@@ -236,19 +253,24 @@
     "The carve decides about 21 ms behind the sound, then holds between hits.",
     "The sidechain does not know the roles of the other layers: it sees them as one sum, and the lines say 'the other layers'. It should carry pre-FX sends.",
     "Alignment is by transients: layers without a clear attack are not moved.",
-    "Licensed: paste your key in the window (works offline). All tuning was done on synthetic layers and the plugin has not been auditioned in a DAW yet: listen and adjust."
+    "Licensed: paste your key in the window (works offline).",
+    "Joined by sidechain only, the Master cannot see the layers: it makes up what its glue takes, and says so.",
+    "At high Glue the make-up stops at 3 dB, so the stack may leave 1 to 3 dB quieter.",
+    "A Master in a session made before 1.12 opens with Match and Glue off, so it sounds as it did."
    ]
   },
   {
-   "title": "New in 1.9.0",
+   "title": "New in 1.12.0",
    "bullets": [
-    "**FIX ALL**, beside undo, applies every layer's fixes in every open Coven instance in the project at once (instances in the same plugin host process)."
+    "**The Master matches the level and glues the stack**, with a key that lets you hear the layers without Coven at the same loudness.",
+    "**The layers remember what they learned**: the first hit after opening a session, and every export, is as loud as the loop. Old sessions gain this too, after they have played once.",
+    "Auto Align lets go of a shift that no longer fits."
    ]
   },
   {
-   "title": "Presets and version 1.9.0",
+   "title": "Presets and version 1.12.0",
    "paras": [
-    "**22 presets** ship with Coven 1.9.0."
+    "**22 presets** ship with Coven 1.12.0."
    ],
    "bullets": [
     "Coven (listen only)",
@@ -283,7 +305,7 @@
   }
  ],
  "readme": {
-  "intro": "Coven is a layer-stack coordinator for sound-effect layering. One instance per layer track (Impact, Body, Tail, Air, Sub, Texture) and an optional Master on the bus: the layers carve each other's spectrum, share the low end, line up in time, fix polarity, and a plain verdict names what is left, with fix buttons.",
+  "intro": "Coven is a layer-stack coordinator for sound-effect layering. One instance per layer track (Impact, Body, Tail, Air, Sub, Texture) and a Master on the bus that matches the level and glues the stack: the layers carve each other's spectrum, share the low end, line up in time, fix polarity, and a plain verdict names what is left, with fix buttons.",
   "install": [
    "Copy Coven.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
@@ -294,7 +316,7 @@
    "Same process hosts need nothing more; Bitwig and sandboxed hosts: set hosting to Within Bitwig or Together, or send pre-FX audio to each instance's sidechain and set Link to Sidechain.",
    "Turn up Role Shape on card V to fit each layer into its role's range; read lost / made up on card VI and use Make-up if it got quieter.",
    "Play the effect, read the verdict and press the fix buttons.",
-   "On a Master instance, CAPTURE a bounce of the stack and drag it to a track."
+   "Put one more on the bus with the Role Master: it matches the level and glues the stack. CAPTURE a bounce there and drag it to a track."
   ],
   "notes": [
    "Fixed latency 21.3 ms at 48 kHz.",
