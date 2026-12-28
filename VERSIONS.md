@@ -134,6 +134,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
 | | | Acolyte | 0.3.0 |
+| | | Deathwatch | 0.1.1 |
 
 ## Acolyte
 
@@ -156,6 +157,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Three pages** again: MAIN (the echoes), EXTRAS (ground, rhythm, shatter, surfaces, space), GAME (game dial Shatter, Distance, your sound, variations, hits, ducking). New 3D plates.
 - **Old projects and user presets do not load the same** (MAJOR). 43 factory presets replace 3.0's: Hailstone's 34 and nine that use what Prism adds.
 - Gone from 3.0: Pattern, Routing (Ping Pong, Cascade, Adrift), Delay Mode (Doppler, Shimmer, De-Shimmer), Colour, the moving Echo Path, what happens when the song stops.
+
+### Deathwatch 0.1.1 (2026-12-27): the window, checked
+- Names over the nest's columns; number boxes show on parchment; beetles stand clear of the holes. A 7.1 loop now writes (it came out empty) with the right speakers.
+
+### Deathwatch 0.1.0 (2026-12-27): new
+- Four beetles bore rhythm patterns into old wood and tap them out: seeds, seals, stir, flurries, loops of their own length, answer and restless, an omen of three knocks, four woods, and holes you bore yourself. Food is built in, a drawn sigil or your own recording. Follows the project or runs on Run or a held note; drags out MIDI and a rendered loop; up to 7.1. Free for now.
+- The engine is tested offline; the window is drawn and clicked with the screenshot tool on Linux.
 
 ### Loot 3.1.0, Horizon 1.6.0, Congregation 1.18.0, Reach 1.6.0, Siegecraft 2.15.0, Lich 3.10.0, Orbit 1.6.0, Biome 1.5.0, GoblinGate 1.16.0, SirLongbody 1.17.0 (2026-12-27): the grimoire look on the next three months' releases
 - **Window:** cut-corner panels and keys with fine lines and hollow diamonds, Cormorant Garamond lettering. Controls and sound unchanged.
