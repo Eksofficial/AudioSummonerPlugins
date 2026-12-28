@@ -102,7 +102,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
 | | | Throng | 1.2.2 |
-| | | Conflagration | 0.13.4 |
+| | | Conflagration | 0.15.0 |
 | | | Sanctum | 0.15.3 |
 | | | Gurdy | 0.7.4 |
 | | | Forged | 0.7.3 |
@@ -143,6 +143,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Conflagration 0.15.0 (2026-12-28): the Fire knob, and patches that work on your sound
+- **Fire** (new knob, automatable): a flame runs along the fuses toward the Out and every card it reaches goes wild. The dials, the saved patch, undo and the Slots are not touched; back at 0 the patch is as it was, with the old tails cut short for a clean drop. Right-click a card to keep the fire off it.
+- **Five patches made to burn**: Tape Pyre, Kindling Drums, Choir on Fire, Iron Rain, Last Breath. New instances open on Tape Pyre, which works on the track (the old one played by itself).
+- **Mix** (new knob): how much of the whole patch is heard against the track, in time with it.
+- **Menu**: Made to burn, On your sound, Plays by itself, Learn the cards. Preset numbers do not move.
+- **Loudness**: every preset and every Roll carries its own level correction, at rest and along the burn (it was 24 dB from the quietest to the loudest).
+- **Roll** starts with effects for the track; rolled voices stay in one scale.
+- **Fixed:** a patch of your own is saved in your preset; undo after loading a session no longer empties the patch; UNDO and REDO are greyed out when they should be (TIDY and UNDO were); MY PRESETS and ROLL open their menus under the right buttons; a dial jump after an edit; the star by a preset's name shows an edited patch. Solo Vigil and Gated Pad let their pad through.
+- Sessions saved before this sound the same (63 old presets compared, bit for bit, offline).
+- Kit, opt-in, nothing else changes: `kExtraLive`, `startPreset`, `presetGroupTitle` (`docs/KIT.md`).
 ### Anvil 1.21.0 (2026-12-28): all four bands at once, three colours, and a meter for every speaker
 - **ALL BANDS**, a strip under the graph: one key sets the saturator of all four bands (it reads MIXED while they differ, and PUT THE FOUR BACK undoes it), and **Drive All** adds to every band's Drive. The bands' own dials stay where they are; each shows its total and a mark, MAX at 100.
 - What Drive All adds is held to about the same loudness: at 60 a drum loop, a chord and a quiet chord move by about 2.5 dB at most (by up to 14 dB without it). At 100 a loop can rise 3 to 5 dB, Fold the most. A band's own Drive sounds as before.

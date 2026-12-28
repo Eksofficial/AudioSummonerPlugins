@@ -52,6 +52,10 @@
 // it and holds it for the block; UI events wait while it is held). loadExtra()
 // stages the state (false: an earlier one is still staged, retried shortly) and
 // the engine takes it in at its next setParams().
+//   Traits `static constexpr bool kExtraLive = true;`: loadExtra() takes effect at once (not at a block), so what is saved is always the engine's
+//   own state, also while the host runs no audio; and the user's own presets carry the extra state too (Conflagration's patch).
+//   Optional Dsp::extraEdited (int factoryPreset) -> bool, message thread: the extra state has changed since that preset (the star by its name).
+// Optional: Traits `static int startPreset()`: the factory preset a new instance holds (its number; default 0). The engine must start on it.
 // Optional, with hasMemory: `using MemPrep = ...; static void prepareMemory (std::vector<float>& audio, const std::vector<float>& meta,
 // double sr, MemPrep&); MemPrep& memPrep();`: what the engine wants to know about the sounds, worked out off the audio thread when they are
 // staged and swapped in with them (it may touch up the audio; it survives a Lock Randomness restart). A default MemPrep holds no memory.
@@ -173,6 +177,10 @@ namespace sk
         // Opt-in (Traits `static const char* presetGroups()`, one letter per factory preset): the group a factory preset is shown under in the
         // preset menu ('-' above the groups, 'M' Music, 'P' Post and mix, 'G' Game and design; SkPresetMenu.h). 0 = not grouped.
         virtual char presetGroup (int index) const { juce::ignoreUnused (index); return 0; }
+        // Opt-in, with presetGroups (Traits `static const char* presetGroupTitle (int n)`, null past the last; its first letter is the group's letter in
+        // presetGroups(), then a space, then the heading): headings of the plugin's own, in this order, for the Rite windows' preset chip.
+        // A heading that starts with '>' is a submenu.
+        virtual juce::StringArray presetGroupTitles() const { return {}; }
 
         // User presets: files in the plugin's preset folder (message thread only).
         virtual juce::File userPresetFolder() const = 0;
@@ -369,6 +377,14 @@ namespace sk
     // Opt-in: Traits `static constexpr bool kBinaural = true;` (and an engine with processMulti): the BIN key (see SkProcessorBase::setBinaural).
     template <class X, class = void> struct HasPresetGroups : std::false_type {};
     template <class X> struct HasPresetGroups<X, std::void_t<decltype (X::presetGroups())>> : std::true_type {};
+    template <class X, class = void> struct HasGroupTitles : std::false_type {};
+    template <class X> struct HasGroupTitles<X, std::void_t<decltype (X::presetGroupTitle (0))>> : std::true_type {};
+    template <class X, class = void> struct ExtraLive : std::false_type {};
+    template <class X> struct ExtraLive<X, std::void_t<decltype (X::kExtraLive)>> : std::bool_constant<X::kExtraLive> {};
+    template <class D, class = void> struct HasExtraEdited : std::false_type {};
+    template <class D> struct HasExtraEdited<D, std::void_t<decltype (bool (std::declval<const D&>().extraEdited (0)))>> : std::true_type {};
+    template <class X, class = void> struct StartPreset { static int get() { return 0; } };
+    template <class X> struct StartPreset<X, std::void_t<decltype (X::startPreset())>> { static int get() { return X::startPreset(); } };
     template <class X, class = void> struct HasBinaural : std::false_type {};
     template <class X> struct HasBinaural<X, std::void_t<decltype (X::kBinaural)>> : std::bool_constant<X::kBinaural> {};
     // Optional Dsp::setLayoutMask (int mask): with kAllLayouts, which kit slots (L R C LFE Ls Rs Lsr Rsr = bits 0 to 7) the host has.
@@ -1130,7 +1146,8 @@ namespace sk
             {
                 const juce::SpinLock::ScopedLockType lock (memoryLock);
                 // a restore the engine has not taken in yet is saved as it came
-                return extraState.load() == 0 ? dsp.saveExtra() : extraText;
+                if constexpr (ExtraLive<T>::value) return extraState.load() != 2 ? dsp.saveExtra() : extraText;
+                else return extraState.load() == 0 ? dsp.saveExtra() : extraText;
             }
             else return {};
         }
@@ -1318,6 +1335,8 @@ namespace sk
                 // a user preset brings back its own personalities / random sequence too
                 const auto sd = userSeeds[(size_t) (index - numFactoryPresets())];
                 if (sd != 0u) pendingSeed.store (sd);
+                if constexpr (HasExtra<Dsp>::value && ExtraLive<T>::value)
+                    if (const auto& ex = userExtras[(size_t) (index - numFactoryPresets())]; ! ex.empty()) putExtra (ex);   // (none in a preset saved before it was kept)
                 currentUserName = userNames[index - numFactoryPresets()];
             }
             else currentUserName.clear();
@@ -1390,6 +1409,13 @@ namespace sk
             return 0;
         }
 
+        juce::StringArray presetGroupTitles() const override
+        {
+            juce::StringArray s;
+            if constexpr (HasGroupTitles<T>::value) for (int i = 0; T::presetGroupTitle (i) != nullptr; ++i) s.add (T::presetGroupTitle (i));
+            return s;
+        }
+
         bool presetIsEdited() const override
         {
             const int idx = currentPreset.load();
@@ -1407,6 +1433,17 @@ namespace sk
                 if constexpr (TwoSides<T>::value) if (T::paramSide (i) != presetSideOf (idx)) continue;
                 const float span = T::params()[i].hi - T::params()[i].lo;
                 if (std::abs (raw[(size_t) i]->load() - v[(size_t) i]) > span * 0.002f) return true;
+            }
+            if constexpr (HasExtraEdited<Dsp>::value && ExtraLive<T>::value)
+            {
+                const auto now = juce::Time::getMillisecondCounter();           // (asked for at every repaint: worked out a few times a second)
+                if (idx != extraEditedFor || now - extraEditedAt > 250u)
+                {
+                    const auto* own = isUserPreset (idx) ? &userExtras[(size_t) (idx - numFactoryPresets())] : nullptr;
+                    extraEditedNow = own == nullptr ? dsp.extraEdited (idx) : ! own->empty() && dsp.saveExtra() != *own;
+                    extraEditedFor = idx; extraEditedAt = now;
+                }
+                return extraEditedNow;
             }
             return false;
         }
@@ -1429,6 +1466,7 @@ namespace sk
             juce::StringArray names;
             std::vector<std::vector<float>> values;
             std::vector<unsigned int> seeds;
+            std::vector<std::string> extras;
             auto files = userPresetFolder().findChildFiles (juce::File::findFiles, false, "*" + juce::String (presetExt));
             std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
                        { return a.getFileNameWithoutExtension().compareIgnoreCase (b.getFileNameWithoutExtension()) < 0; });
@@ -1447,10 +1485,12 @@ namespace sk
                 names.add (xml->getStringAttribute ("name", f.getFileNameWithoutExtension()));
                 values.push_back (std::move (v));
                 seeds.push_back ((unsigned int) xml->getStringAttribute ("seed", "0").getLargeIntValue());
+                extras.push_back (xml->getStringAttribute ("extra").toStdString());
             }
             userNames = names;
             userValues = std::move (values);
             userSeeds = std::move (seeds);
+            userExtras = std::move (extras);
             ++userPresetGen;
 
             // keep pointing at the current user preset if it still exists
@@ -1485,6 +1525,11 @@ namespace sk
                 auto* e = xml.createNewChildElement ("Param");
                 e->setAttribute ("id", T::params()[i].id);
                 e->setAttribute ("value", (double) raw[(size_t) i]->load());
+            }
+            if constexpr (HasExtra<Dsp>::value && ExtraLive<T>::value)
+            {
+                const std::string extra = extraNow();
+                xml.setAttribute ("extra", juce::String::fromUTF8 (extra.c_str(), (int) extra.size()));
             }
             if (! xml.writeTo (folder.getChildFile (fileName + presetExt))) return false;
 
@@ -2060,6 +2105,8 @@ namespace sk
         juce::StringArray userNames;
         std::vector<std::vector<float>> userValues;
         std::vector<unsigned int> userSeeds;
+        std::vector<std::string> userExtras;                                 // (kExtraLive: the extra state in each)
+        mutable int extraEditedFor = -1; mutable juce::uint32 extraEditedAt = 0; mutable bool extraEditedNow = false;
         juce::String currentUserName;
         int userPresetGen = 0;
         mutable std::vector<float> editedCache;
@@ -2079,7 +2126,7 @@ namespace sk
         juce::SmoothedValue<float> wetSmooth;
         sk::motion::Dip presetDip;                 // click-free preset changes (SkMotion.h)
         std::atomic<bool> dipRequest { false };
-        std::atomic<int> currentPreset { 0 };
+        std::atomic<int> currentPreset { StartPreset<T>::get() };
         std::atomic<unsigned int> pendingSeed { 0 };
         unsigned int seed = 20240917u;
         bool prepared = false;

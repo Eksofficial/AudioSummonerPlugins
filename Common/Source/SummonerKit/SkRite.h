@@ -649,6 +649,14 @@ namespace sk::rite
             if (e.x < arm || e.x > getWidth() - arm)
             {
                 const int cur = proc.getPresetIndex(), step = e.x < arm ? -1 : 1;
+                if (const auto walk = grouped(); ! walk.empty())   // (in the order of the menu)
+                {
+                    const auto at = std::find (walk.begin(), walk.end(), cur);
+                    const int k = at == walk.end() ? (step > 0 ? -1 : 0) : (int) (at - walk.begin()), all = (int) walk.size();
+                    proc.applyPreset (walk[(size_t) ((k + step + all) % all)]);
+                    repaint();
+                    return;
+                }
                 const int from = juce::isPositiveAndBelow (cur, n) ? cur : (step > 0 ? -1 : 0);
                 if (n > 0) proc.applyPreset ((from + step + n) % n);
                 repaint();
@@ -657,7 +665,21 @@ namespace sk::rite
             proc.refreshUserPresets();
             const int f = proc.numFactoryPresets(), total = proc.numPresets(), cur = proc.getPresetIndex();
             juce::PopupMenu m;
-            if (groupByComma)
+            if (! grouped().empty())
+            {
+                // opt-in (Traits presetGroupTitle): the plugin's own headings
+                for (const auto& title : proc.presetGroupTitles())
+                {
+                    const auto letter = title[0]; auto head = title.substring (2);
+                    const bool sub = head.startsWithChar ('>'); if (sub) head = head.substring (1);
+                    juce::PopupMenu in; bool holds = false;
+                    if (! sub) m.addSectionHeader (head);
+                    for (int i = 0; i < f; ++i)
+                        if ((juce::juce_wchar) (unsigned char) proc.presetGroup (i) == letter) { sk::sigilui::menuItem (sub ? in : m, i + 1, proc.presetName (i), i == cur, pal().accent); holds = holds || i == cur; }
+                    if (sub) { in.setLookAndFeel (&getLookAndFeel()); m.addSubMenu (head, in, true, nullptr, holds); }
+                }
+            }
+            else if (groupByComma)
             {
                 // opt-in (Editor::groupPresets): "Category, Name" presets in a submenu per category, in the order the categories first appear
                 std::vector<std::pair<juce::String, juce::PopupMenu>> cats;
@@ -692,6 +714,15 @@ namespace sk::rite
     public:
         bool groupByComma = false;   // opt-in: the menu groups "Category, Name" presets into submenus
     private:
+        // every preset in the order of the menu, when the plugin has headings of its own (else empty)
+        std::vector<int> grouped() const
+        {
+            std::vector<int> v; const int f = proc.numFactoryPresets(), n = proc.numPresets();
+            for (const auto& title : proc.presetGroupTitles()) for (int i = 0; i < f; ++i) if ((juce::juce_wchar) (unsigned char) proc.presetGroup (i) == title[0]) v.push_back (i);
+            if ((int) v.size() != f) return {};
+            for (int i = f; i < n; ++i) v.push_back (i);
+            return v;
+        }
         enum { kSave = 100001, kDelete };
         void chosen (int r)
         {

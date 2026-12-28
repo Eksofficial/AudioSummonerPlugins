@@ -80,7 +80,7 @@ public:
     void unlockAll() { locks.clear(); repaint(); }
     bool isLocked (int id) const { auto it = locks.find (id); return it != locks.end() && info (id) != nullptr && info (id)->type == it->second; }
     int lockCount() const { int n = 0; for (const auto& kv : locks) if (isLocked (kv.first)) ++n; return n; }
-    cfl::gen::Style rollStyle = cfl::gen::Style::Drone; int rollSize = 9;
+    cfl::gen::Style rollStyle = cfl::gen::Style::Fx; int rollSize = 9;
     std::string patchText() const { return graph.saveText(); }
     void notify (const juce::String& s) { say (s); }
     bool canUndo() const { return graph.canUndo(); }
@@ -288,4 +288,8 @@ private:
     MatrixPanel matrix;
     DragGhost ghost;
     bool sidebarOpen = false;
+    std::unique_ptr<sk::rite::Row> fireRow, mixRow;            // the fire and the mix, under the canvas
+    sk::rite::RiteButton* addB = nullptr; sk::rite::RiteButton* fusesB = nullptr; sk::rite::RiteButton* slotsB = nullptr; sk::rite::RiteButton* tidyB = nullptr;
+    sk::rite::RiteButton* undoB = nullptr; sk::rite::RiteButton* redoB = nullptr; sk::rite::RiteButton* mineB = nullptr; sk::rite::RiteButton* rollB = nullptr;
+    int shownPreset = -2;
 };

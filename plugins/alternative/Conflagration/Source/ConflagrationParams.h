@@ -9,7 +9,7 @@
 
 namespace cfl
 {
-    enum ParamIndex { pSlot1 = 0, pLevel = 16, kNumParams = 17 };
+    enum ParamIndex { pSlot1 = 0, pLevel = 16, pFire = 17, pMix = 18, kNumParams = 19 };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -22,9 +22,11 @@ namespace cfl
         sk::cont ("slot13", "Slot 13", 0.0f, 1.0f, 0.001f, 0.5f, 3, ""), sk::cont ("slot14", "Slot 14", 0.0f, 1.0f, 0.001f, 0.5f, 3, ""),
         sk::cont ("slot15", "Slot 15", 0.0f, 1.0f, 0.001f, 0.5f, 3, ""), sk::cont ("slot16", "Slot 16", 0.0f, 1.0f, 0.001f, 0.5f, 3, ""),
         sk::cont ("level",  "Output",  -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont ("fire",   "Fire",     0.0f, 100.0f, 0.1f,   0.0f, 1, "%"),
+        sk::cont ("mix",    "Mix",      0.0f, 100.0f, 0.1f, 100.0f, 1, "%"),
     };
 
-    // the presets are the starter patches (the patch is loaded by Dsp::presetApplied); they leave the Slots and the output where they are
+    // the presets are the starter patches (the patch is loaded by Dsp::presetApplied); they leave the Slots, the output and the mix where they are, and put the fire out: ConflagrationProcessor.h
     inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p = []
@@ -40,6 +42,8 @@ namespace cfl
     {
         if (i >= 0 && i < 16) return "A Slot moves one dial in the patch. In the window, turn a dial, then choose SLOTS and a Slot number to give that dial to the Slot; then automate the Slot in your host. A Slot does nothing until it is assigned, and it moves the dial only when its own value changes.";
         if (i == pLevel) return "Output level.";
+        if (i == pFire) return "How far the fire has come. At 0 your patch plays as you set it. As you turn it up, the flame runs along the fuses toward the Out, and every card it reaches goes wild. Your dials are never changed: turn it back to 0 and the patch is as it was. Drop it to 0 at once and the hot echoes stop too, so the next beat is clean. Automate it in your host to build up to a drop.";
+        if (i == pMix) return "How much of the patch you hear against the sound that came in. At 0 % the track passes untouched.";
         return "";
     }
 }

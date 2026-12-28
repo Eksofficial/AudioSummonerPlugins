@@ -148,6 +148,7 @@ namespace
     }
 
     const char* const kAbout =
+        "Fire: turn it up and a flame runs along the fuses toward the Out. Every card it reaches goes wild, and your dials stay as you set them. Automate Fire in your host to build up to a drop: back at 0, the patch is as it was. Right-click a card to keep the fire off it. Mix sets how much of the patch you hear against your own sound.\n\n"
         "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.\n\n"
         "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
         "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.\n\n"
@@ -316,6 +317,9 @@ juce::String PatchCanvas::statusText() const
 {
     if (juce::Time::getMillisecondCounterHiRes() < toastUntil) return toast;
     if (graph.moduleCount() == 0) return "An empty patch: choose ADD and drag a module in, or pick a preset for a starter patch";
+    if (graph.fire() > 0.0f && graph.fireSteps() == 0) return "Nothing in this patch can burn: add a Filter and a Drive between your sound and the Out";
+    for (int id : graph.ids()) if (graph.isLive (id) && std::strcmp (graph.get (id)->type(), "input") == 0 && graph.levelOut (id, 0) < 1.0e-4f)
+        return "Waiting for your track: press play, or pick a preset under Plays by itself";
     return "Drag from a jack to a jack to burn a fuse   .   scroll over a fuse for its amount   .   hover for what things do";
 }
 
@@ -822,6 +826,15 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
             g.drawText ("\"" + juce::String (m->getText()) + "\"", (int) r.getX() + 12, (int) wr.getY(), (int) r.getWidth() - 24, 16, juce::Justification::centredLeft, true);
         }
         drawWidget (g, id);
+    }
+    if (const float heat = graph.heatOf (id); heat > 0.01f && ! off)                      // the fire has reached this card
+    {
+        const float beat = 0.85f + 0.15f * (float) std::sin (juce::Time::getMillisecondCounterHiRes() * 0.011 + id);
+        juce::Graphics::ScopedSaveState keep (g);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffff7a2e).withAlpha (0.34f * heat * beat), r.getX(), r.getY(), juce::Colour (0xffff7a2e).withAlpha (0.0f), r.getX(), r.getY() + r.getHeight() * 0.8f, false));
+        g.fillRoundedRectangle (r, 3.0f);
+        for (int i = 3; i >= 1; --i) { g.setColour (juce::Colour (0xffff7a2e).withAlpha (0.16f * heat * beat)); g.drawRoundedRectangle (r.expanded ((float) i * 1.6f), 4.0f, 2.0f); }
+        g.setColour (juce::Colour (0xffffc27a).withAlpha (std::min (1.0f, 0.4f + 0.6f * heat))); g.drawRoundedRectangle (r, 3.0f, 1.6f);
     }
     if (off) { g.setColour (P.bg.withAlpha (0.5f)); g.fillRoundedRectangle (r.reduced (1.0f), 3.0f); }
     drawButtons (g, id, r);
@@ -1370,10 +1383,10 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
         z.erase (std::remove (z.begin(), z.end(), cid), z.end()); z.push_back (cid);
         if (e.mods.isPopupMenu())
         {
-            juce::PopupMenu m; m.setLookAndFeel (&lnf); m.addItem (3, "Duplicate  (Ctrl+D)"); m.addItem (4, "Copy card  (Ctrl+C)"); m.addItem (5, isLocked (cid) ? "Unlock  (L)" : "Lock: keep it when you Roll  (L)"); m.addItem (6, graph.isOff (cid) ? "Power on" : "Power off  (its audio passes through)"); m.addItem (7, graph.isCollapsed (cid) ? "Expand" : "Collapse"); m.addSeparator(); m.addItem (1, "Remove this module"); if (info (cid)->type == "morse") m.addItem (2, "Edit the text...");
+            juce::PopupMenu m; m.setLookAndFeel (&lnf); m.addItem (3, "Duplicate  (Ctrl+D)"); m.addItem (4, "Copy card  (Ctrl+C)"); m.addItem (5, isLocked (cid) ? "Unlock  (L)" : "Lock: keep it when you Roll  (L)"); m.addItem (6, graph.isOff (cid) ? "Power on" : "Power off  (its audio passes through)"); m.addItem (7, graph.isCollapsed (cid) ? "Expand" : "Collapse"); m.addItem (8, "Let the fire burn this card", true, ! graph.isFireproof (cid)); m.addSeparator(); m.addItem (1, "Remove this module"); if (info (cid)->type == "morse") m.addItem (2, "Edit the text...");
             juce::Component::SafePointer<PatchCanvas> self (this);
             m.showMenuAsync (menuOptions().withTargetScreenArea (juce::Rectangle<int> (e.getScreenX(), e.getScreenY(), 1, 1)),
-                             [self, cid] (int r) { if (self == nullptr) return; if (r == 1) { self->graph.remove (cid); self->say ("Module removed."); } else if (r == 2) self->editText (cid); else if (r == 3) { self->selected = cid; self->duplicateSelected(); } else if (r == 4) { self->selected = cid; self->copySelected(); } else if (r == 5) self->toggleLock (cid); else if (r == 6) self->graph.setOff (cid, ! self->graph.isOff (cid)); else if (r == 7) self->graph.setCollapsed (cid, ! self->graph.isCollapsed (cid)); self->repaint(); });
+                             [self, cid] (int r) { if (self == nullptr) return; if (r == 1) { self->graph.remove (cid); self->say ("Module removed."); } else if (r == 2) self->editText (cid); else if (r == 3) { self->selected = cid; self->duplicateSelected(); } else if (r == 4) { self->selected = cid; self->copySelected(); } else if (r == 5) self->toggleLock (cid); else if (r == 8) { const bool on = ! self->graph.isFireproof (cid); self->graph.setFireproof (cid, on); self->say (on ? "The fire passes over this card." : "The fire burns this card."); } else if (r == 6) self->graph.setOff (cid, ! self->graph.isOff (cid)); else if (r == 7) self->graph.setCollapsed (cid, ! self->graph.isCollapsed (cid)); self->repaint(); });
             return;
         }
         if (header) { graph.mark(); drag = Drag::card; dragM = cid; float x, y; graph.getPos (cid, x, y); cardAt0 = { x, y }; dragWorld0 = w; }
@@ -1685,13 +1698,13 @@ void PatchCanvas::roll (cfl::gen::Style style, int size, unsigned seed)
     cfl::gen::Options o; o.seed = seed; o.style = style; o.size = size;
     for (const auto& kv : locks) if (isLocked (kv.first)) o.locked.insert (kv.first);
     const std::string live = graph.saveText();
-    say (juce::String ("Rolling a ") + cfl::gen::styleName (style) + " patch...");
+    say (style == cfl::gen::Style::Fx ? juce::String ("Rolling effects for your sound...") : juce::String ("Rolling a ") + cfl::gen::styleName (style) + " patch...");
     juce::Component::SafePointer<PatchCanvas> self (this);
     if (roller.joinable()) roller.join();
     roller = std::thread ([this, self, live, o, style]
     {
         const auto r = cfl::gen::roll (live, o, 10, &rollStop);
-        juce::MessageManager::callAsync ([self, r, style] { if (self != nullptr) self->applyRolled (r, juce::String ("Rolled a ") + cfl::gen::styleName (style) + " patch"); });
+        juce::MessageManager::callAsync ([self, r, style] { if (self != nullptr) self->applyRolled (r, style == cfl::gen::Style::Fx ? juce::String ("Rolled effects for your sound") : juce::String ("Rolled a ") + cfl::gen::styleName (style) + " patch"); });
     });
 }
 
@@ -2117,37 +2130,40 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     sidebar.onPick = [this] (const std::string& t) { canvas.addAtMiddle (t); };
     sidebar.onDrag = [this] (const std::string& t, juce::Point<int> s) { showGhost (t, s); };
     sidebar.onDrop = [this] (const std::string& t, juce::Point<int> s) { endDrag (t, s); };
-    matrix.onClose = [this] { matrix.setVisible (false); if (buttons.size() > 1) buttons[1]->setToggleState (false, juce::dontSendNotification); canvas.grabKeyboardFocus(); };
+    matrix.onClose = [this] { matrix.setVisible (false); if (fusesB != nullptr) fusesB->setToggleState (false, juce::dontSendNotification); canvas.grabKeyboardFocus(); };
 
     // the bottom row: the same big buttons as the other rites
-    auto* add = button ("ADD", [this]
+    addB = button ("ADD", [this]
     {
-        sidebarOpen = ! sidebarOpen; sidebar.setVisible (sidebarOpen); buttons[0]->setToggleState (sidebarOpen, juce::dontSendNotification); resized(); if (sidebarOpen) canvas.fit();
+        sidebarOpen = ! sidebarOpen; sidebar.setVisible (sidebarOpen); addB->setToggleState (sidebarOpen, juce::dontSendNotification); resized(); if (sidebarOpen) canvas.fit();
     });
-    add->setTooltip ("A sidebar with a picture of every module: drag one into the patch, or click it");
-    auto* fuses = button ("FUSES", [this]
+    addB->setTooltip ("A sidebar with a picture of every module: drag one into the patch, or click it");
+    fusesB = button ("FUSES", [this]
     {
-        const bool show = ! matrix.isVisible(); matrix.setVisible (show); buttons[1]->setToggleState (show, juce::dontSendNotification); if (show) { matrix.toFront (false); matrix.grabKeyboardFocus(); }
+        const bool show = ! matrix.isVisible(); matrix.setVisible (show); fusesB->setToggleState (show, juce::dontSendNotification); if (show) { matrix.toFront (false); matrix.grabKeyboardFocus(); }
     });
-    fuses->setTooltip ("The matrix of every fuse: see the whole flow, and set each fuse's amount, below or above zero");
-    auto* slots = button ("SLOTS", [this] { canvas.slotMenu (buttons[2].get()); });
-    slots->setTooltip ("Give the dial you touched last to one of the 16 host automation Slots");
+    fusesB->setTooltip ("The matrix of every fuse: see the whole flow, and set each fuse's amount, below or above zero");
+    slotsB = button ("SLOTS", [this] { canvas.slotMenu (slotsB); });
+    slotsB->setTooltip ("Give the dial you touched last to one of the 16 host automation Slots");
     auto* fitB = button ("FIT", [this] { canvas.fit(); });
     fitB->setTooltip ("Fit the whole patch in the window");
 
-    auto* tidyB = button ("TIDY", [this] { canvas.tidy(); });
+    tidyB = button ("TIDY", [this] { canvas.tidy(); });
     tidyB->wantW = 84; tidyB->setTooltip ("Lay the cards out again: no card over another, no cord across a card. Drag a card to move it; it snaps to the others (hold Alt to move it freely)");
-    auto* undoB = button ("UNDO", [this] { canvas.undo(); });
+    undoB = button ("UNDO", [this] { canvas.undo(); });
     undoB->wantW = 74; undoB->setTooltip ("Take back the last change (Ctrl+Z, or Cmd+Z)");
-    auto* redoB = button ("REDO", [this] { canvas.redo(); });
+    redoB = button ("REDO", [this] { canvas.redo(); });
     redoB->wantW = 74; redoB->setTooltip ("Put back what was taken back (Ctrl+Shift+Z, or Ctrl+Y)");
 
-    auto* mine = button ("MY PRESETS", [this] { myPresetsMenu(); });
-    mine->wantW = 130; mine->setTooltip ("Save this patch as a preset of your own, and load the ones you saved");
+    mineB = button ("MY PRESETS", [this] { myPresetsMenu(); });
+    mineB->wantW = 130; mineB->setTooltip ("Save this patch as a preset of your own, and load the ones you saved");
 
-    auto* rollB = button ("ROLL", [this] { rollMenu(); });
+    rollB = button ("ROLL", [this] { rollMenu(); });
     rollB->wantW = 90; rollB->setTooltip ("Build a new patch from a seed in a style, or breed this one with a preset. Lock cards (L) to keep them. Ctrl+R rolls again");
 
+    claimMain (cfl::pFire); claimMain (cfl::pMix);
+    fireRow = std::make_unique<sk::rite::Row> (p, cfl::pFire, "Fire"); addAndMakeVisible (*fireRow);
+    mixRow = std::make_unique<sk::rite::Row> (p, cfl::pMix, "Mix"); addAndMakeVisible (*mixRow);
     setting (cfl::pLevel, "Output");
     settingButton ("COPY PATCH", [this] { canvas.copyPatch(); });
     settingButton ("PASTE PATCH", [this] { canvas.pastePatch(); });
@@ -2162,6 +2178,12 @@ void ConflagrationEditor::resized()
 {
     sk::rite::Editor::resized();
     auto r = stageR;
+    if (fireRow != nullptr && mixRow != nullptr)
+    {
+        auto strip = r.removeFromBottom (34);
+        fireRow->setBounds (strip.removeFromLeft (strip.getWidth() * 62 / 100).withTrimmedLeft (8));
+        mixRow->setBounds (strip.withTrimmedLeft (36).withTrimmedRight (6));
+    }
     if (sidebarOpen) { sidebar.setBounds (r.removeFromLeft (300)); r.removeFromLeft (6); }
     canvas.setBounds (r);
     matrix.setBounds (stageR);
@@ -2219,7 +2241,7 @@ void ConflagrationEditor::myPresetsMenu()
     }
     m.addSeparator(); m.addItem (2, "Show the folder");
     juce::Component::SafePointer<ConflagrationEditor> self (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetComponent (buttons.size() > 6 ? buttons[6].get() : nullptr),
+    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetComponent (mineB),
                      [self, files] (int r)
                      {
                          if (self == nullptr || r <= 0) return;
@@ -2239,7 +2261,10 @@ void ConflagrationEditor::rollMenu()
     using cfl::gen::Style;
     juce::PopupMenu m; m.setLookAndFeel (&lnf);
     m.addSectionHeader ("Roll a new patch");
-    for (int i = 0; i < cfl::gen::kStyles; ++i) m.addItem (10 + i, juce::String (cfl::gen::styleName ((Style) i)) + (i == (int) canvas.rollStyle ? "   (last)" : ""));
+    m.addItem (10 + (int) Style::Fx, juce::String (cfl::gen::styleName (Style::Fx)) + ": effects for the track" + (canvas.rollStyle == Style::Fx ? "   (last)" : ""));
+    m.addSectionHeader ("Plays by itself");
+    for (int i = 0; i < cfl::gen::kStyles; ++i) if (i != (int) Style::Fx) m.addItem (10 + i, juce::String (cfl::gen::styleName ((Style) i)) + (i == (int) canvas.rollStyle ? "   (last)" : ""));
+    m.addSeparator();
     m.addItem (20, "Roll again  (Ctrl+R)");
     m.addItem (21, "Roll from a seed...");
     juce::PopupMenu sz; sz.setLookAndFeel (&lnf);
@@ -2257,7 +2282,7 @@ void ConflagrationEditor::rollMenu()
     m.addSeparator();
     m.addItem (40, canvas.lockCount() > 0 ? "Unlock all cards  (" + juce::String (canvas.lockCount()) + " locked)" : juce::String ("Locking: select a card and press L"), canvas.lockCount() > 0);
     juce::Component::SafePointer<ConflagrationEditor> self (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetComponent (buttons.size() > 7 ? buttons[7].get() : nullptr),
+    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetComponent (rollB),
                      [self, files] (int r)
                      {
                          if (self == nullptr || r <= 0) return;
@@ -2298,7 +2323,14 @@ void ConflagrationEditor::seedDialog()
 
 void ConflagrationEditor::tick()
 {
-    if (buttons.size() > 5) { buttons[4]->setEnabled (canvas.canUndo()); buttons[5]->setEnabled (canvas.canRedo()); }
+    if (undoB != nullptr) undoB->setEnabled (canvas.canUndo());
+    if (redoB != nullptr) redoB->setEnabled (canvas.canRedo());
+    if (const int at = typed.getPresetIndex(); at != shownPreset)                  // a preset was chosen: say what it is
+    {
+        const auto& all = cfl::starters();
+        if (shownPreset != -2 && at >= 0 && at < (int) all.size()) { canvas.notify (juce::String (all[(size_t) at].name) + ": " + all[(size_t) at].about); canvas.fit(); }
+        shownPreset = at;
+    }
 }
 
 void ConflagrationEditor::showGhost (const std::string& type, juce::Point<int> screen)

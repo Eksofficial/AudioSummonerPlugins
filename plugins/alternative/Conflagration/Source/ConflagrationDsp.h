@@ -15,7 +15,7 @@ namespace cfl
     class Dsp
     {
     public:
-        struct View { float level = 0.0f; int version = 0, latency = 0; };
+        struct View { float level = 0.0f, input = 0.0f; int version = 0, latency = 0; };
 
         Dsp() : sh (std::make_shared<Graph>()) {}
         Dsp (const Dsp&) = default;
@@ -26,11 +26,13 @@ namespace cfl
             sr = sampleRate;
             sh->prepare (sr);
             for (sk::Limiter* q : { &lim, &limC, &limS, &limR }) { q->prepare (sr, 1.5, 120.0, true); q->setCeiling (0.95); }                  // the brickwall: 1.5 ms of look-ahead, true-peak, -0.45 dBFS
-            if (! started) { started = true; if (sh->moduleCount() == 0) loadStarter (*sh, defaultStarter()); }
+            if (! started) { started = true; if (sh->moduleCount() == 0) { loadStarter (*sh, defaultStarter()); sh->clearHistory(); } }
+            unsigned need = 1024; while ((int) need < maxLatencySamples() + 1024) need <<= 1;
+            dry.assign (need, { 0.0, 0.0 }); dryW = 0; mix = mixTo = 1.0; mixK = 1.0 - std::exp (-1.0 / (0.01 * sr));
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
             gain = 1.0;
         }
-        void reset() { level = 0.0; lim.reset(); limC.reset(); limS.reset(); limR.reset(); }
+        void reset() { level = 0.0; std::fill (dry.begin(), dry.end(), std::array<double, 2> { 0.0, 0.0 }); lim.reset(); limC.reset(); limS.reset(); limR.reset(); }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode m, double) { outMode = m; }
         void command (int) {}
@@ -42,6 +44,8 @@ namespace cfl
         {
             gain = sk::dbToLin (v[pLevel]);
             sh->applySlots (v);
+            sh->setFire (v[pFire] * 0.01f);
+            mixTo = std::clamp ((double) v[pMix] * 0.01, 0.0, 1.0);
         }
 
         inline void process (double inL, double inR, double* out)
@@ -55,6 +59,16 @@ namespace cfl
             // the stereo Outs and, if the patch has a Nave, its eight channels, added
             double v[8] = { l, r, 0, 0, 0, 0, 0, 0 };
             if (sh->hasMulti()) { const double* mm = sh->multiOut(); for (int k = 0; k < 8; ++k) v[k] += mm[k]; }
+            // Mix: the sound that came in, held back as long as the patch takes. At 100 % nothing is added and nothing is changed.
+            if (! dry.empty()) { dry[dryW & (dry.size() - 1)] = { inL, inR }; ++dryW; }
+            if (mix != mixTo) { mix += (mixTo - mix) * mixK; if (std::abs (mixTo - mix) < 1.0e-5) mix = mixTo; }
+            if (mix < 1.0 && ! dry.empty())
+            {
+                const auto& d = dry[(dryW - 1 - (size_t) std::min (sh->latency(), maxLatencySamples())) & (dry.size() - 1)];
+                for (double& x : v) x *= mix;
+                v[0] += d[0] * (1.0 - mix); v[1] += d[1] * (1.0 - mix);
+            }
+            inLevel = std::max (inLevel * 0.9999, std::max (std::abs (inL), std::abs (inR)));
             for (double& d : v) { d *= gain; if (! std::isfinite (d)) d = 0.0; }
             // a track with fewer channels than the Nave makes: fold what it lacks into what it has
             if (outMode == sk::OutMode::stereo || outMode == sk::OutMode::binaural)
@@ -80,14 +94,27 @@ namespace cfl
             level = std::max (level * 0.9997, a + b);
         }
 
-        void fillView (View& v) const { v.level = (float) std::min (1.0, level * 1.5); v.version = sh->patchVersion(); v.latency = sh->latency(); }
+        void fillView (View& v) const { v.level = (float) std::min (1.0, level * 1.5); v.version = sh->patchVersion(); v.latency = sh->latency(); v.input = (float) inLevel; }
 
         // a factory preset is a starter patch
-        void presetApplied (int index) { started = true; loadStarter (*sh, index); }
+        void presetApplied (int index) { started = true; loadStarter (*sh, index); }                      // (one step of undo)
+
+        // has the patch changed since preset `index` was chosen? (message thread; for the star by the preset's name)
+        bool extraEdited (int index) const
+        {
+            if (index != plainFor) { auto g = std::make_unique<Graph>(); g->prepare (48000.0); loadStarter (*g, index); plain = g->saveText(); plainFor = index; }
+            return sh->saveText() != plain;
+        }
 
         // the patch, saved with the session
         std::string saveExtra() const { return sh->saveText(); }
-        bool loadExtra (const std::string& s) { started = true; sh->loadText (s, makeModule); return true; }   // text that is not a patch leaves the patch alone
+        bool loadExtra (const std::string& s)
+        {
+            const bool first = ! started; started = true;
+            sh->loadText (s, makeModule);
+            if (first) sh->clearHistory();                                                                        // (nothing was there before: undo must not empty the patch)
+            return true;
+        }   // text that is not a patch leaves the patch alone
 
         // for the editor (message thread)
         Graph& graph() const { return *sh; }
@@ -99,6 +126,8 @@ namespace cfl
         double sr = 48000.0, bpm = 120.0, ppqBlock = 0.0, gain = 1.0, level = 0.0;
         bool playing = false, started = false;
         long long sinceBlock = 0;
+        std::vector<std::array<double, 2>> dry; size_t dryW = 0; double mix = 1.0, mixTo = 1.0, mixK = 0.002, inLevel = 0.0;
+        mutable std::string plain; mutable int plainFor = -1;
         std::array<float, kNumParams> prm {};
     };
 }

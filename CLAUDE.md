@@ -69,6 +69,7 @@ Still to build or decide:
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
 - Glacier is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
+- **Conflagration** 0.15.0 (`docs/CONFLAGRATION.md`): tune Fire and its five patches from my notes; next the match, the grimoire window, twenty patches.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Summoner Link is missing on Apothecary, Hollow, Masonry, Scribe and Warband (own processors).
 - Warband (keep its current art): a polish pass was offered (parameter smoothing, click-free bypass and preset switches first), and its manual PDF needs a rebuild for Recruits.
@@ -77,7 +78,7 @@ Known and left:
 - Vault is about 5 dB wetter in 7.1 than in stereo, on purpose. Scour's and Atlas's limits are in their docs.
 - Loading several files one by one with `sk::render::loadFileToSlot` can keep only the last: decode them all and call `setMemorySlots` once, as Starchaser does.
 - Revenant's Live mode "stops in the middle" was never reproduced offline: ask which host.
-- After changing a Conflagration preset, run `tests/gen_layouts.cpp write .../ConflagrationLayouts.h`, then run it again to check.
+- After changing a Conflagration preset, run `tests/gen_layouts.cpp write .../ConflagrationLayouts.h`, then run it again to check, and redo `ConflagrationTrims.h` with `tests/gen_trims.cpp`.
 
 ## Where things are
 - UI look: `docs/design-system/README.md` (and `light-skin.md` for the parchment Light skin) (tokens in `tokens.json`, a page per control in `components/`). Read it before any editor or UI work and use its token names. Don't restyle existing plugins unprompted.
