@@ -1,13 +1,13 @@
 {
  "name": "Nimbus",
- "tagline": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a choice of scale or chord (Notes). Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
+ "tagline": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a choice of scale or chord (Notes). Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, nine buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
  "stats": [
   [
    "68",
    "presets"
   ],
   [
-   "62",
+   "69",
    "controls"
   ],
   [
@@ -28,7 +28,13 @@
   {
    "title": "What it is",
    "paras": [
-    "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a choice of scale or chord (Notes). Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer."
+    "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a choice of scale or chord (Notes). Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, nine buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer."
+   ],
+   "figures": [
+    {
+     "src": "Nimbus/extras.png",
+     "caption": "The Extras page: Rhythm plays the pattern, Follow shows where Density is now, and Notes holds an A minor chord"
+    }
    ]
   },
   {
@@ -38,7 +44,7 @@
     "Rescan plugins in your DAW.",
     "Put it on a track that has sound playing: it is an effect and needs audio.",
     "Open the preset menu and try **Soft Dust**, then move the dials.",
-    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+    "**Extras** and **GAME** at the top open the other two pages, and **?** shows this plugin's help. Click **Enter Key** when you have your licence key."
    ]
   },
   {
@@ -401,7 +407,7 @@
   {
    "title": "Good to know",
    "bullets": [
-    "It is free: no key needed.",
+    "It is a paid plugin. Without a licence key it works fully as a trial, but the sound goes silent for 5 seconds in every 50.",
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.26.0."
@@ -478,7 +484,35 @@
     "Reverb Behind You",
     "Ducked Reverb Cloud",
     "Surround Rain",
-    "Synced Echo"
+    "Synced Echo",
+    "Bar Freeze",
+    "Beat Loop Cloud",
+    "Whole Room Cloud",
+    "Steady Bed",
+    "Charged Cloud",
+    "Hit Burst",
+    "Square Gate Cloud",
+    "Wandering Size",
+    "Skipping Euclid",
+    "A Minor Cloud",
+    "Hot Narrow Grit",
+    "Clean Long Cloud",
+    "Crushed Grains",
+    "Crushed Mono Loop",
+    "Dialogue Air Bed",
+    "Subtle Width Cloud",
+    "Foley Sweetener",
+    "Ambience Extender",
+    "Bus Shimmer Tail",
+    "Magic Portal",
+    "Unstable Rift",
+    "Memory Flashback",
+    "Spell Charge-Up",
+    "Ghost Echoes",
+    "Radio From Afar",
+    "Clouds Reverse Wash",
+    "Tape Slide Delay",
+    "Frozen Grain Pad"
    ]
   },
   {
@@ -489,7 +523,7 @@
   }
  ],
  "readme": {
-  "intro": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a choice of scale or chord (Notes). Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
+  "intro": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a choice of scale or chord (Notes). Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, nine buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
@@ -497,10 +531,10 @@
   "quickstart": [
    "Put it on a track with sound.",
    "Try the preset Soft Dust.",
-   "Open the gear for more settings."
+   "Open **Extras** for the notes, the rhythm and the follower."
   ],
   "notes": [
-   "Free: no key.",
+   "Paid: without a licence key it works fully, but the sound goes silent for 5 seconds in every 50.",
    "Version 1.26.0."
   ]
  }
