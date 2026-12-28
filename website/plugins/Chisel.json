@@ -1,17 +1,17 @@
 {
  "name": "Chisel",
- "tagline": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own MOVES key (fixed, moving with loudness, or chasing a peak that changes pitch), a Loud EQ (a second curve the EQ slides to when the sound gets loud), plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets.",
+ "tagline": "An EQ and a compressor built for sound design, in a window that shows everything that acts on the sound: a dashed curve for the EQ as you set it, a white one for the EQ right now. Six nodes, each its own type (bell, low or high shelf, notch, low cut, high cut), that stay put, react to how loud their band is, or chase a peak that changes pitch. Learn: press LISTEN, play a sound, press APPLY, and Chisel places the nodes, the auto cuts for what comes and goes, and the compressor; everything it adds is on the graph and UNDO takes it back. Loud EQ: a second curve the EQ slides to when the sound gets loud. Make room: pick another track by name and this one dips where that one is loud. A compressor whose Character runs from listening to the input to listening to its own output, before or after the EQ, in 1, 3 or 4 bands. Each part has its own switch. Stereo, middle or sides, 5.1 and 7.1. 59 presets.",
  "stats": [
   [
    "59",
    "presets"
   ],
   [
-   "48",
+   "49",
    "controls"
   ],
   [
-   "1.28.0",
+   "1.29.0",
    "current version"
   ],
   [
@@ -28,7 +28,7 @@
   {
    "title": "What it is",
    "paras": [
-    "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own MOVES key (fixed, moving with loudness, or chasing a peak that changes pitch), a Loud EQ (a second curve the EQ slides to when the sound gets loud), plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets."
+    "An EQ and a compressor built for sound design, in a window that shows everything that acts on the sound: a dashed curve for the EQ as you set it, a white one for the EQ right now. Six nodes, each its own type (bell, low or high shelf, notch, low cut, high cut), that stay put, react to how loud their band is, or chase a peak that changes pitch. Learn: press LISTEN, play a sound, press APPLY, and Chisel places the nodes, the auto cuts for what comes and goes, and the compressor; everything it adds is on the graph and UNDO takes it back. Loud EQ: a second curve the EQ slides to when the sound gets loud. Make room: pick another track by name and this one dips where that one is loud. A compressor whose Character runs from listening to the input to listening to its own output, before or after the EQ, in 1, 3 or 4 bands. Each part has its own switch. Stereo, middle or sides, 5.1 and 7.1. 59 presets."
    ]
   },
   {
@@ -38,7 +38,7 @@
     "Rescan plugins in your DAW.",
     "Put it on a track that has sound playing: it is an effect and needs audio.",
     "Open the preset menu and try **Clean Low End**, then move the dials.",
-    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+    "Press **LISTEN** on the Learn tab, play the sound, press **APPLY**: Chisel suggests a fix, and all it adds shows on the graph. **?** shows this plugin's help."
    ]
   },
   {
@@ -58,7 +58,7 @@
      [
       "Low Shelf Gain",
       "-18–18 dB",
-      "How much this node lifts or cuts, in dB."
+      "How much this node lifts or cuts, in dB, as you set it. The white curve shows what the whole EQ does right now."
      ],
      [
       "Low Shelf Q",
@@ -66,7 +66,7 @@
       "How narrow a bell is (a higher number is narrower), or how steep a shelf is."
      ],
      [
-      "Low Shelf Loudness",
+      "Low Shelf Reacts",
       "-100–100 %",
       "Moves this node's gain with how loud its own band is: negative cuts more the louder the band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node."
      ],
@@ -78,7 +78,7 @@
      [
       "Bell 1–4 Gain",
       "-18–18 dB",
-      "How much this node lifts or cuts, in dB."
+      "How much this node lifts or cuts, in dB, as you set it. The white curve shows what the whole EQ does right now."
      ],
      [
       "Bell 1–4 Q",
@@ -86,7 +86,7 @@
       "How narrow a bell is (a higher number is narrower), or how steep a shelf is."
      ],
      [
-      "Bell 1–4 Loudness",
+      "Bell 1–4 Reacts",
       "-100–100 %",
       "Moves this node's gain with how loud its own band is: negative cuts more the louder the band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node."
      ],
@@ -98,7 +98,7 @@
      [
       "High Shelf Gain",
       "-18–18 dB",
-      "How much this node lifts or cuts, in dB."
+      "How much this node lifts or cuts, in dB, as you set it. The white curve shows what the whole EQ does right now."
      ],
      [
       "High Shelf Q",
@@ -106,22 +106,22 @@
       "How narrow a bell is (a higher number is narrower), or how steep a shelf is."
      ],
      [
-      "High Shelf Loudness",
+      "High Shelf Reacts",
       "-100–100 %",
       "Moves this node's gain with how loud its own band is: negative cuts more the louder the band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node."
      ],
      [
-      "High Pass",
+      "Low Cut",
       "20–500 Hz",
-      "A high-pass filter (12 dB per octave). All the way down is off."
+      "The low cut: takes away what is below it (12 dB per octave). All the way down is off."
      ],
      [
-      "Low Pass",
+      "High Cut",
       "2000–20000 Hz",
-      "A low-pass filter (12 dB per octave). All the way up is off."
+      "The high cut: takes away what is above it (12 dB per octave). All the way up is off."
      ],
      [
-      "EQ Applies To",
+      "EQ Works On",
       "Stereo / Mid / Side",
       "What the EQ works on: both channels, only the middle (what is in both) or only the sides (what is different)."
      ],
@@ -153,7 +153,7 @@
      [
       "Character",
       "0–100 %",
-      "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them."
+      "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them. The Ratio stays what the dial says, except above about 80, where the highest ratios top out (5:1 at 100)."
      ],
      [
       "Sidechain HP",
@@ -186,29 +186,29 @@
       "Switch the compressor off."
      ],
      [
-      "Carve",
+      "Make Room",
       "Off / Send / Receive",
-      "Carve ducks the bands another instance of Chisel is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel."
+      "Make room: this track dips where another track is loud, so that one is heard. Pick the track on the Make room tab; nothing has to be set on it. (Send and Receive are the old Carve letters: sessions and presets that use them still work.)"
      ],
      [
-      "Carve Channel",
+      "Make Room, Old Letter",
       "A / B / C / D / E / F / G / H",
-      "The channel (A to H) that Send and Receive use. Instances on the same computer and with the same letter talk to each other."
+      "The old Carve letter (A to H) that Send and Receive used before 1.29.0. It is only used while no track is picked by name."
      ],
      [
-      "Carve Depth",
+      "Make Room, How Much",
       "0–100 %",
-      "How far a band is turned down, up to 18 dB at 100%. A band is turned down fully once the other track is as loud as this one in it, and less when it is quieter."
+      "How much room it gives: up to 18 dB in a band at 100%. A band is turned down fully once the other track is as loud as this one in it, and less when the other is quieter. One setting for every track you picked."
      ],
      [
       "Learn Mode",
       "Fix / Copy / Match",
-      "Match: ANALYSE a reference sound, then MATCH another sound: Chisel EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character."
+      "Fix this sound: evens out what is off in the sound you play (cuts what sticks out, fills the holes). Copy a sound: the nodes take that sound's tone, to put on others. Match a reference: play the sound you like, then your own, and Chisel makes yours sound like it (its average spectrum and how peaky it is)."
      ],
      [
-      "Learn Amount",
+      "Learn Strength",
       "0–100 %",
-      "How much of what LEARN found is applied, live: the node gains and the Fix layer's cuts are scaled by this (100 is the full result, up to 10 dB per node; 0 leaves the nodes flat). Turn it after APPLY to hear less or more of the fix. A node you then change by hand keeps its own value until you press APPLY again."
+      "Learn strength: how much of what Learn found is used, live: its nodes and its auto cuts are scaled by this (100 is the full result, up to 10 dB in one place; 0 leaves the EQ flat). Turn it after APPLY to hear more or less of the fix. What you move yourself keeps its own value."
      ],
      [
       "Output",
@@ -226,14 +226,14 @@
       "What this node is: a bell, a low or high shelf, a notch, or a low cut or high cut (the cuts and the notch have no gain). Click the node on the spectrum to choose."
      ],
      [
-      "Node 1–6 Loud Above",
+      "Node 1–6 Reacts Above",
       "-60–0 dB",
-      "How loud this node's own band has to be (dB) before Loudness starts to move its gain."
+      "Reacts above: how loud this node's own band has to be (dB) before its gain starts to move. It has no effect while Reacts is off."
      ],
      [
       "Pair 1–5 On",
       "on / off",
-      "Processes this channel pair (EQ, compressor, Carve). Off passes it through untouched. The pairs are L R, C, LFE, Ls Rs and Lsr Rsr."
+      "Processes this channel pair (EQ, compressor, Make room). Off passes it through untouched. The pairs are L R, C, LFE, Ls Rs and Lsr Rsr."
      ],
      [
       "Pair 1–5 Link",
@@ -248,7 +248,7 @@
      [
       "Pair 1–5 Mode",
       "Main / Stereo / Mid / Side",
-      "What the EQ works on for this pair: Main follows the EQ On setting on the main page; or Stereo, Mid or Side."
+      "What the EQ works on for this pair: Main follows Works on, on the EQ tab; or Stereo, Mid or Side."
      ],
      [
       "Detector",
@@ -266,39 +266,39 @@
       "Plays what the compressor listens to (after its high-pass and tilt) instead of the sound, to set them by ear. With 3 or 4 Bands each band listens to itself, so this plays the sound that goes in."
      ],
      [
-      "Carve Attack",
+      "Make Room Attack",
       "5–500 ms",
-      "How fast Carve turns a band down when the other track takes it."
+      "How fast Make room turns a band down when the other track takes it."
      ],
      [
-      "Carve Release",
+      "Make Room Release",
       "20–2000 ms",
-      "How fast Carve lets a band back."
+      "How fast Make room lets a band back."
      ],
      [
-      "Carve Q",
+      "Make Room Q",
       "0.5–4",
-      "How narrow each ducked band is: a high Q is a narrow notch, a low Q a broad dip."
+      "How narrow each dip is: a high Q is a narrow notch, a low Q a broad dip."
      ],
      [
-      "Carve Range",
+      "Make Room Range",
       "Full / Low / Mid / High",
-      "Which part of the spectrum Carve may duck: everything, only the lows, the mids or the highs."
+      "Which part of the spectrum Make room may turn down: everything, only the lows, the mids or the highs."
      ],
      [
-      "Carve Channel 2–3",
+      "Make Room, Old Letter 2–3",
       "Off / A / B / C / D / E / F / G / H",
-      "A second (or third) channel to make room for: Carve turns this track down where either track is louder. Off ignores it."
+      "A second (or third) old Carve letter to make room for. It is only used while no track is picked by name."
      ],
      [
-      "Carve Depth 2–3",
+      "Make Room, How Much 2–3",
       "0–100 %",
-      "How far a band is turned down for this channel."
+      "How far a band is turned down for this old Carve letter."
      ],
      [
       "Analyzer Speed",
       "Slow / Medium / Fast",
-      "How fast the analyzer (and Carve's measurement of this track) follows the sound."
+      "How fast the analyzer (and Make room's measurement of this track) follows the sound."
      ],
      [
       "Analyzer Range",
@@ -311,29 +311,29 @@
       "Tilts the analyzer up toward the highs (pink noise looks flat at 3 dB per octave; most music at 4.5). Display only."
      ],
      [
-      "Loudness Attack",
+      "React In",
       "1–100 ms",
-      "How fast a node with Loudness moves when its band gets loud. One setting for every node."
+      "React in: how fast a node that reacts moves when its band gets loud. One setting for every node."
      ],
      [
-      "Loudness Release",
+      "React Let Go",
       "10–1000 ms",
-      "How fast a node with Loudness comes back. One setting for every node."
+      "Let go: how fast a node that reacts comes back. One setting for every node."
      ],
      [
       "Loud EQ",
       "0–100 %",
-      "Loud EQ: a second EQ curve for when the sound is loud. The quiet curve is your normal EQ; as the whole sound gets louder, the EQ slides to the loud curve. Use it on sounds that swing between quiet and loud: wind, crowds, engines, long booms."
+      "Loud EQ: a second EQ curve for when the sound is loud. The quiet curve is your normal EQ; as the whole sound gets louder, the EQ slides to the loud curve. Use it on sounds that swing between quiet and loud: wind, crowds, engines, long booms. On a steady sound it is just a fixed EQ. 0 is off, 50 goes half-way, 100 goes all the way."
      ],
      [
       "Quiet Level",
       "-70–-10 dB",
-      "Quiet level: at this loudness (dB, over about the last third of a second) or quieter, the EQ sits on the quiet curve. AUTO LEVELS sets it for you."
+      "Quiet level: at this loudness (dB, over about the last third of a second) or quieter, the EQ sits on the quiet curve. SET THE MARKS FROM THE SOUND sets it for you."
      ],
      [
       "Loud Level",
       "-50–0 dB",
-      "Loud level: at this loudness (dB) or louder, the EQ sits on the loud curve. Between the two levels it slides from one to the other (it is always at least 3 dB above Quiet Level). AUTO LEVELS sets it for you."
+      "Loud level: at this loudness (dB) or louder, the EQ sits on the loud curve. Between the two levels it slides from one to the other (it is always at least 3 dB above Quiet Level). SET THE MARKS FROM THE SOUND sets it for you."
      ],
      [
       "Loud EQ Glide",
@@ -341,24 +341,24 @@
       "Glide: how slowly the Loud EQ follows the level, in seconds. Short follows every hit; long ignores single hits and follows the swell of a whole scene."
      ],
      [
-      "High Pass Resonance",
+      "Low Cut Ring",
       "0–100 %",
-      "Resonance of the high-pass: 0 is the plain, flat filter; up, it rings at its corner like a synth filter (a peak of up to about 17 dB)."
+      "Ring: 0 is the plain, flat low cut; up, it rings at its corner like a synth filter (a peak of up to about 17 dB)."
      ],
      [
-      "Low Pass Resonance",
+      "High Cut Ring",
       "0–100 %",
-      "Resonance of the low-pass: 0 is the plain, flat filter; up, it rings at its corner."
+      "Ring: 0 is the plain, flat high cut; up, it rings at its corner."
      ],
      [
       "Node 1–6 Loud Gain",
       "-18–18 dB",
-      "Loud gain: this node's gain on the LOUD curve, where it goes when the whole sound is loud. The node's own Gain is where it sits when the sound is quiet. The same as its Gain = this node does not move."
+      "Loud gain: this node's gain on the LOUD curve, where it goes when the whole sound is loud. The node's own Gain is where it sits when the sound is quiet. The same as its Gain = this node does not move. It is easier to draw: on the Loud EQ tab press LOUD over the graph and drag the node. A notch and the cuts have no gain, so they do not move."
      ],
      [
       "All Nodes Mode",
       "Add / Absolute",
-      "How the ALL NODES dials act. Add: on top of each node's own setting. Absolute: Q, Loudness and Loud Above are set to the same value on every node (Gain and Freq always add)."
+      "How the ALL NODES cells act. Add: on top of each node's own setting. Absolute: Q, Reacts and Reacts above are set to the same value on every node (Gain and Freq always add)."
      ],
      [
       "All Nodes Freq",
@@ -376,39 +376,39 @@
       "Makes every node narrower (up) or broader (down). In Absolute mode every node gets this Q (0 is Q 1)."
      ],
      [
-      "All Nodes Loudness",
+      "All Nodes React",
       "-100–100 %",
-      "Loudness for every node at once: how far each node's gain moves with the loudness of its band. In Absolute mode every node gets this amount."
+      "Reacts for every node at once: how far each node's gain moves with the loudness of its band. In Absolute mode every node gets this amount."
      ],
      [
-      "All Nodes Loud Above",
+      "All Nodes React Above",
       "-24–24 dB",
       "How loud a band has to be before its node moves, for every node at once. In Absolute mode every node gets -30 dB plus this."
      ],
      [
-      "Fix Layer",
+      "Auto Cuts",
       "on / off",
-      "The Fix layer: cuts that LEARN places on its own (Fix mode) for problems that come and go. They work only while a band sticks out. They are not nodes you edit."
+      "Auto cuts: cuts that Learn places by itself for what comes and goes. Each works only while its spot sticks out. They are the squares A1 to A8 on the graph: drag them, or remove them, on the Auto cuts tab. Off keeps them where they are; the six nodes are untouched."
      ],
      [
-      "Fix Layer Amount",
+      "Auto Cuts Strength",
       "0–100 %",
-      "Fix layer amount: how deep the Fix layer's own cuts go. 0 leaves only the nodes LEARN placed (the average fix). 100 adds the full cuts, which work only while a band sticks out and let go when it does not."
+      "Auto cuts strength: how deep the auto cuts may go. 100 is the full depth of each square; 0 leaves only the nodes."
      ],
      [
-      "Fix Layer Mode",
+      "Auto Cuts Mode",
       "Live / Timeline",
-      "Live: the Fix layer listens to whatever plays now (works on any take). Timeline: it plays back what it recorded at the same place in the project (REC while the song plays); outside the recording, or with the transport stopped, it works live."
+      "Live: the auto cuts listen to whatever plays now. Timeline: they play back what was recorded at the same place in the project; outside the recording, or with the transport stopped, they work live."
      ],
      [
-      "Fix Timeline Record",
+      "Auto Cuts Timeline Record",
       "on / off",
-      "Records the Fix layer's moves against the song position while the transport plays. Turn it on, play the passage, turn it off. A new recording replaces the old one."
+      "Records the auto cuts' moves against the song position while the transport plays. A new recording replaces the old one."
      ],
      [
       "Compressor Bands",
       "1 Band / 3 Bands / 4 Bands",
-      "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (the COMP page)."
+      "How many bands the compressor works in. 1 Band is the single compressor on the Comp tab. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (the BANDS page). On the Comp tab Ratio, Attack, Release, Side HP and the detector's Tilt are not used then; Threshold moves every band's threshold together (-18 dB leaves them as they are); Knee, Character, Mix, Makeup and Auto still work."
      ],
      [
       "Crossover 1–3",
@@ -448,7 +448,7 @@
      [
       "Node 1–6 Chases",
       "Stays / Chases",
-      "Stays: the node keeps the frequency, gain and Q you set. Chases: the node hunts for the peak (for a cut) or the dip (for a boost) near its place, and its gain and Q move with it, within Chase Range and at Chase Speed. Use it for a ring or a whistle that changes pitch."
+      "Stays: the node keeps the frequency, gain and Q you set. Chases: the node hunts for the peak (for a cut) or the dip (for a boost) near its place, and its gain and Q move with it, within Chase Range and at Chase Speed. Use it for a ring or a whistle that changes pitch. The gain you set is the most it does. Bell and Notch nodes only."
      ],
      [
       "Chase Range",
@@ -463,27 +463,32 @@
      [
       "Learn Makes Nodes Chase",
       "on / off",
-      "On: the nodes LEARN places are set to CHASE, so they hunt the peak or dip instead of staying put. You can change each node afterwards with the MOVES key."
+      "On: the nodes Learn places are set to chase, so they hunt the peak or dip instead of staying put. You can change each node afterwards on the EQ tab."
+     ],
+     [
+      "EQ",
+      "Off / On",
+      "Switches the EQ off to hear what it does: the nodes, the low cut and the high cut. The Loud EQ works through the nodes, so it waits too. The auto cuts, Make room and the compressor keep working."
      ]
     ]
    }
   },
   {
-   "title": "New in 1.28.0",
+   "title": "New in 1.29.0",
    "bullets": [
-    "Chisel was called **Reckoner** until 1.28.0. Sessions and presets saved with the old name still open. Take the old **Reckoner.vst3** out of your plugin folder.",
-    "New sliders: a channel that fills with light up to a bright edge.",
-    "**LOUD EQ** (it was called Gale) is now on the main page: press **LOUD EQ**, then **QUIET** or **LOUD**, and drag the nodes to draw each curve. The EQ slides from one to the other as the sound gets louder. Use it on wind, crowds, engines and long booms.",
-    "The loud curve starts as a copy of your EQ, so nothing changes until you shape it. The graph shows both curves and what you hear now.",
-    "Each node has one **MOVES** key: **FIXED** for normal tone shaping, **WITH LOUDNESS** for harshness or mud in the loud parts, **CHASE** for a ring or a whistle that changes pitch.",
-    "The filters' resonance sits next to the filters, and every key on the main page has a label.",
-    "Old sessions, presets and automation keep working and sound the same."
+    "A new window: the graph shows everything that acts on the sound. The dashed curve is the EQ **as you set it**, the white one is the **EQ right now**.",
+    "The cuts Chisel adds by itself are on the graph too, as squares **A1** to **A8**: click, drag or remove them.",
+    "Six tabs under the graph (**Learn, EQ, Auto cuts, Loud EQ, Make room, Comp**) say what each part does now, each with its own switch.",
+    "**Make room** replaces Carve's Send, Receive and channel letters: pick the other track by name. Nothing has to be set on that track.",
+    "**Learn** marks what it placed, may leave the compressor alone, never takes more than 10 dB in one place, and its Undo works after the window was closed and keeps what you moved yourself.",
+    "New names: Reacts (was Loudness), Auto cuts (was Fix Layer), Low cut and High cut (were High Pass and Low Pass).",
+    "Old sessions, presets and automation keep working and sound the same, the old Carve letters included."
    ]
   },
   {
-   "title": "Presets and version 1.28.0",
+   "title": "Presets and version 1.29.0",
    "paras": [
-    "**59 presets** ship with Chisel 1.28.0."
+    "**59 presets** ship with Chisel 1.29.0."
    ],
    "bullets": [
     "Neutral",
@@ -509,14 +514,14 @@
     "Loud EQ: Distance Dulls",
     "Loud EQ: Wind Rising",
     "Carve For Voice",
-    "Send To Carve",
+    "Send To Carve (old)",
     "Surround Dialogue",
     "Widen the Sides",
     "Rear Tame",
     "Tilted Detector Bass Comp",
     "Slow RMS Glue",
     "Fast Fine Analyzer",
-    "Carve Sender, Mids",
+    "Carve Sender, Mids (old)",
     "Carve Receiver, Lows",
     "Centre Presence Only",
     "Quick Loudness Bell",
@@ -531,12 +536,12 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Chisel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.28.0."
+    "Chisel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.29.0."
    ]
   }
  ],
  "readme": {
-  "intro": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own MOVES key (fixed, moving with loudness, or chasing a peak that changes pitch), a Loud EQ (a second curve the EQ slides to when the sound gets loud), plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 59 presets.",
+  "intro": "An EQ and a compressor built for sound design, in a window that shows everything that acts on the sound: a dashed curve for the EQ as you set it, a white one for the EQ right now. Six nodes, each its own type (bell, low or high shelf, notch, low cut, high cut), that stay put, react to how loud their band is, or chase a peak that changes pitch. Learn: press LISTEN, play a sound, press APPLY, and Chisel places the nodes, the auto cuts for what comes and goes, and the compressor; everything it adds is on the graph and UNDO takes it back. Loud EQ: a second curve the EQ slides to when the sound gets loud. Make room: pick another track by name and this one dips where that one is loud. A compressor whose Character runs from listening to the input to listening to its own output, before or after the EQ, in 1, 3 or 4 bands. Each part has its own switch. Stereo, middle or sides, 5.1 and 7.1. 59 presets.",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
@@ -548,7 +553,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 1.28.0."
+   "Version 1.29.0."
   ]
  }
 }

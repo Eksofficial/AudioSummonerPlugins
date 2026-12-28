@@ -233,7 +233,7 @@ void FarcallStage::draw (juce::Graphics& g)
     g.setColour (dragging ? P.accent2 : P.accent); g.fillEllipse (puck.x - 8.0f, puck.y - 8.0f, 16.0f, 16.0f);
     g.setColour (P.bg); g.fillEllipse (puck.x - 3.0f, puck.y - 3.0f, 6.0f, 6.0f);
     g.setColour (P.ink); g.setFont (cinzel (9.5f));
-const auto far = juce::String (metres < 10.0f ? juce::String (metres, 1) : juce::String (juce::roundToInt (metres))) + " m";
+    const auto far = juce::String (metres < 10.0f ? juce::String (metres, 1) : juce::String (juce::roundToInt (metres))) + " m";
     if (std::abs (puck.x - c.x) < 24.0f) g.drawText (far, juce::Rectangle<float> (puck.x + 13.0f, puck.y - 6.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false);   // (clear of the line to you)
     else g.drawText (far, juce::Rectangle<float> (puck.x - 30.0f, puck.y + 10.0f, 60.0f, 12.0f), juce::Justification::centred, false);
 }
@@ -298,8 +298,8 @@ void FarcallAngle::paint (juce::Graphics& g)
 {
     const auto& P = sk::rite::pal();
     const auto r = getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (P.bg.withAlpha (0.75f)); g.fillRoundedRectangle (r, 4.0f);
-    g.setColour (isMouseOver() ? P.accent : P.line); g.drawRoundedRectangle (r, 4.0f, 1.0f);
+    g.setColour (P.bg.withAlpha (0.75f)); grimoire::fillBox (g, r, 4.0f);
+    g.setColour (isMouseOver() ? P.accent : P.line); grimoire::drawBox (g, r, 4.0f, 1.0f);
     g.setFont (sk::rite::cinzel (9.5f)); g.setColour (P.dim);
     g.drawText ("Angle", getLocalBounds().withTrimmedLeft (6), juce::Justification::centredLeft, false);
     g.setFont (sk::rite::mono (10.5f, 0.0f)); g.setColour (P.ink);
@@ -389,8 +389,8 @@ void FarcallPlaces::paint (juce::Graphics& g)
     {
         const auto r = tile (i);
         const bool on = i == cur, over = i == hover;
-        g.setColour (on ? P.accent.withAlpha (0.26f) : P.panel); g.fillRoundedRectangle (r, 5.0f);
-        g.setColour (on || over ? P.accent : P.line); g.drawRoundedRectangle (r, 5.0f, on ? 1.8f : 1.0f);
+        g.setColour (on ? P.accent.withAlpha (0.26f) : P.panel); grimoire::fillBox (g, r, 5.0f);
+        g.setColour (on || over ? P.accent : P.line); grimoire::drawBox (g, r, 5.0f, on ? 1.8f : 1.0f);
 
         // a small picture: you (a dot), what stands between, and the sound
         const auto c = r.getCentre().translated (0.0f, -7.0f);

@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
 | Matterize | 1.15.1 | Leviathan | 1.14.0 |
-| Warband | 2.5.1 | Loot | 3.1.1 |
+| Warband | 2.5.1 | Loot | 3.1.2 |
 | Beastiary | 1.37.1 | Lich | 3.10.1 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble (retired) | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.17.1 |
-| Legion | 3.8.0 | Corruption | 1.19.1 |
-| Inferno | 1.6.0 | Congregation | 1.18.1 |
-| Liturgy | 1.21.0 | Ono | 1.16.0 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.1 |
-| | | Tongues | 1.17.0 |
-| | | Ouroboros | 1.22.1 |
-| | | Farcall | 4.0.0 |
+| Legion | 3.8.0 | Corruption | 1.19.2 |
+| Inferno | 1.6.0 | Congregation | 1.18.2 |
+| Liturgy | 1.21.0 | Ono | 1.16.1 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.2 |
+| | | Tongues | 1.17.1 |
+| | | Ouroboros | 1.22.2 |
+| | | Farcall | 4.1.0 |
 | | | Changeling (retired) | 1.17.1 |
-| | | Wayfarer | 1.15.0 |
+| | | Wayfarer | 1.15.1 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
@@ -60,9 +60,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.10.0 |
 | | | Coven | 1.11.1 |
 | | | Masquerade (retired) | 2.5.1 |
-| | | Aether | 1.24.2 |
+| | | Aether | 1.24.3 |
 | | | Reaver | 2.6.0 |
-| | | Revenant | 2.8.0 |
+| | | Revenant | 2.8.1 |
 | | | Slumber | 0.20.0 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.10.0 |
@@ -80,53 +80,53 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.11.0 |
 | | |  |  |
 | | | Atlas | 1.30.0 |
-| | | Cataclysm | 3.0.1 |
+| | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
 | | | Biome | 1.7.1 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.8.0 |
-| | | Horizon | 1.6.1 |
-| | | Reach | 1.6.1 |
+| | | Starchaser | 1.8.1 |
+| | | Horizon | 1.6.2 |
+| | | Reach | 1.6.2 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.0.2 |
 | | | Vane | 1.26.1 |
 | | | Chantry 2 | 2.0.0 |
 | | | Chantry (retired) | 1.31.0 |
-| | | Chisel | 1.28.0 |
+| | | Chisel | 1.29.0 |
 | | | Nimbus | 1.24.1 |
 | | | Anvil | 1.21.0 |
 | | | Warden | 1.11.1 |
 | | | Fray | 1.15.0 |
 | | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
-| | | Throng | 1.3.0 |
+| | | Throng | 1.3.1 |
 | | | Conflagration | 0.13.4 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
 | | | Pestilence | 0.8.0 |
 | | | Carrion | 0.9.0 |
-| | | Blinkstep | 0.8.1 |
-| | | Crema | 2.3.1 |
+| | | Blinkstep | 0.8.2 |
+| | | Crema | 2.3.2 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.8.0 |
 | | | AshesFX | 0.8.0 |
-| | | Cabal | 1.26.1 |
+| | | Cabal | 1.26.2 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.5.1 |
-| | | Scour | 0.7.1 |
+| | | Trim | 0.5.2 |
+| | | Scour | 0.7.2 |
 | | | Effigy (retired) | 0.4.0 |
-| | | Gradient | 0.3.0 |
-| | | Tank | 0.2.1 |
-| | | Forsaken | 0.3.1 |
-| | | Deadfall | 0.12.1 |
-| | | Caltrop | 0.10.1 |
-| | | Springald | 0.10.1 |
-| | | Testudo | 0.10.1 |
-| | | Palisade | 0.7.1 |
+| | | Gradient | 0.3.1 |
+| | | Tank | 0.2.2 |
+| | | Forsaken | 0.3.2 |
+| | | Deadfall | 0.12.2 |
+| | | Caltrop | 0.10.2 |
+| | | Springald | 0.10.2 |
+| | | Testudo | 0.10.2 |
+| | | Palisade | 0.7.2 |
 | DownmixCheck | 1.16.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
@@ -135,8 +135,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Pan71 | 1.14.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.6.0 | | |
-| | | Acolyte | 0.3.1 |
-| | | Deathwatch | 0.1.2 |
+| | | Acolyte | 0.3.2 |
+| | | Deathwatch | 0.1.3 |
 
 ## Acolyte
 
@@ -149,6 +149,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Room Level** (Masonry's options menu, new parameter `roomLevel`): Normal, or As before 1.28. A session from before this version opens with the old level, bit for bit the old sound. Presets leave it alone.
 - **Hollow:** After Masonry follows Masonry's Room Level. A linked Masonry tells it which one it plays (`SkRoomLevel.h`, the spare word of `SkRoomLink.h`) and Hollow keeps the last answer with the session; not linked, a new Hollow expects the quieter Room and an older session the louder one. The tail stays within 1 dB of its level in the six rooms tested; without this it came out up to 8 dB too quiet.
 - Tests: `Masonry/tests/level_test.cpp`, `Hollow/tests/pair_test.cpp`; the session cases in `Hollow/tests/link_test.cpp` need JUCE.
+
+### Chisel 1.29.0 (2026-12-28): one window that shows everything that acts on the sound
+- **The graph tells the whole story:** the EQ as you set it (dashed) and the EQ right now (white), with the nodes, the auto cuts (squares A1 to A8: click, drag, remove), the Loud EQ and the room given to another track drawn on it. The cuts Learn adds used to be hidden from the main page.
+- **Six tabs under it** (Learn, EQ, Auto cuts, Loud EQ, Make room, Comp), each with a lamp, what it does now and its own switch. New parameter `eqon` (the EQ's switch, the last one, on by default).
+- **Make room replaces the Carve letters:** pick up to three tracks by name; nothing is set on them. Old sessions and presets with Send, Receive and a letter still work; the two Send presets are marked "(old)".
+- **Learn** marks what it placed, takes at most 10 dB in one place (a node and the auto cuts on top of each other could add up to more), may leave the compressor alone, and its Undo and strength work after the window was closed and leave alone what you moved.
+- New names on screen and in the DAW's automation list (Reacts, Auto cuts, Low and High cut, Make room); the ids are the same. EXTRAS is the speakers (with meters) and the analyzer; COMP's page is called BANDS.
+- The 59 presets are bit-identical to 1.28.0 (stereo and 7.1, 44.1 / 48 / 96 kHz). New 3D plates for every tab and page.
+- Kit, opt-in, nothing else uses it yet: `Console::tabPages` / `kTabs`, `bandPage`, `Key::litInk`, Traits `linkBeat`. `make_plates.py`: `--band`, and keys that sit in a well keep their own faces in the dark skin.
 
 ### Gradient 0.3.0 (2026-12-28): the layer you hear stands out
 - **Cards:** the layer you hear is a solid pale card with dark words. A bar on each card shows how much of the sound it is, levels included; a layer that fades in or out has a pale outline, and two about equal ones are both solid. The others step back. Stopped, the nearest layer has only the outline. Before, only a thin outline changed, and a single sound was never marked.
@@ -167,6 +176,15 @@ Moved to `retired/Masquerade`; out of `CMakeLists.txt`, `names.cmake`, `descript
 - **GO with Doppler** no longer starts with a dive in pitch, and the pitch no longer stays 21 cents sharp for up to 28 s after a pass. The disc draws the path, and the puck travels along it.
 - Stereo projects are bit for bit the same without GO and Weather (39 presets checked). Factory presets leave the angle where you put it.
 - Kit: `rite::wide::Window` gained `touched()` (Undo hears of a key or the wheel); nothing else changes, so no other plugin is bumped.
+
+### Cabal 1.26.2 (2026-12-28): full-height numbers
+- Numbers stand at full height instead of hanging below the line. The sound is unchanged.
+
+### Farcall 4.1.0 (2026-12-28): the grimoire look
+- Cut corners, fine lines, Cormorant Garamond and full-height numbers. Dark keeps its own blue, Light is the parchment. Every control is where it was and the sound is unchanged.
+
+### Aether 1.24.3, Cataclysm 3.0.2, Revenant 2.8.1, Loot 3.1.2, Crema 2.3.2, Congregation 1.18.2, Corruption 1.19.2, Grindstone 1.19.2, Ono 1.16.1, Ouroboros 1.22.2, Tongues 1.17.1, Wayfarer 1.15.1, Blinkstep 0.8.2, Forsaken 0.3.2, Gradient 0.3.1, Horizon 1.6.2, Reach 1.6.2, Scour 0.7.2, Starchaser 1.8.1, Tank 0.2.2, Throng 1.3.1, Trim 0.5.2, Acolyte 0.3.2, Caltrop 0.10.2, Deadfall 0.12.2, Deathwatch 0.1.3, Palisade 0.7.2, Springald 0.10.2, Testudo 0.10.2 (2026-12-28): the runes round a dial at its maximum are whole
+- They drifted past the edge of the dial's own space and were cut off there; they now fade out before it. The sound is unchanged.
 
 ### Exorcist 2.5.1, Coven 1.11.1, Crema 2.3.1 (2026-12-28): pop-ups in the window's colours
 - The boxes behind the gears were framed in dark blue, in Light too; they now match the window. Crema's boxes have a smaller cut on small keys. The sound is unchanged.

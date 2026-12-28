@@ -145,12 +145,18 @@ namespace sk::tactile
 
     // runes drifting off a dial at its maximum. Angles as the kit's dials use them: a point is (c.x + r sin a, c.y - r cos a).
     inline void drawRunes (juce::Graphics& g, const State& st, juce::Point<float> c, float r, float a0, float a1, float drift,
-                           juce::Colour glow, juce::Colour bright)
+                           juce::Colour glow, juce::Colour bright, juce::Rectangle<float> box = {})   // box: a rune is gone before it reaches its edge (empty: no edge)
     {
         for (const auto& ru : st.runes)
         {
             const float u = ru.t / ru.life, rr = r + 3.0f + u * drift, a = a0 + ru.a * (a1 - a0);
-            const float al = 0.6f * std::sin (kPi * juce::jmin (1.0f, u * 1.15f)) * (1.0f - u * 0.4f);
+            float al = 0.6f * std::sin (kPi * juce::jmin (1.0f, u * 1.15f)) * (1.0f - u * 0.4f);
+            if (! box.isEmpty())
+            {
+                const float x = c.x + rr * std::sin (a), y = c.y - rr * std::cos (a);
+                const float room = juce::jmin (juce::jmin (x - box.getX(), box.getRight() - x), juce::jmin (y - box.getY(), box.getBottom() - y));
+                al *= juce::jlimit (0.0f, 1.0f, (room - 4.0f) / 3.0f);   // (4 px: the rune's own half height and its glow)
+            }
             if (al < 0.02f) continue;
             auto p = runePath (ru.glyph, 0.7f - 0.15f * u);
             p.applyTransform (juce::AffineTransform::rotation (a + ru.rot * u * 0.7f).translated (c.x + rr * std::sin (a), c.y - rr * std::cos (a)));

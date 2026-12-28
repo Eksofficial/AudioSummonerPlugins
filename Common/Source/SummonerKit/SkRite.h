@@ -295,7 +295,7 @@ namespace sk::rite
             {
                 auto& tac = sk::tactile::of (*this);
                 tac.maxed (info.kind != 2 && ! valueFn && norm >= 0.995f);
-                sk::tactile::drawRunes (g, tac, c, R, from, to, 9.0f, P.glow, P.accent2);
+                sk::tactile::drawRunes (g, tac, c, R, from, to, 9.0f, P.glow, P.accent2, b);
             }
             const auto txt = scattering ? juce::String (juce::CharPointer_UTF8 ("\xc2\xb1")) + juce::String (juce::roundToInt (amount() * 0.5f)) + " %" : valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue());
             vtick.changed (txt);

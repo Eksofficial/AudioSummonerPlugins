@@ -61,6 +61,7 @@ namespace rkn
         pMbBand0,                                                                // band b: pMbBand0 + 5b = threshold, +1 ratio, +2 attack, +3 release, +4 gain
         pTrk0 = pMbBand0 + 4 * 5,                                                // 1.15.0: DYNAMIC nodes: node k is Static (stays where it is set) or Dynamic (follows the sound: frequency, gain and Q)
         pTrkRange = pTrk0 + kNodes, pTrkSpeed, pLearnFollow,                     // how far a dynamic node may move, how fast it follows, and whether LEARN sets the nodes it places to Dynamic
+        pEqOn = pLearnFollow + 1,                                                // 1.29.0: the EQ's own switch (the nodes and the low and high cut)
         kNumParams
     };
 
@@ -77,30 +78,30 @@ namespace rkn
         sk::cont   ("f0", "Low Shelf Freq", 20.0f, 20000.0f, 1.0f, 90.0f, 0, "Hz", 1000.0f),
         sk::cont   ("g0", "Low Shelf Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("q0", "Low Shelf Q", 0.3f, 8.0f, 0.01f, 0.7f, 2, "", 1.0f),
-        sk::cont   ("d0", "Low Shelf Loudness", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("d0", "Low Shelf Reacts", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("f1", "Bell 1 Freq", 20.0f, 20000.0f, 1.0f, 250.0f, 0, "Hz", 1000.0f),
         sk::cont   ("g1", "Bell 1 Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("q1", "Bell 1 Q", 0.3f, 8.0f, 0.01f, 1.0f, 2, "", 1.0f),
-        sk::cont   ("d1", "Bell 1 Loudness", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("d1", "Bell 1 Reacts", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("f2", "Bell 2 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f),
         sk::cont   ("g2", "Bell 2 Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("q2", "Bell 2 Q", 0.3f, 8.0f, 0.01f, 1.0f, 2, "", 1.0f),
-        sk::cont   ("d2", "Bell 2 Loudness", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("d2", "Bell 2 Reacts", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("f3", "Bell 3 Freq", 20.0f, 20000.0f, 1.0f, 3500.0f, 0, "Hz", 1000.0f),
         sk::cont   ("g3", "Bell 3 Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("q3", "Bell 3 Q", 0.3f, 8.0f, 0.01f, 1.0f, 2, "", 1.0f),
-        sk::cont   ("d3", "Bell 3 Loudness", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("d3", "Bell 3 Reacts", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("f4", "Bell 4 Freq", 20.0f, 20000.0f, 1.0f, 7500.0f, 0, "Hz", 1000.0f),
         sk::cont   ("g4", "Bell 4 Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("q4", "Bell 4 Q", 0.3f, 8.0f, 0.01f, 1.0f, 2, "", 1.0f),
-        sk::cont   ("d4", "Bell 4 Loudness", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("d4", "Bell 4 Reacts", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("f5", "High Shelf Freq", 20.0f, 20000.0f, 1.0f, 11000.0f, 0, "Hz", 1000.0f),
         sk::cont   ("g5", "High Shelf Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("q5", "High Shelf Q", 0.3f, 8.0f, 0.01f, 0.7f, 2, "", 1.0f),
-        sk::cont   ("d5", "High Shelf Loudness", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("hp",         "High Pass",     20.0f, 500.0f, 1.0f, 20.0f, 0, "Hz", 80.0f),
-        sk::cont   ("lp",         "Low Pass",      2000.0f, 20000.0f, 1.0f, 20000.0f, 0, "Hz", 8000.0f),
-        sk::choice ("eqmode",     "EQ Applies To", kModeNames, 0),
+        sk::cont   ("d5", "High Shelf Reacts", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("hp",         "Low Cut",     20.0f, 500.0f, 1.0f, 20.0f, 0, "Hz", 80.0f),
+        sk::cont   ("lp",         "High Cut",      2000.0f, 20000.0f, 1.0f, 20000.0f, 0, "Hz", 8000.0f),
+        sk::choice ("eqmode",     "EQ Works On", kModeNames, 0),
         sk::cont   ("thresh",     "Threshold",     -48.0f, 0.0f, 0.1f, -18.0f, 1, "dB"),
         sk::cont   ("ratio",      "Ratio",         1.0f, 20.0f, 0.1f, 2.0f, 1, ":1", 4.0f),
         sk::cont   ("attack",     "Attack",        0.1f, 100.0f, 0.1f, 15.0f, 1, "ms", 10.0f),
@@ -113,18 +114,18 @@ namespace rkn
         sk::toggle ("auto",       "Auto Makeup",   true),
         sk::choice ("order",      "Order",         kOrderNames, 0),
         sk::toggle ("compon",     "Compressor",    true),
-        sk::choice ("carvemode",  "Carve",         kCarveNames, 0),
-        sk::choice ("carveslot",  "Carve Channel", kSlotNames, 0),
-        sk::cont   ("carvedepth", "Carve Depth",   0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::choice ("carvemode",  "Make Room",         kCarveNames, 0),
+        sk::choice ("carveslot",  "Make Room, Old Letter", kSlotNames, 0),
+        sk::cont   ("carvedepth", "Make Room, How Much",   0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::choice ("learnmode",  "Learn Mode",    kLearnNames, 0),
-        sk::cont   ("learnamt",   "Learn Amount",  0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
+        sk::cont   ("learnamt",   "Learn Strength",  0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
         sk::cont   ("output",     "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",    "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::choice ("t0", "Node 1 Type", kTypeNames, 1), sk::choice ("t1", "Node 2 Type", kTypeNames, 0), sk::choice ("t2", "Node 3 Type", kTypeNames, 0),
         sk::choice ("t3", "Node 4 Type", kTypeNames, 0), sk::choice ("t4", "Node 5 Type", kTypeNames, 0), sk::choice ("t5", "Node 6 Type", kTypeNames, 2),
-        sk::cont   ("dt0", "Node 1 Loud Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt1", "Node 2 Loud Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
-        sk::cont   ("dt2", "Node 3 Loud Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt3", "Node 4 Loud Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
-        sk::cont   ("dt4", "Node 5 Loud Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt5", "Node 6 Loud Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
+        sk::cont   ("dt0", "Node 1 Reacts Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt1", "Node 2 Reacts Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
+        sk::cont   ("dt2", "Node 3 Reacts Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt3", "Node 4 Reacts Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
+        sk::cont   ("dt4", "Node 5 Reacts Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt5", "Node 6 Reacts Above", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
         sk::toggle ("chon1", "Pair 1 On", true),
         sk::toggle ("chon2", "Pair 2 On", true),
         sk::toggle ("chon3", "Pair 3 On", true),
@@ -148,25 +149,25 @@ namespace rkn
         sk::choice ("detmode", "Detector",   kDetNames, 0),
         sk::cont   ("tilt",    "Detector Tilt", -6.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
         sk::toggle ("listen",  "Listen to the Detector", false),
-        sk::cont   ("cvatk",   "Carve Attack",  5.0f, 500.0f, 1.0f, 30.0f, 0, "ms", 60.0f),
-        sk::cont   ("cvrel",   "Carve Release", 20.0f, 2000.0f, 1.0f, 200.0f, 0, "ms", 300.0f),
-        sk::cont   ("cvwidth", "Carve Q",       0.5f, 4.0f, 0.01f, 0.8f, 2, "", 0.8f),
-        sk::choice ("cvrange", "Carve Range",   kRangeNames, 0),
-        sk::choice ("cv2slot", "Carve Channel 2", kSlot9Names, 0),
-        sk::cont   ("cv2depth", "Carve Depth 2", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
-        sk::choice ("cv3slot", "Carve Channel 3", kSlot9Names, 0),
-        sk::cont   ("cv3depth", "Carve Depth 3", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("cvatk",   "Make Room Attack",  5.0f, 500.0f, 1.0f, 30.0f, 0, "ms", 60.0f),
+        sk::cont   ("cvrel",   "Make Room Release", 20.0f, 2000.0f, 1.0f, 200.0f, 0, "ms", 300.0f),
+        sk::cont   ("cvwidth", "Make Room Q",       0.5f, 4.0f, 0.01f, 0.8f, 2, "", 0.8f),
+        sk::choice ("cvrange", "Make Room Range",   kRangeNames, 0),
+        sk::choice ("cv2slot", "Make Room, Old Letter 2", kSlot9Names, 0),
+        sk::cont   ("cv2depth", "Make Room, How Much 2", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::choice ("cv3slot", "Make Room, Old Letter 3", kSlot9Names, 0),
+        sk::cont   ("cv3depth", "Make Room, How Much 3", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::choice ("anspeed", "Analyzer Speed", kSpeedNames, 1),
         sk::choice ("anrange", "Analyzer Range", kAnRangeNames, 1),
         sk::choice ("anslope", "Analyzer Slope", kSlopeNames, 2),
-        sk::cont   ("dynatk",  "Loudness Attack", 1.0f, 100.0f, 1.0f, 8.0f, 0, "ms", 20.0f),
-        sk::cont   ("dynrel",  "Loudness Release", 10.0f, 1000.0f, 1.0f, 120.0f, 0, "ms", 150.0f),
+        sk::cont   ("dynatk",  "React In", 1.0f, 100.0f, 1.0f, 8.0f, 0, "ms", 20.0f),
+        sk::cont   ("dynrel",  "React Let Go", 10.0f, 1000.0f, 1.0f, 120.0f, 0, "ms", 150.0f),
         sk::cont   ("gale",    "Loud EQ",            0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("calmat",  "Quiet Level",      -70.0f, -10.0f, 0.5f, -42.0f, 1, "dB"),
         sk::cont   ("galeat",  "Loud Level",      -50.0f, 0.0f, 0.5f, -16.0f, 1, "dB"),
         sk::cont   ("gust",    "Loud EQ Glide",            0.05f, 3.0f, 0.01f, 0.4f, 2, "s", 0.4f),
-        sk::cont   ("hpres",   "High Pass Resonance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("lpres",   "Low Pass Resonance",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("hpres",   "Low Cut Ring", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("lpres",   "High Cut Ring",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("gg0", "Node 1 Loud Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg1", "Node 2 Loud Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("gg2", "Node 3 Loud Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg3", "Node 4 Loud Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("gg4", "Node 5 Loud Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg5", "Node 6 Loud Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
@@ -174,20 +175,20 @@ namespace rkn
         sk::cont   ("allf",    "All Nodes Freq",     -2.0f, 2.0f, 0.01f, 0.0f, 2, "oct"),
         sk::cont   ("allg",    "All Nodes Gain",     -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("allq",    "All Nodes Q",        -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("alld",    "All Nodes Loudness",  -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("alldt",   "All Nodes Loud Above", -24.0f, 24.0f, 0.5f, 0.0f, 1, "dB"),
-        sk::toggle ("fixon",   "Fix Layer",          true),
-        sk::cont   ("fixfollow", "Fix Layer Amount",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
-        sk::choice ("fixmode", "Fix Layer Mode",     kFixModeNames, 0),
-        hid (sk::toggle ("fixrec", "Fix Timeline Record", false)),
-        hid (sk::cont ("hf0", "Fix Helper 1 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq0", "Fix Helper 1 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc0", "Fix Helper 1 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
-        hid (sk::cont ("hf1", "Fix Helper 2 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq1", "Fix Helper 2 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc1", "Fix Helper 2 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
-        hid (sk::cont ("hf2", "Fix Helper 3 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq2", "Fix Helper 3 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc2", "Fix Helper 3 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
-        hid (sk::cont ("hf3", "Fix Helper 4 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq3", "Fix Helper 4 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc3", "Fix Helper 4 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
-        hid (sk::cont ("hf4", "Fix Helper 5 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq4", "Fix Helper 5 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc4", "Fix Helper 5 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
-        hid (sk::cont ("hf5", "Fix Helper 6 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq5", "Fix Helper 6 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc5", "Fix Helper 6 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
-        hid (sk::cont ("hf6", "Fix Helper 7 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq6", "Fix Helper 7 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc6", "Fix Helper 7 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
-        hid (sk::cont ("hf7", "Fix Helper 8 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq7", "Fix Helper 8 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc7", "Fix Helper 8 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        sk::cont   ("alld",    "All Nodes React",  -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("alldt",   "All Nodes React Above", -24.0f, 24.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::toggle ("fixon",   "Auto Cuts",          true),
+        sk::cont   ("fixfollow", "Auto Cuts Strength",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("fixmode", "Auto Cuts Mode",     kFixModeNames, 0),
+        hid (sk::toggle ("fixrec", "Auto Cuts Timeline Record", false)),
+        hid (sk::cont ("hf0", "Auto Cut 1 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq0", "Auto Cut 1 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc0", "Auto Cut 1 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf1", "Auto Cut 2 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq1", "Auto Cut 2 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc1", "Auto Cut 2 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf2", "Auto Cut 3 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq2", "Auto Cut 3 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc2", "Auto Cut 3 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf3", "Auto Cut 4 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq3", "Auto Cut 4 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc3", "Auto Cut 4 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf4", "Auto Cut 5 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq4", "Auto Cut 5 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc4", "Auto Cut 5 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf5", "Auto Cut 6 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq5", "Auto Cut 6 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc5", "Auto Cut 6 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf6", "Auto Cut 7 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq6", "Auto Cut 7 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc6", "Auto Cut 7 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf7", "Auto Cut 8 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq7", "Auto Cut 8 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc7", "Auto Cut 8 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
             sk::choice ("mbmode", "Compressor Bands", kMbModeNames, 0),
         sk::cont   ("mbx0", "Crossover 1", 40.0f, 8000.0f, 1.0f, 150.0f, 0, "Hz", 600.0f),
         sk::cont   ("mbx1", "Crossover 2", 100.0f, 12000.0f, 1.0f, 1200.0f, 0, "Hz", 1500.0f),
@@ -202,6 +203,7 @@ namespace rkn
         sk::cont   ("trkrange", "Chase Range", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("trkspeed", "Chase Speed", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::toggle ("learnfollow", "Learn Makes Nodes Chase", false),
+        sk::toggle ("eqon", "EQ", true),
 };
 
     // a preset's old single threshold reaches every node
@@ -249,14 +251,14 @@ namespace rkn
             { "Loud EQ: Distance Dulls",  { { pGale, 100 }, { pG (5), 0.0f }, { pF (5), 6000 }, { pGaleG0 + 5, -9.0f }, { pG (4), 0.0f }, { pF (4), 3000 }, { pGaleG0 + 4, -4.0f }, { pCalmAt, -38 }, { pGaleAt, -12 }, { pGust, 0.8f } } },
             { "Loud EQ: Wind Rising",     { { pGale, 100 }, { pG (0), -3.0f }, { pF (0), 90 }, { pGaleG0 + 0, 5.0f }, { pG (2), 0.0f }, { pF (2), 800 }, { pGaleG0 + 2, -2.0f }, { pG (5), -1.0f }, { pGaleG0 + 5, 3.0f }, { pCalmAt, -46 }, { pGaleAt, -18 }, { pGust, 1.2f }, { pQ (0), 0.8f }, { pQ (5), 0.8f } } },
             { "Carve For Voice",     { { pCarveMode, 2 }, { pCarveDepth, 60 }, { pCvRange, 2 }, { pCvAtk, 20 }, { pCvRel, 300 }, { pHP, 70 }, { pLP, 19000 }, { pCvWidth, 1 } } },
-            { "Send To Carve",       { { pCarveMode, 1 } } },
+            { "Send To Carve (old)",       { { pCarveMode, 1 } } },
             { "Surround Dialogue", { { pHP, 80 }, { pG (3), 2.5f }, { pF (3), 3200 }, { pChTrim0 + 1, 2.0f }, { pChTrim0 + 3, -3.0f }, { pChOn0 + 2, 0 }, { pQ (3), 0.9f }, { pLP, 19000 } } },
             { "Widen the Sides", { { pChMode0, 3 }, { pG (5), 3.0f }, { pF (5), 8000 }, { pQ (5), 0.8f } } },
             { "Rear Tame", { { pChTrim0 + 3, -4.0f }, { pChTrim0 + 4, -5.0f }, { pCompThresh, -20 }, { pRatio, 2.0f }, { pKnee, 10 }, { pCharacter, 25 }, { pDetMode, 1 }, { pScHP, 60 } } },
             { "Tilted Detector Bass Comp", { { pDetMode, 1 }, { pTilt, 3.0f }, { pCompThresh, -22 }, { pRatio, 3.0f }, { pAttack, 25 }, { pRelease, 180 }, { pKnee, 7 }, { pCharacter, 25 }, { pScHP, 60 } } },
             { "Slow RMS Glue", { { pDetMode, 1 }, { pCompThresh, -18 }, { pRatio, 2.0f }, { pAttack, 30 }, { pRelease, 250 }, { pKnee, 10 }, { pCharacter, 25 }, { pScHP, 60 } } },
             { "Fast Fine Analyzer", { { pAnSpeed, 2 }, { pAnRange, 0 }, { pAnSlope, 1 } } },
-            { "Carve Sender, Mids", { { pCarveMode, 1 }, { pCarveSlot, 0 }, { pCarveDepth, 60 }, { pCvAtk, 10 }, { pCvRel, 150 }, { pCvWidth, 2.0f }, { pCvRange, 2 }, { pCv2Slot, 2 }, { pCv2Depth, 40 } } },
+            { "Carve Sender, Mids (old)", { { pCarveMode, 1 }, { pCarveSlot, 0 }, { pCarveDepth, 60 }, { pCvAtk, 10 }, { pCvRel, 150 }, { pCvWidth, 2.0f }, { pCvRange, 2 }, { pCv2Slot, 2 }, { pCv2Depth, 40 } } },
             { "Carve Receiver, Lows", { { pCarveMode, 2 }, { pCarveSlot, 0 }, { pCarveDepth, 50 }, { pCvRange, 1 }, { pCvRel, 250 }, { pCvAtk, 25 }, { pCvWidth, 1 } } },
             { "Centre Presence Only", { { pChOn0, 0 }, { pChOn0 + 3, 0 }, { pChOn0 + 4, 0 }, { pG (3), 3.0f }, { pF (3), 3500 }, { pQ (3), 1.0f } } },
             { "Quick Loudness Bell", { { pG (3), -4.0f }, { pF (3), 2800 }, { pQ (3), 1.6f }, { pD (3), -60 }, { pDynAtk, 2 }, { pDynRel, 60 } } },
@@ -298,20 +300,20 @@ namespace rkn
     inline const char* help (int i)
     {
         if (i >= pTypeBase && i < pTypeBase + kNodes) return "What this node is: a bell, a low or high shelf, a notch, or a low cut or high cut (the cuts and the notch have no gain). Click the node on the spectrum to choose.";
-        if (i >= pTypeBase + kNodes && i < pExtra0) return "How loud this node's own band has to be (dB) before Loudness starts to move its gain.";
-        if (i >= pGaleG0 && i < pGaleG0 + kNodes) return "Loud gain: this node's gain on the LOUD curve, where it goes when the whole sound is loud. The node's own Gain is where it sits when the sound is quiet. The same as its Gain = this node does not move. It is easier to draw: press LOUD over the main graph and drag the node. A notch and the cuts have no gain, so they do not move.";
+        if (i >= pTypeBase + kNodes && i < pExtra0) return "Reacts above: how loud this node's own band has to be (dB) before its gain starts to move. It has no effect while Reacts is off.";
+        if (i >= pGaleG0 && i < pGaleG0 + kNodes) return "Loud gain: this node's gain on the LOUD curve, where it goes when the whole sound is loud. The node's own Gain is where it sits when the sound is quiet. The same as its Gain = this node does not move. It is easier to draw: on the Loud EQ tab press LOUD over the graph and drag the node. A notch and the cuts have no gain, so they do not move.";
         if (i < kNodes * 4)
         {
             static const char* const kind[4] = { "The frequency of this node. The first is a low shelf (it lifts or cuts everything below), the last a high shelf, the four between are bells.",
-                                                  "How much this node lifts or cuts, in dB.",
+                                                  "How much this node lifts or cuts, in dB, as you set it. The white curve shows what the whole EQ does right now.",
                                                   "How narrow a bell is (a higher number is narrower), or how steep a shelf is.",
                                                   "Moves this node's gain with how loud its own band is: negative cuts more the louder the band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node." };
             return kind[i % 4];
         }
         switch (i)
         {
-            case pHP:         return "A high-pass filter (12 dB per octave). All the way down is off.";
-            case pLP:         return "A low-pass filter (12 dB per octave). All the way up is off.";
+            case pHP:         return "The low cut: takes away what is below it (12 dB per octave). All the way down is off.";
+            case pLP:         return "The high cut: takes away what is above it (12 dB per octave). All the way up is off.";
             case pEqMode:     return "What the EQ works on: both channels, only the middle (what is in both) or only the sides (what is different).";
             case pCompThresh: return "The level above which the compressor turns the sound down.";
             case pRatio:      return "How hard it turns down: 2 means every 2 dB over the threshold comes out as 1 dB.";
@@ -325,57 +327,58 @@ namespace rkn
             case pAuto:       return "Adds back about half of what the compressor takes off on average (it follows the reduction over about a second). Nothing is added while the sound stays under the threshold.";
             case pOrder:      return "Whether the EQ comes before the compressor or after it.";
             case pCompOn:     return "Switch the compressor off.";
-            case pCarveMode:  return "Carve ducks the bands another instance of Chisel is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel.";
-            case pCarveSlot:  return "The channel (A to H) that Send and Receive use. Instances on the same computer and with the same letter talk to each other.";
-            case pCarveDepth: return "How far a band is turned down, up to 18 dB at 100%. A band is turned down fully once the other track is as loud as this one in it, and less when it is quieter.";
-            case pHPRes:      return "Resonance of the high-pass: 0 is the plain, flat filter; up, it rings at its corner like a synth filter (a peak of up to about 17 dB).";
-            case pLPRes:      return "Resonance of the low-pass: 0 is the plain, flat filter; up, it rings at its corner.";
-            case pLearnMode:  return "Match: ANALYSE a reference sound, then MATCH another sound: Chisel EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character.";
+            case pCarveMode:  return "Make room: this track dips where another track is loud, so that one is heard. Pick the track on the Make room tab; nothing has to be set on it. (Send and Receive are the old Carve letters: sessions and presets that use them still work.)";
+            case pCarveSlot:  return "The old Carve letter (A to H) that Send and Receive used before 1.29.0. It is only used while no track is picked by name.";
+            case pCarveDepth: return "How much room it gives: up to 18 dB in a band at 100%. A band is turned down fully once the other track is as loud as this one in it, and less when the other is quieter. One setting for every track you picked.";
+            case pHPRes:      return "Ring: 0 is the plain, flat low cut; up, it rings at its corner like a synth filter (a peak of up to about 17 dB).";
+            case pLPRes:      return "Ring: 0 is the plain, flat high cut; up, it rings at its corner.";
+            case pLearnMode:  return "Fix this sound: evens out what is off in the sound you play (cuts what sticks out, fills the holes). Copy a sound: the nodes take that sound's tone, to put on others. Match a reference: play the sound you like, then your own, and Chisel makes yours sound like it (its average spectrum and how peaky it is).";
             case pD (0): case pD (1): case pD (2): case pD (3): case pD (4): case pD (5):
-                return "Loudness: how far this node's gain moves with how loud its own band is. Use it for harshness or mud that only comes with the loud parts. 0 is a fixed node. Negative cuts more the louder the band gets; positive lifts more. It moves up to 12 dB at 100, and only above Loud Above.";
+                return "Reacts: how far this node's gain moves with how loud its own band is, in dB. Minus: it cuts more the louder the band gets (harshness or mud that comes with the loud parts). Plus: it lifts more. Up to 12 dB, and only above Reacts above. Off: the node stays put.";
             case pDT (0): case pDT (1): case pDT (2): case pDT (3): case pDT (4): case pDT (5):
-                return "Loud Above: how loud the node's band has to be (dB) before Loudness starts to move its gain. It has no effect when Loudness is 0.";
-            case pAllMode:    return "How the ALL NODES dials act. Add: on top of each node's own setting. Absolute: Q, Loudness and Loud Above are set to the same value on every node (Gain and Freq always add).";
+                return "Reacts above: how loud the node's band has to be (dB) before its gain starts to move. It has no effect while Reacts is off.";
+            case pAllMode:    return "How the ALL NODES cells act. Add: on top of each node's own setting. Absolute: Q, Reacts and Reacts above are set to the same value on every node (Gain and Freq always add).";
             case pAllF:       return "Moves every node up or down in frequency, in octaves (the same step for all).";
             case pAllG:       return "Adds this many dB to the gain of every bell and shelf that is in use (cuts get deeper or shallower by the same amount). A node left at 0 dB, notches and cuts are not touched.";
             case pAllQ:       return "Makes every node narrower (up) or broader (down). In Absolute mode every node gets this Q (0 is Q 1).";
-            case pAllD:       return "Loudness for every node at once: how far each node's gain moves with the loudness of its band. In Absolute mode every node gets this amount.";
+            case pAllD:       return "Reacts for every node at once: how far each node's gain moves with the loudness of its band. In Absolute mode every node gets this amount.";
             case pAllDT:      return "How loud a band has to be before its node moves, for every node at once. In Absolute mode every node gets -30 dB plus this.";
-            case pFixOn:      return "The Fix layer: cuts that LEARN places on its own (Fix mode) for problems that come and go. They work only while a band sticks out. They are not nodes you edit. Off turns them off; the six nodes are untouched.";
-            case pFixFollow:  return "Fix layer amount: how deep the Fix layer's own cuts go. 0 leaves only the nodes LEARN placed (the average fix). 100 adds the full cuts, which work only while a band sticks out and let go when it does not.";
-            case pFixMode:    return "Live: the Fix layer listens to whatever plays now (works on any take). Timeline: it plays back what it recorded at the same place in the project (REC while the song plays); outside the recording, or with the transport stopped, it works live.";
-            case pFixRec:     return "Records the Fix layer's moves against the song position while the transport plays. Turn it on, play the passage, turn it off. A new recording replaces the old one.";
+            case pFixOn:      return "Auto cuts: cuts that Learn places by itself for what comes and goes. Each works only while its spot sticks out. They are the squares A1 to A8 on the graph: drag them, or remove them, on the Auto cuts tab. Off keeps them where they are; the six nodes are untouched.";
+            case pFixFollow:  return "Auto cuts strength: how deep the auto cuts may go. 100 is the full depth of each square; 0 leaves only the nodes.";
+            case pFixMode:    return "Live: the auto cuts listen to whatever plays now. Timeline: they play back what was recorded at the same place in the project; outside the recording, or with the transport stopped, they work live.";
+            case pFixRec:     return "Records the auto cuts' moves against the song position while the transport plays. A new recording replaces the old one.";
             case pTrk0: case pTrk0 + 1: case pTrk0 + 2: case pTrk0 + 3: case pTrk0 + 4: case pTrk0 + 5:
                 return "Stays: the node keeps the frequency, gain and Q you set. Chases: the node hunts for the peak (for a cut) or the dip (for a boost) near its place, and its gain and Q move with it, within Chase Range and at Chase Speed. Use it for a ring or a whistle that changes pitch. The gain you set is the most it does. Bell and Notch nodes only.";
             case pTrkRange:   return "Chase range: how far a chasing node may move from the place you set: how far it searches for a peak or a dip (in octaves), and how far its Q may change. Low stays close to its place; high roams. One setting for every node that chases.";
             case pTrkSpeed:   return "Chase speed: how fast a chasing node moves: low is slow and smooth (about 0.8 s), high is quick (about 40 ms). One setting for every node that chases.";
-            case pLearnFollow: return "On: the nodes LEARN places are set to CHASE, so they hunt the peak or dip instead of staying put. You can change each node afterwards with the MOVES key.";
-            case pLearnAmt:   return "How much of what LEARN found is applied, live: the node gains and the Fix layer's cuts are scaled by this (100 is the full result, up to 10 dB per node; 0 leaves the nodes flat). Turn it after APPLY to hear less or more of the fix. A node you then change by hand keeps its own value until you press APPLY again.";
+            case pLearnFollow: return "On: the nodes Learn places are set to chase, so they hunt the peak or dip instead of staying put. You can change each node afterwards on the EQ tab.";
+            case pLearnAmt:   return "Learn strength: how much of what Learn found is used, live: its nodes and its auto cuts are scaled by this (100 is the full result, up to 10 dB in one place; 0 leaves the EQ flat). Turn it after APPLY to hear more or less of the fix. What you move yourself keeps its own value.";
+            case pEqOn:       return "Switches the EQ off to hear what it does: the nodes, the low cut and the high cut. The Loud EQ works through the nodes, so it waits too. The auto cuts, Make room and the compressor keep working.";
             case pOutput:     return "Output level.";
             case pCeiling:    return "Maximum output level (look-ahead limiter).";
-            case pChOn0: case pChOn0 + 1: case pChOn0 + 2: case pChOn0 + 3: case pChOn0 + 4: return "Processes this channel pair (EQ, compressor, Carve). Off passes it through untouched. The pairs are L R, C, LFE, Ls Rs and Lsr Rsr.";
+            case pChOn0: case pChOn0 + 1: case pChOn0 + 2: case pChOn0 + 3: case pChOn0 + 4: return "Processes this channel pair (EQ, compressor, Make room). Off passes it through untouched. The pairs are L R, C, LFE, Ls Rs and Lsr Rsr.";
             case pChLink0: case pChLink0 + 1: case pChLink0 + 2: case pChLink0 + 3: case pChLink0 + 4: return "Links this pair's compressor to the other linked pairs: they all turn down by the most any of them does, so the room does not lean to one side. A pair that is Off is left out.";
             case pChTrim0: case pChTrim0 + 1: case pChTrim0 + 2: case pChTrim0 + 3: case pChTrim0 + 4: return "This pair's own output level.";
-            case pChMode0: case pChMode0 + 1: case pChMode0 + 2: case pChMode0 + 3: case pChMode0 + 4: return "What the EQ works on for this pair: Main follows the EQ On setting on the main page; or Stereo, Mid or Side.";
+            case pChMode0: case pChMode0 + 1: case pChMode0 + 2: case pChMode0 + 3: case pChMode0 + 4: return "What the EQ works on for this pair: Main follows Works on, on the EQ tab; or Stereo, Mid or Side.";
             case pDetMode:    return "What the compressor measures: Peak (every peak counts: tight, fast) or RMS (the average level over about 10 ms: smoother, like a person hears it).";
             case pTilt:       return "Tilts what the compressor listens to: positive hears the highs louder and the lows quieter (less pumping from bass), negative the opposite.";
             case pListen:     return "Plays what the compressor listens to (after its high-pass and tilt) instead of the sound, to set them by ear. With 3 or 4 Bands each band listens to itself, so this plays the sound that goes in.";
-            case pCvAtk:      return "How fast Carve turns a band down when the other track takes it.";
-            case pCvRel:      return "How fast Carve lets a band back.";
-            case pCvWidth:    return "How narrow each ducked band is: a high Q is a narrow notch, a low Q a broad dip.";
-            case pCvRange:    return "Which part of the spectrum Carve may duck: everything, only the lows, the mids or the highs.";
-            case pCv2Slot: case pCv3Slot: return "A second (or third) channel to make room for: Carve turns this track down where either track is louder. Off ignores it.";
-            case pCv2Depth: case pCv3Depth: return "How far a band is turned down for this channel.";
-            case pAnSpeed:    return "How fast the analyzer (and Carve's measurement of this track) follows the sound.";
+            case pCvAtk:      return "How fast Make room turns a band down when the other track takes it.";
+            case pCvRel:      return "How fast Make room lets a band back.";
+            case pCvWidth:    return "How narrow each dip is: a high Q is a narrow notch, a low Q a broad dip.";
+            case pCvRange:    return "Which part of the spectrum Make room may turn down: everything, only the lows, the mids or the highs.";
+            case pCv2Slot: case pCv3Slot: return "A second (or third) old Carve letter to make room for. It is only used while no track is picked by name.";
+            case pCv2Depth: case pCv3Depth: return "How far a band is turned down for this old Carve letter.";
+            case pAnSpeed:    return "How fast the analyzer (and Make room's measurement of this track) follows the sound.";
             case pAnRange:    return "How many decibels the analyzer shows (the window's spectrum only).";
             case pAnSlope:    return "Tilts the analyzer up toward the highs (pink noise looks flat at 3 dB per octave; most music at 4.5). Display only.";
-            case pDynAtk:     return "How fast a node with Loudness moves when its band gets loud. One setting for every node.";
-            case pDynRel:     return "How fast a node with Loudness comes back. One setting for every node.";
+            case pDynAtk:     return "React in: how fast a node that reacts moves when its band gets loud. One setting for every node.";
+            case pDynRel:     return "Let go: how fast a node that reacts comes back. One setting for every node.";
             case pGale:       return "Loud EQ: a second EQ curve for when the sound is loud. The quiet curve is your normal EQ; as the whole sound gets louder, the EQ slides to the loud curve. Use it on sounds that swing between quiet and loud: wind, crowds, engines, long booms. On a steady sound it is just a fixed EQ. 0 is off, 50 goes half-way, 100 goes all the way.";
-            case pCalmAt:     return "Quiet level: at this loudness (dB, over about the last third of a second) or quieter, the EQ sits on the quiet curve. AUTO LEVELS sets it for you.";
-            case pGaleAt:     return "Loud level: at this loudness (dB) or louder, the EQ sits on the loud curve. Between the two levels it slides from one to the other (it is always at least 3 dB above Quiet Level). AUTO LEVELS sets it for you.";
+            case pCalmAt:     return "Quiet level: at this loudness (dB, over about the last third of a second) or quieter, the EQ sits on the quiet curve. SET THE MARKS FROM THE SOUND sets it for you.";
+            case pGaleAt:     return "Loud level: at this loudness (dB) or louder, the EQ sits on the loud curve. Between the two levels it slides from one to the other (it is always at least 3 dB above Quiet Level). SET THE MARKS FROM THE SOUND sets it for you.";
             case pGust:       return "Glide: how slowly the Loud EQ follows the level, in seconds. Short follows every hit; long ignores single hits and follows the swell of a whole scene.";
-            case pMbMode:     return "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (the COMP page). On the main page Ratio, Attack, Release, Side HP and the detector's Tilt are not used then; Threshold moves every band's threshold together (-18 dB leaves them as they are); Knee, Character, Mix, Makeup and Auto still work.";
+            case pMbMode:     return "How many bands the compressor works in. 1 Band is the single compressor on the Comp tab. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (the BANDS page). On the Comp tab Ratio, Attack, Release, Side HP and the detector's Tilt are not used then; Threshold moves every band's threshold together (-18 dB leaves them as they are); Knee, Character, Mix, Makeup and Auto still work.";
             case pMbX0: case pMbX1: case pMbX2: return "A crossover between two bands. They keep their order (1 below 2 below 3).";
             case pMbSolo:     return "Plays one band alone, to set it by ear.";
             default:

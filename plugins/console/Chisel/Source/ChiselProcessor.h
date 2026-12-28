@@ -23,6 +23,32 @@ struct ChiselTraits
     static double tailSeconds() { return 0.5; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return rkn::help (i); }
+
+    // Make room (1.29.0): this Chisel's id and track name go to the engine, and the tracks it makes room for are kept with the session.
+    // "roomWith" is "id|name;id|name" (up to three), "roomName" a name typed for this track (used before the host's).
+    static juce::String clean (const juce::String& n) { return n.removeCharacters ("|;").trim().substring (0, 40); }
+    static std::vector<rkn::RoomClient::Partner> partnersOf (const juce::String& t)
+    {
+        std::vector<rkn::RoomClient::Partner> out;
+        for (const auto& e : juce::StringArray::fromTokens (t, ";", ""))
+            if (const auto id = (uint64_t) e.upToFirstOccurrenceOf ("|", false, false).getHexValue64()) out.push_back ({ id, e.fromFirstOccurrenceOf ("|", false, false).toStdString() });
+        return out;
+    }
+    static juce::String partnerText (const std::vector<rkn::RoomClient::Partner>& p)
+    {
+        juce::StringArray a; for (const auto& x : p) a.add (juce::String::toHexString ((juce::int64) x.id) + "|" + clean (juce::String (juce::CharPointer_UTF8 (x.name.c_str()))));
+        return a.joinIntoString (";");
+    }
+    static void linkBeat (Dsp& d, juce::AudioProcessorValueTreeState& s, uint64_t id, uint64_t origin, const juce::String& track)
+    {
+        auto& room = *d.roomClient();
+        const auto want = s.state.getProperty ("roomWith").toString();
+        if (want != partnerText (room.partners())) room.setPartners (partnersOf (want));
+        const auto typed = clean (s.state.getProperty ("roomName").toString());
+        room.beat (id, origin, (typed.isNotEmpty() ? typed : clean (track)).toStdString());
+        const auto now = partnerText (room.partners());                     // a partner that was renamed, or a copy that found the copy of its partner
+        if (now != want) s.state.setProperty ("roomWith", now, nullptr);
+    }
 };
 
 using ChiselProcessor = sk::SkProcessor<ChiselTraits>;

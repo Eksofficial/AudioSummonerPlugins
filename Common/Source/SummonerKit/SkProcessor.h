@@ -460,6 +460,12 @@ namespace sk
     template <class X> struct HasStepLead<X, std::void_t<decltype (double (std::declval<const X&>().stepLead()))>> : std::true_type {};
     template <class X, class = void> struct HasNudge : std::false_type {};
     template <class X> struct HasNudge<X, std::void_t<decltype (std::declval<X&>().nudge (1.0))>> : std::true_type {};
+    // Optional (with kLink): static void linkBeat (Dsp&, juce::AudioProcessorValueTreeState&, uint64_t id, uint64_t origin, const juce::String& track),
+    // on the message thread about four times a second: this instance's link id and its track's name, for an engine that finds its
+    // siblings by them (Chisel's Make room). It may touch only what the engine makes safe against the audio thread.
+    template <class X, class D, class S, class = void> struct HasLinkBeat : std::false_type {};
+    template <class X, class D, class S>
+    struct HasLinkBeat<X, D, S, std::void_t<decltype (X::linkBeat (std::declval<D&>(), std::declval<S&>(), uint64_t (0), uint64_t (0), std::declval<const juce::String&>()))>> : std::true_type {};
     template <class D, class = void> struct HasLinkSignals : std::false_type {};
     template <class D>
     struct HasLinkSignals<D, std::void_t<decltype (D::linkSignalName (0)), decltype (float (std::declval<const D&>().linkSignal (0)))>> : std::true_type {};
@@ -565,6 +571,8 @@ namespace sk
                     for (int k = 0; k < 2; ++k)
                         if (const char* nm = Dsp::linkSignalName (k)) sigNames[nSig++] = nm;
                 linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig);
+                if constexpr (HasLinkBeat<T, Dsp, juce::AudioProcessorValueTreeState>::value)
+                    linkSide->onBeat = [this] { T::linkBeat (dsp, apvts, linkSide->target.linkId(), linkSide->origin(), linkSide->track()); };
             }
             if constexpr (HasMuster<T>::value) musterSide = std::make_unique<sk::muster::Host> (*this, apvts, dsp.pattern(), T::kMuster, T::params(), T::kMusterShared);
             if constexpr (HasMuster<T>::value && HasDice<T>::value)
