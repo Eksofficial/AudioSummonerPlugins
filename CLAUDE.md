@@ -66,6 +66,7 @@ Tune from my listening notes:
 - **Loot** 3.2.0 (`docs/BATCH2_PLUGINS.md`): the eight melodies of each Kind by ear, with your own sounds loaded too.
 - **Farcall** 4.0.0 (`docs/CANTRIPS.md`): the angle in stereo, headphones and surround, how far the place leans, The Abyss without its storm.
 - **Cataclysm** 3.0.0 (`docs/CATACLYSM.md`): the one dial by ear on real hits, voices and full mixes, and an old 2.x session opened in a DAW.
+- **Coven** 1.12.0 (`docs/COVEN.md`): Match and Glue on real layers, how fast the memory lets go; next: one Amount for the whole stack. Its PDF manual and picture still show 1.11.
 - **Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:

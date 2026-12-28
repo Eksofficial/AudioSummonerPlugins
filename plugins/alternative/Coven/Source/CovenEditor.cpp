@@ -76,8 +76,11 @@ CovenRoleGrid::~CovenRoleGrid() { proc.state->removeParameterListener (proc.info
 
 juce::Rectangle<int> CovenRoleGrid::cell (int i) const
 {
-    const int rows = (kNumRoles + kCols - 1) / kCols;
-    const int w = getWidth() / kCols, h = getHeight() / rows;
+    static_assert (rMaster == kNumRoles - 1, "the Master stands last");
+    const int own = 18;                                       // the Master's own line, across the list
+    if (i == rMaster) return { 0, getHeight() - own, getWidth(), own };
+    const int rows = (kNumRoles - 1 + kCols - 1) / kCols;
+    const int w = getWidth() / kCols, h = (getHeight() - own - 1) / rows;
     return { (i % kCols) * w, (i / kCols) * h, w, h };
 }
 
@@ -100,7 +103,7 @@ void CovenRoleGrid::paint (juce::Graphics& g)
     const int sel = (int) std::round (proc.getParam (pRole));
     for (int i = 0; i < kNumRoles; ++i)
     {
-        const auto r = cell (i).toFloat().reduced (2.0f, 1.5f);
+        const auto r = cell (i).toFloat().reduced (2.0f, i == rMaster ? 0.5f : 0.75f);
         const bool on = i == sel;
         const auto c = roleCol (i);
         if (on)
@@ -120,8 +123,8 @@ void CovenRoleGrid::paint (juce::Graphics& g)
         g.setColour (on || i == hover ? c : c.withAlpha (0.65f));
         g.fillEllipse (cx - 4.5f, cy - 4.5f, 9.0f, 9.0f);
         g.setColour (on ? skc::text : (i == hover ? skc::text.withAlpha (0.85f) : skc::dim));
-        g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::sans (11.5f, on));
-        g.drawFittedText (skc::tr (juce::String (kRoleNames[i])), r.withTrimmedLeft (24.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        g.setFont (grimoire::on() ? grimoire::display (13.5f) : skc::sans (11.0f, on));
+        g.drawFittedText (skc::tr (juce::String (i == rMaster ? "Master: goes on the bus" : kRoleNames[i])), r.withTrimmedLeft (24.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     }
 }
 
@@ -137,22 +140,36 @@ CovenMap::CovenMap (CovenProcessor& p) : MapBase (p), typed (p)
         fixButtons.push_back (std::move (b));
     }
 
-    captureBtn.setTooltip ("Arm the capture: the next sound of this instance's output is recorded (from the first sample over -60 dBFS until 1.5 s of quiet, at most 8 s). Meant for the Master on the SFX bus: it bounces the whole stack, then drag it to the DAW.");
-    captureBtn.onClick = [this] { proc.sendCommand (Dsp::cmdCapture); };
+    captureBtn.setTooltip ("Arm the capture: the next sound of this instance's output is recorded (from the first sample over -60 dBFS until 1.5 s of quiet, at most 8 s). On the Master on the SFX bus it bounces the whole stack; then drag it to the DAW.");
+    captureBtn.onClick = [this] { capture(); };
     clearBtn.setTooltip ("Forget the captured bounce.");
     clearBtn.onClick = [this] { clearCapture(); };
-    relearnBtn.setTooltip ("Learn the time alignment afresh: use it after you moved a layer's audio in the project. Resets the alignment memory only.");
+    relearnBtn.setTooltip ("Learn the time alignment afresh: use it after you moved a layer's audio in the project. Resets the alignment memory only; new sound teaches it again.");
     relearnBtn.onClick = [this] { relearnAlign(); };
-    resetBtn.setTooltip ("Count from now: the analysis, the picture and the verdict start again.");
+    resetBtn.setTooltip ("Count from now: the analysis, the picture and the verdict start again, and everything this instance remembers is forgotten.");
     resetBtn.onClick = [this] { resetAnalysis(); };
     for (auto* b : { &captureBtn, &clearBtn, &relearnBtn, &resetBtn }) addAndMakeVisible (*b);
 
-    chip.readyText = "NO BOUNCE YET";
-    chip.busyText = "WAITING FOR SOUND";
-    chip.setTooltip ("The captured stack bounce: drag it onto a track in your DAW. Right-click to save a copy. Press CAPTURE on the Master and play the effect to make one.");
-    chip.file = [this] { return bounceFile; };
-    chip.busy = [this] { return haveView && (view.captureState == 1 || view.captureState == 2); };
+    setUpChip (chip);
     addAndMakeVisible (chip);
+}
+
+void CovenMap::setUpChip (sk::render::DragChip& c)
+{
+    c.readyText = "NO BOUNCE YET";
+    c.busyText = "WAITING FOR SOUND";
+    c.setTooltip ("The captured bounce: drag it onto a track in your DAW. Right-click to save a copy. Press CAPTURE and play the effect to make one.");
+    c.file = [this] { return bounceFile; };
+    c.busy = [this] { return haveView && (view.captureState == 1 || view.captureState == 2); };
+}
+
+void CovenMap::dressCapture (sk::ui::TextButton& b, sk::render::DragChip& c)
+{
+    const int cs = haveView ? view.captureState : 0;
+    if (cs == 3 && bounceFile.existsAsFile()) c.readyText = (view.master ? "STACK BOUNCE " : "LAYER BOUNCE ") + juce::String (bounceSeconds, 2) + " s";
+    else c.readyText = cs == 3 ? "COULD NOT SAVE IT" : "NO BOUNCE YET";
+    c.busyText = cs == 1 ? "WAITING FOR SOUND" : "RECORDING " + juce::String (haveView ? view.captureSeconds : 0.0f, 1) + " s";
+    b.setButtonText (cs == 1 ? "ARMED: PLAY THE SOUND" : (cs == 2 ? "RECORDING..." : "CAPTURE"));
 }
 
 CovenMap::~CovenMap() {}
@@ -164,10 +181,23 @@ void CovenMap::resized()
     chip.setBounds (654, 50, 192, 24);
     clearBtn.setBounds (654, 110, 92, 20);
     resetBtn.setBounds (754, 110, 92, 20);
-    relearnBtn.setBounds (654, 134, 192, 20);
+    layoutFor (isMaster());
     // the four fix buttons stand at the right of the verdict lines
     for (int i = 0; i < (int) fixButtons.size(); ++i)
         fixButtons[(size_t) i]->setBounds (508, 139 + i * 17, 128, 15);
+}
+
+// the right side has two faces: CAPTURE with its buttons on the Master, what a layer knows of its Master on a layer
+void CovenMap::layoutFor (bool master)
+{
+    shownMaster = master ? 1 : 0;
+    captureBtn.setVisible (master);
+    chip.setVisible (master);
+    clearBtn.setVisible (master);
+    relearnBtn.setVisible (! master);
+    resetBtn.setBounds (754, master ? 110 : 132, 92, 20);
+    relearnBtn.setBounds (654, 132, 92, 20);
+    repaint();
 }
 
 void CovenMap::clearCapture()
@@ -192,7 +222,7 @@ void CovenMap::takeBounce()
     double sr = 0.0;
     if (! typed.engineForUi().copyCapture (buf, sr) || buf.size() < 2 || buf[0].empty() || sr <= 0.0) return;
     const auto folder = sk::render::renderFolder ("Coven");
-    const auto f = folder.getChildFile ("Stack bounce " + juce::String (++bounceNo) + ".wav");
+    const auto f = folder.getChildFile ((view.master ? "Stack bounce " : "Layer bounce ") + juce::String (++bounceNo) + ".wav");
     if (sk::render::writeWav (f, buf[0], buf[1], sr))
     {
         bounceFile = f;
@@ -222,15 +252,14 @@ void CovenMap::tick()
         }
     }
 
+    if (shownMaster != (isMaster() ? 1 : 0)) layoutFor (isMaster());
+
     // the capture
     const int cs = haveView ? view.captureState : 0;
     if (cs == 3 && prevCapState != 3) takeBounce();
     if (cs == 0 && prevCapState != 0) bounceFile = juce::File();
     prevCapState = cs;
-    if (cs == 3 && bounceFile.existsAsFile()) chip.readyText = "STACK BOUNCE " + juce::String (bounceSeconds, 2) + " s";
-    else chip.readyText = cs == 3 ? "COULD NOT SAVE IT" : "NO BOUNCE YET";
-    chip.busyText = cs == 1 ? "WAITING FOR SOUND" : "RECORDING " + juce::String (haveView ? view.captureSeconds : 0.0f, 1) + " s";
-    captureBtn.setButtonText (cs == 1 ? "ARMED: PLAY THE SOUND" : (cs == 2 ? "RECORDING..." : "CAPTURE"));
+    dressCapture (captureBtn, chip);
     clearBtn.setEnabled (cs != 0);
 
     for (int i = 0; i < (int) fixButtons.size(); ++i)
@@ -253,7 +282,7 @@ void CovenMap::paint (juce::Graphics& g)
     g.setFont (skc::sans (8.5f, true).withExtraKerningFactor (0.1f));
     g.setColour (skc::dim);
     g.drawText ("LINK", 18, 131, 100, 12, juce::Justification::centredLeft, false);
-    g.drawText ("SIDECHAIN HOLDS", 18, 168, 140, 12, juce::Justification::centredLeft, false);
+    if (! isMaster()) g.drawText ("SIDECHAIN HOLDS", 18, 168, 140, 12, juce::Justification::centredLeft, false);
 
     // THE STACK and its status line
     g.setColour (skc::brass);
@@ -265,8 +294,9 @@ void CovenMap::paint (juce::Graphics& g)
         if (haveView)
         {
             const int tr = view.master && view.seen > 0 && view.transport == tNone ? (int) tSame : view.transport;
-            const char* how = tr == tSame ? "via registry" : (tr == tSidechain ? "via sidechain" : "");
-            if (tr == tNone) { s = view.master ? "sees no layers" : "alone"; }
+            const char* how = tr == tSame ? "in this process" : (tr == tSidechain ? "via sidechain" : "");
+            if (view.listening) { s = view.master ? "listen key held: the layers play without Coven" : "plays without Coven: the Master's listen key is held"; c = skc::text; }
+            else if (tr == tNone) { s = view.master ? "sees no layers" : (view.holding ? "nobody sounds: it keeps what it learned" : "alone"); }
             else if (view.master) { s = "sees " + juce::String (view.seen) + (view.seen == 1 ? " layer " : " layers ") + how; c = skc::text; }
             else { s = "sees " + juce::String (view.seen) + (view.seen == 1 ? " layer " : " layers ") + how; c = skc::text; }
         }
@@ -460,7 +490,7 @@ void CovenMap::paintStack (juce::Graphics& g, juce::Rectangle<float> r)
     }
     g.restoreState();
 
-    if (view.transport == tNone && ! view.master)
+    if (view.transport == tNone && ! view.master && ! view.holding)
         hint ("Alone: put Coven on the other layers (same Group), or send them to the sidechain.", { r.getX() + 120.0f, r.getY() + 16.0f, r.getWidth() - 140.0f, 32.0f });
     else if (view.master && view.seen == 0)
         hint ("No layers yet: put a Coven with this Group on each layer track.", { r.getX() + 90.0f, r.getY() + 16.0f, r.getWidth() - 140.0f, 32.0f });
@@ -483,6 +513,8 @@ void CovenMap::paintLegend (juce::Graphics& g, juce::Rectangle<float> r)
             if (! lv.valid) continue;
             juce::String s = shiftOf (lv.shiftMs);
             const bool late = s.isEmpty() && ! kRoles[lv.role].anchor && std::abs (lv.lateMs) >= 1.0f;
+            const bool loss = view.master && ! late && lv.lossKnown;   // on the Master the number is what the layer lost in loudness
+            if (loss) s = juce::String (-lv.lossDb + 0.0f, 1).replace ("-0.0", "0.0") + " dB";
             if (late) s = "late " + juce::String (std::abs (lv.lateMs), 1) + " ms";
             tags.push_back ({ lv.role, s, late, lv.polarity < 0, lv.self && ! view.master, false });
         }
@@ -565,7 +597,21 @@ void CovenMap::paintVerdict (juce::Graphics& g)
     {
         g.setColour (skc::dim);
         g.setFont (grimoire::on() ? grimoire::italic (12.0f) : skc::sans (10.0f));
-        g.drawFittedText (haveView && view.master ? "Every layer is clean: nothing cancels, nothing piles up." : "Nothing cancels, nothing piles up: this layer sits well in the stack.",
+        const bool m = haveView && view.master;
+        const float lost = m && view.loudInLufs > -100.0f && view.loudOutLufs > -100.0f ? view.loudInLufs - view.loudOutLufs : 0.0f;
+        juce::String line = "Every layer is clean: nothing cancels, nothing piles up.";
+        if (std::abs (lost) >= 0.3f)
+        {
+            line = "The layers leave Coven " + juce::String (std::abs (lost), 1) + (lost > 0 ? " dB quieter" : " dB louder")
+                 + (view.matchState == mtHolding ? (lost > 0 ? ". The match gives it back." : ". The match takes it back.") : (view.matchState == mtOff ? ". Match can level it." : "."));
+        }
+        if (m)
+        {
+            bool any = false; for (int i = 0; i < view.nLayers; ++i) any = any || (view.layer[i].valid && view.layer[i].lossKnown);
+            if (any) g.drawText ("the numbers beside the names: what each layer lost in loudness", 214, 160, 420, 16, juce::Justification::centredLeft, false);
+            g.setColour (skc::text);
+        }
+        g.drawFittedText (m ? line : juce::String ("Nothing cancels, nothing piles up: this layer sits well in the stack."),
                           { 214, 142, 420, 18 }, juce::Justification::centredLeft, 1, 0.8f);
         return;
     }
@@ -581,8 +627,8 @@ void CovenMap::paintVerdict (juce::Graphics& g)
     }
 }
 
-// the right column: the capture hint and the mud meter
-void CovenMap::paintRight (juce::Graphics& g)
+// the right column: CAPTURE on the Master, THE MASTER on a layer, and the mud meter under either
+void CovenMap::paintCapture (juce::Graphics& g)
 {
     g.setColour (skc::brass);
     g.setFont (captionFont());
@@ -594,8 +640,58 @@ void CovenMap::paintRight (juce::Graphics& g)
     const juce::String hint = cs == 1 ? "Play the effect: it starts at the first sound over -60 dBFS."
                             : cs == 2 ? "Recording the stack: it stops after 1.5 s of quiet."
                             : cs == 3 ? "Drag the bounce to a track, or save a copy with a right-click."
-                                      : "Works on the Master: capture the whole stack as one file.";
+                                      : "The whole stack as one file, as it leaves the Master.";
     g.drawFittedText (hint, { 656, 78, 190, 28 }, juce::Justification::topLeft, 2, 0.8f);
+}
+
+void CovenMap::paintMasterSeen (juce::Graphics& g)
+{
+    g.setColour (skc::brass);
+    g.setFont (captionFont());
+    g.drawText ("THE MASTER", 658, 6, 160, 18, juce::Justification::centredLeft, false);
+
+    const juce::String grp = juce::String (juce::roundToInt (param (pGroup)));
+    juce::String head, body, foot;
+    bool seen = false;
+    if (! haveView) head = "Not running yet.";
+    else if (view.masterSeen)
+    {
+        seen = true;
+        const float h = view.masterHoldsDb;
+        head = std::abs (h) < 0.05f ? juce::String ("There, and level") : "Gives " + juce::String (h > 0 ? "+" : "") + juce::String (h, 1) + " dB";
+        body = view.masterGlueDb >= 0.1f ? "Its glue takes " + juce::String (view.masterGlueDb, 1) + " dB on the hits." : juce::String ("Its glue rests now.");
+        foot = "Capture for one layer is in the gear.";
+    }
+    else if (view.transport == tSidechain)
+    {
+        head = "Cannot be seen from here";
+        body = "This host keeps the plugins apart, so a Master can only make up what its own glue takes.";
+    }
+    else
+    {
+        head = "None in group " + grp;
+        body = "Put one more Coven on the bus where the layers meet and pick Master: it keeps the stack as loud as your layers were.";
+    }
+    if (! seen && haveView && view.stackLossKnown && view.stackLossDb >= 0.3f)
+        foot = "This stack leaves about " + juce::String (view.stackLossDb, 1) + " dB quieter.";
+
+    if (seen) { g.setColour (roleCol (rMaster)); g.fillEllipse (659.0f, 32.0f, 7.0f, 7.0f); }
+    g.setColour (skc::text);
+    g.setFont (grimoire::on() ? grimoire::display (15.5f) : skc::sans (12.0f, true));
+    g.drawFittedText (head, { seen ? 672 : 658, 26, seen ? 172 : 186, 19 }, juce::Justification::centredLeft, 1, 0.8f);
+    g.setColour (skc::dim);
+    g.setFont (grimoire::on() ? grimoire::italic (12.0f) : skc::sans (9.5f));
+    g.drawFittedText (body, { 658, 47, 188, seen ? 30 : 58 }, juce::Justification::topLeft, seen ? 2 : 4, 0.85f);
+    if (foot.isNotEmpty())
+    {
+        g.setColour (seen ? skc::dim : skc::brass);
+        g.drawFittedText (foot, { 658, 110, 188, 17 }, juce::Justification::centredLeft, 1, 0.75f);
+    }
+}
+
+void CovenMap::paintRight (juce::Graphics& g)
+{
+    if (isMaster()) paintCapture (g); else paintMasterSeen (g);
 
     // the mud meter: how much this layer adds to the others at 150-500 Hz, before and after the carve
     g.setColour (skc::brass);
@@ -891,8 +987,80 @@ namespace
         }
     }
 
+    // The Master's three pictures (`box` is theirs alone).
+    void drawMasterArt (int which, juce::Graphics& g, juce::Rectangle<float> box, PBase& p, const View* v)
+    {
+        const auto in = box.reduced (10.0f, 6.0f);
+        const auto gold = juce::Colour (0xffc9b27a);
+        const bool heard = v != nullptr && v->master && v->loudInLufs > -100.0f && v->loudOutLufs > -100.0f;
+        auto font = [] (float px) { return grimoire::on() ? grimoire::display (px) : skc::sans (px - 3.0f); };
+        auto line = [&] (float y, float h, const juce::String& name, const juce::String& value, float k, juce::Colour c, float nameW, bool lit, float mark)
+        {
+            g.setFont (font (13.0f));
+            g.setColour (lit ? skc::text : skc::dim);
+            g.drawText (name, juce::Rectangle<float> (in.getX(), y, nameW, h), juce::Justification::centredLeft, false);
+            g.drawText (value, juce::Rectangle<float> (in.getRight() - 58.0f, y, 58.0f, h), juce::Justification::centredRight, false);
+            const juce::Rectangle<float> bar (in.getX() + nameW + 4.0f, y + h * 0.5f - 3.5f, in.getWidth() - nameW - 66.0f, 7.0f);
+            g.setColour (skc::dim.withAlpha (0.22f));
+            g.fillRect (bar);
+            g.setColour (c);
+            g.fillRect (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, k)));
+            if (mark > 0.0f) { g.setColour (skc::text); g.fillRect (bar.getX() + bar.getWidth() * mark - 0.5f, bar.getY() - 2.5f, 1.2f, bar.getHeight() + 5.0f); }
+        };
+        auto db = [] (float x, const char* unit) { return x > -100.0f ? juce::String (x, 1) + unit : juce::String ("-"); };
+
+        if (which == 0)        // the match: how loud the layers were, how loud they arrive, how loud they leave
+        {
+            const float a = heard ? v->loudInLufs : -120.0f, b = heard ? v->loudOutLufs : -120.0f;
+            const float c = heard ? b + v->matchDb - v->heldBackDb : -120.0f;
+            const float top = std::max ({ a, b, c }) + 3.0f;
+            auto k = [&] (float x) { return x > -100.0f ? 1.0f - (top - x) / 18.0f : 0.0f; };
+            const float h = in.getHeight() / 3.0f;
+            line (in.getY(), h, "your layers", db (a, " LUFS"), k (a), gold, 66.0f, true, 0.0f);
+            line (in.getY() + h, h, "after Coven", db (b, ""), k (b), skc::dim.withAlpha (0.8f), 66.0f, false, 0.0f);
+            line (in.getY() + 2 * h, h, "as it leaves", db (c, ""), k (c), cleanColour(), 66.0f, true, 0.0f);
+        }
+        else if (which == 1)   // the glue: a hit, and the gain over it: Let Through is where it starts to hold, Glue how deep
+        {
+            const float amt = p.getParam (pGlue) / 100.0f, through = p.getParam (pThrough);
+            const float x0 = in.getX(), w = in.getWidth(), y1 = in.getBottom(), h = in.getHeight();
+            const float hit = x0 + w * 0.10f, ms = w * 0.80f / 420.0f;   // the picture is about 420 ms wide
+            juce::Path env; env.startNewSubPath (x0, y1); env.lineTo (hit - 2.0f, y1); env.lineTo (hit, y1 - h * 0.86f);
+            for (float x = hit; x <= x0 + w; x += 3.0f) env.lineTo (x, y1 - h * 0.86f * (0.75f * std::exp (-(x - hit) / (w * 0.10f)) + 0.25f * std::exp (-(x - hit) / (w * 0.42f))));
+            env.lineTo (x0 + w, y1); env.closeSubPath();
+            g.setColour (skc::dim.withAlpha (0.35f));
+            g.fillPath (env);
+            const float deep = amt * h * 0.62f, yTop = in.getY() + 3.0f;
+            juce::Path gr; gr.startNewSubPath (x0, yTop); gr.lineTo (hit, yTop);
+            for (float x = hit; x <= x0 + w; x += 3.0f)
+            {
+                const float t = (x - hit) / ms;
+                gr.lineTo (x, yTop + deep * (1.0f - std::exp (-t / through)) * std::exp (-t / 170.0f) * 1.25f);
+            }
+            g.setColour (amt > 0.0f ? skc::brass : skc::dim);
+            g.strokePath (gr, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            const bool works = v != nullptr && v->master && amt > 0.0f;
+            g.setFont (font (14.0f));
+            g.setColour (works && v->glueGrDb >= 0.1f ? skc::brass : skc::dim);
+            g.drawText (amt <= 0.0f ? juce::String ("off") : (works && v->glueGrDb >= 0.1f ? "-" + juce::String (v->glueGrDb, 1) + " dB" : juce::String ("at rest")),
+                        juce::Rectangle<float> (x0 + w - 90.0f, in.getCentreY() - 10.0f, 90.0f, 18.0f), juce::Justification::centredRight, false);
+        }
+        else                   // the out: the layers' own peaks and what leaves, against -1 dBFS
+        {
+            const bool m = v != nullptr && v->master;
+            const float a = m ? v->rawPeakDb : -120.0f, b = m ? v->outPeakDb : -120.0f;
+            auto k = [] (float x) { return x > -100.0f ? (x + 24.0f) / 30.0f : 0.0f; };
+            const float h = in.getHeight() / 3.0f, mark = 23.0f / 30.0f;
+            line (in.getY(), h, "peak, your layers", db (a, " dB"), k (a), gold, 98.0f, true, mark);
+            line (in.getY() + h, h, "peak, leaving", db (b, " dB"), k (b), b > -1.0f && b > a + 0.1f ? mudColour() : cleanColour(), 98.0f, true, mark);
+            g.setFont (grimoire::on() ? grimoire::italic (11.5f) : skc::sans (8.5f));
+            g.setColour (skc::dim);
+            g.drawText ("the mark stands at -1 dB", juce::Rectangle<float> (in.getX(), in.getY() + 2 * h, in.getWidth(), h), juce::Justification::centredRight, false);
+        }
+    }
+
     // The gear's pop-up: the commands.
-    class SettingsPanel : public juce::Component
+    class SettingsPanel : public juce::Component, private juce::Timer
     {
     public:
         SettingsPanel (CovenMap& m, bool master) : map (m)
@@ -901,10 +1069,23 @@ namespace
             reset.onClick = [this] { map.resetAnalysis(); };
             relearn.setTooltip ("Learn the time alignment afresh, for when you moved a layer's audio in the project.");
             relearn.onClick = [this] { map.relearnAlign(); };
-            clear.setTooltip ("Forget the captured stack bounce.");
+            clear.setTooltip ("Forget the captured bounce.");
             clear.onClick = [this] { map.clearCapture(); };
-            clear.setEnabled (master || map.hasView());
+            clear.setEnabled (map.hasView());
             int y = 30;
+            if (! master)   // a layer's own bounce lives here: the plate shows what its Master does
+            {
+                cap.setTooltip ("Arm the capture: the next sound that leaves this layer is recorded, until 1.5 s of quiet or 8 s.");
+                cap.onClick = [this] { map.capture(); };
+                map.setUpChip (chip);
+                cap.setBounds (14, y, 252, 26);
+                chip.setBounds (14, y + 30, 252, 26);
+                addAndMakeVisible (cap);
+                addAndMakeVisible (chip);
+                y += 66;
+                timerCallback();
+                startTimerHz (10);
+            }
             for (auto* b : { &reset, &relearn, &clear })
             {
                 b->setBounds (14, y, 252, 26);
@@ -923,18 +1104,71 @@ namespace
         }
 
     private:
+        void timerCallback() override { map.dressCapture (cap, chip); chip.repaint(); }
+
         CovenMap& map;
+        sk::ui::TextButton cap { "CAPTURE" };
+        sk::render::DragChip chip;
         sk::ui::TextButton reset { "RESET ANALYSIS" }, relearn { "RELEARN ALIGNMENT" }, clear { "CLEAR CAPTURE" };
     };
 }
 
 //==============================================================================
+CovenListenKey::CovenListenKey (CovenProcessor& p) : sk::ui::TextButton ("HOLD TO HEAR IT WITHOUT COVEN"), typed (p)
+{
+    setTooltip ("Hold it down: every layer of the group plays as it came in, all at once, and the Master keeps it as loud as the stack is now, so you compare the sound and not the level. Let go and Coven is back. An export never hears it.");
+}
+
+void CovenListenKey::hold (bool on)
+{
+    if (on == held) return;
+    held = on;
+    typed.sendCommand (on ? Dsp::cmdListenOn : Dsp::cmdListenOff);
+    setButtonText (on ? "WITHOUT COVEN NOW" : "HOLD TO HEAR IT WITHOUT COVEN");
+}
+
+void CovenListenKey::mouseDown (const juce::MouseEvent& e) { sk::ui::TextButton::mouseDown (e); if (! e.mods.isPopupMenu()) hold (true); }
+void CovenListenKey::mouseUp (const juce::MouseEvent& e) { sk::ui::TextButton::mouseUp (e); hold (false); }
+
+void CovenMatchFigure::paint (juce::Graphics& g)
+{
+    const bool have = map.hasView() && map.currentView().master;
+    const auto& v = map.currentView();
+    juce::String big = "-", small = "waiting for audio";
+    bool lit = false;
+    if (have)
+    {
+        const float x = v.matchDb - v.heldBackDb;
+        const bool figure = v.matchState != mtOff && v.matchState != mtOther && (v.matchState == mtHolding || std::abs (v.matchDb) >= 0.05f);
+        if (figure) big = (x >= 0.05f ? "+" : "") + juce::String (x, 1).replace ("-0.0", "0.0") + " dB";
+        lit = v.matchState == mtHolding;
+        switch (v.matchState)
+        {
+            case mtOff:       big = "off"; small = "the stack leaves as loud as it arrives"; break;
+            case mtOther:     small = "another Master already holds the level"; break;
+            case mtNoLayers:  small = v.transport == tSidechain ? "the host keeps the plugins apart: glue only" : "no layers in group " + juce::String (juce::roundToInt (proc.getParam (pGroup))); break;
+            case mtLost:      small = figure ? "keeps this: it cannot find the layers in the mix" : "it cannot find the layers in the mix"; break;
+            case mtChanged:   small = "a fader or a layer changed: learning it"; break;
+            case mtListening: small = figure ? "from memory, listening" : "listening: it needs a whole hit"; break;
+            default:          small = v.heldBackDb >= 0.1f ? "held back " + juce::String (v.heldBackDb, 1) + " dB so the peaks stay down" : juce::String ("one steady gain, as loud as your layers"); break;
+        }
+    }
+    g.setColour (lit ? skc::brass : skc::dim);
+    g.setFont (grimoire::on() ? grimoire::display (24.0f) : skc::title (19.0f));
+    g.drawText (big, getLocalBounds().removeFromTop (26), juce::Justification::centred, false);
+    g.setColour (skc::dim);
+    g.setFont (grimoire::on() ? grimoire::italic (12.5f) : skc::sans (10.0f));
+    g.drawFittedText (small, getLocalBounds().withTrimmedTop (26), juce::Justification::centred, 1, 0.8f);
+}
+
+//==============================================================================
 CovenEditor::CovenEditor (CovenProcessor& p)
     : Editor (p, { "Co", "ven", "one sound, kept apart and in step",
-                   "COVEN", "SFX LAYERS", { "STACK" }, sk::ui::Emblem::circles, 3, "BOOK IV", 4, 6 }),
+                   "COVEN", "SFX LAYERS", { "LAYER", "MASTER" }, sk::ui::Emblem::circles, 3, "BOOK IV", 4, 6 }),
       map (p)
 {
     setMap (map);
+    hideTabStrip();   // the Role turns the page: a layer's six cards, or the Master's three (tick)
     setExtraButton ("FIX ALL", "Press every FIX of every Coven layer in this project at once (the layers that are not the Master, and not alone). Each fix is bounded, so pressing it twice changes nothing more.",
                     [] { CovenEditor::fixAllInstances(); });
 
@@ -942,7 +1176,7 @@ CovenEditor::CovenEditor (CovenProcessor& p)
     plate (std::make_unique<CovenRoleGrid> (proc), { 14, 24, 182, 80 });
     plate (std::make_unique<sk::ui::Row> (proc, pGroup, juce::String()), { 14, 107, 182, 22 });
     plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pLink, 3), { 14, 143, 182, 22 });
-    plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pScHolds, 2), { 14, 180, 182, 22 });
+    scHolds = plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pScHolds, 2), { 14, 180, 182, 22 });
     {
         auto gb = std::make_unique<CovenGear>();
         gb->onClick = [this] { openSettings(); };
@@ -983,7 +1217,32 @@ CovenEditor::CovenEditor (CovenProcessor& p)
     dial (0, pOutput, "Output", 46);
     row (0, pMakeup, "Make-up");
     toggle (0, pKeepLoud, "Keep loud");
-    note (0, "The Master never changes the audio.", 2);
+
+    // ---- the Master's three cards
+    setPosterArtHeight (70, 1);
+    auto masterArt = [this] (int which)
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, which] (juce::Graphics& g, juce::Rectangle<float> box)
+                                                                               { drawMasterArt (which, g, box, proc, map.hasView() ? &map.currentView() : nullptr); });
+    };
+    wideCard (1, "I THE MATCH", "as loud as your layers were", masterArt (0), 2);
+    skipRoom (1, 28);
+    custom (1, std::make_unique<CovenMatchFigure> (map, proc), 42);
+    toggle (1, pMatch, "Match");
+    if (auto* again = button (1, "LEARN AGAIN", [this] { map.resetAnalysis(); }))
+        again->setTooltip ("Forget the gain and measure it afresh from the next hits. The picture and the verdict start again too.");
+    custom (1, std::make_unique<CovenListenKey> (p), 26);
+
+    wideCard (1, "II THE GLUE", "binds them into one hit", masterArt (1), 2);
+    skipRoom (1, 28);
+    dial (1, pGlue, "Glue", 46);
+    throughRow = row (1, pThrough, "Let through");
+    note (1, "Lows under 90 Hz never trigger it.", 1);
+
+    wideCard (1, "III THE OUT", "how the stack leaves", masterArt (2), 2);
+    skipRoom (1, 28);
+    dial (1, pOutput, "Output", 46);
+    note (1, "The match keeps peaks under -1 dB. Where your layers already pass that, it adds 2 dB at most. Your Output comes after it.", 3);
 
     enableLightMode();   // the light mode key (SkLight.h)
     finish();
@@ -991,17 +1250,26 @@ CovenEditor::CovenEditor (CovenProcessor& p)
 
 void CovenEditor::tick()
 {
+    const int want = juce::roundToInt (proc.getParam (pRole)) == rMaster ? 1 : 0;
+    if (want != page)
+    {
+        page = want;
+        popup.close();
+        selectTab (page);
+        if (scHolds != nullptr) scHolds->setVisible (page == 0);
+    }
     auto dim = [] (juce::Component* c, bool on) { if (c != nullptr) c->setAlpha (on ? 1.0f : 0.42f); };
     dim (lowCutDial, juce::roundToInt (proc.getParam (pLowEnd)) == mManual);
     dim (shiftDial, juce::roundToInt (proc.getParam (pAlign)) == mManual);
     dim (rangeRow, juce::roundToInt (proc.getParam (pAlign)) == mAuto);
+    dim (throughRow, proc.getParam (pGlue) > 0.0f);
     dim (shapeDial, roleHasShape (juce::roundToInt (proc.getParam (pRole))));
 }
 
 void CovenEditor::openSettings()
 {
     if (gear != nullptr)
-        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (map, juce::roundToInt (proc.getParam (pRole)) == rMaster), getLocalArea (gear, gear->getLocalBounds()), this);
+        popup.open (std::make_unique<SettingsPanel> (map, juce::roundToInt (proc.getParam (pRole)) == rMaster), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void CovenEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
