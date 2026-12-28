@@ -69,7 +69,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.28.1 |
+| | | Temper | 2.29.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -91,17 +91,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.6.2 |
 | | | Reach | 1.6.2 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 4.0.2 |
-| | | Vane | 1.26.1 |
-| | | Chantry 2 | 2.0.0 |
+| | | Prism | 4.1.0 |
+| | | Vane | 1.27.0 |
+| | | Chantry 2 | 2.1.0 |
 | | | Chantry (retired) | 1.31.0 |
 | | | Chisel | 1.29.0 |
-| | | Nimbus | 1.24.1 |
-| | | Anvil | 1.21.0 |
-| | | Warden | 1.11.1 |
-| | | Fray | 1.15.0 |
-| | | Vault | 1.16.1 |
-| | | Thud | 1.16.0 |
+| | | Nimbus | 1.25.0 |
+| | | Anvil | 1.22.0 |
+| | | Warden | 1.12.0 |
+| | | Fray | 1.16.0 |
+| | | Vault | 1.17.0 |
+| | | Thud | 1.17.0 |
 | | | Throng | 1.3.1 |
 | | | Conflagration | 0.13.4 |
 | | | Sanctum | 0.16.0 |
@@ -194,6 +194,10 @@ Moved to `retired/Masquerade`; out of `CMakeLists.txt`, `names.cmake`, `descript
 - **GO with Doppler** no longer starts with a dive in pitch, and the pitch no longer stays 21 cents sharp for up to 28 s after a pass. The disc draws the path, and the puck travels along it.
 - Stereo projects are bit for bit the same without GO and Weather (39 presets checked). Factory presets leave the angle where you put it.
 - Kit: `rite::wide::Window` gained `touched()` (Undo hears of a key or the wheel); nothing else changes, so no other plugin is bumped.
+
+### Anvil 1.22.0, Chantry 2 2.1.0, Nimbus 1.25.0, Prism 4.1.0, Vane 1.27.0, Fray 1.16.0, Temper 2.29.0, Thud 1.17.0, Vault 1.17.0, Warden 1.12.0 (2026-12-28): the grimoire lettering
+- The names on the panels, the keys and the name plate are in Cormorant Garamond, and a small diamond marks where a dial stands. The windows stay 3D, the screens keep their own letters, and no control moved. The sound is unchanged. Chisel keeps its own window.
+- Kit, opt-in: `summoner_grimoire_lettering` (`docs/design-system/grimoire-skin.md`).
 
 ### Cabal 1.26.2 (2026-12-28): full-height numbers
 - Numbers stand at full height instead of hanging below the line. The sound is unchanged.

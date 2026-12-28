@@ -13,3 +13,6 @@ summoner_add_plugin(Nimbus Nmbs "Fx|Delay"
     ${CMAKE_CURRENT_LIST_DIR}/Source/NimbusParams.h
 )
 target_link_libraries(Nimbus PRIVATE NimbusAssets)
+
+# The grimoire lettering and the diamond on the dials; the window stays 3D (docs/design-system/grimoire-skin.md)
+summoner_grimoire_lettering(Nimbus)
