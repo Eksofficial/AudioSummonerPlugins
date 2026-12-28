@@ -19,6 +19,8 @@
 #include "SkLayout.h"
 #include "CovenAnalysis.h"
 #include "CovenLink.h"
+#include "CovenMaster.h"
+#include "CovenMemory.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -83,19 +85,21 @@ namespace cov
     {
     public:
         using View = cov::View;
-        enum Command { cmdResetAnalysis = 0, cmdCapture = 1, cmdClearCapture = 2, cmdRelearnAlign = 3 };
+        enum Command { cmdResetAnalysis = 0, cmdCapture = 1, cmdClearCapture = 2, cmdRelearnAlign = 3, cmdListenOn = 4, cmdListenOff = 5 };
         enum CaptureState { capIdle = 0, capArmed = 1, capRecording = 2, capReady = 3 };
         static constexpr double kBellQ = 2.5;
         static constexpr double kCaptureSeconds = 8.0;
 
-        Dsp() = default;
-        Dsp (const Dsp&) = default;
+        Dsp() { s_.box = &box; }
+        Dsp (const Dsp& o) : s_ (o.s_), box (o.box), cap (o.cap) { s_.box = &box; }
         Dsp& operator= (const Dsp& o)
         {
             // the kit's Lock Randomness restart: everything from the copy, but this instance keeps its
             // registry slot (Handle) and its capture buffer (Capture's assignment keeps its own)
             if (this == &o) return *this;
             s_ = o.s_;
+            box = o.box;            // (keeps what this instance learned, to start from it)
+            s_.box = &box;
             cap.state.store (capIdle);
             cap.n = 0;
             return *this;
@@ -104,6 +108,7 @@ namespace cov
         //======================================================================
         void prepare (double sampleRate)
         {
+            box.pending = box.mem.valid;
             st().prepare (sampleRate);
             cap.prepare (sampleRate);
         }
@@ -113,15 +118,22 @@ namespace cov
         void setOutput (sk::OutMode m, double) { s_.outMode = m; }
         void command (int c)
         {
-            if (c == cmdResetAnalysis) st().resetAnalysis();
-            else if (c == cmdRelearnAlign) st().resetAlign();
+            if (c == cmdResetAnalysis) { box.forget(); st().resetAnalysis(); st().fit.newSet(); st().chain.mem = MasterMemory{}; st().chain.reset(); }
+            else if (c == cmdRelearnAlign) { box.forget(); st().resetAlign(); }
+            else if (c == cmdListenOn) { st().listenKey = true; st().listenFrames = 0; }
+            else if (c == cmdListenOff) st().listenKey = false;
             else if (c == cmdCapture) { cap.n = 0; cap.silent = 0; cap.state.store (capArmed); }
             else if (c == cmdClearCapture) { cap.state.store (capIdle); cap.n = 0; }
         }
         void setPlayhead (long long samplePos, bool valid) { st().playhead (samplePos, valid); }
         void setLayoutMask (int mask) { st().lay.set (mask); }   // the kit says which slots the host has (quad = L R Ls Rs)
         void sidechain (const double* sc, int numSc) { st().sidechainIn (sc, numSc); }
-        void setParams (const float* v) { st().params (v); }
+        void setParams (const float* v) { box.takeStaged(); st().params (v); }
+        void setOffline (bool o) { s_.offline = o; }
+        void setHostFlags (bool locked, bool bypassed) { s_.locked = locked; s_.bypassed = bypassed; }
+        // what was learned, saved with the session (message thread; the audio thread goes on)
+        std::string saveExtra() const { return box.save(); }
+        bool loadExtra (const std::string& s) { return box.load (s); }
 
         inline void process (double inL, double inR, double* out)
         {
@@ -246,7 +258,7 @@ namespace cov
             double sgn = 1.0, sgnT = 1.0, sgnStep = 0.002;
             double compDb = 0, weightDb = 0, gainT = 1.0, gain = 1.0, gainC = 0.001;
             int transport = tNone, seenOthers = 0;
-            double lateMs = 0, conf = 0, lowCorrNow = 0, lowCorrFound = 0; int alignState = 0;
+            double lastDepth = -1; double lateMs = 0, conf = 0, lowCorrNow = 0, lowCorrFound = 0; int alignState = 0;
             int subN = 0, subMax = 32;
 
             // Role Shape: amount glides (50 ms); a role change fades the old shape out first
@@ -262,6 +274,17 @@ namespace cov
             SvfState bellSt[MaxCh][kBands], hpSt1[MaxCh], hpSt2[MaxCh];
 
             View vw;
+
+            // what was learned, and the Master (1.12)
+            MemoryBox* box = nullptr;
+            bool offline = false, locked = false, bypassed = false;
+            double learned = 0, sinceSave = 0, aloneFor = 0; bool known = false, holding = false, letGo = false, wasActive = false;   // seconds of sound with the others; ...
+            int alignOdd = 0;                       // frames of sound that say the layer is in place without its shift
+            double coreT = 1, core = 1, userT = 1, user = 1;   // the gain apart: Weight + the compressor's make-up / Make-up + Output
+            KFilter kRaw[2], kOut[2], kBus[2]; std::vector<float> four; double fIn = 0, fOut = 0, lIn = 0, lOut = 0, lN = 0;
+            link::Masters masters; bool rawT = false; double rawMix = 0, rawStep = 0.001;   // the Master's listen key: the layer plays raw
+            MasterFit fit; MasterChain chain; link::FrameStore busL, busR; std::vector<float> busBl, busBr;
+            bool matchOn = false, listenKey = false; double glueAmt = 0, throughMs = 30; long long listenFrames = 0;
 
             //------------------------------------------------------------------
             void prepare (double sampleRate)
@@ -343,6 +366,10 @@ namespace cov
                         B[i][j] = 10.0 * std::log10 (num / den) / -6.0;
                     }
                 invert (B, binv);
+                for (int i = 0; i < 2; ++i) { kRaw[i].prepare (sr); kOut[i].prepare (sr); kBus[i].prepare (sr); }
+                four.assign ((size_t) (4 * F), 0.0f); busBl.assign ((size_t) F, 0.0f); busBr = busBl; busL.prepare (F); busR.prepare (F);
+                rawStep = 1.0 / (0.020 * sr);
+                fit.prepare (sr, F); chain.prepare (sr);
                 resetAll();
             }
 
@@ -368,7 +395,7 @@ namespace cov
             {
                 for (int b = 0; b < kBands; ++b) { emS[b] = eoS[b] = emL[b] = eoL[b] = 0; bpMe[b].reset(); bpOth[b].reset(); bpMe2[b].reset(); bpOth2[b].reset(); }
                 for (int b = 0; b < kLowBands; ++b) { cEm[b] = cEo[b] = cC[b] = cEp[b] = cCp[b] = 0; bpProc[b].reset(); bpProc2[b].reset(); }
-                frames = activeFrames = 0;
+                frames = activeFrames = 0; learned = sinceSave = aloneFor = 0; known = holding = letGo = wasActive = false; lIn = lOut = lN = 0;
                 mudNum = mudNumP = mudDen = 0; smNum = smNumP = smDen = 0;
                 resetAlign();
             }
@@ -380,7 +407,7 @@ namespace cov
                 eOnMe = eOnOth = eLoMe = eLoOth = 0; hN = 0; decim = 0;
                 envMe = envOth = 0; onPrev1Me = onPrev2Me = onPrev1Oth = onPrev2Oth = std::log (1e-3);
                 hpOnMe.reset(); hpOnOth.reset(); for (auto& f : lpMe) f.reset(); for (auto& f : lpOth) f.reset();
-                lateMs = 0; conf = 0;
+                lateMs = 0; conf = 0; alignOdd = 0;
             }
             void resetAll()
             {
@@ -399,6 +426,10 @@ namespace cov
                 sgn = sgnT = 1.0; compDb = weightDb = 0; gainT = gain = std::pow (10.0, outDb / 20.0);
                 transport = tNone; seenOthers = 0; scLevel = 0; alignState = 0; lowCorrNow = 0;
                 subN = 0;
+                coreT = core = 1; userT = user = std::pow (10.0, outDb / 20.0); rawT = false; rawMix = 0; masters.reset();
+                for (int i = 0; i < 2; ++i) { kRaw[i].reset(); kOut[i].reset(); kBus[i].reset(); }
+                std::fill (four.begin(), four.end(), 0.0f); fIn = fOut = lIn = lOut = lN = 0; busL.reset(); busR.reset();
+                fit.reset(); chain.reset();
                 resetAnalysis();
                 vw = View{}; vw.latency = LAT;
             }
@@ -434,7 +465,7 @@ namespace cov
             //------------------------------------------------------------------
             void params (const float* v)
             {
-                if (havePars && std::memcmp (v, lastP, sizeof (lastP)) == 0) return;
+                if (havePars && std::memcmp (v, lastP, sizeof (lastP)) == 0) { if (box->pending) recall(); return; }
                 std::memcpy (lastP, v, sizeof (lastP)); havePars = true;
                 role = std::clamp ((int) std::lround (v[pRole]), 0, kNumRoles - 1);
                 group = std::clamp ((int) std::lround (v[pGroup]), 1, 16);
@@ -463,7 +494,62 @@ namespace cov
                 if (lowEnd == mOff) hpMixT = 0;
                 else if (lowEnd == mManual && ! isMaster()) { hpTarget = lowCut; hpMixT = 1; }
                 if (depth == 0 && lowEnd == mOff) { for (int b = 0; b < kBands; ++b) { cutDb[b] = carveTgt[b] = carveApp[b] = 0; } compDb = 0; }
+                matchOn = v[pMatch] > 0.5f; glueAmt = std::clamp ((double) v[pGlue], 0.0, 100.0) / 100.0; throughMs = std::clamp ((double) v[pThrough], 10.0, 60.0);
+                chain.setParams (matchOn && isMaster(), isMaster() ? glueAmt : 0.0, throughMs);
                 updateGain();
+                if (box->pending) recall();
+            }
+            // Start from what was learned before (the same role): the averages, the decisions made from them, and every glide at its end.
+            void recall()
+            {
+                box->pending = false;
+                const LayerMemory& m = box->mem;
+                if (! m.valid || m.role != role) return;
+                if (isMaster()) { chain.mem = m.ms; chain.recall(); return; }
+                for (int b = 0; b < kBands; ++b) { emS[b] = m.emS[b]; eoS[b] = m.eoS[b]; emL[b] = m.emL[b]; eoL[b] = m.eoL[b]; }
+                for (int b = 0; b < kLowBands; ++b) { cEm[b] = m.coh[0][b]; cEo[b] = m.coh[1][b]; cC[b] = m.coh[2][b]; cEp[b] = m.coh[3][b]; cCp[b] = m.coh[4][b]; }
+                eOnMe = m.e4[0]; eOnOth = m.e4[1]; eLoMe = m.e4[2]; eLoOth = m.e4[3];
+                const double step = 1000.0 * D / sr;
+                for (int l = -M; l <= M; ++l)
+                {
+                    const double x = std::clamp (l * step / m.stepMs + m.M, 0.0, 2.0 * m.M); const int i = std::min ((int) x, 2 * m.M - 1); const double u = x - i;
+                    aOn[(size_t) (l + M)] = m.aOn[i] + u * (m.aOn[i + 1] - m.aOn[i]); aLo[(size_t) (l + M)] = m.aLo[i] + u * (m.aLo[i + 1] - m.aLo[i]);
+                }
+                PiL = m.PiL; PoL = m.PoL; compDb = m.compDb; learned = m.heard; known = true; holding = true; letGo = false; aloneFor = 0;
+                if (alignMode == mAuto && ! isAnchor()) shTarget = clampShift ((int) std::lround (m.shiftMs * 0.001 * sr));
+                if (polMode == mAuto && ! isAnchor()) sgnT = m.sign;
+                if (lowEnd == mAuto && ! isAnchor()) { hpTarget = m.hpTarget; hpMixT = m.hpMix; }
+                shMkDb = keepLoud && shAmtT > 0 ? m.shMk : 0.0;
+                decide();
+                // no glides: the first sample already sounds as the last one did
+                dCur = dOld = dNew = LAT + shTarget; xfOn = false; xf = 1; sgn = sgnT;
+                for (int b = 0; b < kBands; ++b) { carveCur[b] = carveApp[b]; bellOn[b] = carveCur[b] != 0.0; if (bellOn[b]) bell[b] = bellCoef (gBell[b], kBellQ, carveCur[b]); }
+                hpMix = hpMixT; hpCur = hpTarget; hpLive = hpMix > 0; if (hpLive) { const double g = std::tan (kPi * std::min (hpCur, 0.45 * sr) / sr); hp1 = hpCoef (g, 0.5412); hp2 = hpCoef (g, 1.3066); }
+                shRole = role; shAmt = shAmtT; shOn = shAmt > 0; if (shOn) { shapeCoefs(); shDirty = false; }
+                updateGain(); gain = gainT; core = coreT; user = userT;
+            }
+            // Keep what is known now: at the end of each sound, and once a second in a long one. Never in a bounce (two bounces are the same),
+            // never while nobody is seen, and with Lock Randomness on only until it has heard enough (then every play starts the same).
+            void remember()
+            {
+                sinceSave = 0;
+                LayerMemory& m = box->mem;
+                if (offline || (locked && m.valid && m.role == role && m.heard >= 3.0)) return;
+                if (isMaster())
+                {
+                    if (listenKey) return;
+                    const MasterMemory now = chain.now(); if (! now.valid) return;
+                    m = LayerMemory{}; m.valid = true; m.role = role; m.ms = now; m.heard = now.heard; box->publish();
+                    return;
+                }
+                if (transport == tNone || learned < 0.3) return;
+                m.valid = true; m.role = role; m.heard = learned; m.stepMs = 1000.0 * D / sr; m.M = M;
+                for (int b = 0; b < kBands; ++b) { m.emS[b] = emS[b]; m.eoS[b] = eoS[b]; m.emL[b] = emL[b]; m.eoL[b] = eoL[b]; }
+                for (int b = 0; b < kLowBands; ++b) { m.coh[0][b] = cEm[b]; m.coh[1][b] = cEo[b]; m.coh[2][b] = cC[b]; m.coh[3][b] = cEp[b]; m.coh[4][b] = cCp[b]; }
+                m.e4[0] = eOnMe; m.e4[1] = eOnOth; m.e4[2] = eLoMe; m.e4[3] = eLoOth;
+                for (int i = 0; i < 2 * M + 1; ++i) { m.aOn[i] = aOn[(size_t) i]; m.aLo[i] = aLo[(size_t) i]; }
+                m.compDb = compDb; m.hpTarget = hpTarget; m.hpMix = hpMixT; m.shiftMs = 1000.0 * shTarget / sr; m.sign = sgnT; m.PiL = PiL; m.PoL = PoL; m.shMk = shMkDb;
+                box->publish();
             }
             bool isMaster() const { return role == rMaster; }
             bool isAnchor() const { return kRoles[role].anchor; }
@@ -472,6 +558,8 @@ namespace cov
             {
                 const double db = (isMaster() ? 0.0 : weightDb + shMkDb + makeupDb) + outDb;
                 gainT = db == 0.0 ? 1.0 : std::pow (10.0, db / 20.0);
+                const double c = isMaster() ? 0.0 : weightDb + shMkDb, u = (isMaster() ? 0.0 : makeupDb) + outDb;
+                coreT = c == 0.0 ? 1.0 : std::pow (10.0, c / 20.0); userT = u == 0.0 ? 1.0 : std::pow (10.0, u / 20.0);
             }
 
             //------------------------------------------------------------------
@@ -525,6 +613,11 @@ namespace cov
                     const int r = (wp - dCur) & dlMask;
                     for (int c = 0; c < nch; ++c) y[c] = dl[c][(size_t) r];
                 }
+                // the Master's listen key plays every layer as it came in (at the plain latency); its input on the output's clock is measured too
+                const bool layer = ! isMaster(), wantRaw = rawT || rawMix > 0.0;
+                double dry[MaxCh] = {}, rl = 0, rr = 0;
+                if (layer || wantRaw) { const int r = (wp - LAT) & dlMask; for (int c = 0; c < nch; ++c) dry[c] = dl[c][(size_t) r]; foldSides (dry, nch, rl, rr); }
+                if (! layer) { double bl, br; foldSides (in, nch, bl, br); busBl[(size_t) idx] = (float) kBus[0].run (bl); busBr[(size_t) idx] = (float) kBus[1].run (br); }
                 wp = (wp + 1) & dlMask;
 
                 // polarity
@@ -588,9 +681,24 @@ namespace cov
                     }
                     pPre += pre; pPost += post; grMax = std::max (grMax, cGr);
                 }
+                if (core != coreT) { core += (coreT - core) * gainC; if (std::abs (core - coreT) < 1e-7) core = coreT; }
+                if (user != userT) { user += (userT - user) * gainC; if (std::abs (user - userT) < 1e-7) user = userT; }
+                if (layer)
+                {
+                    double ol, orr; if (bypassed) { ol = rl; orr = rr; } else { foldSides (y, nch, ol, orr); ol *= core; orr *= core; }
+                    const double a = kRaw[0].run (rl), b = kRaw[1].run (rr), c = kOut[0].run (ol), d = kOut[1].run (orr);
+                    four[(size_t) idx] = (float) a; four[(size_t) (F + idx)] = (float) b; four[(size_t) (2 * F + idx)] = (float) c; four[(size_t) (3 * F + idx)] = (float) d;
+                    fIn += a * a + b * b; fOut += c * c + d * d;
+                }
+                else if (chain.busy()) chain.process (y, nch, listenKey && ! offline);
                 // gain
                 if (gain != gainT) { gain += (gainT - gain) * gainC; if (std::abs (gain - gainT) < 1e-7) gain = gainT; }
                 if (gain != 1.0) for (int c = 0; c < nch; ++c) y[c] *= gain;
+                if (wantRaw)
+                {
+                    if (rawT) rawMix = std::min (1.0, rawMix + rawStep); else rawMix = std::max (0.0, rawMix - rawStep);
+                    for (int c = 0; c < nch; ++c) y[c] += rawMix * (dry[c] * user - y[c]);
+                }
 
                 // layout
                 for (int c = 0; c < sk::MaxOut; ++c) out[c] = 0.0;
@@ -681,8 +789,30 @@ namespace cov
                 scStore.put (k, scBuf.data());
                 if (! handle.valid()) handle.claim();
                 handle.setMeta (group, isMaster(), F, srHz);
+                const double fr = (double) F / sr;
+                if (! isMaster())
+                {
+                    if (lastActive && known) { const double a = fr / std::min (lN += fr, 4.0); lIn += (fIn / F - lIn) * a; lOut += (fOut / F - lOut) * a; }   // this layer's loudness in and out
+                    fIn = fOut = 0;
+                    handle.publishFour (k, four.data(), F, learned >= 0.6 || holding);
+                }
                 handle.publish (k, frameBuf.data(), F, clockValid);
+                masters.look (handle.index(), group, isMaster() ? fit.heardMask() : 0u);
+                rawT = masters.listen && ! isMaster() && ! offline;
+                if (isMaster())
+                {
+                    if (listenKey && ++listenFrames * fr > 60.0) listenKey = false;      // (a window that went away with the key down)
+                    busL.put (k, busBl.data()); busR.put (k, busBr.data());
+                    const long long a = k - link::kLag; const float* bl = busL.get (a); const float* br = busR.get (a);
+                    if (bl != nullptr && br != nullptr) fit.frame (handle.index(), group, srHz, a, bl, br, listenKey || ! clockValid);
+                    const bool other = masters.otherMatches;
+                    chain.setWant (fit.wanted() && ! other, fit.wantDb, fit.peakRatio, listenKey || (offline && box->mem.valid && box->mem.role == rMaster));
+                    handle.setMaster (listenKey && ! offline, matchOn && ! other ? fit.heardMask() : 0u);
+                }
                 analyse (k - link::kLag, scBusFrame);
+                sinceSave += lastActive ? fr : 0.0;
+                if ((wasActive && ! lastActive) || sinceSave >= 1.0) remember();
+                wasActive = lastActive;
                 scBusFrame = scBusNow;
             }
 
@@ -753,9 +883,26 @@ namespace cov
                 double Em = 0, Eo = 0;
                 for (int b = 0; b < kBands; ++b) { Em += em[b]; Eo += eo[b]; }
                 const bool active = Em > 1e-10 || (layer && Eo > 1e-10);
+                if (layer)
+                {   // nobody there now (a solo, a mute, a bounce of this track alone): it keeps what it learned; played live, for ten seconds of sound
+                    const double fs = (double) F / sr;
+                    if (transport != tNone)
+                    {
+                        if (letGo && box->mem.valid && box->mem.role == role) { recall(); }
+                        letGo = false; aloneFor = 0; holding = false;
+                        if (active) { learned += fs; known = true; }
+                    }
+                    else if (known && ! letGo)
+                    {
+                        holding = true; if (active) aloneFor += fs;
+                        if (! offline && aloneFor > 10.0) { letGo = true; holding = false; known = false; learned = 0; }
+                    }
+                }
                 if (active) ++activeFrames;
                 lastActive = active;
                 if (! active) { buildView (true); return; }   // silence: hold what was learned
+                if (layer && holding) { if (depth == 0.0 || lastDepth != depth) decide(); lastDepth = depth; buildView (true); return; }
+                lastDepth = depth;
 
                 // band levels: carve speed (attack / release) and slow (1 s, for loudness and low end)
                 static const double att[3] = { 0.008, 0.025, 0.080 }, rel[3] = { 0.120, 0.300, 0.900 };
@@ -866,7 +1013,7 @@ namespace cov
             //------------------------------------------------------------------
             void decide()
             {
-                const bool alone = transport == tNone;
+                const bool alone = transport == tNone && ! holding;
                 // 1 CARVE
                 if (depth > 0.0 && ! alone)
                 {
@@ -918,11 +1065,24 @@ namespace cov
                 else if (isAnchor()) { shTarget = 0; alignState = 4; }
                 else if (conf >= VerdictRules::confMin && bestR - rOn[M] > 0.02)
                 {
+                    alignOdd = 0;
                     const int want = std::abs (lateMs) < VerdictRules::lateFound ? 0 : clampShift ((int) std::lround (-lateMs * 0.001 * sr));   // under 1 ms: left alone
                     if (std::abs (want - shTarget) > (int) (0.0003 * sr)) shTarget = want;
                     alignState = 2;
                 }
-                else alignState = shTarget != 0 ? 2 : 1;
+                else
+                {
+                    // the shift stands while nothing better is found; but a layer that was moved into place (it fits better as it is than
+                    // where the shift puts it) is let go after a second of such sound
+                    if (shTarget != 0 && ! alone && ! holding && nOn > 1e-13)
+                    {
+                        const int at = std::clamp (M + (int) std::lround (-(double) shTarget / D), 0, 2 * M);
+                        double here = 0, there = 0; for (int q = -1; q <= 1; ++q) { here = std::max (here, rOn[std::clamp (M + q, 0, 2 * M)]); there = std::max (there, rOn[std::clamp (at + q, 0, 2 * M)]); }
+                        if (std::abs (at - M) > 2 && here > there + 0.02) ++alignOdd; else alignOdd = std::max (0, alignOdd - 1);
+                        if (alignOdd * F / sr > 1.0) { shTarget = 0; alignOdd = 0; }
+                    }
+                    alignState = shTarget != 0 ? 2 : 1;
+                }
 
                 // 4 POLARITY (correlation of the low bands at the lag this layer is heard at)
                 const int li = std::clamp (M + (int) std::lround (-(double) shTarget / D), 0, 2 * M);
@@ -1074,9 +1234,21 @@ namespace cov
                 v.lostDb = isMaster() ? 0.0f : (float) (carveLost + shapeLost + shCompLost);
                 v.madeUpDb = isMaster() ? 0.0f : (float) (carveMade + shMkDb + makeupDb);
                 v.seen = isMaster() ? seenOthers : 1 + seenOthers;
+                v.holding = holding && transport == tNone; v.listening = isMaster() ? listenKey && ! offline : rawMix > 0.0;
+                v.masterSeen = ! isMaster() && masters.found >= 0;
+                if (isMaster())
+                {
+                    v.matchReady = fit.wanted();
+                    v.matchState = ! matchOn ? mtOff : (masters.otherMatches ? mtOther : fit.state);
+                    v.matchDb = (float) chain.matchDb(); v.glueMakeDb = (float) chain.glueDb(); v.glueGrDb = (float) chain.grDb(); v.heldBackDb = (float) chain.heldBack(); v.masterGainDb = (float) chain.totalDb();
+                    v.loudInLufs = (float) fit.loudIn; v.loudOutLufs = (float) fit.loudOut;
+                    v.busPeakDb = (float) chain.busPeakDb(); v.rawPeakDb = (float) chain.rawPeakDb(); v.outPeakDb = (float) (chain.outPeakDb() + outDb);
+                }
 
                 // the other layers, by their status blocks (registry only)
                 float stb[link::kStatus];
+                double sIn = 0, sOut = 0; int sN = 0;   // the layers' loudness before and after Coven, added as powers
+                if (v.masterSeen && link::readStatus (masters.found, stb)) { v.masterHoldsDb = stb[link::sMatchDb]; v.masterGlueDb = stb[link::sGlueTake]; }
                 int nl = 0; double bestMud = -1e30, bestCan = -1e30;
                 v.mudWith = -1; v.cancelWith = -1;
                 if (! isMaster()) { LayerView& me = v.layer[nl++]; selfLayer (me, hpG, gDb); }
@@ -1087,12 +1259,15 @@ namespace cov
                         if ((int) stb[link::sGroup] != group || (int) stb[link::sRole] == rMaster) continue;
                         LayerView& lv = v.layer[nl++];
                         fromStatus (lv, j, stb);
+                        if (lv.lossKnown) { sIn += std::pow (10.0, stb[link::sLoudIn] / 10.0); sOut += std::pow (10.0, stb[link::sLoudOut] / 10.0); ++sN; }
                         double m = 0; for (int b = kMudLo; b <= kMudHi; ++b) m += std::pow (10.0, stb[link::sBand0 + b] / 10.0);
                         if (m > bestMud) { bestMud = m; v.mudWith = lv.role; }
                         if (v.cancelBand >= 0 && stb[link::sBand0 + v.cancelBand] > bestCan) { bestCan = stb[link::sBand0 + v.cancelBand]; v.cancelWith = lv.role; }
                     }
                 for (int i = nl; i < kMaxLayers; ++i) v.layer[i].valid = false;
                 v.nLayers = nl;
+                if (! isMaster() && lIn > 1e-12 && lOut > 1e-12 && lN > 0.5) { sIn += lIn; sOut += lOut; ++sN; }
+                v.stackLossKnown = sN >= 2 && sIn > 0 && sOut > 0; v.stackLossDb = v.stackLossKnown ? (float) (10.0 * std::log10 (sIn / sOut)) : 0.0f;
                 if (isMaster())
                 {
                     // the stack's buildup over the layers it sees (estimated outputs)
@@ -1136,6 +1311,7 @@ namespace cov
                 lv.cancelHz = vw.cancelHz; lv.cancelPostDb = vw.cancelPostDb; lv.mudPostDb = vw.mudPostDb; lv.subPostDb = vw.subPostDb;
                 lv.othersSubDb = vw.othersSubDb; lv.polarity = vw.polarity; lv.cancelWith = vw.cancelWith;
                 lv.cancelFoundDb = vw.cancelFoundDb; lv.lowCorrFound = vw.lowCorrFound;
+                lv.lossKnown = lIn > 1e-12 && lOut > 1e-12 && lN > 0.5; lv.lossDb = lv.lossKnown ? (float) (10.0 * std::log10 (lIn / lOut)) : 0.0f;
             }
 
             static void fromStatus (LayerView& lv, int slot, const float* s)
@@ -1154,6 +1330,7 @@ namespace cov
                 lv.polarity = s[link::sPolarity] < 0 ? -1 : 1; lv.cancelWith = (int) s[link::sCancelWith];
                 lv.found = (uint8_t) s[link::sFound]; lv.still = (uint8_t) s[link::sStill];
                 lv.cancelFoundDb = s[link::sCancelFoundDb]; lv.lowCorrFound = s[link::sLowCorrFound];
+                lv.lossKnown = s[link::sLoudIn] > -119.0f && s[link::sLoudOut] > -119.0f; lv.lossDb = lv.lossKnown ? s[link::sLoudIn] - s[link::sLoudOut] : 0.0f;
             }
 
             void publishStatus (const View& v, const double*, double)
@@ -1169,11 +1346,15 @@ namespace cov
                 s[link::sOthersSubDb] = v.othersSubDb; s[link::sCancelWith] = (float) v.cancelWith; s[link::sCancelHz] = v.cancelHz;
                 s[link::sCancelFoundDb] = v.cancelFoundDb; s[link::sLowCorrFound] = v.lowCorrFound;
                 for (int b = 0; b < kBands; ++b) { s[link::sBand0 + b] = v.meDb[b]; s[link::sCarve0 + b] = v.carveDb[b] + (float) shapeB[b]; }   // the others see the carve and the shape as one curve
+                const bool lk = lIn > 1e-12 && lOut > 1e-12 && lN > 0.5;
+                s[link::sLoudIn] = lk ? (float) (10.0 * std::log10 (lIn)) : -120.0f; s[link::sLoudOut] = lk ? (float) (10.0 * std::log10 (lOut)) : -120.0f;
+                s[link::sMatchDb] = v.masterGainDb; s[link::sGlueTake] = v.glueGrDb;
                 handle.publishStatus (s);
             }
         };
 
         State s_;
+        MemoryBox box;
         Capture cap;
         State& st() { return s_; }
     };

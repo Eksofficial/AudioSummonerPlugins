@@ -58,7 +58,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vessel | 2.13.1 |
 | | | Exorcist | 2.5.1 |
 | | | Herald | 1.10.0 |
-| | | Coven | 1.11.1 |
+| | | Coven | 1.12.0 |
 | | | Masquerade (retired) | 2.5.1 |
 | | | Aether | 1.24.3 |
 | | | Reaver | 2.6.0 |
@@ -150,6 +150,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Old sessions:** the kept sound, its audition and its takes are bit-identical to 1.6.2. The one difference is on surround tracks: Horizon folded them into the front pair even at rest; now every speaker passes untouched, and all of them fall.
 - The host is told how long a fall and its echo last (kit, opt-in: `Traits::tailFor` and `TakeSet::ignoreParams`; no other plugin changes).
 - `tests/t_live.cpp` on generated sounds: every layout, joins, landing on the beat, the ways back, loops, random settings, cost. Window compiled with JUCE 8.0.6 and drawn on Linux in both looks; not built for a DAW.
+
+### Coven 1.12.0 (2026-12-28): a Master that matches and glues, and layers that remember
+- **The Master matches the level** (Match): it finds the layers in the bus, at your own faders and pans, and gives one steady gain that makes the stack as loud
+  as the layers were. It keeps peaks under -1 dBFS, or adds 2 dB at most where your layers already pass that. Your own Output and Make-up moves stay as you set them.
+- **The Master glues the stack** (Glue 0-100 %, Let Through 10-60 ms): a bus compressor set against the stack's own loudness. It makes up what it takes, 3 dB at most;
+  lows under 90 Hz and the LFE do not trigger it.
+- **A listen key**: hold it on the Master and every layer plays without Coven at the same loudness.
+- **The layers remember what they learned**, saved with the session: the first hit after opening a project, and every export, is as loud as the loop. This is where most of
+  the missing level was. Solo and mute no longer wipe it. Old sessions gain it once they have played.
+- Fixed: Auto Align could stay stuck on a shift that no longer fitted.
+- Window: with the Role on Master, three cards (the match, the glue, the out); a layer says what its Master does, and its own Capture is in the gear.
+- A Master from an older session or preset opens with Match and Glue off and sounds bit for bit as before. The manual's text is new; its PDF is not printed yet.
 
 ### Conflagration 0.17.0 (2026-12-28): the grimoire window
 - The window is in the grimoire look, dark or on paper (the Light key). The sound, the presets and every control are the same.

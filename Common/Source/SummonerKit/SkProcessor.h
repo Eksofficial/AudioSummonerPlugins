@@ -417,6 +417,10 @@ namespace sk
     template <class D, class = void> struct HasOffline : std::false_type {};
     template <class D> struct HasOffline<D, std::void_t<decltype (std::declval<D&>().setOffline (true))>> : std::true_type {};
 
+    // Does the engine want to know that Lock Randomness or Bypass is on? (optional Dsp::setHostFlags (bool locked, bool bypassed), before every setParams)
+    template <class D, class = void> struct HasHostFlags : std::false_type {};
+    template <class D> struct HasHostFlags<D, std::void_t<decltype (std::declval<D&>().setHostFlags (true, true))>> : std::true_type {};
+
     // Does the engine want a call at the end of prepareToPlay, once its saved sounds are back in memory? (optional Dsp::memoryReady(),
     // not on the audio thread: slow work on the sounds, so that a render starts with it done)
     template <class D, class = void> struct HasMemoryReady : std::false_type {};
@@ -886,6 +890,8 @@ namespace sk
                 }
             if constexpr (HasOffline<Dsp>::value)
                 dsp.setOffline (isNonRealtime());
+            if constexpr (HasHostFlags<Dsp>::value)
+                dsp.setHostFlags (locked, bypassParam != nullptr && bypassParam->getValue() >= 0.5f);
             dsp.setParams (linked ? vMod : v);
             if constexpr (HasExtra<Dsp>::value)
             {

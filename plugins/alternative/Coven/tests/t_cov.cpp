@@ -250,6 +250,7 @@ static Stack makeLayers (const std::vector<Layer>& s, std::function<std::vector<
 static int usedSlots() { int u = 0; for (auto& s : link::registry().slot) u += s.used.load(); return u; }
 
 //==============================================================================
+#ifndef COV_HOST_ONLY   // (t_master.cpp borrows the host and the layers above)
 int main (int argc, char** argv)
 {
     const uint32_t seed = argc > 1 ? (uint32_t) atoi (argv[1]) : 7;
@@ -287,7 +288,7 @@ int main (int argc, char** argv)
         for (const auto& pr : presets())
         {
             if (sk::presetValues (pr, kParams, kNumParams)[pLowEnd] == mManual) continue;
-            auto pv = sk::presetValues (pr, kParams, kNumParams); pv[pRoleShape] = 0;
+            auto pv = sk::presetValues (pr, kParams, kNumParams); pv[pRoleShape] = 0; pv[pMatch] = pv[pGlue] = 0;   // (Match and Glue: t_master.cpp)
             auto x = makeInst (&clean[LTail], pv);
             std::vector<Inst*> v { x.get() };
             runHost (v, n, fixedBlock (512));
@@ -675,7 +676,7 @@ int main (int argc, char** argv)
         StackOpts o = base; o.seconds = 6; o.hitEvery = 4;
         const auto one = makeStack (o);
         Layer bus = sumOf (one);
-        auto m = makeInst (&bus, withP ({ { pRole, rMaster } }));
+        auto m = makeInst (&bus, withP ({ { pRole, rMaster }, { pMatch, 0 }, { pGlue, 0 } }));
         std::vector<Inst*> v { m.get() };
         m->d->command (Dsp::cmdCapture);
         runHost (v, (long long) (5.0 * SR), fixedBlock (512));
@@ -767,7 +768,7 @@ int main (int argc, char** argv)
         // the other roles: finite, bounded; Custom and Master have no shape (bit exact)
         for (int role : { rBody, rTail, rTexture, rCustom, rMaster })
         {
-            auto x = makeInst (&clean[LTail], withP ({ { pRole, (float) role }, { pRoleShape, 100 } }));
+            auto x = makeInst (&clean[LTail], withP ({ { pRole, (float) role }, { pRoleShape, 100 }, { pMatch, 0 }, { pGlue, 0 } }));
             std::vector<Inst*> v { x.get() };
             runHost (v, n, fixedBlock (512));
             const double d = db (bandE (mono (clean[LTail]), from, to, 0, 120)) - db (bandE (Sig ([&] { Sig m ((size_t) n); for (long long i = 0; i < n; ++i) m[(size_t) i] = 0.5 * (x->oL[(size_t) (i + 1024)] + x->oR[(size_t) (i + 1024)]); return m; }()), from, to, 0, 120));
@@ -869,3 +870,4 @@ int main (int argc, char** argv)
     printf ("%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }
+#endif
