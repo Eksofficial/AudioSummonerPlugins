@@ -94,7 +94,7 @@ void Chantry2Console::drawPicture (juce::Graphics& g, juce::Rectangle<float> r, 
         case fReverb: case fShimmer:
             for (int i = 0; i < 7; ++i)
             {
-                const float u = std::fmod ((float) i / 7.0f + t * 0.10f, 1.0f), rr = w * 0.5f * u; if (u > 0.25f + 0.75f * a) continue;
+                const float u = std::fmod ((float) i / 7.0f + t * 0.10f, 1.0f), rr = w * 0.5f * u; if (u > 0.4f + 0.6f * a) continue;
                 g.setColour (c.withAlpha (glow * (1.0f - u))); juce::Path p; const float by = r.getBottom() - 4.0f - (fx == fShimmer ? u * h * 0.45f : 0.0f);
                 p.addCentredArc (cx, by, rr, rr * 0.9f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true); g.strokePath (p, juce::PathStrokeType (1.4f));
             }
@@ -112,7 +112,7 @@ void Chantry2Console::drawPicture (juce::Graphics& g, juce::Rectangle<float> r, 
             for (int i = 0; i < 40; ++i)
             {
                 if ((float) i > 6.0f + 34.0f * a) break;
-                const float u = std::fmod ((float) i * 0.618f + t * 0.05f, 1.0f), v = std::fmod ((float) i * 0.377f + 0.13f, 1.0f), s = 2.0f + 3.0f * std::fmod ((float) i * 0.71f, 1.0f);
+                const float u = std::fmod ((float) i * 0.618f + t * 0.05f, 1.0f), hs = std::sin ((float) i * 78.233f + 1.0f) * 437.585f, v = hs - std::floor (hs), s = 2.0f + 3.0f * std::fmod ((float) i * 0.71f, 1.0f);
                 g.setColour (c.withAlpha (glow * (0.35f + 0.65f * std::sin (juce::MathConstants<float>::pi * u)))); g.fillEllipse (r.getX() + w * u - s * 0.5f, r.getY() + h * (0.1f + 0.8f * v) - s * 0.5f, s, s);
             }
             break;
@@ -156,7 +156,7 @@ void Chantry2Console::drawRow (juce::Graphics& g, juce::Rectangle<float> pad)
         arch.startNewSubPath (r.getX(), r.getBottom()); arch.lineTo (r.getX(), r.getY() + rad); arch.addCentredArc (r.getCentreX(), r.getY() + rad, rad, rad, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, false); arch.lineTo (r.getRight(), r.getBottom()); arch.closeSubPath();
         g.setColour (kScreen); g.fillPath (arch); g.setColour (lit.withAlpha (on ? 0.07f : 0.02f)); g.fillPath (arch);
         g.setColour (edge.withAlpha (on || target ? 0.9f : 0.4f)); g.strokePath (arch, juce::PathStrokeType (target ? 2.2f : 1.3f));
-        const float amt = haveView && on && view.fx[(size_t) k] == f ? view.amount[(size_t) k] : 0.0f, lv = haveView ? view.level[(size_t) k] : 0.0f;
+        const float amt = ! on ? 0.0f : (haveView ? (view.fx[(size_t) k] == f ? view.amount[(size_t) k] : 0.0f) : typed.getParam (fxParam (f, oAmount)) * typed.getParam (pIntensity) * 1.0e-4f), lv = haveView ? view.level[(size_t) k] : 0.0f;
         const auto pic = r.reduced (12.0f, 0.0f).withTrimmedTop (rad * 0.55f).withTrimmedBottom (12.0f);
         if (f >= 0) { juce::Graphics::ScopedSaveState ss (g); g.reduceClipRegion (arch); drawPicture (g, pic, f, amt, lv, on ? lit : kTextDim.withAlpha (0.5f)); }
         else { g.setColour (kTextDim.withAlpha (0.6f)); g.setFont (mono (8.5f)); g.drawText ("EMPTY", pic, juce::Justification::centred, false); }
@@ -181,7 +181,7 @@ void Chantry2Console::tick()
     for (int k = 0; k < kPlaces; ++k)
     {
         const int f = fxAt (k);
-        put (fxKeys[(size_t) k], (f >= 0 ? juce::String (kFxNames[f]).toUpperCase() : juce::String ("EMPTY")) + "  v");
+        put (fxKeys[(size_t) k], (f >= 0 ? juce::String (kFxNames[f]).toUpperCase() : juce::String ("EMPTY")) + "  ...");
         put (moveKeys[(size_t) k], f < 0 ? juce::String ("-") : (juce::roundToInt (typed.getParam (fxParam (f, oMove))) == mFollows ? juce::String ("FOLLOWS") : juce::String (kMoveNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (fxParam (f, oMove))))]).toUpperCase()));
     }
 }
@@ -191,10 +191,9 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
 {
     // one page: the page keys go, and the room holds UNDO for the dice
     pageKey2.setVisible (false);
-    pageKey1.text = "UNDO"; pageKey1.isOn = [] { return false; }; pageKey1.onClick = [this] { undoDice(); }; pageKey1.setBounds (516, 20, 60, 28);
+    pageKey1.text = "UNDO"; pageKey1.isOn = [] { return false; }; pageKey1.onClick = [this] { undoDice(); }; pageKey1.setBounds (478, 20, 60, 28);
     pageKey1.setTooltip ("Takes back the last roll or nudge. Click again to have it back.");
-    randKey.text = "ROLL"; randKey.setBounds (476, 20, 38, 28); randKey.onClick = [this] { dice (false); };
-    randKey.setTooltip ("Rolls new effects into every place that is not locked. Intensity, Duck, Key, Scale and the levels stay. Right-click a dial to lock it on its own.");
+    randKey.setVisible (false);                                                 // the dice on the glass take RND's place
 
     //==========================================================================
     // the glass: KEY, SCALE, BREATH | ROLL, NUDGE, DISTANCE; the row in the middle
@@ -234,20 +233,20 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
         const int x = 20 + kCardStep * k, y = kCardY;
         card (juce::Rectangle<int> (x, y, kCardW, kCardH).toFloat(), kNumerals[k]);
         auto* lk = key ("LOCK", { x + 74, y + 5, 40, 18 }, 7.5f, [this, k] { return typed.getParam (pLock0 + k) > 0.5f; }, [this, k] { flip (typed.info (pLock0 + k).id); }, typed.paramHelp (pLock0 + k)); juce::ignoreUnused (lk);
-        key ("ON", { x + 118, y + 5, 38, 18 }, 7.5f, [this, k] { return placeOn (k); }, [this, k] { flip (typed.info (pOn0 + k).id); }, typed.paramHelp (pOn0 + k));
-        fxKeys[(size_t) k] = key ({}, { x + 8, y + 28, 148, 28 }, 11.0f, [] { return false; }, [this, k] { effectMenu (k, fxKeys[(size_t) k]); }, typed.paramHelp (pPlace0 + k));
+        key ("ON", { x + 118, y + 5, 38, 18 }, 7.5f, [this, k] { return fxAt (k) >= 0 && placeOn (k); }, [this, k] { flip (typed.info (pOn0 + k).id); }, typed.paramHelp (pOn0 + k));
+        fxKeys[(size_t) k] = key ({}, { x + 8, y + 27, 148, 26 }, 11.0f, [] { return false; }, [this, k] { effectMenu (k, fxKeys[(size_t) k]); }, typed.paramHelp (pPlace0 + k));
         auto one = [this, k] (int o, const char* nm, juce::Rectangle<int> b, std::function<juce::String()> lbl)
         {
             auto* d = dial (fxParam (std::max (0, fxAt (k)), o), nm, b);
             d->pick = [this, k, o] { const int f = fxAt (k); return f < 0 ? -1 : fxParam (f, o); };
-            d->pickLabel = std::move (lbl); d->enabledIf = [this, k] { return fxAt (k) >= 0; }; d->greyOn = [this, k] { return ! placeOn (k); };
+            d->pickLabel = std::move (lbl); d->enabledIf = [this, k] { return fxAt (k) >= 0; }; d->greyOn = [this, k] { return fxAt (k) < 0 || ! placeOn (k); };
             return d;
         };
-        one (oAmount, "Amount", { x + 32, y + 62, 100, 92 }, [] { return juce::String ("Amount"); });
+        one (oAmount, "Amount", { x + 32, y + 57, 100, 88 }, [] { return juce::String ("Amount"); });
         for (int o : { (int) oA, (int) oB })
         {
             auto lbl = [this, k, o] { const int f = fxAt (k); return juce::String (f < 0 ? "-" : kDialNames[f][o - oA]); };
-            one (o, "-", { o == oA ? x + 8 : x + 84, y + 152, 72, 66 }, lbl);
+            one (o, "-", { o == oA ? x + 8 : x + 84, y + 151, 72, 68 }, lbl);
         }
         moveKeys[(size_t) k] = key ({}, { x + 8, y + 222, 92, 24 }, 8.5f, [] { return false; }, [this, k]
         {
@@ -284,5 +283,7 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
 
    #if CHANTRY2_PLATES
     enable3D (Chantry2Assets::getNamedResource, "Chantry2");
+   #else
+    enable3D ([] (const char*, int&) -> const char* { return nullptr; }, "Chantry2");   // no plates yet: the flat drawing, and the layout for them can be written
    #endif
 }

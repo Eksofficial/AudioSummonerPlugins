@@ -244,9 +244,10 @@ namespace sk::con
         {
             const bool a = altIndex >= 0 && altOn && altOn();
             const int chosen = pick ? pick() : -1, want = pick ? (chosen >= 0 ? chosen : index) : (a ? altIndex : baseIndex);
+            if (pick && pickLabel && label != pickLabel()) { label = pickLabel(); repaint(); }
             if (want == index) return;
             if (dragging && prm != nullptr) prm->endChangeGesture();
-            dragging = false; index = want; label = pick && pickLabel ? pickLabel() : (a ? altLabel : baseLabel);
+            dragging = false; index = want; if (! (pick && pickLabel)) label = a ? altLabel : baseLabel;
             prm = proc.state->getParameter (proc.info (index).id); setTooltip (proc.paramHelp (index));
             sk::help::setTipTitle (*this, juce::String (proc.info (index).name));   // the tip card's heading
             lastValue = -1.0e9f; repaint();
@@ -418,8 +419,8 @@ namespace sk::con
             const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
             if (! dark) { g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f); }
             g.setColour (hw ? kInkDim : kText); g.setFont (mono (9.5f));
-            g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
-            if (! active()) { g.setColour (kCream.withAlpha (0.66f)); g.fillRect (b.expanded (0.0f)); }
+            g.drawText (pick && ! active() ? juce::String ("-") : skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
+            if (! active() && ! pick) { g.setColour (kCream.withAlpha (0.66f)); g.fillRect (b.expanded (0.0f)); }
         }
     private:
         void timerCallback() override
