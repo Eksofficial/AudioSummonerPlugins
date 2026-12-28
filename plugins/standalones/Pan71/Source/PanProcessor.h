@@ -10,6 +10,7 @@
 #include <memory>
 #include "SummonerKit/SkExtras.h"
 #include "SummonerKit/SkStandalone.h"
+#include "SummonerKit/SkStandaloneLink.h"
 #include "PanDsp.h"
 
 // Parameter indices (ids = pan71::Params field names; restartCount is not a parameter)
@@ -64,6 +65,7 @@ public:
         gate.apply (b, getSampleRate());
     }
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
+    void updateTrackProperties (const TrackProperties& props) override { if (strings != nullptr) strings->setTrack (props); }
     sk::lic::Gate gate { sk::lic::pan71 };   // offline licence key; unlicensed copies go silent 5 s in every 50
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -92,6 +94,7 @@ public:
     // ---- used by the editor ----
     void  getView (pan71::View& v) const { engine->fillView (v); }   // any thread
     float raw (int idx) const { return pv[(size_t) idx]->load(); }
+    float now (int idx) const { return strings != nullptr ? strings->at (idx, raw (idx)) : raw (idx); }   // audio thread: with what Puppeteer adds in this block
     juce::RangedAudioParameter* param (int idx) const { return apvts.getParameter (pp::ids[idx]); }
     int   outputChannels() const { return outChannels.load(); }
     int   inputChannels() const { return inChannels.load(); }
@@ -110,7 +113,7 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
-    pan71::Params readParams() const;
+    pan71::Params readParams (bool audio = false) const;   // audio: as Puppeteer moves them (audio thread only)
 
     std::array<std::atomic<float>*, pp::Count> pv {};
     std::atomic<int> currentPreset { 0 };
@@ -126,6 +129,8 @@ private:
 
     double fs = 44100.0;
     sk::sa::OutputStage outStage;   // Mix, Output trim, 7.1 / 5.1 / headphone-preview output (SkOutStage.h)
+
+    std::unique_ptr<sk::sa::PuppetStrings> strings;   // Summoner Link: Puppeteer moves the controls (made last)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanAudioProcessor)
 };

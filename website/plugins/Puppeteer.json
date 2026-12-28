@@ -1,6 +1,6 @@
 {
  "name": "Puppeteer",
- "tagline": "Modulates the other Audio Summoner plugins",
+ "tagline": "Moves the knobs of the other Audio Summoner plugins",
  "stats": [
   [
    "8",
@@ -11,7 +11,7 @@
    "sources"
   ],
   [
-   "1.9.0",
+   "2.0.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "no key needed"
   ]
  ],
- "caption": "Puppeteer",
+ "caption": "Puppeteer: LFO 1 moves five knobs in four plugins",
  "cover": {
   "motif": "army",
   "seed": 35
@@ -28,26 +28,44 @@
   {
    "title": "What it is",
    "paras": [
-    "Puppeteer is a modulator that lives on its own track. It has 25 sources (8 macros, 4 LFOs, 2 step sequencers, a follower, hits, 2 randoms, chaos, 2 maths and 4 Listen inputs) and threads them to any parameter of any linked plugin on any track.",
-    "The link works through shared memory on one computer, so there is no routing: insert Puppeteer, press LINK on the plugin you want to move, and drag a source onto one of its knobs.",
-    "Free: no key needed."
+    "Puppeteer moves the knobs of other Audio Summoner plugins, on any track of the project. Pick what moves (a dial of your own, an LFO, drawn steps, the sound of a track, chance), pick which knob it moves, and set how far.",
+    "There is nothing to route: every Audio Summoner plugin in the project is found by itself, and one source can move as many knobs in as many plugins as you like. Your own settings and your automation stay where they are; Puppeteer moves on top of them.",
+    "**Free:** no key needed."
    ]
   },
   {
    "title": "Getting started",
    "steps": [
-    "Copy **Puppeteer.vst3** into C:\\Program Files\\Common Files\\VST3.",
-    "Rescan plugins in your DAW.",
-    "Put it on a track that has sound playing: it is an effect and needs audio.",
-    "Open the preset menu and try **Slow Breath**, then move the dials.",
-    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+    "Copy **Puppeteer.vst3** into C:\\Program Files\\Common Files\\VST3 and rescan plugins in your DAW.",
+    "Put it on any track. The sound of that track passes through untouched; **Follower** and **Hits** listen to it.",
+    "**1, pick what moves.** A new Puppeteer has LFO 1 picked, and it is already running.",
+    "**2, press Connect a knob,** then move any knob in any other Audio Summoner plugin. It starts to move at once. (Or press **Pick from a list** and choose it by name.)",
+    "**3, set how far.** Drag its amount: to the right it goes up, to the left it goes down."
    ]
   },
   {
-   "title": "The controls",
+   "title": "The connections",
+   "figures": [
+    {
+     "src": "Puppeteer/list.png",
+     "caption": "Pick from a list: every plugin in reach, with its knobs"
+    }
+   ],
+   "bullets": [
+    "**One line for each knob:** its name, its plugin and track, how far it moves (drag it, or click the number to type), and an X. The dot shows what it does right now.",
+    "**Offset** (LFOs and steps): a head start for that knob only. At 180° two knobs move against each other.",
+    "**This one or All:** the two tabs show what the picked source moves, or everything.",
+    "**Right-click** a line for all the way up or down, the other way round, back to 25 %, or remove.",
+    "**A plugin that is not loaded** stays in the list in red, with its name. Click it to move its connections to another plugin of the same kind.",
+    "**A copied Puppeteer** (a duplicated track) holds still and asks: keep the connections, or start empty.",
+    "Up to 24 connections from one Puppeteer into one plugin, and up to four Puppeteers in a project."
+   ]
+  },
+  {
+   "title": "The sources",
    "table": {
     "cols": [
-     "Control",
+     "Source",
      "Range",
      "What it does"
     ],
@@ -55,162 +73,87 @@
      [
       "Macro 1–8",
       "0–100 %",
-      "A macro knob: link it to any parameters of any linked plugins, then turn it to move them all."
+      "Dials of your own. Turn or automate one, and everything connected to it moves."
      ],
      [
-      "LFO 1–4 Shape",
-      "Sine / Triangle / Saw Up / Saw Down / Square / Pulse / Smooth Random / Stepped Random",
-      "The LFO's shape. Smooth and stepped random repeat with the seed (Lock Randomness)."
+      "LFO: Shape",
+      "8 shapes",
+      "Sine, Triangle, Saw Up, Saw Down, Square, Pulse, Smooth Random, Stepped Random. The random ones repeat with the seed (Lock Randomness)."
      ],
      [
-      "LFO 1–4 Sync",
+      "LFO: Length",
+      "8 Bars down to 1/32, with dotted (D), triplet (T), quintuplet (Q) and septuplet (S) lengths",
+      "How long one round lasts when it follows the host. Mix lengths for polyrhythms."
+     ],
+     [
+      "LFO: Range",
+      "Both ways / Only up",
+      "Both ways: the knob swings above and below where you set it. Only up: it moves away from there and back."
+     ],
+     [
+      "LFO: Follow the host",
       "on / off",
-      "On: the LFO follows the host's beats, and every linked plugin works it out from its own transport (no lag, exact phase)."
+      "On: it keeps the song's beat, with no lag in any plugin. Off: it runs at Speed."
      ],
      [
-      "LFO 1–4 Rate",
+      "LFO: Speed",
       "0.01–20 Hz",
-      "Cycles per second when Sync is off."
+      "Rounds per second, when it does not follow the host."
      ],
      [
-      "LFO 1–4 Division",
-      "8 Bars / 4 Bars / 2 Bars / 1 Bar / 1/2 D / 1/2 / 1/2 T / 1/4 D / 1/4 / 1/4 Q / 1/4 T / 1/8 D / 1/8 / 1/8 Q / 1/8 S / 1/8 T / 1/16 D / 1/16 / 1/16 T / 1/32 / 1/32 T",
-      "One cycle when Sync is on. T = triplets, D = dotted, Q = quintuplets, S = septuplets: mix them for polyrhythms."
+      "LFO: Start",
+      "0–360°",
+      "Where in the round it starts."
      ],
      [
-      "LFO 1–4 Phase",
-      "0–360 deg",
-      "Where the cycle starts. Each thread also has its own phase offset (Alt-drag it on THE THREADS)."
+      "Steps: the bars",
+      "−100–100 %",
+      "Drag across them to draw. Double-click a bar for 0."
      ],
      [
-      "LFO 1–4 Polarity",
-      "Bipolar / Unipolar",
-      "Bipolar swings around the setting (-1..1); unipolar only adds (0..1)."
+      "Steps: Steps, One step is, Glide",
+      "1–16, 8 Bars down to 1/32, 0–100 %",
+      "How many steps play, how long each one is, and how softly one goes into the next."
      ],
      [
-      "Steps 1–16–2 Step 1",
-      "-100–100 %",
-      "A step's value (-100..100 %). Drag across the bars to draw."
+      "Steps: Follow the host, Speed",
+      "on / off, 0.1–32 /s",
+      "In time with the song, or free."
      ],
      [
-      "Steps 1–2 Length",
-      "1–16",
-      "How many steps play before it starts again."
+      "Follower: Gain, Rise, Fall",
+      "−12–36 dB, 0.5–500 ms, 5–3000 ms",
+      "It follows the loudness of the track Puppeteer sits on. Raise Gain if the line stays low."
      ],
      [
-      "Steps 1–2 Sync",
-      "on / off",
-      "On: one step per Division, from the host's beats (no lag in the linked plugins)."
+      "Hits: Sensitivity, Rise, Fall",
+      "0–100 %, 0–200 ms, 10–3000 ms",
+      "It jumps at each hit on that track, then falls."
      ],
      [
-      "Steps 1–2 Rate",
-      "0.1–32 /s",
-      "Steps per second when Sync is off."
+      "Listen 1–4",
+      "a signal of another plugin",
+      "It follows a level of any linked plugin, or a signal of its own (Aether's pitch, Slumber's echo)."
      ],
      [
-      "Steps 1–2 Division",
-      "8 Bars / 4 Bars / 2 Bars / 1 Bar / 1/2 D / 1/2 / 1/2 T / 1/4 D / 1/4 / 1/4 Q / 1/4 T / 1/8 D / 1/8 / 1/8 Q / 1/8 S / 1/8 T / 1/16 D / 1/16 / 1/16 T / 1/32 / 1/32 T",
-      "The length of one step when Sync is on."
+      "Random: Kind",
+      "4 kinds",
+      "Sample & Hold: a new value each time. Smooth Drift: glides between them. New Each Hit. New Each Play."
      ],
      [
-      "Steps 1–2 Glide",
-      "0–100 %",
-      "Glide into the next step over this much of the step."
+      "Random: New value every, Speed, Smooth",
+      "8 Bars down to 1/32, 0.01–30 Hz, 0–100 %",
+      "How often a new value comes, and how softly."
      ],
      [
-      "Follower Attack",
-      "0.5–500 ms",
-      "How fast the follower rises with Puppeteer's input."
-     ],
-     [
-      "Follower Release",
-      "5–3000 ms",
-      "How fast the follower falls."
-     ],
-     [
-      "Follower Gain",
-      "-12–36 dB",
-      "Gain before the follower: raise it for a quiet input (-60 dBFS = 0, 0 dBFS = full)."
-     ],
-     [
-      "Hit Sensitivity",
-      "0–100 %",
-      "How easily a hit in Puppeteer's input fires the Transient envelope (and New Each Hit randoms)."
-     ],
-     [
-      "Hit Attack",
-      "0–200 ms",
-      "The Transient envelope's rise after a hit."
-     ],
-     [
-      "Hit Decay",
-      "10–3000 ms",
-      "The Transient envelope's fall after a hit."
-     ],
-     [
-      "Random 1–2 Mode",
-      "Sample & Hold / Smooth Drift / New Each Hit / New Each Play",
-      "Sample & Hold: a new value each cycle. Smooth Drift: glides between them. New Each Hit: a new value at each hit in Puppeteer's input."
-     ],
-     [
-      "Random 1–2 Sync",
-      "on / off",
-      "On: a new value each Division of the host's beats."
-     ],
-     [
-      "Random 1–2 Rate",
-      "0.01–30 Hz",
-      "New values per second when Sync is off."
-     ],
-     [
-      "Random 1–2 Division",
-      "8 Bars / 4 Bars / 2 Bars / 1 Bar / 1/2 D / 1/2 / 1/2 T / 1/4 D / 1/4 / 1/4 Q / 1/4 T / 1/8 D / 1/8 / 1/8 Q / 1/8 S / 1/8 T / 1/16 D / 1/16 / 1/16 T / 1/32 / 1/32 T",
-      "How often a new value comes when Sync is on."
-     ],
-     [
-      "Random 1–2 Smooth",
-      "0–100 %",
-      "A glide from one value to the next."
-     ],
-     [
-      "Chaos Type",
+      "Chaos: Kind, Speed, Character, Smooth",
       "Lorenz / Rossler / Logistic",
-      "Lorenz and Rossler: smooth attractors that never repeat. Logistic: a stepped chaotic map."
+      "It wanders and never repeats. Logistic moves in steps."
      ],
      [
-      "Chaos Speed",
-      "0.01–10 x",
-      "How fast the attractor moves."
-     ],
-     [
-      "Chaos Character",
-      "0–100 %",
-      "Low: calmer, nearly periodic. High: wilder."
-     ],
-     [
-      "Chaos Smooth",
-      "0–100 %",
-      "Smooths the chaos (a glide between values)."
-     ],
-     [
-      "Math 1–2 Operation",
-      "A + B / A - B / A x B / Min / Max / Crossfade / Lag / Quantize / Invert / Rectify / Hold A on B / Scale A",
-      "How A and B combine. Crossfade: Amount blends A to B. Lag: smooths A."
-     ],
-     [
-      "Math 1–2 Input A",
-      "Macro 1 / Macro 2 / Macro 3 / Macro 4 / Macro 5 / Macro 6 / Macro 7 / Macro 8 / LFO 1 / LFO 2 / LFO 3 / LFO 4 / Steps 1 / Steps 2 / Follower / Transient / Random 1 / Random 2 / Chaos / Math 1 / Math 2 / Listen 1 / Listen 2 / Listen 3 / Listen 4",
-      "The first input (any source; the other Math works too, a block late)."
-     ],
-     [
-      "Math 1–2 Input B",
-      "Macro 1 / Macro 2 / Macro 3 / Macro 4 / Macro 5 / Macro 6 / Macro 7 / Macro 8 / LFO 1 / LFO 2 / LFO 3 / LFO 4 / Steps 1 / Steps 2 / Follower / Transient / Random 1 / Random 2 / Chaos / Math 1 / Math 2 / Listen 1 / Listen 2 / Listen 3 / Listen 4",
-      "The second input."
-     ],
-     [
-      "Math 1–2 Amount",
-      "0–100 %",
-      "The operation's amount: the crossfade, the lag time, the number of steps or the scale."
+      "Math: A, Do, B, Amount",
+      "12 operations",
+      "Two sources made into one: added, multiplied, crossfaded, smoothed, held and more."
      ]
     ]
    }
@@ -218,55 +161,54 @@
   {
    "title": "Good to know",
    "bullets": [
-    "It is free: no key needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 1.4.5."
-  },
-  {
-   "title": "New in 1.9.0",
-   "bullets": [
-    "Every plugin now answers the link, the instruments and Warband included. The picker scrolls through all of them, a bound tile unbinds when clicked, a plugin takes 24 threads and says so when it is full, and adding a thread tells your DAW the project changed.",
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "Every Audio Summoner plugin obeys except Acolyte, Apothecary, DownmixCheck, QuickSolo71, Scribe and Upmix71.",
+    "Controls that change a plugin's delay (a look-ahead or a quality setting) are not offered, because moving them would make your DAW re-align the song all the time. In Cabal you choose from 381 of its 615 controls.",
+    "LFOs and steps that follow the host are exact in every plugin. Everything else follows within a few milliseconds.",
+    "Masonry, Hollow, Pan71 and Warband move once per audio block.",
+    "All plugins must run on the same computer.",
+    "The gear holds **Lock Randomness** (every play repeats exactly) and **Reseed**."
    ]
   },
   {
-   "title": "Presets and version 1.9.0",
-   "paras": [
-    "**8 presets** ship with Puppeteer 1.9.0."
-   ],
+   "title": "New in 2.0.0",
    "bullets": [
-    "Blank Strings",
-    "Slow Breath",
-    "Pulse Grid",
-    "Polyrhythm 3 Over 4",
-    "Restless",
-    "Hit Driven",
-    "Voice Rider",
-    "Strange Attractor"
+    "A new window that reads 1, 2, 3, with every source by its full name and only the picked one's settings.",
+    "A new Puppeteer opens on LFO 1, so the first connection moves at once.",
+    "Lost plugins keep their names, and their connections can be moved to another plugin.",
+    "A preset saved by your DAW in another instance no longer breaks the connections.",
+    "A copied Puppeteer asks before it moves the same knobs twice.",
+    "Masonry, Hollow and Pan71 can be moved, and Cabal is moved properly.",
+    "Old projects, presets and automation work as before."
+   ]
+  },
+  {
+   "title": "The presets",
+   "paras": [
+    "**8 presets** set the sources. They leave your connections alone.",
+    "Blank Strings, Slow Breath, Pulse Grid, Polyrhythm 3 Over 4, Restless, Hit Driven, Voice Rider, Strange Attractor."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Puppeteer is free: no key is needed. Version 1.9.0."
+    "Puppeteer is free: no key is needed. Version 2.0.0."
    ]
   }
  ],
  "readme": {
-  "intro": "Modulates the other Audio Summoner plugins: 8 macros, 4 LFOs, 2 step sequencers, a follower, a hit envelope, randoms, chaos, math and the linked plugins' own signals, threaded to any parameter of any linked plugin on any track",
+  "intro": "Moves the knobs of the other Audio Summoner plugins, on any track: 8 macros, 4 LFOs, 2 step sequencers, the sound of a track, chance, chaos and math",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
   ],
   "quickstart": [
-   "Put it on a track with sound.",
-   "Try the preset Slow Breath.",
-   "Open the gear for more settings."
+   "Put it on any track.",
+   "Press Connect a knob, then move a knob in another Audio Summoner plugin.",
+   "Set how far it moves."
   ],
   "notes": [
    "Free: no key.",
-   "Version 1.4.5."
+   "Version 2.0.0."
   ]
  }
 }

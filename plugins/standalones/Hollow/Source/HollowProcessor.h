@@ -10,6 +10,7 @@
 #include <memory>
 #include "SummonerKit/SkExtras.h"
 #include "SummonerKit/SkStandalone.h"
+#include "SummonerKit/SkStandaloneLink.h"
 #include "HollowDsp.h"
 
 // Parameter indices (ids = hollow::Params field names; the six walls use Masonry's ids)
@@ -72,6 +73,7 @@ public:
         gate.apply (b, getSampleRate());
     }
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
+    void updateTrackProperties (const TrackProperties& props) override { if (strings != nullptr) strings->setTrack (props); }
     sk::lic::Gate gate { sk::lic::hollow };   // offline licence key; unlicensed copies go silent 5 s in every 50
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -100,15 +102,16 @@ public:
     // ---- used by the editor ----
     void  getView (hollow::View& v) const { engine->fillView (v); }   // any thread
     float raw (int idx) const { return pv[(size_t) idx]->load(); }
+    float now (int idx) const { return strings != nullptr ? strings->at (idx, raw (idx)) : raw (idx); }   // audio thread: with what Puppeteer adds in this block
     juce::RangedAudioParameter* param (int idx) const { return apvts.getParameter (hp::ids[idx]); }
     int   outputChannels() const { return outChannels.load(); }
-    hollow::Params readParams() const;   // the engine parameters as they stand (trim left at 0: applied here)
+    hollow::Params readParams (bool audio = false) const;   // audio: as Puppeteer moves them (audio thread only)
 
     // Room link (message thread). roomToText: the room as the text of a .room file.
     // applyRoomText: false if the text is not a room file; otherwise sets the room parameters
     // (size, walls, positions, seed, occupancy, openness) as ONE undo step and leaves the rest alone.
     void currentRoom (sk::room::RoomData&) const;   // the room as the parameters have it (the source before Masonry's Distance)
-    void sourcePosition (float& x, float& y, float& z) const;   // where the source really is: Masonry's Distance, through the room link, moves it
+    void sourcePosition (float& x, float& y, float& z, bool audio = false) const;   // where the source really is: Masonry's Distance, through the room link, moves it
     void bakeDistance();        // before the source is placed by hand here: Masonry's Distance goes into the position (and back to 1 in every linked window)
     void setLinkDistance (float d) { linkDist.store (d); apvts.state.setProperty ("linkDist", d, nullptr); }
     int  masonryRoomLevel() const { return masonryLevel.load(); }
@@ -150,5 +153,7 @@ public:
     sk::roomlink::Side* roomLink() { return roomSide.get(); }
 
 private:
+    std::unique_ptr<sk::sa::PuppetStrings> strings;   // Summoner Link: Puppeteer moves the controls (made last)
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HollowAudioProcessor)
 };

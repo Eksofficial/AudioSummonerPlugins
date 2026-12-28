@@ -467,6 +467,9 @@ MasonryAudioProcessor::MasonryAudioProcessor()
         [this] (sk::room::RoomData& rd) { const float o = rd.occupancy, p = rd.openness; currentRoom (pv, rd); rd.occupancy = o; rd.openness = p; },
         [this] (const sk::room::RoomData& rd) { applyRoom (rd, true); });
     roomSide->levelToSay = [this] { return (int) std::lround (raw (mp::Level)); };   // Hollow's After Masonry follows it
+
+    // Summoner Link. Left out: what is set once for the track, and the seed (another room at every step)
+    strings = std::make_unique<sk::sa::PuppetStrings> (*this, apvts, "Masonry", mp::ids, mp::Count, std::initializer_list<const char*> { "seed", "useCentre", "stereoSources", "preview", "stereoTrack", "feedAll", "roomLevel" });
 }
 
 bool MasonryAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -476,10 +479,10 @@ bool MasonryAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) 
     return sk::sa::layoutOk (layouts, 1, numOut);
 }
 
-masonry::Params MasonryAudioProcessor::readParams() const
+masonry::Params MasonryAudioProcessor::readParams (bool audio) const
 {
     masonry::Params p;
-    auto f = [this] (int i) { return pv[(size_t) i]->load(); };
+    auto f = [this, audio] (int i) { return audio ? now (i) : raw (i); };
     auto n = [&f] (int i) { return (int) std::lround (f (i)); };
 
     p.mode = n (mp::Mode);
@@ -537,8 +540,9 @@ void MasonryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         return;
     }
 
+    strings->begin (getPlayHead(), fs, buffer, numIn);
     const bool stereoIn = numIn >= 2;
-    const bool preview  = outCh == 2 ? raw (mp::StereoWet) < 0.5f : raw (mp::Preview) > 0.5f;
+    const bool preview  = outCh == 2 ? now (mp::StereoWet) < 0.5f : now (mp::Preview) > 0.5f;
 
     // transport (tempo for the synced echo; restarts the movement when playback starts)
     {
@@ -546,11 +550,11 @@ void MasonryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         bpm.store (t.bpm);
         engine->setTransport (t.bpm, t.playing);
     }
-    engine->setParams (readParams());
+    engine->setParams (readParams (true));
 
     // a stereo track: the dry sound stays as it is, unless the old way (all of it through the headphone model) is chosen
-    outStage.stereoMode = (int) std::lround (raw (mp::StereoWet));
-    outStage.setTargets (raw (mp::Mix), raw (mp::Trim));
+    outStage.stereoMode = (int) std::lround (now (mp::StereoWet));
+    outStage.setTargets (now (mp::Mix), now (mp::Trim));
 
     const int nIn = juce::jmin (numIn, (int) numOut, buffer.getNumChannels());
     float* ch[numOut] = {};
@@ -576,7 +580,7 @@ void MasonryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         const float* all[numOut] = {};
         for (int c = 0; c < nIn; ++c) { std::copy (ch[c] + s0, ch[c] + s0 + len, inAll[c]); all[c] = inAll[c]; }
         const float* feedL = inL; const float* feedR = inR;
-        if (nIn > 2 && raw (mp::FeedAll) > 0.5f)
+        if (nIn > 2 && now (mp::FeedAll) > 0.5f)
         {
             for (int n = 0; n < len; ++n) sk::sa::foldInput (all, nIn, n, fold[0][n], fold[1][n]);
             feedL = fold[0]; feedR = fold[1];
@@ -588,6 +592,7 @@ void MasonryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
 
         outStage.render (eo, inL, inR, stereoIn ? 1.0f : 0.7071f, ch, outCh, preview, s0, len, nIn > 2 ? all : nullptr, nIn);   // (a mono track's dry goes to L and R at -3 dB, as in Hollow)
     }
+    strings->end (buffer, fs);
 }
 
 //==============================================================================

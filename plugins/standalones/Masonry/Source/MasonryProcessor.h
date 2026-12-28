@@ -9,6 +9,7 @@
 #include <memory>
 #include "SummonerKit/SkExtras.h"
 #include "SummonerKit/SkStandalone.h"
+#include "SummonerKit/SkStandaloneLink.h"
 #include "SummonerKit/SkRoomLink.h"
 #include "MasonryDsp.h"
 
@@ -71,6 +72,7 @@ public:
         gate.apply (b, getSampleRate());
     }
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
+    void updateTrackProperties (const TrackProperties& props) override { if (strings != nullptr) strings->setTrack (props); }
     sk::lic::Gate gate { sk::lic::masonry };   // offline licence key; unlicensed copies go silent 5 s in every 50
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -99,6 +101,7 @@ public:
     // ---- used by the editor ----
     void  getView (masonry::View& v) const { engine->fillView (v); }   // any thread
     float raw (int idx) const { return pv[(size_t) idx]->load(); }
+    float now (int idx) const { return strings != nullptr ? strings->at (idx, raw (idx)) : raw (idx); }   // audio thread: with what Puppeteer adds in this block
     juce::RangedAudioParameter* param (int idx) const { return apvts.getParameter (mp::ids[idx]); }
     int   outputChannels() const { return outChannels.load(); }
     double hostBpm() const { return bpm.load(); }
@@ -123,7 +126,7 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
-    masonry::Params readParams() const;
+    masonry::Params readParams (bool audio = false) const;   // audio: as Puppeteer moves them (audio thread only)
 
     std::array<std::atomic<float>*, mp::Count> pv {};
     std::atomic<int> currentPreset { 0 };
@@ -144,5 +147,7 @@ public:
     sk::roomlink::Side* roomLink() { return roomSide.get(); }
 
 private:
+    std::unique_ptr<sk::sa::PuppetStrings> strings;   // Summoner Link: Puppeteer moves the controls (made last)
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MasonryAudioProcessor)
 };

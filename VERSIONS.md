@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
-| Warband | 2.5.1 | Loot | 3.2.0 |
+| Warband | 2.5.2 | Loot | 3.2.0 |
 | Beastiary | 1.37.1 | Lich | 4.0.0 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -130,9 +130,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.16.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
-| Masonry | 1.28.0 | | |
-| Hollow | 1.27.0 | | |
-| Pan71 | 1.14.0 | Sieve | 1.15.0 |
+| Masonry | 1.29.0 | | |
+| Hollow | 1.28.0 | | |
+| Pan71 | 1.15.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.6.0 | | |
 | | | Acolyte | 0.3.2 |
@@ -144,6 +144,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Masonry 1.29.0, Hollow 1.28.0, Pan71 1.15.0, Warband 2.5.2 (2026-12-28): Puppeteer reaches the rooms and the panner
+- **Masonry, Hollow, Pan71:** Puppeteer can move them: size, distance, materials, decay, angle, motion and the rest (52, 44 and 35 controls), and their In Level and Out Level can move other plugins. Left out: the seed and what is set once for a track (preview, stereo track, channels, Room Level, After Masonry). Not moved by Puppeteer they sound exactly as before.
+- They move once per audio block, because a room is rebuilt when its size changes. Your own settings never change, so the live room link between Masonry and Hollow passes on what you set, not what Puppeteer adds.
+- **Warband:** Puppeteer's macros, follower and hits are followed within about 8 ms; with large audio buffers they trailed by up to half a second.
+- Kit: `SkStandaloneLink.h` (new, only these three use it); `Target::modulate` takes the length its values stand for (`docs/KIT.md`).
+
 ### Puppeteer 2.0.0 (2026-12-28): pick what moves, pick what it moves, set how far
 - **A new window that reads 1, 2, 3.** Left: what moves, by its full name, in four rows (Macros, Shapes, From sound, Chance and math), and under it only the picked one's settings. Right: what it moves, one line for each connection with its amount, its live movement, its offset and an X. The plate, the four cards and the cords are gone.
 - **Connect a knob** (it was LINK) and **Pick from a list** (it was ADD) are the two ways in. "This one" or "All" shows what the picked source moves, or everything. Amounts and offsets can be dragged or typed; the offset no longer hides behind Alt.

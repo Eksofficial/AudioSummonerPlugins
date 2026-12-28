@@ -300,6 +300,9 @@ PanAudioProcessor::PanAudioProcessor()
     // a valid View for an editor opened before the first prepareToPlay
     engine->setParams (readParams());
     engine->prepare (44100.0, 512);
+
+    // Summoner Link. Left out: what is set once for the track, and the seed (another room at every step)
+    strings = std::make_unique<sk::sa::PuppetStrings> (*this, apvts, "Pan71", pp::ids, pp::Count, std::initializer_list<const char*> { "seed", "useCentre", "preview", "restartOnPlay" });
 }
 
 bool PanAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -309,10 +312,10 @@ bool PanAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) cons
     return sk::sa::layoutOk (layouts, 1, numOut);
 }
 
-pan71::Params PanAudioProcessor::readParams() const
+pan71::Params PanAudioProcessor::readParams (bool audio) const
 {
     pan71::Params p;
-    auto f = [this] (int i) { return pv[(size_t) i]->load(); };
+    auto f = [this, audio] (int i) { return audio ? now (i) : raw (i); };
     auto n = [&f] (int i) { return (int) std::lround (f (i)); };
 
     p.angle = f (pp::Angle); p.dist = f (pp::Dist); p.distMaxM = f (pp::DistMaxM);
@@ -362,8 +365,9 @@ void PanAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::Mi
         return;
     }
 
+    strings->begin (getPlayHead(), fs, buffer, numIn);
     const bool stereoIn = numIn >= 2;
-    const bool preview  = outCh == 2 || raw (pp::Preview) > 0.5f;
+    const bool preview  = outCh == 2 || now (pp::Preview) > 0.5f;
 
     // transport: tempo and song position for the synced movement, restart when playback starts
     {
@@ -372,9 +376,9 @@ void PanAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::Mi
         // without a song position the synced movement just free-runs at the tempo
         engine->setTransport (t.bpm, t.ppq, t.hasPpq && t.playing);
     }
-    engine->setParams (readParams());
+    engine->setParams (readParams (true));
 
-    outStage.setTargets (raw (pp::Mix), raw (pp::TrimDb));
+    outStage.setTargets (now (pp::Mix), now (pp::TrimDb));
 
     float* ch[numOut] = {};
     for (int i = 0; i < juce::jmin (numOut, buffer.getNumChannels()); ++i)
@@ -400,6 +404,7 @@ void PanAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::Mi
 
         outStage.render (eo, inL, inR, dryG, ch, outCh, preview, s0, len);
     }
+    strings->end (buffer, fs);
 }
 
 juce::AudioProcessorEditor* PanAudioProcessor::createEditor()

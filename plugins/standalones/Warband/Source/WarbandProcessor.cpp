@@ -267,7 +267,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         if (linked)
         {
             float vm[wb::kNumAllParams];
-            link->target.modulate (vv, vm, 0);
+            link->target.modulate (vv, vm, 0, buffer.getNumSamples());
             for (int i = 0; i < wb::kNumAllParams; ++i) vv[i] = vm[i];
         }
     }

@@ -1,18 +1,16 @@
-# Puppeteer (modulation for the other kit plugins)
+# Puppeteer (moves the knobs of the other plugins)
 
-Group `alternative`, free, Grand Hand (frame 3, book 4). Version 1.0.0 (2026-11-18): engine and link tested
-offline on synthetic input; editor not compiled (no JUCE here); not auditioned.
+Group `alternative`, free. 2.0.0 (2026-12-28) rebuilt the window and made the connections survive lost, reloaded and copied plugins; parameters, presets and saved threads are those of 1.x.
 
 ## What it does
-Put Puppeteer on any track. Every linked kit plugin in the project (on any track) shows up on its plate. A
-**thread** joins one of Puppeteer's 25 sources to one parameter of one linked plugin, with an amount (-100..100 %
-of the parameter's range) and, for LFOs and steps, a phase offset of its own. Many threads can come from one
-source, so one LFO or macro moves several plugins at once. Puppeteer's own audio passes through untouched.
+Put Puppeteer on any track. Every linked plugin in the project, on any track, is in reach. A **connection** (a "thread" in the code and in the saved state) joins one of the 25 sources to one parameter of one plugin, with an amount (-100..100 % of the parameter's range) and, for LFOs and steps, an offset of its own. One source can move many plugins. Puppeteer's own audio passes through untouched.
 
-Linked now (Traits `kLink = true`): **Slumber**, **Aether**, and every plugin whose window carries a Book (2026-11-19): Coven, Exorcist, Herald, Masquerade, Vessel, Whorl, Beastiary, Siegecraft, Castbound, Gauntlet, Lich, Portal, Legion, Harbinger, Liturgy, Farcall, Reaver, Conjure; and (2026-11-19) the rest of `alternative`: Augur, Canopy, Conflux, Leviathan, Revenant; then Cantrips II and III (Changeling, Congregation, Corruption, Grindstone, ONO, Ouroboros, Penrose, Tongues, Wayfarer, Bell of Silence, Temper and Aeolus, Plate, Quarrel, Rift, Shroom, Undercroft, Visage), Loot, and Matterize (own code, linked by hand in its processor; no knob ring yet). Up to 384 parameters per plugin (bus layout 3; Conflux has 354). Adding a plugin is one line in its Traits
-(plus, optionally, two signals in its Dsp).
+## Who obeys
+Every kit plugin with Traits `kLink = true`, and by hand in their own processors: Matterize, Warband, Masonry, Hollow and Pan71 (the last three through `SkStandaloneLink.h`). Not linked, because there is nothing to move over time or they only send notes: Acolyte, Apothecary, DownmixCheck, QuickSolo71, Scribe, Upmix71.
 
-Also linked (2026-12-14, Puppeteer 1.8.0): Carrion, Forged, Gurdy, Pestilence (kit `kLink`) and Warband (by hand, `WarbandProcessor.cpp`; its values move once per block). Not linked: Apothecary, Hollow, Masonry, Pan71, QuickSolo71, Upmix71, DownmixCheck, Scribe. Test for the instruments: `tests/t_linknew.cpp`.
+- **Left out on purpose:** parameters that change a plugin's latency (`kLinkKeepFirst` / `kLinkKeepLast`, `linkSkips`, and `keptBy` in `PuppeteerProcessor.cpp` for the ones the plugins themselves still list), and seeds and once-for-a-track settings. When a plugin gets a new parameter that changes its latency, add it to one of these.
+- **More than 384 parameters:** `Traits::linkSkips (i)` picks which ones the bus carries (Cabal: 381 of 615). Without it the first 384 are carried.
+- **Once per block, not every 32 samples:** Warband, Masonry, Hollow and Pan71 (a room is rebuilt when its size changes). They pass the block's length to `Target::modulate` so the 8 ms smoothing stays 8 ms.
 
 ## Sources
 | # | Source | Notes |
@@ -27,26 +25,21 @@ Also linked (2026-12-14, Puppeteer 1.8.0): Carrion, Forged, Gurdy, Pestilence (k
 | 19-20 | Math 1-2 | A + B, A - B, A x B, Min, Max, Crossfade, Lag, Quantize, Invert, Rectify, Hold A on B, Scale A; any two sources (the other Math a block late). |
 | 21-24 | Listen 1-4 | A signal a linked plugin publishes: In Level and Out Level for every linked plugin, plus its own (Slumber: Echo Level, Fog Level; Aether: Voice Pitch, Transient). |
 
-## The window (Grand Hand)
-- **Plate**: the 25 sources as chips (a live bar each, a bead per thread; click to choose), the linked plugins
-  (track name and colour when the host gives them) with gold threads from the chosen source, a bead running
-  along each. Click a plugin to add a thread from the chosen source to one of its parameters. Gear: Lock
-  Randomness, RESEED and a note on how the link works.
-- **I THE HANDS**: the eight macros (drag; double-click = 0; a click chooses the macro).
-- **II THE THREADS**: the chosen source's threads: drag for the amount, Alt-drag for the phase (LFOs, steps),
-  double-click = 25 %, right-click for remove / 100 % / -100 % / invert, X removes. **LINK**: click, then move any
-  control in any linked plugin. **ADD...**: a menu of plugins and parameters.
-- **III THE EARS**: the follower and hit settings.
-- **THE SOURCE** (big card): a 4 s trace of the chosen source and its settings (the step bars for Steps).
+## The window (2.0)
+It reads 1, 2, 3.
+- **1 Pick what moves:** all sources by name in four rows (Macros, Shapes, From sound, Chance and math), each with a small live picture and a dot when it moves something. Under it, only the picked source's settings.
+- **2 Pick what it moves:** **Connect a knob**, then move any control of any linked plugin; or **Pick from a list** (plugins on the left, a search, their parameters as tiles).
+- **3 Set how far:** a line per connection: parameter, plugin and track, amount (drag, or click the number to type), a dot for what it adds right now, the offset (LFOs and steps), X. Right-click for all the way, the other way round, 25 %, remove. The tabs show the picked source or All.
+- The plugins in reach stand at the bottom; the gear holds Lock Randomness and Reseed.
+- A new Puppeteer opens with LFO 1 picked, because a macro at 0 moves nothing.
 
-## The living pictures (1.1.0)
-Same layout as 1.0. Every source tile draws itself over its sigil (one cycle with a running head for LFOs and steps, the loop for Chaos, a scrolling trace for the rest); threads carry flowing sparks and end in a red knot; rows have pull meters; THE SOURCE is a synth-style screen with an afterglow, red phase marks per thread and sixteen candles on the beat; the plate has a slow summoning circle, embers and a crimson "hunger" glow that pulses on the beat. The window repaints at 30 frames a second (the card pictures at 15).
-
-## The binding picker (1.2.0)
-Clicking a linked plugin on the plate, ADD... or Listen's CHOOSE... opens a page over the window: linked plugins on the left, a search line, the parameters (or signals) as tiles with their kind and range, bound ones in gold. Hover draws a thread from the source's sigil to the tile. Click binds, Shift-click binds several, Esc closes.
+## Lost, reloaded and copied plugins
+- **Names are saved** (state property `names`), so a plugin that is not loaded stays in the list, in red, with its name. A click moves its connections to another plugin of the same kind.
+- **A state loaded into a running plugin** (a DAW preset, a copy and paste) can give it another `linkId`; the connections follow it when it is plainly the same plugin (`followMoved`).
+- **A copied Puppeteer** (a duplicated track) would move every knob twice. It holds still and asks: keep the connections or start empty (`findCopy`, `keepCopy`, `clearCopy`; the answer is saved as `copyKept`).
 
 ## How the link works (`SkLink.h`, `SkLinkHost.h`)
-- One memory-mapped file, `Audio Summoner/Link/bus-1.bin` in the user's application data (`~/Library/Application
+- One memory-mapped file, `Audio Summoner/Link/bus-3.bin` in the user's application data (`~/Library/Application
   Support` on macOS, `%APPDATA%` on Windows), about 670 KB, mapped by every plugin binary, so it reaches across
   tracks, across plugin binaries and into plugins a host runs in separate processes. It cannot reach into a
   sandboxed host that has its own container.
@@ -54,27 +47,21 @@ Clicking a linked plugin on the plate, ADD... or Listen's CHOOSE... opens a page
   384 parameters of a plugin can be threaded (layout 3; it was 128, then 256).
 - Every slot has one writer and a heartbeat; a slot whose heartbeat is 3 s old is free again (a crash leaves
   nothing stuck). A linked plugin's saved `linkId` finds its threads again when the project reopens; a copy of a
-  plugin (same saved id while the first is alive) gets a new id and no threads.
+  linked plugin (same saved id while the first is alive) gets a new id and no threads.
 - The target never changes its host parameters. Each block it reads its threads; its engine gets
   host value + offset (normalised like the host's range, skew included; switches and choices step) every 32 samples
-  while a thread moves it, and exactly the host values otherwise. The knobs show the offset (Rite `Node`: an outer
+  (once per block in the plugins named above) while a thread moves it, and exactly the host values otherwise. The knobs show the offset (Rite `Node`: an outer
   ring; `Row`: a line under the slider).
 - **Timing.** Synced LFOs and steps are worked out in each plugin from its own host position, so they line up
   exactly with the beat and with each other. Free LFOs and steps are pulled gently toward the Puppeteer's phase
   (published with a time stamp each block). Macros, follower, hits, randoms, chaos, math and Listen are published
-  every 32 samples and followed through an 8 ms smoothing: up to about one block late, depending on the order the
+  every 32 samples, read once per block and followed through an 8 ms smoothing: up to about one block late, depending on the order the
   host processes the tracks. Fine for movement; not for audio-rate effects.
 - Threads are saved in the Puppeteer's state (`threads`, `ears` properties), not as parameters: they are not
   automatable and not in Undo. Macros and every source setting are ordinary automatable parameters.
 
 ## Tests
-`plugins/alternative/Puppeteer/tests/t_puppeteer.cpp` (a Puppeteer, the real Slumber and Aether engines, one bus
-in memory): ranges, slots, ids, synced and free LFO timing, macros, choices, signals, every source, chaos and math,
-seeds, a Lock restart, a stale Puppeteer, cleared threads, CPU (modulation adds about 5-10 %).
+All plain C++ on synthetic input: `plugins/alternative/Puppeteer/tests/t_puppeteer.cpp` (ranges, slots, ids, timing, macros, signals, every source, seeds, stale and cleared threads, CPU), `t_linknew.cpp` (instruments and Warband), `plugins/instruments/Cabal/tests/link_test.cpp` (which parameters Cabal carries, no unwritten values).
 
-## To do
-- A first build (send compile errors in one batch): the JUCE side (`SkLinkHost.h`, the `SkProcessor.h` hook,
-  the ring in `SkRite.h` / `SkUI.h`, the whole window) is not compiled.
-- In a DAW: two Slumbers and an Aether on three tracks, one synced LFO on all three (do they stay in step?), LINK,
-  a project reopen (do the threads come back?), a track duplicate, REAPER with plugins in a separate process.
-- Then link more plugins (one line each) and decide on the per-parameter ring for `Knob` (big kit dials).
+## Later
+- Marks that show the movement on sliders, choices and switches of the moved plugins (only knobs with a ring show it now).

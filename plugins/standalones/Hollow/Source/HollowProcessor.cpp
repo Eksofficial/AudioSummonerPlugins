@@ -481,6 +481,9 @@ HollowAudioProcessor::HollowAudioProcessor()
         [this] (const sk::room::RoomData& rd) { applyRoom (rd, true); });
     setMasonryLevel (sk::room::kLevelLower);   // a new instance: a new Masonry (a session from before 1.27 has no such note and means the louder one)
     roomSide->levelHeard = [this] (int l) { if (l != masonryLevel.load()) setMasonryLevel (l); };
+
+    // Summoner Link. Left out: what is set once for the track, and the seed (another room at every step)
+    strings = std::make_unique<sk::sa::PuppetStrings> (*this, apvts, "Hollow", hp::ids, hp::Count, std::initializer_list<const char*> { "seed", "stereoIn", "preview", "stereoTrack", "feedAll", "afterMasonry" });
 }
 
 bool HollowAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -490,14 +493,14 @@ bool HollowAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) c
     return sk::sa::layoutOk (layouts, 1, numOut);
 }
 
-hollow::Params HollowAudioProcessor::readParams() const
+hollow::Params HollowAudioProcessor::readParams (bool audio) const
 {
     hollow::Params p;
-    auto f = [this] (int i) { return pv[(size_t) i]->load(); };
+    auto f = [this, audio] (int i) { return audio ? now (i) : raw (i); };
     auto n = [&f] (int i) { return (int) std::lround (f (i)); };
 
     p.roomW = f (hp::RoomW); p.roomD = f (hp::RoomD); p.roomH = f (hp::RoomH);
-    sourcePosition (p.srcX, p.srcY, p.srcZ);
+    sourcePosition (p.srcX, p.srcY, p.srcZ, audio);
     p.lisX = f (hp::LisX); p.lisY = f (hp::LisY); p.lisZ = f (hp::LisZ);
     p.sizeScale = f (hp::Size); p.seed = n (hp::Seed);
     p.material[0] = n (hp::MatW); p.material[1] = n (hp::MatE); p.material[2] = n (hp::MatN);
@@ -543,14 +546,15 @@ void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce:
         return;
     }
 
+    strings->begin (getPlayHead(), fs, buffer, numIn);
     const bool stereoInput = numIn >= 2;
-    const bool preview     = outCh == 2 ? raw (hp::StereoWet) < 0.5f : raw (hp::Preview) > 0.5f;
+    const bool preview     = outCh == 2 ? now (hp::StereoWet) < 0.5f : now (hp::Preview) > 0.5f;
 
-    engine->setParams (readParams());   // once per block, audio thread
+    engine->setParams (readParams (true));   // once per block, audio thread
 
     // a stereo track: the dry sound stays as it is, unless the old way (all of it through the headphone model) is chosen
-    outStage.stereoMode = (int) std::lround (raw (hp::StereoWet));
-    outStage.setTargets (raw (hp::Mix), raw (hp::Trim));
+    outStage.stereoMode = (int) std::lround (now (hp::StereoWet));
+    outStage.setTargets (now (hp::Mix), now (hp::Trim));
 
     const int nIn = juce::jmin (numIn, (int) numOut, buffer.getNumChannels());
     float* ch[numOut] = {};
@@ -576,7 +580,7 @@ void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce:
         const float* all[numOut] = {};
         for (int c = 0; c < nIn; ++c) { std::copy (ch[c] + s0, ch[c] + s0 + len, inAll[c]); all[c] = inAll[c]; }
         const float* feedL = inL; const float* feedR = inR;
-        if (nIn > 2 && raw (hp::FeedAll) > 0.5f)
+        if (nIn > 2 && now (hp::FeedAll) > 0.5f)
         {
             for (int n = 0; n < len; ++n) sk::sa::foldInput (all, nIn, n, fold[0][n], fold[1][n]);
             feedL = fold[0]; feedR = fold[1];
@@ -588,6 +592,7 @@ void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce:
 
         outStage.render (eo, inL, inR, getTotalNumInputChannels() < 2 ? 0.7071f : 1.0f, ch, outCh, preview, s0, len, nIn > 2 ? all : nullptr, nIn);   // (2026-12-14: a mono track's dry went to L and R at full level, 3 dB hot; the stage documents 0.7071)
     }
+    strings->end (buffer, fs);
 }
 
 //==============================================================================
@@ -600,12 +605,13 @@ void HollowAudioProcessor::currentRoom (sk::room::RoomData& rd) const
     rd.distScale = linkDist.load();
 }
 
-void HollowAudioProcessor::sourcePosition (float& x, float& y, float& z) const
+void HollowAudioProcessor::sourcePosition (float& x, float& y, float& z, bool audio) const
 {
+    const auto v = [this, audio] (int i) { return audio ? now (i) : raw (i); };
     sk::room::RoomData rd;
-    rd.w = raw (hp::RoomW); rd.d = raw (hp::RoomD); rd.h = raw (hp::RoomH); rd.sizeScale = raw (hp::Size);
-    rd.srcX = raw (hp::SrcX); rd.srcY = raw (hp::SrcY); rd.srcZ = raw (hp::SrcZ);
-    rd.lisX = raw (hp::LisX); rd.lisY = raw (hp::LisY); rd.lisZ = raw (hp::LisZ);
+    rd.w = v (hp::RoomW); rd.d = v (hp::RoomD); rd.h = v (hp::RoomH); rd.sizeScale = v (hp::Size);
+    rd.srcX = v (hp::SrcX); rd.srcY = v (hp::SrcY); rd.srcZ = v (hp::SrcZ);
+    rd.lisX = v (hp::LisX); rd.lisY = v (hp::LisY); rd.lisZ = v (hp::LisZ);
     rd.distScale = linkDist.load();
     sk::room::effectiveSource (rd, x, y, z);
 }

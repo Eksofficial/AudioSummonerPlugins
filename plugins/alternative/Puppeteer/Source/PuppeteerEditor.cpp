@@ -967,7 +967,7 @@ namespace pptui
             g.setColour (gold().withAlpha (live && ! held ? 1.0f : 0.5f)); g.fillRect (juce::Rectangle<float>::leftTopRightBottom (juce::jmin (mid, at), tr.getY(), juce::jmax (mid, at), tr.getBottom()));
             g.setColour (skc::dim); g.fillRect (mid - 0.5f, cy - 6.0f, 1.0f, 12.0f);
             sk::gm::diamond (g, { at, cy }, 5.6f, skc::text); sk::gm::diamond (g, { at, cy }, 2.6f, gold());
-            if (live && ! held) dot (g, { mid + juce::jlimit (-1.0f, 1.0f, t.amount * valueOf (t.src)) * tr.getWidth() * 0.5f, cy }, 2.7f, dayLook() ? red() : hot());
+            if (live && ! held) dot (g, { mid + juce::jlimit (-1.0f, 1.0f, t.amount * valueNow (t)) * tr.getWidth() * 0.5f, cy }, 2.7f, dayLook() ? red() : hot());
             const int pc = (int) std::lround (t.amount * 100.0f);
             words (g, (pc > 0 ? "+" : pc < 0 ? juce::String::fromUTF8 ("\xe2\x88\x92") : juce::String()) + juce::String (std::abs (pc)) + " %", percentR (r), skc::sans (12.5f, true), skc::text, juce::Justification::centredRight);
             if (isPeriodic (t.src))
@@ -1052,6 +1052,12 @@ namespace pptui
                 proc.setAmount (drag, v);
             }
             repaint();
+        }
+        // what a connection gets now: an LFO or steps with an offset of its own are elsewhere in the round
+        static float valueNow (const PuppeteerProcessor::Thread& t)
+        {
+            if (shared == nullptr || ! shared->have || ! isPeriodic (t.src) || t.phase == 0.0f) return valueOf (t.src);
+            return sk::link::evalPeriodic (shared->v.defs[t.src - srcLfo], shared->v.cyc[t.src - srcLfo] + (double) t.phase);
         }
         int rowOf (int ti) const { const auto v = rows(); for (int i = 0; i < (int) v.size(); ++i) if (v[(size_t) i] == ti) return i; return -1; }
         void type (int ti, Part p, int r)

@@ -474,8 +474,9 @@ namespace sk::link
         }
 
         // the values for the engine at sample `i` of the block (call at i = 0, 32, 64 ...): base = the host's
-        // values (all of the plugin's own, also those the bus does not carry), out = base with the offsets added
-        void modulate (const float* base, float* out, int i)
+        // values (all of the plugin's own, also those the bus does not carry), out = base with the offsets added.
+        // `span`: how many samples these values stand for (a plugin that takes them once per block says its block, or a macro would trail behind)
+        void modulate (const float* base, float* out, int i, int span = kSub)
         {
             for (int k = 0; k < numAll; ++k) out[k] = base[k];
             for (int k = 0; k < numP; ++k) off[k] = 0.0f;
@@ -483,7 +484,7 @@ namespace sk::link
             const double dt = (double) (i - blockPos) / sr;
             blockPos = i;
             const double ppqNow = ppq0 + (double) i / sr * tempo / 60.0;
-            const float a = (float) (1.0 - std::exp (-(double) kSub / (0.008 * sr)));   // published values: about 8 ms
+            const float a = (float) (1.0 - std::exp (-(double) span / (0.008 * sr)));   // published values: about 8 ms
             for (int p = 0; p < kPups; ++p)
                 for (int s = 0; s < kSources; ++s)
                     if (smInit[p][s]) sm[p][s] += (target[p][s] - sm[p][s]) * a;
