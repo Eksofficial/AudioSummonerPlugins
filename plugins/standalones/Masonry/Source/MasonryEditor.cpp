@@ -1042,6 +1042,10 @@ void MasonryAudioProcessorEditor::showOptions()
     const char* const wet[3] = { "Headphones, dry too (as before 1.23)", "Headphones (the dry sound stays as it is)", "Speakers (the dry sound stays as it is)" };
     for (int i : { 1, 2, 0 }) m.addItem (40 + i, wet[i], true, (int) std::lround (proc.raw (mp::StereoWet)) == i);
     m.addSeparator();
+    m.addSectionHeader ("ROOM LEVEL");
+    m.addItem (31, "Normal", true, proc.raw (mp::Level) > 0.5f);
+    m.addItem (30, "As before 1.28 (10 dB louder, for older projects)", true, proc.raw (mp::Level) < 0.5f);
+    m.addSeparator();
     m.addSectionHeader ("BOUNCES");
     for (int i = 1; i <= 4; ++i) m.addItem (10 + i, "Up to " + juce::String (i), true, (int) std::lround (proc.raw (mp::MaxOrder)) == i);
     m.addSeparator();
@@ -1058,6 +1062,7 @@ void MasonryAudioProcessorEditor::showOptions()
                          else if (r == 2) e.setParamGesture (mp::Stereo, e.proc.raw (mp::Stereo) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 3) e.setParamGesture (mp::Physical, e.proc.raw (mp::Physical) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 4) e.setParamGesture (mp::FeedAll, e.proc.raw (mp::FeedAll) > 0.5f ? 0.0f : 1.0f);
+                         else if (r == 30 || r == 31) e.setParamGesture (mp::Level, (float) (r - 30));
                          else if (r >= 40 && r <= 42) e.setParamGesture (mp::StereoWet, (float) (r - 40));
                          else if (r >= 11 && r <= 14) e.setParamGesture (mp::MaxOrder, (float) (r - 10));
                          else if (r >= 20 && r <= 23) e.setParamGesture (mp::LfeSend, lfe[r - 20]);

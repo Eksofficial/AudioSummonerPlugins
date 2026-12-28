@@ -130,8 +130,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.16.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
-| Masonry | 1.27.0 | | |
-| Hollow | 1.26.0 | | |
+| Masonry | 1.28.0 | | |
+| Hollow | 1.27.0 | | |
 | Pan71 | 1.14.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.6.0 | | |
@@ -144,6 +144,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Masonry 1.28.0, Hollow 1.27.0 (2026-12-28): Room is 10 dB quieter
+- **Masonry:** Room's reflections and its Bass Modes are 10 dB lower in new instances: over 47 presets they stood about 5 dB above the dry sound in 7.1 and 8 dB above it on headphones (synthetic voice, loudness weighted). Slapback, the dry sound, Mix and Reflect are unchanged; Mix 100 on a send is 10 dB lower too.
+- **Room Level** (Masonry's options menu, new parameter `roomLevel`): Normal, or As before 1.28. A session from before this version opens with the old level, bit for bit the old sound. Presets leave it alone.
+- **Hollow:** After Masonry follows Masonry's Room Level. A linked Masonry tells it which one it plays (`SkRoomLevel.h`, the spare word of `SkRoomLink.h`) and Hollow keeps the last answer with the session; not linked, a new Hollow expects the quieter Room and an older session the louder one. The tail stays within 1 dB of its level in the six rooms tested; without this it came out up to 8 dB too quiet.
+- Tests: `Masonry/tests/level_test.cpp`, `Hollow/tests/pair_test.cpp`; the session cases in `Hollow/tests/link_test.cpp` need JUCE.
+
 ### Gradient 0.3.0 (2026-12-28): the layer you hear stands out
 - **Cards:** the layer you hear is a solid pale card with dark words. A bar on each card shows how much of the sound it is, levels included; a layer that fades in or out has a pale outline, and two about equal ones are both solid. The others step back. Stopped, the nearest layer has only the outline. Before, only a thin outline changed, and a single sound was never marked.
 - **Ladder:** the same layers have a pale diamond with their number, and the curves that sound turn pale.

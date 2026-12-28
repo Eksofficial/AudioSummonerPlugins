@@ -111,6 +111,8 @@ public:
     void sourcePosition (float& x, float& y, float& z) const;   // where the source really is: Masonry's Distance, through the room link, moves it
     void bakeDistance();        // before the source is placed by hand here: Masonry's Distance goes into the position (and back to 1 in every linked window)
     void setLinkDistance (float d) { linkDist.store (d); apvts.state.setProperty ("linkDist", d, nullptr); }
+    int  masonryRoomLevel() const { return masonryLevel.load(); }
+    void setMasonryLevel (int l) { masonryLevel.store (l); apvts.state.setProperty ("masonryLevel", l, nullptr); }
     juce::String roomToText() const;
     bool applyRoomText (const juce::String& text);
     void applyRoom (const sk::room::RoomData&, bool quiet);   // quiet: an edit from another linked instance, no undo step
@@ -132,6 +134,7 @@ private:
     std::atomic<int> currentPreset { 0 };
     std::atomic<int> outChannels { 8 };
     std::atomic<float> linkDist { 1.0f };   // Masonry's Distance, from the room link
+    std::atomic<int> masonryLevel { sk::room::kLevelLower };   // how loud the Masonry before it plays (SkRoomLevel.h): what a linked one last said, else by the age of the session
 
     std::unique_ptr<hollow::Engine> engine;   // heap only
 

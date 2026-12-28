@@ -7,7 +7,7 @@
    "reflections at once"
   ],
   [
-   "38",
+   "52",
    "presets"
   ],
   [
@@ -15,7 +15,7 @@
    "latency"
   ],
   [
-   "1.23.1",
+   "1.28.0",
    "current version"
   ]
  ],
@@ -37,7 +37,7 @@
    "steps": [
     "Put Masonry on a track and play a dry sound, such as a footstep or a voice.",
     "Pick a room from the preset menu, for example **Stone Hall**. The echogram and the plan fill in.",
-    "Turn **Mix** up and down. At 50 % the dry sound and the reflections are both at their natural level.",
+    "Turn **Mix** up and down. At 50 % the dry sound and the reflections are both at full level.",
     "Drag the source and the listener on the plan. Click a wall to change its material, drag it to move it.",
     "Working in surround on headphones? Switch on **Headphone Preview** at the bottom right, and off again before you render."
    ]
@@ -97,7 +97,7 @@
      [
       "Reflect",
       "0–200 % (100)",
-      "Level of all reflections against the direct sound. 100% is the physical level of the room."
+      "Level of all reflections against the dry sound. 100% is the room as it is meant to sound; Room Level in the options menu brings back the louder rooms of versions before 1.28."
      ],
      [
       "Exaggerate",
@@ -127,7 +127,7 @@
      [
       "Mix",
       "0–100 % (50)",
-      "Balance between the dry sound and the reflections. At 50% both are at their natural level; above, the dry sound fades out; 100% is reflections only (for a send)."
+      "Balance between the dry sound and the reflections. At 50% both are at their full level; above, the dry sound fades out; 100% is reflections only (for a send)."
      ],
      [
       "Output",
@@ -297,6 +297,11 @@
       "What a stereo track gets. Headphones: the dry sound is untouched and the room goes round your head."
      ],
      [
+      "Room Level",
+      "Normal / As before 1.28",
+      "How loud Room mode is against the dry sound. Normal is 10 dB lower than before version 1.28. Projects saved with an older version open at the old level, so their mix does not change."
+     ],
+     [
       "Bounces",
       "1–4 (4)",
       "How many bounces are followed: 1 is the walls only, 2 to 4 add reflections that bounce off two to four surfaces (4 fills the early field more, and costs more)."
@@ -315,7 +320,7 @@
     "**ROOM LINK** opens a menu with eight shared rooms. Every Masonry, Hollow and Atlas on the computer that is set to the same number shares one room: size, materials, positions and seed. Change it in one window and the others follow within a tenth of a second. **Share source and listener positions** can be switched off, so two instruments stand in different places in the same room. **Unlinked** keeps this instance to itself."
    ],
    "bullets": [
-    "**In series:** Masonry first, then Hollow on the same track, with **After Masonry** on in Hollow.",
+    "**In series:** Masonry first, then Hollow on the same track, with **After Masonry** on in Hollow. Link the two rooms, so Hollow also follows Masonry's Room Level.",
     "**Parallel:** both on sends at Mix 100 %, After Masonry off.",
     "Masonry and Hollow have the same presets under the same names."
    ]
@@ -345,7 +350,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Masonry is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button at the top of the window. It is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. This manual describes version 1.23.1."
+    "Masonry is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button at the top of the window. It is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. This manual describes version 1.28.0."
    ]
   }
  ],
