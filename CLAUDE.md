@@ -59,6 +59,7 @@ Tune from my listening notes:
 - **Tank** 0.1.1 (`docs/TANK.md`): the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
 - **Forsaken** 0.2.0 (`docs/FORSAKEN.md`): the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.
 - **Reaver** 2.5.0 (`docs/REAVER.md`): the two modes in a DAW. Castbound stays until I say to retire it; then its licence note, website page and Reaver's manual and picture. The gear pop-ups of the other kit plugins still open without `GearPopup` (`docs/KIT.md`).
+- **Cataclysm** 3.0.0 (`docs/CATACLYSM.md`): the one dial by ear on real hits, voices and full mixes, and an old 2.x session opened in a DAW.
 - **Effigy, Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:

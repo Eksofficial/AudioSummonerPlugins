@@ -51,7 +51,7 @@ namespace sk::motion
     inline bool on() { return kMaster && ! reducedFlag().load (std::memory_order_relaxed); }
 
     // How strong this plugin's animations are (1 = normal). Every plugin is its own binary, so a window sets its own:
-    // Cataclysm calls setIntensity (2.0f) and gets twice the overshoot, glow, sparks and breath (SkAnim.h).
+    // A plugin that calls setIntensity (2.0f) gets twice the overshoot, glow, sparks and breath (SkAnim.h).
     inline std::atomic<float>& intensityRef() { static std::atomic<float> f { 1.0f }; return f; }
     inline float intensity() { return intensityRef().load (std::memory_order_relaxed); }
     inline void setIntensity (float v) { intensityRef().store (std::max (0.25f, std::min (4.0f, v))); }

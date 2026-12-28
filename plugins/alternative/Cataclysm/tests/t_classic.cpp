@@ -1,13 +1,13 @@
-// Cataclysm 2.0 engine tests (plain C++, synthetic only):
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Cataclysm/Source plugins/alternative/Cataclysm/tests/t_cataclysm.cpp
-#include "CataclysmDsp.h"
+// The 2.x engine (CataclysmClassicDsp.h), as it was in 2.6.1: old sessions play on it. Engine tests (plain C++, synthetic only):
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Cataclysm/Source plugins/alternative/Cataclysm/tests/t_classic.cpp
+#include "CataclysmClassicDsp.h"
 #include "SkMeter.h"
 #include <chrono>
 #include <cstdio>
 #include <functional>
 #include <string>
 
-using namespace cat;
+using namespace cat2;
 static int fails = 0, checks = 0;
 #define CHECK(c, ...) do { ++checks; if (! (c)) { ++fails; std::printf ("FAIL line %d: ", __LINE__); std::printf (__VA_ARGS__); std::printf ("\n"); } } while (0)
 static const double SR = 48000.0;

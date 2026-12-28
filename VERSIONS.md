@@ -80,7 +80,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.10.3 |
 | | |  |  |
 | | | Atlas | 1.29.0 |
-| | | Cataclysm | 2.6.1 |
+| | | Cataclysm | 3.0.0 |
 | | | Orbit | 1.6.0 |
 | | | Biome | 1.7.0 |
 | | | Colosseum | 0.1.0 |
@@ -143,6 +143,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Cataclysm 3.0.0 (2026-12-28): one dial that makes any sound heavier
+- A small window in the grimoire look with one dial, **Heavier**. The engine is new: it measures what the sound lacks and adds a thump from its hits, an octave under its note, or more of its own lows, at close to the same loudness. The top eases down as the dial goes up.
+- **2.x sessions and presets keep their sound**: the 2.x engine is kept whole behind a new parameter, `classic`, with a button to switch. Same ids and latency (12 ms); the old controls are listed as "2.x ...". The 25 factory presets are gone as a list.
+- Kit: `Traits::upgradePreset`, opt-in (no other plugin changes). REAPER catalog and recipes follow the new dial.
+- The engine is tested offline. The real plugin was run on Linux: sessions saved by 2.6.1 open bit for bit, and every page of the window is drawn. `website/out/Cataclysm` (manual, readme, cover) is not rebuilt yet. See `docs/CATACLYSM.md`.
+
 ### Biome 1.7.0 (2026-12-28): several files on one tile
 - A one-shot tile holds up to twelve files in its 8 s: drop several on a tile, or on a row to share them out over its empty tiles (then wherever there is room). A file that fits stays whole, a recording longer than 8 s gives its own phrases. Each file is a sound of its own in the shuffle, with its own cuts and loudness. A tile shows how many it holds and the first name: "(5) Crow".
 - The tile's menu: Replace with, Add, Take one out, Clear. What does not fit is said, not dropped silently.

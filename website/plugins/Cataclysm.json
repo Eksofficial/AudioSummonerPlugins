@@ -1,17 +1,17 @@
 {
  "name": "Cataclysm",
- "tagline": "A bass and sub generator",
+ "tagline": "One dial that makes any sound heavier",
  "stats": [
   [
-   "25",
-   "presets"
+   "1",
+   "dial"
   ],
   [
-   "42",
-   "controls"
+   "12 ms",
+   "latency"
   ],
   [
-   "2.5.0",
+   "3.0.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Cataclysm 1.0.0",
+ "caption": "Cataclysm 3.0.0",
  "cover": {
   "motif": "impact",
   "seed": 10
@@ -28,11 +28,9 @@
   {
    "title": "What it is",
    "paras": [
-    "Cataclysm listens to a sound and builds a bass and a sub under it. It reads the loudness of the low end of what goes in (it low-passes the sound first, at 500 Hz) and it guesses the pitch from the same low band. The bass plays that note, folded by octaves into a low range, as loud as the sound is.",
-    "The voice: ten Types, from a clean sine to saw stacks, pulses, a Reese, FM, wavetables, a throat choir, an inharmonic iron ring, resonant noise rumble and a boom that rings out on every hit. Shape and Detune change each one. The sub stays a clean sine under a body that you can filter, drive, widen and put in a dark cavern.",
-    "Following: Follow is how closely the bass tracks the level; Threshold, Window and Curve shape it. Hit Drop starts the bass high on every hit and drops it onto its note.",
-    "Pitch: TRACK turns the tracker off and plays a fixed Note. Quantize snaps it to a scale, Glide slides, Floor and Span set the range. Look-ahead gives the tracker time to hear a note before the bass for it starts (it costs latency).",
-    "Use it on a bus or on one sound: kicks, impacts, footsteps, a growl, a voice."
+    "Cataclysm makes any sound heavier. You turn one dial, **Heavier**, and it works out the rest.",
+    "It listens to the sound and adds what it lacks. A footstep or a glass gets a low thump made from its own hits. A voice or a horn gets an octave below its note. A sound that is deep already gets more of its own lows and a longer tail.",
+    "The loudness is held close, so what you hear is weight and not volume."
    ]
   },
   {
@@ -40,13 +38,13 @@
    "steps": [
     "Copy **Cataclysm.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
-    "Put it on a track that has sound playing: it is an effect and needs audio.",
-    "Open the preset menu and try **Clean Sub**, then move the dials.",
-    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+    "Put it on any track or bus that has sound playing.",
+    "Turn **Heavier** until it feels right. It opens at 50 %.",
+    "Press **Bypass** to compare: the loudness stays close, so the comparison is fair."
    ]
   },
   {
-   "title": "The controls",
+   "title": "The window",
    "table": {
     "cols": [
      "Control",
@@ -55,129 +53,34 @@
     ],
     "rows": [
      [
-      "Amount",
-      "0–150 %",
-      "Everything Cataclysm adds, together. 100 is as set; lower it for less low end, raise it for more. The sound itself is never touched above the low band."
-     ],
-     [
-      "Sub",
+      "Heavier",
       "0–100 %",
-      "The sub: an octave below the low note of your sound, made from the sound itself (an octave divider that listens to the lows). It follows the sound's pitch and level exactly, so it is not a bass played on top: it is the same sound, one octave deeper. 0 is off."
+      "How much heavier. 0 leaves the sound untouched, 25 is a touch, 50 is solid, 75 is massive and 100 is crushing. Double-click goes back to 50."
      ],
      [
-      "Harmonics",
-      "0–100 %",
-      "Harmonics of the lows: the sound's own low notes are bent a little so they gain tones above them (twice and three times their pitch), which the ear hears as more low end even on small speakers. Level follows the sound. 0 is off."
-     ],
-     [
-      "Body",
-      "0–12 dB",
-      "Boosts the weight of the sound's low band (a low shelf at Body Freq, in dB). The plainest way to add low end."
-     ],
-     [
-      "Punch",
-      "0–100 %",
-      "Boosts the attack of the lows: the hit of a kick or an impact lands harder, without lengthening it."
-     ],
-     [
-      "Tight",
-      "0–100 %",
-      "Tightens the whole low end: it is squeezed more the louder it gets, so the weight stays even and nothing booms or goes loose. 0 is off."
-     ],
-     [
-      "Saturation",
-      "0–100 %",
-      "Warms and thickens the low end with soft saturation (the highs are not touched)."
-     ],
-     [
-      "Sub Octaves",
-      "1 Octave / 2 Octaves / Both",
-      "How deep the sub goes: 1 Octave, 2 Octaves, or both together."
-     ],
-     [
-      "Sub Tone",
-      "30–120 Hz",
-      "How round the sub is. Low is a pure, soft sine; high lets a little of the divider's square edge through."
-     ],
-     [
-      "Sub Gate",
-      "-60–-20 dB",
-      "The sub stays silent below this level, so hiss and room noise never turn into rumble."
-     ],
-     [
-      "Sub Source",
-      "60–250 Hz",
-      "How high the sound's low note can be for the sub to follow it (the divider listens to everything below this). Lower for a kick or a boom, higher for voices and footsteps."
-     ],
-     [
-      "Colour",
-      "-100–100 %",
-      "The kind of harmonics: to the left warm and round (the octave), to the right edgier (the fifth above that)."
-     ],
-     [
-      "Harmonic Top",
-      "150–600 Hz",
-      "The highest the harmonics go. Lower keeps them tight to the bass, higher lets them speak."
-     ],
-     [
-      "Body Freq",
-      "40–160 Hz",
-      "Where the Body boost sits."
-     ],
-     [
-      "Drop",
-      "0–100 %",
-      "Optional: a short, deep tone that drops in pitch on every hit (the classic sub-drop of an impact). It is made, not taken from the sound, so leave it at 0 if you want only the sound's own low end."
-     ],
-     [
-      "Drop Pitch",
-      "30–90 Hz",
-      "The pitch the drop settles on."
-     ],
-     [
-      "Drop Time",
-      "0.1–1.5 s",
-      "How long the drop rings."
-     ],
-     [
-      "Drop Sensitivity",
-      "0–100 %",
-      "How hard a hit must be to start a drop."
-     ],
-     [
-      "Low Band Top",
-      "60–250 Hz",
-      "The top of the low band: everything below this is what Cataclysm works on. Everything above passes untouched, bit for bit."
-     ],
-     [
-      "Dry Lows",
-      "-60–6 dB",
-      "The level of the sound's own lows. Lower it to replace them with the tightened, weighted version (nothing is lost, the added lows are made from them)."
-     ],
-     [
-      "Lows Mono",
-      "on / off",
-      "Puts the lows in the centre (mono), the way a mix wants them."
-     ],
-     [
-      "Solo Added",
-      "on / off",
-      "Hear only what Cataclysm adds (the output minus your sound), to hear what it is doing."
+      "Light to heavy",
+      "",
+      "The ring shows where your sound stood and the diamond where it stands now. The line under it says what Cataclysm is doing."
      ],
      [
       "Output",
       "-24–12 dB",
-      "Output level. It sits at 0 dB: Cataclysm adds to your sound and does not turn it down."
+      "Output level (behind the gear)."
      ],
      [
       "Ceiling",
       "-12–0 dB",
-      "Maximum output level (a bass-safe true-peak limiter, 8 ms look-ahead)."
+      "The highest level that comes out, with a true-peak limiter made for bass (behind the gear)."
      ],
      [
-      "Sub Shape",
-      "Classic / Sine / Triangle / Saw / Square / Pulse",
-      "The waveform of the sub. Classic is the original divider (a square, rounded by Sub Tone). The others are locked to the same divider: Sine is pure, Triangle adds a little odd edge, Saw is the fullest and buzziest, Square is hollow and hard, Pulse is thin and nasal."
+      "Hear added only",
+      "on / off",
+      "Plays only what Cataclysm adds or takes away (behind the gear)."
+     ],
+     [
+      "Light mode",
+      "on / off",
+      "The same window on parchment (behind the gear)."
      ]
     ]
    }
@@ -185,71 +88,42 @@
   {
    "title": "Good to know",
    "bullets": [
-    "It is free: no key needed.",
+    "It works in mono, stereo, 5.1 and 7.1. All channels share one decision, so the image stays put.",
+    "Too much sub? Turn the dial down: it moves everything together.",
+    "A pure sub tone has nothing left to gain, and the window says so.",
+    "Two copies in a row add up, so start with one.",
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 1.0.0."
-  },
-  {
-   "title": "New in 2.5.0",
-   "bullets": [
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 2.5.0",
+   "title": "Sessions made with 2.x",
    "paras": [
-    "**25 presets** ship with Cataclysm 2.5.0."
-   ],
-   "bullets": [
-    "Init",
-    "Kick Weight",
-    "Impact Slam",
-    "Footstep Thud",
-    "Door Slam",
-    "Explosion Tail",
-    "Gun Thump",
-    "Voice Body",
-    "Dialogue Warmth",
-    "Mix Bottom",
-    "Small Speakers",
-    "Cinematic Hit",
-    "Sub Drop Boom",
-    "Tight Punch",
-    "Rumble Bed",
-    "Whoosh Weight",
-    "Metal Hit Weight",
-    "Monster Growl",
-    "Wood Crack Body",
-    "Gentle Lift",
-    "Warm Tape Low",
-    "Low Only (Replace)",
-    "Huge",
-    "Sine Sub, Stereo Lows",
-    "Saw Sub Growl"
+    "A session or a saved preset made with Cataclysm 2 keeps its old sound. The window says so and has a button that switches it to the new sound. The way back is behind the gear.",
+    "The controls of 2.x stay in your DAW's parameter list, named **2.x**, so automation you drew still plays."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Cataclysm is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.5.0."
+    "Cataclysm is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. A key for Cataclysm 2 works in 3."
    ]
   }
  ],
  "readme": {
-  "intro": "A bass and sub generator: it follows the loudness and the pitch of a low-passed copy of your sound (pitch tracking can be switched off for a fixed note) and builds ten kinds of huge bass under it, with a clean sub, filter, six distortions, width, a dark Cavern and Slam",
+  "intro": "One dial that makes any sound heavier. It hears what the sound lacks and adds a low thump from its own hits, an octave below its note or more of its own lows, and holds the loudness close, so you hear weight and not volume.",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
   ],
   "quickstart": [
-   "Put it on a track with sound.",
-   "Try the preset Clean Sub.",
-   "Open the gear for more settings."
+   "Put it on any track with sound.",
+   "Turn Heavier until it feels right.",
+   "Press Bypass to compare at a close loudness."
   ],
   "notes": [
-   "Free: no key.",
-   "Version 1.0.0."
+   "Sessions made with 2.x keep their old sound; a button in the window switches them.",
+   "A key for Cataclysm 2 works in 3.",
+   "Version 3.0.0."
   ]
  }
 }

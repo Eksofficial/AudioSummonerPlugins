@@ -22,12 +22,12 @@ enemy). The tone can be a sine, triangle, soft square, pulse (with pulse width m
 The bread-and-butter job: footsteps, doors, UI hits, punches, gunshots, kick reinforcement, whooshes and anything that is all mid and top and needs weight.
 
 **Overlap check (said plainly):**
-- *Cataclysm 2.0* builds weight from the sound's own lows (octave-divider sub, harmonics, body). It needs lows to exist. Thud makes the lows from nothing,
-  so it works on thin sources, and it is a small console rather than a wide-Hand instrument.
+- *Cataclysm 3.0* is one dial that makes any sound heavier, thin ones too (a thump from the sound's own hits), and decides the rest itself. Thud is the
+  console for the same job by hand: a tuned thump whose pitch, shape and length you choose.
 - *Anvil* shapes transients per band and saturates. Thud adds a new tuned layer; it does not reshape the existing hit.
 - *Temper* splits transient / body. Thud does not split, it adds.
 - *Gallows* has a blow with a sub drop, but only in Render mode on a built scene. Thud is live and per hit.
-If a hit already has strong lows, use Cataclysm or Anvil. Thud is for the hit that has none.
+If a hit already has strong lows, or you want it done for you, use Cataclysm or Anvil. Thud is for the hit that has none and a thump you want to tune.
 
 ## Signal path
 ```

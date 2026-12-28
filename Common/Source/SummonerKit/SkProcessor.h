@@ -311,6 +311,11 @@ namespace sk
     template <class X, class = void> struct HasUpgradeState : std::false_type {};
     template <class X> struct HasUpgradeState<X, std::void_t<decltype (X::upgradeState (std::declval<juce::ValueTree&>()))>> : std::true_type {};
 
+    // opt-in: Traits::upgradePreset (const XmlElement&, float* values): the same for a user preset's file; called once its values are read (each
+    // held to the parameter's range of today, a missing one at its default), so that values whose meaning or range changed can be put right (Cataclysm).
+    template <class X, class = void> struct HasUpgradePreset : std::false_type {};
+    template <class X> struct HasUpgradePreset<X, std::void_t<decltype (X::upgradePreset (std::declval<const juce::XmlElement&>(), std::declval<float*>()))>> : std::true_type {};
+
     // opt-in: Traits::oldId (const char* id): what a parameter was called in older versions (null when it never changed). Sessions and
     // user presets saved under the old id load into the new one. Never use "bypass", "headphones", "lfe" or "lock" as a plugin's own id: the
     // kit adds parameters with those ids, and a host then moves the kit's one (createLayout checks it).
@@ -1412,6 +1417,7 @@ namespace sk
                     for (int i = 0; i < N; ++i)
                         if (e->getStringAttribute ("id") == T::params()[i].id || isOldId (e->getStringAttribute ("id"), i))
                             v[(size_t) i] = juce::jlimit (T::params()[i].lo, T::params()[i].hi, (float) e->getDoubleAttribute ("value"));
+                if constexpr (HasUpgradePreset<T>::value) T::upgradePreset (*xml, v.data());
                 names.add (xml->getStringAttribute ("name", f.getFileNameWithoutExtension()));
                 values.push_back (std::move (v));
                 seeds.push_back ((unsigned int) xml->getStringAttribute ("seed", "0").getLargeIntValue());

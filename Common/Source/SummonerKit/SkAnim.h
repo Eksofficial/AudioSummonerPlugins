@@ -8,7 +8,7 @@
 //   7 preset flip   - dials and sliders glide slowly to a loaded preset (SkMotion.h, presetLoaded)
 //   8 meter embers  - a level that runs hot throws sparks (Embers)
 //   9 level breath  - the ambient motes rise faster with the sound (SkMotion.h, Ambient)
-// All of it stops when motion is off (sk::motion::on()), and `sk::motion::intensity()` (1 = normal; Cataclysm sets 2) scales the overshoot,
+// All of it stops when motion is off (sk::motion::on()), and `sk::motion::intensity()` (1 = normal; Cataclysm 2.x set 2) scales the overshoot,
 // the hop, the rings and the sparks. Timers run only while something moves.
 
 #include <juce_gui_basics/juce_gui_basics.h>
