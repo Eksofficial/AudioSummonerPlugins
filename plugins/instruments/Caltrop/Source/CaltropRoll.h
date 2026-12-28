@@ -36,13 +36,14 @@ namespace clt
         }
         if (c.what & kPitch)
         {
-            sk::roll::Rng r = rngOf (c, me, 1); const float to = (float) b.offset();
-            set (v, kParams, pTune, c.strength == kNew ? to : c.strength == kVary ? std::round ((v[pTune] + to) * 0.5f) : v[pTune] + (to > v[pTune] ? 1.0f : to < v[pTune] ? -1.0f : 0.0f));
+            set (v, kParams, pTune, v[pTune] + keyStep (v[pTune], c, b));
         }
         if (c.what & kSounds)
         {
             sk::roll::Rng r = rngOf (c, me, 2), from = rngOf (c, me, 3); sk::roll::Lots l; lots (from, l);
             for (const auto& q : l) if (! among (q.first, { pVolume, pWidth, pVary, pTune })) turn (v, kParams, q.first, q.second, c, r, among (q.first, { pUnder, pThings, pRoll, pRate, pHexKind }));
+            // the level that goes with the new source, so that rolls come out about as loud as each other
+            if (c.strength != kNudge) { float un = -1.0f, level = v[pVolume]; for (const auto& q : l) if (q.first == pUnder) un = q.second; else if (q.first == pVolume) level = q.second; if (v[pUnder] == un) set (v, kParams, pVolume, level); }
         }
         if (c.what & kFeel) { sk::roll::Rng r = rngOf (c, me, 4); feel (p, c, b, r); loose (v, kParams, c, r, pVary, pRandom, pRandomEnd - pRandom); }
     }
@@ -51,7 +52,7 @@ namespace clt
     inline void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p)
     {
         using sk::roll::set;
-        sk::songs::writeAll (p, s.part[1], false, s.swing); set (v, kParams, pTune, (float) sk::songs::bandOf (s).offset());
+        sk::songs::writeAll (p, s.part[1], false, s.swing); set (v, kParams, pTune, v[pTune] + sk::roll::intoKey (v[pTune], sk::songs::bandOf (s)));
         // the pad row 1 strikes is the song's preset's, not what was there before
         for (int i = 0; i < kNumPresets; ++i) if (std::string (presets()[(std::size_t) i].name) == s.part[1].preset) { p.note.store (keyOf (presetExtra (i).pad)); p.keyChosen.store (true); }
     }

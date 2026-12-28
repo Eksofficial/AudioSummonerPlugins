@@ -574,7 +574,13 @@ void PalisadeEditor::Tabs::paint (juce::Graphics& g)
     {
         const int under = isMouseOver() ? at (getMouseXYRelative()) : -1;
         for (int i = 0; i < 10; ++i)
-            sk::gm::tab (g, place (i).toFloat().reduced (1.0f), i < 8 ? juce::String (i + 1) : juce::String (i == 8 ? "Sound" : "Detail"), i < 8 ? ed.sel == i : ed.page == i - 8, under == i);
+        {
+            const auto r = place (i).toFloat().reduced (1.0f);
+            if (i >= 8) { sk::gm::tab (g, r, i == 8 ? "Sound" : "Detail", ed.page == i - 8, under == i); continue; }
+            const int made = ed.get (i, oMat);
+            sk::gm::tab (g, r, juce::String (i + 1), ed.sel == i, under == i, {}, sk::rite::pal().accent,
+                         [made] (juce::Graphics& to, juce::Rectangle<float> area, juce::Colour ink, juce::Colour second) { drawMat (to, made, area, ink, second); });
+        }
         return;
     }
    #endif
