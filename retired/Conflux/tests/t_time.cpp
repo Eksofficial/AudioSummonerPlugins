@@ -1,6 +1,6 @@
 // Module-level tests for the Conflux time Invocations (Halt, Stammer, Rend, Stillness).
-// cd /home/user/AudioSummonerPlugins && g++ -std=c++17 -O2 -Wall -I Common/Source/SummonerKit -I plugins/alternative/Conflux/Source,
-//    //     plugins/alternative/Conflux/tests/t_time.cpp -o $SP/t_time && $SP/t_time
+// cd /home/user/AudioSummonerPlugins && g++ -std=c++17 -O2 -Wall -I Common/Source/SummonerKit -I retired/Conflux/Source,
+//    //     retired/Conflux/tests/t_time.cpp -o $SP/t_time && $SP/t_time
 #include "InvTime.h"
 #include <chrono>
 #include <cstdio>

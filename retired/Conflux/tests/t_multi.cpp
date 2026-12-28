@@ -1,5 +1,5 @@
 // Surround test for Conflux (plain C++, no JUCE): sk::PairMulti on the engine, see Common/tests/SkPairMultiCheck.h.
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Conflux/Source plugins/alternative/Conflux/tests/t_multi.cpp -o t_multi && ./t_multi
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Conflux/Source retired/Conflux/tests/t_multi.cpp -o t_multi && ./t_multi
 #include "ConfluxDsp.h"
 #include "../../../../Common/tests/SkPairMultiCheck.h"
 

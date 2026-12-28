@@ -7,7 +7,7 @@ if(CHANTRY2_ASSETS)
     juce_add_binary_data(Chantry2Assets HEADER_NAME Chantry2Assets.h NAMESPACE Chantry2Assets SOURCES ${CHANTRY2_ASSETS})
 endif()
 
-summoner_add_plugin(Chantry2 Chn2 "Fx|Modulation"
+summoner_add_plugin(Chantry2 Chn2 "Fx|Modulation|Delay|Reverb|Distortion"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChantryProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChantryProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChantryEditor.cpp

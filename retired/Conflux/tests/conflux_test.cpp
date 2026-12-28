@@ -1,5 +1,5 @@
 // Offline test for the Conflux engine (plain C++), Conflux 1.2 to 1.4.
-// g++ -std=c++17 -O2 -Wall -I Common/Source/SummonerKit -I plugins/alternative/Conflux/Source plugins/alternative/Conflux/tests/conflux_test.cpp -o conflux_test
+// g++ -std=c++17 -O2 -Wall -I Common/Source/SummonerKit -I retired/Conflux/Source retired/Conflux/tests/conflux_test.cpp -o conflux_test
 #include <random>
 #include "ConfluxDsp.h"
 #include "ConfluxDivine.h"

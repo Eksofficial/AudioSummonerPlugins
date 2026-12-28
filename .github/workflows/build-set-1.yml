@@ -44,10 +44,6 @@ on:
         description: '15. Castbound'
         type: boolean
         default: false
-      conflux:
-        description: '17. Conflux'
-        type: boolean
-        default: false
       congregation:
         description: '18. Congregation'
         type: boolean
@@ -135,14 +131,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Castbound
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  conflux:
-    if: ${{ inputs.conflux }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Conflux
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

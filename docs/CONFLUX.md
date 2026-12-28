@@ -1,6 +1,8 @@
+> **Retired 2026-12-28** (last version 1.23.4). The code is in `retired/Conflux/`; its reverb, shimmer, echo, stutter, grains, strings, choir and dirt live on in Chantry 2 (`CHANTRY2.md`).
+
 # Conflux (1.12.x written; not compiled in CI or auditioned yet)
 
-The plan below was written first; "As built" sections list where the code differs; "As built (1.12.x)" at the very end is the current state. The UI mockup is `conflux-mockup.html`. Code: `plugins/alternative/Conflux/` (build with the `Build Alternative` workflow).
+The plan below was written first; "As built" sections list where the code differs; "As built (1.12.x)" at the very end is the current state. The UI mockup is `conflux-mockup.html`. Code: `retired/Conflux/`.
 
 A modular FX plugin for a secretive cult and forbidden magic. You build a
 **Ritual** on a radial circle from **Invocations**, tie them with **Conduits**,
@@ -214,7 +216,7 @@ All of the Conflux 2 plan above is built except where noted. Nineteen Invocation
 - Differences from the plan: the Stammer and Halt sequences are on/off per step (no per-step pitch); per-Invocation bypass is not in; clicking a Sigil orb opens the SIGILS tab without jumping to its card; the sequencer playheads count from when the panel opened (the view carries only a 0..1 beat phase); Gate adds up to 2 ms of reported latency while it stands.
 
 ## As built (1.12.x)
-Current state of 1.12.1 (code: `plugins/alternative/Conflux/Source`; `kSlots = 8`, `kLanes = 3`, `kSigils = 8`, `kBinds = 22` in `ConfluxParamTable.h`). Not built or seen yet.
+Current state of 1.12.1 (code: `retired/Conflux/Source`; `kSlots = 8`, `kLanes = 3`, `kSigils = 8`, `kBinds = 22` in `ConfluxParamTable.h`). Not built or seen yet.
 - **Ring: 8 places** (`kSlots`) plus a **lane of 3**. The 12-place ring was cut to 8 in 1.5.0 (slot9 to slot12 removed); read "12 places" and "15 at once" above as 8 and 11.
 - **Four tabs**: RITUAL, SIGILS, PERFORM, MASTER. The Grimoire tab (1.1 browser, 1.2 tab) was removed in 1.12.0; its code still sits unused in `ConfluxPanels.cpp`. Manifestations (50 factory presets, starting with Init, plus user ones) load from the Codex on the Ritual page and the preset chip.
 - **Ritual tab is the grand Hand layout** (1.11): a plate (Codex, ring, Sigils, Bindings), three macro cards and a big card IV for the selected place.

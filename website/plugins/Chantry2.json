@@ -1,0 +1,363 @@
+{
+ "name": "Chantry 2",
+ "tagline": "Four effects in a row, one big dial each, and dice when you want a surprise.",
+ "stats": [
+  [
+   "10",
+   "effects"
+  ],
+  [
+   "33",
+   "presets"
+  ],
+  [
+   "4",
+   "places in a row"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Chantry 2 with the Dub Cloister preset",
+ "cover": {
+  "motif": "wave",
+  "seed": 10
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Chantry 2 is a small multi-effect. Your sound walks through four places from left to right, and each place holds one of ten effects: Reverb, Shimmer, Echo, Stutter, Grains, Dirt, Strings, Choir, Sweep or Filter.",
+    "Every effect has one main dial, its **Amount**, and two dials of its own. A **Move** can make the Amount breathe with the song, follow your sound or answer the effect before it. **Intensity** takes all four up and down together."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Chantry2.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Dub Cloister**, then move the Amounts.",
+    "Click **ROLL** for a new chain, or **NUDGE** for a small variation of the one you have. **UNDO** takes it back."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "Place I",
+    "Place II",
+    "Place III",
+    "Place IV",
+    "Duck",
+    "Output",
+    "Ceiling"
+   ],
+   "paras": [
+    "Drag an arch to change the order, and click it to switch it off. An effect stands in one place at a time: pick it somewhere else and the two places swap.",
+    "On a 5.1 or 7.1 track every pair of speakers is worked, and the LFE passes through."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Place I to IV",
+      "Empty / Reverb / Shimmer / Echo / Stutter / Grains / Dirt / Strings / Choir / Sweep / Filter",
+      "Which effect stands here. The sound goes through the four places from left to right. An effect stands in one place at a time and remembers its dials."
+     ],
+     [
+      "Place I to IV On",
+      "on / off",
+      "Switches this place off: the sound walks past it."
+     ],
+     [
+      "Reverb Amount",
+      "0–100 %",
+      "Reverb: from a touch of space to a sound that is mostly its own echo in a big stone room."
+     ],
+     [
+      "Reverb Length",
+      "0.3–20 s",
+      "How long the room rings."
+     ],
+     [
+      "Reverb Dark",
+      "0–100 %",
+      "How dark the room is."
+     ],
+     [
+      "Moves (every effect)",
+      "Still / Breathes / Follows the sound / Answers",
+      "What moves the Amount. Still: nothing. Breathes: a slow wave, in time with the song (Breath sets its length). Follows the sound: more when your sound is loud. Answers: more when the effect before it is loud."
+     ],
+     [
+      "Move Amount (every effect)",
+      "0–100 %",
+      "How far the move takes the Amount down from where you set it."
+     ],
+     [
+      "Shimmer Amount",
+      "0–100 %",
+      "Shimmer: a reverb whose tail climbs in octaves."
+     ],
+     [
+      "Shimmer Length",
+      "0.6–15 s",
+      "How long the tail rings."
+     ],
+     [
+      "Shimmer Rise",
+      "0–100 %",
+      "How much of the tail climbs."
+     ],
+     [
+      "Echo Amount",
+      "0–100 %",
+      "Echo: repeats that drift and dull a little each time, always in time with the song."
+     ],
+     [
+      "Echo Time",
+      "1/16 / 1/8T / 1/8 / 1/4T / 1/8. / 1/4 / 1/2T / 1/4. / 1/2",
+      "The time between two repeats, as a note."
+     ],
+     [
+      "Echo Fade",
+      "0–100 %",
+      "How long the repeats go on."
+     ],
+     [
+      "Stutter Amount",
+      "0–100 %",
+      "Stutter: catches a moment and repeats it in time with the song."
+     ],
+     [
+      "Stutter Rate",
+      "1/4 / 1/8 / 1/8T / 1/16 / 1/16T / 1/32",
+      "How long each repeat is, as a note."
+     ],
+     [
+      "Stutter Step",
+      "-12–12 st",
+      "Moves each repeat up or down by this much, for eight repeats."
+     ],
+     [
+      "Grains Amount",
+      "0–100 %",
+      "Grains: your sound in small pieces, scattered in time and across the sides. Further up they also play backwards."
+     ],
+     [
+      "Grains Size",
+      "15–400 ms",
+      "How long a piece is."
+     ],
+     [
+      "Grains Pitch",
+      "-12–12 st",
+      "The pitch of the pieces."
+     ],
+     [
+      "Dirt Amount",
+      "0–100 %",
+      "Dirt: folds the sound over on itself, from warm to torn."
+     ],
+     [
+      "Dirt Tone",
+      "800–18000 Hz",
+      "How bright the dirt is."
+     ],
+     [
+      "Dirt Bite",
+      "0–100 %",
+      "How many times it folds."
+     ],
+     [
+      "Strings Amount",
+      "0–100 %",
+      "Strings: tuned strings, bells or a chamber that ring in your Key and Scale whenever the sound hits them."
+     ],
+     [
+      "Strings Ring",
+      "0.1–8 s",
+      "How long they ring."
+     ],
+     [
+      "Strings Body",
+      "Bell / Chamber / Strings",
+      "What is ringing."
+     ],
+     [
+      "Choir Amount",
+      "0–100 %",
+      "Choir: up to eight copies of your sound that never quite agree."
+     ],
+     [
+      "Choir Voices",
+      "1–8",
+      "How many voices."
+     ],
+     [
+      "Choir Harmony",
+      "0–100 %",
+      "How much of the choir sings a chord of the Scale around your sound instead of its own pitch."
+     ],
+     [
+      "Sweep Amount",
+      "0–100 %",
+      "Sweep: a flanger that passes through zero, the jet sound."
+     ],
+     [
+      "Sweep Rate",
+      "0.03–8 Hz",
+      "How fast it sweeps."
+     ],
+     [
+      "Sweep Bite",
+      "-100–100 %",
+      "How sharp it is. Below zero it is hollow."
+     ],
+     [
+      "Filter Amount",
+      "0–100 %",
+      "Filter: closes toward the Cutoff as the Amount goes up, with more edge the further it goes."
+     ],
+     [
+      "Filter Cutoff",
+      "60–12000 Hz",
+      "Where it closes to."
+     ],
+     [
+      "Filter Kind",
+      "Low-pass / High-pass / Band-pass",
+      "Low-pass takes the top away, High-pass the bottom, Band-pass both."
+     ],
+     [
+      "Intensity",
+      "0–100 %",
+      "All four Amounts together: 0 is your dry sound, 100 is what the cards say. The one to automate."
+     ],
+     [
+      "Duck",
+      "0–100 %",
+      "The effects step back while your sound plays and come up in the gaps. Keeps a voice clear."
+     ],
+     [
+      "Key",
+      "C / C# / D / D# / E / F / F# / G / G# / A / A# / B",
+      "The key the Strings ring in."
+     ],
+     [
+      "Scale",
+      "Minor / Major / Dorian / Fifths / Whole Tone / Chromatic",
+      "The notes the Strings ring at, and the chord of the Choir's Harmony."
+     ],
+     [
+      "Breath",
+      "1/4 / 1/2 / 1 Bar / 2 Bars / 4 Bars / 8 Bars",
+      "How long one breath takes, for the effects that Breathe."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter, duller and has a little more room."
+     ],
+     [
+      "Place I to IV Lock",
+      "on / off",
+      "Locked, the dice leave this place alone."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Tips",
+   "bullets": [
+    "Automate **Intensity**: at 0 you hear your dry sound, at 100 what the cards say.",
+    "Turn up **Duck** on a voice: the effects step back while it speaks and come up in the gaps.",
+    "**LOCK** a place you like, then roll the others round it.",
+    "For sounds that must not repeat, such as spells, nudge between takes."
+   ]
+  },
+  {
+   "title": "Presets and version 2.0.0",
+   "paras": [
+    "**33 presets** ship with Chantry 2 2.0.0, in three groups: music, voice and post, and game."
+   ],
+   "bullets": [
+    "Evensong",
+    "Wide Choir",
+    "Dub Cloister",
+    "Jet Nave",
+    "Bowed Halo",
+    "Bell Garden",
+    "Broken Hymn",
+    "Slow Tide",
+    "Grain Organ",
+    "Torn Vestments",
+    "Quiet Gold",
+    "Triplet Procession",
+    "Voice, Close Halo",
+    "Voice of the Relic",
+    "Possessed",
+    "Many Mouths",
+    "Broken Radio",
+    "Telephone",
+    "Next Room",
+    "Memory",
+    "Drone Bed",
+    "Time Slips",
+    "Spell, Holy",
+    "Spell, Void",
+    "Spell, Lightning",
+    "Rune Hit",
+    "Reality Tear",
+    "Ghost Passing",
+    "Underwater",
+    "Menu Haze",
+    "Boss Shadow",
+    "Swarm",
+    "Ruined Chapel"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Chantry 2 is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed. A key for the first Chantry opens it too, and so does a Pillars key."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Four effects in a row, ten to choose from, one main dial each.",
+  "install": [
+   "Copy Chantry2.vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Dub Cloister.",
+   "Click ROLL for a new chain."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "It installs beside the first Chantry, so old projects keep their sound.",
+   "Version 2.0.0."
+  ]
+ }
+}

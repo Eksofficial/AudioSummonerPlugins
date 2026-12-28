@@ -30,7 +30,7 @@ Never edit a header while a window build runs: the object files mix and the wind
 - Proposed 2026-12-24, not yet agreed: a sidechain input on the instrument, so that another track can be its Input layer where the host allows it. Cabal FX stays, for processing a track directly.
 - **PS5 controller**: read directly over USB or Bluetooth; sticks, triggers and tilt as sources; touchpad for the mix pad and Flight; buttons for notes, variations and recording; light bar in the
   layer's colour, rumble over USB.
-- **From Conflux, written fresh for Cabal's quality and surround** (ideas in `plugins/alternative/Conflux/Source`):
+- **From Conflux, written fresh for Cabal's quality and surround** (ideas in `retired/Conflux/Source`):
   - **Resonators**, a new effect on CRYPT: eight tuned bodies (bell, chamber, strings) in a key and scale, rung by hits. Display: rods that light up when struck. (`InvMore.h:328`)
   - **Rend**, a new effect on CRYPT: a two-second buffer that tears, skips, reverses, drops in pitch and scratches. Display: a strip of sound you watch being torn. (`InvTime.h:415`)
   - **Decay** as a Drive type: the curve is damaged by the sound passing through it, until Purify. (`InvCore.h:160`)

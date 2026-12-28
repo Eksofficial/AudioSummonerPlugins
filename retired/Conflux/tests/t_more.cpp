@@ -1,5 +1,5 @@
 // Module-level tests for the Conflux 1.4.0 Invocations (InvMore.h) and the extended original nine (InvCore.h). Plain C++.
-// g++ -std=c++17 -O2 -Wall -I Common/Source/SummonerKit -I plugins/alternative/Conflux/Source plugins/alternative/Conflux/tests/t_more.cpp -o t_more && ./t_more
+// g++ -std=c++17 -O2 -Wall -I Common/Source/SummonerKit -I retired/Conflux/Source retired/Conflux/tests/t_more.cpp -o t_more && ./t_more
 // Contents: no-NaN at all extremes + 20 s soak with random parameter changes, stability (Aether, Resonators), neutral = transparent,
 // Mix changes the sound, Orbit / Tremor / Gate / Clang / Resonators / Decay modes / Many Harmonise / Fragmentation / sync
 // measurements, regression against the 1.1.1 modules (copied below under namespace oldcfx), and CPU.

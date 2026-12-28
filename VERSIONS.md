@@ -54,7 +54,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.23.4 |
+| | | Conflux (retired) | 1.23.4 |
 | | | Vessel | 2.13.0 |
 | | | Exorcist | 2.4.0 |
 | | | Herald | 1.9.1 |
@@ -93,7 +93,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.0.2 |
 | | | Vane | 1.26.1 |
-| | | Chantry | 1.31.0 |
+| | | Chantry 2 | 2.0.0 |
+| | | Chantry (retired) | 1.31.0 |
 | | | Chisel | 1.28.0 |
 | | | Nimbus | 1.24.1 |
 | | | Anvil | 1.21.0 |
@@ -143,6 +144,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Chantry 2 2.0.0 (2026-12-28): a simple multi-effect, in place of Chantry and Conflux
+Four effects in a row, ten to choose from: Reverb, Shimmer, Echo, Stutter, Grains, Dirt, Strings, Choir, Sweep and Filter. Details in `docs/CHANTRY2.md`.
+- Each effect has one **Amount**, two dials of its own and a **Move** (Still, Breathes, Follows the sound, Answers the effect before it). **Intensity** moves all four Amounts; **Duck** is one dial, without a pop-up.
+- The dice: **Roll** picks a new chain, **Nudge** makes a small variation, and a locked place is left alone. UNDO takes the last one back.
+- 33 presets for music, voice and game sounds. The window is one page on 3D plates, in light and dark.
+- A new plugin id (`Chn2`) and preset folder: projects with the first Chantry are not touched. It opens with a Chantry key or a Pillars key.
+- **Chantry and Conflux are retired** (last versions 1.31.0 and 1.23.4): moved to `retired/`, and out of CMake, the names, descriptions, workflows, tags and lists. Their licence products stay.
+- **Kit, opt-in** (no other plugin changes): a console `Dial` can stand for a chosen parameter (`Dial::pick`, `pickLabel`).
+- REAPER Conjurer: its ten chains with Chantry now use Chantry 2.
+- Tests: `t_chantry2.cpp`, `t_presets.cpp`, `level.cpp` (made-up sounds); the window drawn and clicked on Linux. Not built as a VST3.
+
 ### DownmixCheck 1.16.1 (2026-12-28): no inversion buttons on ACTIVITY
 - The small inversion buttons sat on top of ACTIVITY's first row. They now show only on LEVELS, where they sit above each meter; a channel you inverted stays inverted. The sound is unchanged.
 

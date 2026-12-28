@@ -1,4 +1,4 @@
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Conflux/Source plugins/alternative/Conflux/tests/t_patterns.cpp -o t_patterns
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Conflux/Source retired/Conflux/tests/t_patterns.cpp -o t_patterns
 // Pattern Length / Rotate / Chance / Shape (1.11): a Pattern pushes the Output control; the modulation it makes is read from the engine's output level.
 #include "ConfluxDsp.h"
 #include <cstdio>

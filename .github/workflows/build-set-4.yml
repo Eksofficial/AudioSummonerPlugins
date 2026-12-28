@@ -52,8 +52,8 @@ on:
         description: '78. Vane'
         type: boolean
         default: false
-      chantry:
-        description: '79. Chantry'
+      chantry2:
+        description: '79. Chantry 2'
         type: boolean
         default: false
       chisel:
@@ -187,11 +187,11 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  chantry:
-    if: ${{ inputs.chantry }}
+  chantry2:
+    if: ${{ inputs.chantry2 }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Chantry
+      plugin: Chantry2
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

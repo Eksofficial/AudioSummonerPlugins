@@ -1,6 +1,6 @@
 #pragma once
 
-// The console: the retro control-room window of Temper and Prism, as a kit base class for the plugins that follow them (Vane, Chantry, Chisel).
+// The console: the retro control-room window of Temper and Prism, as a kit base class for the plugins that follow them (Vane, Chantry 2, Chisel).
 // Cream plastic and dark CRT screens with a DARK key that turns it into the family's slate (SkSlate.h: nails, runes, the haunting).
 // A plugin derives from `Console`, adds panels and captions, makes keys, dials and screens, and overrides tick() and levels().
 // Temper and Prism keep their own copies of these widgets for now.
