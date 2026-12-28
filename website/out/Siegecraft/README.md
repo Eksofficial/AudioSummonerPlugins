@@ -11,9 +11,10 @@ Siegecraft builds a battle that never repeats from your own sounds and lets you 
 
 ## Install
 
-1. Copy Siegecraft.vst3 into C:\Program Files\Common Files\VST3.
-2. Rescan plugins in your DAW.
-3. Insert it on a stereo track (5.1 and 7.1 outputs work too).
+1. Windows: copy Siegecraft.vst3 from the Windows folder into C:\Program Files\Common Files\VST3.
+2. macOS (beta, Apple silicon): copy Siegecraft.vst3 from the macOS folder into ~/Library/Audio/Plug-Ins/VST3, and see "macOS - read me first.txt".
+3. Rescan plugins in your DAW.
+4. Insert it on a stereo track (5.1 and 7.1 outputs work too).
 
 ## First minute
 
