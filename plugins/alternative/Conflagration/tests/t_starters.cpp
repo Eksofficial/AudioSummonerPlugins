@@ -5,10 +5,12 @@ using namespace cfl;
 static int fails = 0;
 static void check (bool ok, const char* w) { std::printf ("%s %s\n", ok ? "ok  " : "FAIL", w); if (! ok) ++fails; }
 
-int main()
+// t_starters [part parts]: one share of the presets, to run several at once
+int main (int argc, char** argv)
 {
+    const int part = argc > 2 ? std::atoi (argv[1]) : 0, parts = argc > 2 ? std::atoi (argv[2]) : 1;
     const double SR = 48000.0;
-    for (int s = 0; s < (int) starters().size(); ++s)
+    for (int s = part; s < (int) starters().size(); s += parts)
     {
         Dsp a, b; a.prepare (SR); b.prepare (SR);
         const bool okA = loadStarter (a.graph(), s), okB = loadStarter (b.graph(), s);

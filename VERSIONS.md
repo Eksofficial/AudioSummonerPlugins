@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
 | | | Throng | 1.3.1 |
-| | | Conflagration | 0.17.0 |
+| | | Conflagration | 0.18.0 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
@@ -144,6 +144,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Conflagration 0.18.0 (2026-12-28): twenty patches made to burn
+- **Voices:** Burning Litany, Radio Martyr, Possession, Ash Whisper.
+- **Drums:** Powder Keg, Hammer and Embers, Chain Gang, Sparks off the Anvil.
+- **Bass, guitars and synths:** Coal Seam, Amp on Fire, Molten Strings, Wick and Wire, Organ of Hell.
+- **Pads and impacts:** Slow Cremation, Pilgrim's Torch, Melting Windows, Meteor.
+- **Whole mixes:** Scorched Earth, Burn the Bridge, Final Judgement.
+- They come after the five earlier ones, so the numbers of the older presets, and old sessions, stay as they were.
 
 ### Conflagration 0.17.0 (2026-12-28): the grimoire window
 - The window is in the grimoire look, dark or on paper (the Light key). The sound, the presets and every control are the same.

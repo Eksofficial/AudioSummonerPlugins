@@ -29,11 +29,13 @@ struct Rig
 static double diffDb (const std::vector<double>& a, const std::vector<double>& b, size_t from, size_t to)
 { double e = 0, s = 1e-20; for (size_t i = from; i < to; ++i) { e += (a[i] - b[i]) * (a[i] - b[i]); s += a[i] * a[i]; } return 10.0 * std::log10 (e / s + 1e-20); }
 
-int main()
+// t_fire [part parts]: one share of the patches, to run several at once
+int main (int argc, char** argv)
 {
+    const int part = argc > 2 ? std::atoi (argv[1]) : 0, parts = argc > 2 ? std::atoi (argv[2]) : 1;
     const int first = defaultStarter(), all = (int) starters().size();
     auto none = [] (double) { return 0.0; };
-    for (int s = first; s < all; ++s)
+    for (int s = first + part; s < all; s += parts)
     {
         const std::string nm = starters()[(size_t) s].name;
         for (double sr : { 44100.0, 96000.0 })
