@@ -145,12 +145,10 @@
   {
    "title": "Good to know",
    "bullets": [
-    "It is free: no key needed.",
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it.",
     "Live adds no latency and works on mono, stereo and surround tracks up to 7.1.",
     "For short cuts with ten different endings, see Forsaken."
-   ],
-   "note": "Version 1.7.0."
+   ]
   },
   {
    "title": "New in 1.7.0",
@@ -162,19 +160,7 @@
   {
    "title": "Presets",
    "paras": [
-    "**10 presets** ship with Horizon. They work live and on a kept sound."
-   ],
-   "bullets": [
-    "Into The Well",
-    "Power Down",
-    "Slow Fade To Black",
-    "Spaghettification",
-    "Whirlpool",
-    "Crumbling Signal",
-    "Last Light",
-    "Tidal Drone",
-    "Gentle Dilation",
-    "Stinger Fall"
+    "**10 presets** ship with Horizon. They work live and on a kept sound: Into The Well, Power Down, Slow Fade To Black, Spaghettification, Whirlpool, Crumbling Signal, Last Light, Tidal Drone, Gentle Dilation and Stinger Fall."
    ]
   },
   {
