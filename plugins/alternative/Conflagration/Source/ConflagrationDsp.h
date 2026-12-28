@@ -28,7 +28,8 @@ namespace cfl
         {
             sr = sampleRate;
             sh->prepare (sr);
-            for (sk::Limiter* q : { &lim, &limC, &limS, &limR }) { q->prepare (sr, 1.5, 120.0, true); q->setCeiling (0.95); }                  // the brickwall: 1.5 ms of look-ahead, true-peak, -0.45 dBFS
+            for (sk::Limiter* q : { &lim, &limC, &limS, &limR })                                                                              // the brickwall: 1.5 ms of look-ahead in all, 1 dB under full scale between the samples too
+            { q->prepare (sr, 1000.0 * (std::round (0.0015 * sr) - 16.0) / sr, 120.0, true); q->preciseTruePeak(); q->setCeiling (0.89); }     // (the exact peak reading takes 16 samples of the 1.5 ms, so the latency is what it always was)
             if (! started) { started = true; if (sh->moduleCount() == 0) { loadStarter (*sh, defaultStarter()); sh->clearHistory(); } }
             unsigned need = 1024; while ((int) need < maxLatencySamples() + 1024) need <<= 1;
             dry.assign (need, { 0.0, 0.0 }); dryW = 0; mix = mixTo = 1.0; mixK = 1.0 - std::exp (-1.0 / (0.01 * sr));

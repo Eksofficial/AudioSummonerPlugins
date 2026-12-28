@@ -29,11 +29,13 @@ struct Rig
 static double diffDb (const std::vector<double>& a, const std::vector<double>& b, size_t from, size_t to)
 { double e = 0, s = 1e-20; for (size_t i = from; i < to; ++i) { e += (a[i] - b[i]) * (a[i] - b[i]); s += a[i] * a[i]; } return 10.0 * std::log10 (e / s + 1e-20); }
 
-int main()
+// t_fire [part parts]: one share of the patches, to run several at once
+int main (int argc, char** argv)
 {
+    const int part = argc > 2 ? std::atoi (argv[1]) : 0, parts = argc > 2 ? std::atoi (argv[2]) : 1;
     const int first = defaultStarter(), all = (int) starters().size();
     auto none = [] (double) { return 0.0; };
-    for (int s = first; s < all; ++s)
+    for (int s = first + part; s < all; s += parts)
     {
         const std::string nm = starters()[(size_t) s].name;
         for (double sr : { 44100.0, 96000.0 })
@@ -69,6 +71,13 @@ int main()
         for (int i = 0; i < 96000; ++i) { const double x = 0.5 * a.src.next(); in.push_back (x); a.d.process (x, x, out); if (i > 48000 && std::abs (in[(size_t) (i - lat)]) < 0.4) err = std::max (err, std::abs (out[0] - in[(size_t) (i - lat)])); }
         check (err < 1.0e-3, "Mix 0: the input, in time (error " + std::to_string (err) + ")");
     }
+    if (part == 0)
+    {   // no clipping between the samples either: full-band noise bursts, far too loud, through a patch that burns (read at 8 times the rate)
+        Dsp d; d.prepare (48000.0); d.presetApplied (first + 9); float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pFire] = 60.0f; d.setParams (v);
+        std::mt19937 r (5); std::vector<double> o; double out[8]; for (int i = 0; i < 48000; ++i) { const double x = (i % 12000 < 1500 ? 1.8 : 0.0) * ((double) (r() % 20001) / 10000.0 - 1.0); d.process (x, x, out); o.push_back (out[0]); }
+        double pk = 0.0; for (size_t i = 64; i + 64 < o.size(); ++i) if (std::abs (o[i]) > 0.3) for (int p = 0; p < 8; ++p) { double y = 0.0; for (int k = -47; k <= 48; ++k) { const double t = (double) k - p / 8.0, u = 3.14159265358979 * t; y += o[i + (size_t) (k + 64) - 64] * (std::abs (t) < 1e-9 ? 1.0 : std::sin (u) / u * (0.5 + 0.5 * std::cos (u / 49.0))); } pk = std::max (pk, std::abs (y)); }
+        check (pk < 1.0, "the peak between the samples stays under full scale (" + std::to_string (pk) + ")");
+    }
     {   // undo: a preset is one step, and a restored session cannot be undone into an empty patch
         Dsp d; d.prepare (48000.0); check (! d.graph().canUndo(), "a new instance has nothing to undo");
         const std::string start = d.saveExtra(); d.presetApplied (3); d.graph().undo (makeModule); check (d.saveExtra() == start, "one undo takes a preset back");
@@ -77,9 +86,9 @@ int main()
         check (! d.extraEdited (first), "a preset as loaded is not edited"); d.graph().setFireproof (d.graph().ids().front(), ! d.graph().isFireproof (d.graph().ids().front())); check (d.extraEdited (first), "an edit is seen");
     }
     {   // the letters of the menu: one for every preset
-        const std::string g = starterGroups(); check ((int) g.size() == all && g.find_first_not_of ("BYSL") == std::string::npos, "a group for every preset");
-        int silent = 0; for (int s = 0; s < all; ++s) if (g[(size_t) s] == 'B' || g[(size_t) s] == 'Y') { Graph p; p.prepare (48000.0); loadStarter (p, s); if (! level::usesTrack (p)) ++silent; }
-        check (silent == 0, "every preset under Made to burn and On your sound uses the track");
+        const std::string g = starterGroups(); check ((int) g.size() == all && g.find_first_not_of ("VDIPXYSL") == std::string::npos, "a group for every preset");
+        int silent = 0; for (int s = 0; s < all; ++s) if (g[(size_t) s] != 'S' && g[(size_t) s] != 'L') { Graph p; p.prepare (48000.0); loadStarter (p, s); if (! level::usesTrack (p)) ++silent; }
+        check (silent == 0, "every preset made to burn or for your sound uses the track");
     }
     std::printf ("%d failed\n", fails); return fails;
 }

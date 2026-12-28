@@ -42,14 +42,13 @@ void LichMap::tick()
 {
     haveView = typed.copyView (view) || haveView;
     jaw += (view.jaw - jaw) * 0.5f;
-    haloAngle += 0.0015f + 0.004f * view.level + 0.012f * view.dead * (0.3f + view.level) + 0.03f * barkS;
-    eyes += ((0.25f + 0.75f * juce::jmin (1.0f, view.level * 1.5f)) * (0.4f + 0.6f * view.rasp) - eyes) * 0.3f;
-    bristle += (juce::jmin (1.0f, view.growl * 0.8f + view.rasp * 0.5f + view.possessed * 0.5f) - bristle) * 0.2f;
-    barkS += (view.bark - barkS) * 0.4f;
+    haloAngle += 0.0015f + 0.004f * view.level + 0.008f * view.breath * view.level;
+    eyes += ((0.25f + 0.75f * juce::jmin (1.0f, view.level * 1.5f)) * (0.6f + 0.4f * juce::jmin (1.0f, view.growl)) - eyes) * 0.3f;
+    bristle += (juce::jmin (1.0f, view.growl) - bristle) * 0.2f;
 }
 
 // The scene is made of short strokes, built once for the size of the map: the hills with their dark hatching,
-// the halo of runes (in twelve groups, so rot can chip pieces away) and the fur of the figure.
+// the halo of runes (in twelve groups, turning against each other) and the fur of the figure.
 void LichMap::buildArt()
 {
     artW = getWidth(); artH = getHeight();
@@ -118,12 +117,10 @@ void LichMap::buildArt()
     }
 }
 
-void LichMap::drawHalo (juce::Graphics& g, juce::Point<float> c, float scale, float alpha, float spin, float chip)
+void LichMap::drawHalo (juce::Graphics& g, juce::Point<float> c, float scale, float alpha, float spin)
 {
-    juce::Random chips (31);
     for (int k = 0; k < kHaloGroups; ++k)
     {
-        if (chips.nextFloat() < chip) continue;   // rot chips pieces away
         juce::Path p (haloGroup[(size_t) k]);
         p.applyTransform (juce::AffineTransform::rotation (spin * (k % 2 == 0 ? 1.0f : -0.7f)).scaled (scale).translated (c.x, c.y));
         g.setColour (skc::brass.withAlpha (alpha * (0.6f + 0.2f * (float) (k % 3))));
@@ -151,7 +148,7 @@ void LichMap::drawField (juce::Graphics& g)
     g.setColour (kInk.withAlpha (0.88f));
     g.strokePath (hatch, juce::PathStrokeType (1.1f));
 
-    const int room = juce::jlimit (0, 4, (int) std::lround (param (pEnv)));
+    const int room = param (pRoomAmount) < 0.5f ? 0 : juce::jlimit (0, 4, (int) std::lround (param (pRoom)));
     const juce::PathStrokeType line (1.2f);
     if (room == 1)         // cave: teeth hanging from the roof
     {
@@ -240,7 +237,6 @@ void LichMap::drawFigure (juce::Graphics& g, juce::Point<float> c, float s, int 
         return p;
     };
     const float t = (float) time;
-    const float rot = view.rotNow;
 
     // wisps, hair and tentacles hang behind the body
     if (creature == 1)
@@ -273,11 +269,8 @@ void LichMap::drawFigure (juce::Graphics& g, juce::Point<float> c, float s, int 
     inkFill (body, 0.5f);
     {
         juce::Path strokes;
-        int i = 0;
         for (const auto& f : fur)
         {
-            ++i;
-            if (rot > 0.02f && (float) ((i * 2654435761u) >> 24) / 255.0f < rot * 0.55f) continue;   // rot thins the fur
             const float y = 0.05f + 1.8f * f.t;
             const float a = f.lean + (f.x > 0.0f ? 1.0f : -1.0f) * bristle * 0.6f + 0.05f * std::sin (t * 1.7f + f.t * 9.0f + f.x * 5.0f) * (0.4f + bristle);
             const float len = f.len * (1.0f + 0.7f * bristle);
@@ -400,7 +393,7 @@ void LichMap::drawFigure (juce::Graphics& g, juce::Point<float> c, float s, int 
     else
     {
         eye (0.0f, 0.0f, 1.0f);
-        if (creature == 10 || view.tier == 2) for (float side : { -1.0f, 1.0f }) eye (side * 0.62f, 0.0f, 0.5f);
+        if (creature == 10) for (float side : { -1.0f, 1.0f }) eye (side * 0.62f, 0.0f, 0.5f);
     }
 }
 
@@ -444,104 +437,74 @@ void LichMap::paintScene (juce::Graphics& g)
     const juce::Rectangle<float> b (0.0f, 0.0f, (float) sceneRect.getWidth(), (float) artH);
     const int creature = juce::jlimit (0, kNumCreatures - 1, (int) std::lround (param (pCreature)));
     const float dist = juce::jlimit (0.0f, 1.0f, param (pDistance) / 100.0f);
-    static const float sizeScale[4] = { 0.8f, 1.0f, 1.1f, 1.28f };
-    const int sizeIdx = juce::jlimit (0, 3, (int) std::lround (param (pSize)));
 
-    // the figure: bigger with the throat and Size, farther up the valley with Distance; a bark makes it rear up, idle breathes
-    juce::Random shake ((juce::int64) (time * 60.0));
-    const float sh = 6.0f * view.possessed * sc;
-    const float s = 58.0f * sc * std::pow (2.0f, -param (pThroat) / 48.0f) * sizeScale[sizeIdx] * (1.0f - 0.45f * dist)
-                    * (1.0f + 0.10f * barkS + 0.015f * view.idle * std::sin ((float) time * 1.3f));
-    const float feetY = groundY - 56.0f * sc * dist;
-    const auto c = juce::Point<float> (b.getCentreX() + sh * (shake.nextFloat() - 0.5f), feetY - 1.85f * s + sh * (shake.nextFloat() - 0.5f));
+    // the figure: bigger with Size, broader with Chest, farther up the valley with Distance; between words it breathes
+    const float s = 58.0f * sc * std::pow (2.0f, -param (pSize) / 26.0f) * (0.94f + 0.12f * param (pChest) / 100.0f) * (1.0f - 0.45f * dist)
+                    * (1.0f + 0.015f * view.idle * std::sin ((float) time * 1.3f));
+    const auto c = juce::Point<float> (b.getCentreX(), groundY - 56.0f * sc * dist - 1.85f * s);
 
-    // the halo of runes behind it, with the Dead as fainter rings round it
-    const float chip = view.rotNow * 0.5f;
-    const float haloScale = 0.9f * sc * (1.0f - 0.3f * dist) * (1.0f + 0.1f * view.level + 0.1f * barkS);
-    for (int i = 0; i < Dsp::NDEAD; ++i)
-    {
-        const float present = juce::jlimit (0.0f, 1.0f, view.dead * 1.2f) * (0.35f + 0.65f * view.deadLevel[(size_t) i]);
-        if (present < 0.02f) continue;
-        drawHalo (g, c, haloScale * (1.12f + 0.15f * (float) i), 0.3f * present, haloAngle * (i % 2 == 0 ? -0.7f : 0.9f), chip);
-    }
-    drawHalo (g, c, haloScale, 0.9f + 0.1f * barkS, haloAngle, chip);
+    // the halo of runes behind it, with one fainter ring more for the breath
+    const float haloScale = 0.9f * sc * (1.0f - 0.3f * dist) * (1.0f + 0.1f * view.level);
+    const float br = param (pBreath) / 100.0f;
+    if (br > 0.02f) drawHalo (g, c, haloScale * 1.2f, 0.35f * br, -haloAngle * 0.7f);
+    drawHalo (g, c, haloScale, 0.9f, haloAngle);
 
     drawField (g);
 
-    // the doubles: faint copies, each a little to the side (the ghost skulls of the plate)
-    if (view.doubles > 0.01f)
+    // the voice underneath: a big dark shape behind the figure
+    if (const float un = param (pUnder) / 100.0f; un > 0.02f)
+        drawFigure (g, { c.x, c.y - s * 0.5f }, s * 1.45f, creature, 0.10f + 0.25f * un * (0.4f + 0.6f * juce::jmin (1.0f, view.level * 1.5f)));
+
+    // the pack: faint copies, each a little to the side
+    if (const float pk = param (pPack) / 100.0f; pk > 0.01f)
     {
-        const int n = juce::jlimit (1, 8, view.doubleCount);
-        for (int k = 0; k < n; ++k)
+        const int n = juce::jlimit (1, (int) Dsp::kPack, (int) std::lround (param (pPackCount)));
+        for (int k = n - 1; k >= 0; --k)
         {
             const float side = (k % 2 == 0 ? -1.0f : 1.0f) * (float) (k / 2 + 1);
-            const float dx = side * s * 0.45f + 4.0f * std::sin ((float) time * 0.7f + (float) k);
+            const float dx = side * s * 0.62f + 4.0f * std::sin ((float) time * 0.7f + (float) k);
             const float dy = -std::abs (side) * s * 0.05f + 3.0f * std::cos ((float) time * 0.5f + (float) k * 1.7f);
-            drawFigure (g, { c.x + dx, c.y + dy }, s * (0.92f - 0.03f * std::abs (side)), creature, juce::jlimit (0.0f, 0.3f, 0.06f + 0.22f * view.doubles) / (1.0f + 0.25f * std::abs (side)));
+            drawFigure (g, { c.x + dx, c.y + dy }, s * (0.9f - 0.04f * std::abs (side)), creature, (0.15f + 0.35f * pk) / (1.0f + 0.25f * std::abs (side)));
         }
     }
-    if (view.secondCreature >= 0 && param (pSecondLevel) > 0.5f)
-        drawFigure (g, { c.x - s * 1.5f, c.y + s * 0.2f }, s * 0.7f, view.secondCreature, 0.15f + 0.4f * view.second);
-
     drawFigure (g, c, s, creature, 1.0f);
 
-    if (view.whisper > 0.0f)
-    {
-        // the whisper closing in, just before the words
-        const float r = s * (3.2f - 1.8f * view.whisper);
-        g.setColour (skc::brass.withAlpha (0.4f * view.whisper));
-        g.drawEllipse (c.x - r, c.y - r * 0.8f, r * 2.0f, r * 1.6f, 1.0f);
-    }
-
-    // the drag cursor: pitch up/down, rot sideways
-    {
-        const float x = b.getX() + 16.0f + (b.getWidth() - 32.0f) * param (pRot) / 100.0f;
-        const float y = b.getBottom() - 22.0f - (b.getHeight() - 56.0f) * (param (pPitch) + 24.0f) / 36.0f;
-        g.setColour (skc::spark.withAlpha (0.8f));
-        g.drawEllipse (x - 5.0f, y - 5.0f, 10.0f, 10.0f, 1.2f);
-    }
-
     // the read-outs sit on small dark plates (the hills are bright)
-    auto tag = [&] (const juce::String& text, juce::Rectangle<float> r, juce::Justification j)
+    auto tag = [&] (const juce::String& text, juce::Rectangle<float> r)
     {
         g.setFont (skc::sans (9.0f, true));
         const float tw = juce::jmin (r.getWidth(), juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 10.0f);
-        const auto box = j == juce::Justification::centredRight ? r.withLeft (r.getRight() - tw) : r.withWidth (tw);
+        const auto box = r.withLeft (r.getRight() - tw);
         g.setColour (kInk.withAlpha (0.72f));
         g.fillRoundedRectangle (box, 3.0f);
         g.setColour (skc::spark.withAlpha (0.9f));
         g.drawFittedText (text, box.toNearestInt().reduced (4, 0), juce::Justification::centred, 1, 0.8f);
     };
-    tag (juce::String (kCreatures[creature]).toUpperCase(), { b.getRight() - 154.0f, b.getBottom() - 19.0f, 146.0f, 13.0f }, juce::Justification::centredRight);
+    tag (juce::String (kCreatures[creature]).toUpperCase(), { b.getRight() - 154.0f, b.getBottom() - 24.0f, 146.0f, 13.0f });
     {
         juce::String st;
-        if (view.gated) st = "GATED";
-        else if (view.f0 > 0.0f) st = juce::String ((int) std::lround (view.f0)) + " Hz";
-        if (view.idle > 0.05f) st = juce::String (kIdles[juce::jlimit (0, 4, (int) std::lround (param (pIdle)))]).toUpperCase();
-        if (view.possessed > 0.3f) st = "POSSESSED";
-        if (st.isNotEmpty())
-            tag (st, { b.getRight() - 154.0f, b.getBottom() - 34.0f, 146.0f, 13.0f }, juce::Justification::centredRight);
+        if (view.f0 > 0.0f) st = juce::String ((int) std::lround (view.f0)) + " Hz";
+        else if (view.idle > 0.05f) st = juce::String (kIdles[juce::jlimit (0, 4, (int) std::lround (param (pIdle)))]).toUpperCase();
+        if (st.isNotEmpty()) tag (st, { b.getRight() - 154.0f, b.getBottom() - 39.0f, 146.0f, 13.0f });
     }
-    if (view.rotNow > 0.01f)
-        tag ("ROT " + juce::String ((int) std::lround (view.rotNow * 100.0f)) + " %", { 8.0f, b.getBottom() - 19.0f, 90.0f, 13.0f }, juce::Justification::centredLeft);
     if (isMouseOverOrDragging())
-        infoBox (g, { 8.0f, 8.0f, 150.0f, 28.0f }, "Drag up and down: pitch, sideways: rot", false);
+        infoBox (g, { 8.0f, 14.0f, 172.0f, 28.0f }, "Drag up and down: pitch, sideways: size", false);
 }
 
 void LichMap::mouseDown (const juce::MouseEvent& e)
 {
     dragStart = e.position;
-    dragBegin (pPitch, pRot);
+    dragBegin (pPitch, pSize);
 }
 
 void LichMap::mouseDrag (const juce::MouseEvent& e)
 {
-    dragSet (pPitch, dragV0 - (e.position.y - dragStart.y) / 5.0f);    // (the plate is 212 high: 5 px a semitone, 2.6 px a percent of rot)
-    dragSet (pRot, dragH0 + (e.position.x - dragStart.x) / 2.6f);
+    dragSet (pPitch, dragV0 - (e.position.y - dragStart.y) / 5.0f);    // (the plate is 212 high: 5 px a semitone)
+    dragSet (pSize, dragH0 - (e.position.x - dragStart.x) / 9.0f);     // to the right: a bigger creature
 }
 
 void LichMap::mouseUp (const juce::MouseEvent&) { dragEnd(); }
-void LichMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pPitch, pRot }); }
+void LichMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pPitch, pSize }); }
 
 //==============================================================================
 namespace
@@ -550,125 +513,6 @@ namespace
     using sk::ui::Row;
     using sk::ui::ToggleRow;
 
-    constexpr int kStages = LichChain::kStages;
-
-    float n01 (sk::SkProcessorBase& p, int idx)
-    {
-        const auto& in = p.info (idx);
-        return juce::jlimit (0.0f, 1.0f, (p.getParam (idx) - in.lo) / (in.hi - in.lo));
-    }
-
-    juce::String choiceName (sk::SkProcessorBase& p, int param)
-    {
-        const auto& inf = p.info (param);
-        const int i = juce::jlimit (0, juce::jmax (0, inf.numChoices - 1), (int) std::lround (p.getParam (param)));
-        return inf.choices != nullptr ? juce::String (inf.choices[i]) : juce::String();
-    }
-
-    // the twelve modules in signal order, and the parameter that says how much of each is on
-    struct ModDef { const char* name; int param; };
-    const ModDef kChain[12] = {
-        { "Growl", pGrowl }, { "Sub", pSub }, { "Doubles", pDoubles }, { "Harmony", pHarmony },
-        { "Spirit", pSpirit }, { "Chorus", pChorus }, { "Tremble", pTremble }, { "Hex", pHex },
-        { "Grave Echo", pEcho }, { "Second Voice", pSecondLevel }, { "Pre-whisper", pPreWhisper }, { "Possession", pPossess }
-    };
-
-    // the stages the big card can show: the name, the line under it, and a tip for the pane
-    struct StageDef { const char* name; const char* line; const char* tip; };
-    const StageDef kDefs[kStages] = {
-        { "Input",        "What you feed it, and how it is cleaned.",       "Voice follows your pitch and is the cleanest. Instrument is for drums, chords and effects. Leveler steadies your level; Polish closes the gaps and takes the hiss off. Pitch Tracking off: no detection, fixed shifts." },
-        { "Creature",     "How big, how dangerous, and what it does.",      "" },
-        { "Growl",        "A growl inside your words.",                     "It follows your pitch and loudness. Pick the kind of growl on the right." },
-        { "Sub",          "A voice an octave or two below.",                "Follows your pitch, one or two octaves down." },
-        { "Doubles",      "One voice becomes many.",                        "Each copy is a little late, off pitch and in its own place. They stand beside the skull." },
-        { "Harmony",      "A creature singing along with you.",             "A second creature voice, at the interval you choose." },
-        { "Spirit",       "A thin ghost an octave above.",                  "A thin, airy ghost of the voice, an octave above." },
-        { "Chorus",       "Slow and wide.",                                 "A slow, wide chorus on the creature's voice." },
-        { "Tremble",      "A trembling pitch.",                             "A trembling pitch on top of the creature's own." },
-        { "Hex",          "A metallic, inhuman edge.",                      "Ring modulation. Low is a buzzing rattle, high is cold metal." },
-        { "Grave Echo",   "Echoes that darken as they repeat.",             "Echoes of the creature, darkening as they repeat." },
-        { "Second Voice", "A second creature underneath.",                  "A second creature under the first, with its own pitch: the possessed double voice." },
-        { "Pre-whisper",  "Your words, backwards, just before.",            "Your words whispered backwards just before you say them. Adds about 0.4 s of latency while it is on." },
-        { "Possession",   "Pitch jumps and stuttering syllables.",          "Sudden pitch jumps, octave drops and stuttering syllables, wilder the higher it is." },
-        { "Beast",        "Your animal recordings under the voice.",        "Load up to four recordings (click a row, or drop files on it). They play only while you speak, as loud as you are." },
-        { "Render",       "A take, rendered with the whole line in view.",  "" }
-    };
-
-    // how much of a module's own knob is on (0 to 1): what its power button turns on and off
-    float knobAmount (sk::SkProcessorBase& p, int m)
-    {
-        const int param = kChain[m].param;
-        float amount = n01 (p, param);
-        if (param == pSecondLevel && (int) std::lround (p.getParam (pSecond)) == 0) amount = 0.0f;   // no second voice
-        return amount;
-    }
-
-    // is this module's Tier / Size share switched off by its power button (3.4.0)
-    bool macroMuted (sk::SkProcessorBase& p, int m)
-    {
-        const int bit = Dsp::muteBit (kChain[m].param);
-        return bit >= 0 && (((int) std::lround (p.getParam (pMacroMute)) >> bit) & 1) != 0;
-    }
-
-    // what Tier and Size add on top of the knob (they play even with the knob at 0, unless its power button muted them)
-    float macroAmount (sk::SkProcessorBase& p, int m)
-    {
-        if (macroMuted (p, m)) return 0.0f;
-        const int param = kChain[m].param;
-        const int tierIdx = (int) std::lround (p.getParam (pTier)), size = (int) std::lround (p.getParam (pSize));
-        if (param == pSecondLevel) return tierIdx == 2 && (int) std::lround (p.getParam (pSecond)) == 0 ? 0.4f : 0.0f;   // a Boss's lower voice
-        return (float) Dsp::macroAdd (param, tierIdx, size);
-    }
-
-    // how much of a module plays (0 to 1): the knob and what Tier and Size add
-    float moduleAmount (sk::SkProcessorBase& p, int m)
-    {
-        return juce::jmin (1.0f, knobAmount (p, m) + juce::jmax (0.0f, macroAmount (p, m)));
-    }
-
-    juce::String moduleValue (sk::SkProcessorBase& p, int m)
-    {
-        if (moduleAmount (p, m) <= 0.001f) return "off";
-        const int param = kChain[m].param;
-        const float add = macroAmount (p, m);
-        const int tierIdx = (int) std::lround (p.getParam (pTier)), size = (int) std::lround (p.getParam (pSize));
-        const bool bySize = Dsp::macroAdd (param, 0, size) > 0.0, byTier = Dsp::macroAdd (param, tierIdx, 1) > Dsp::macroAdd (param, 0, 1);
-        const juce::String from = bySize && byTier ? "TIER + SIZE" : bySize ? "SIZE" : "TIER";
-        if (knobAmount (p, m) <= 0.001f)   // on only through Tier / Size: say so (its power button mutes that too)
-            return param == pSecondLevel ? juce::String ("BOSS VOICE") : from + " " + juce::String (juce::roundToInt (add * 100.0f)) + "%";
-        const auto v = param == pSecondLevel ? choiceName (p, pSecond) : skc::formatValue (p.info (param), p.getParam (param));
-        return add > 0.001f ? v + " +" + juce::String (juce::roundToInt (add * 100.0f)) : v;
-    }
-
-    // The little pictures of the stages (a 40 x 40 box, drawn as strokes)
-    juce::Path glyphPath (int stage)
-    {
-        juce::Path p;
-        auto svg = [&p] (const char* d) { p.addPath (juce::Drawable::parseSVGPath (d)); };
-        auto circle = [&p] (float x, float y, float r) { p.addEllipse (x - r, y - r, r * 2.0f, r * 2.0f); };
-        switch (stage)
-        {
-            case 0:  svg ("M6 20 H10 L13 10 L17 30 L21 12 L25 28 L28 20 H34"); break;
-            case 1:  svg ("M20 6 C10 6 7 14 7 21 C7 26 10 28 12 30 V34 H28 V30 C30 28 33 26 33 21 C33 14 30 6 20 6 Z"); circle (14.0f, 21.0f, 3.0f); circle (26.0f, 21.0f, 3.0f); break;
-            case 2:  svg ("M6 16 H34 M8 16 L12 26 L16 16 L20 26 L24 16 L28 26 L32 16"); break;
-            case 3:  svg ("M4 14 q4 -8 8 0 t8 0 t8 0 t8 0 M20 22 V34 M14 28 L20 34 L26 28"); break;
-            case 4:  circle (15.0f, 20.0f, 9.0f); circle (25.0f, 20.0f, 9.0f); break;
-            case 5:  svg ("M6 12 H34 M6 20 H34 M6 28 H34"); circle (16.0f, 24.0f, 3.0f); circle (26.0f, 16.0f, 3.0f); break;
-            case 6:  svg ("M20 6 C10 14 10 22 20 24 C30 26 28 34 20 34 M16 12 q4 6 -2 10"); break;
-            case 7:  svg ("M4 14 q4 -6 8 0 t8 0 t8 0 t8 0 M4 22 q4 -6 8 0 t8 0 t8 0 t8 0 M4 30 q4 -6 8 0 t8 0 t8 0 t8 0"); break;
-            case 8:  svg ("M4 20 q2 -12 4 0 t4 0 t4 0 t4 0 t4 0 t4 0 t4 0 t4 0"); break;
-            case 9:  svg ("M20 5 L33 12 V28 L20 35 L7 28 V12 Z M20 5 V35 M7 12 L33 28 M33 12 L7 28"); break;
-            case 10: svg ("M8 12 a12 12 0 0 1 0 16 M16 8 a18 18 0 0 1 0 24 M24 4 a24 24 0 0 1 0 32"); break;
-            case 11: circle (14.0f, 14.0f, 8.0f); circle (26.0f, 26.0f, 8.0f); break;
-            case 12: svg ("M34 20 H8 M16 12 L8 20 L16 28"); break;
-            case 13: svg ("M20 20 m0 0 a3 3 0 0 1 6 0 a8 8 0 0 1 -16 0 a13 13 0 0 1 26 0 a18 18 0 0 1 -36 0"); break;
-            case 14: svg ("M8 30 C10 22 14 20 20 20 C26 20 30 22 32 30 Z M9 15 L12 8 L15 15 M17 13 L20 5 L23 13 M25 15 L28 8 L31 15"); break;   // the Beast: a paw with claws
-            default: svg ("M4 20 L8 20 L10 12 L13 28 L16 16 L19 24 L21 20 L24 20 M27 14 L34 20 L27 26"); break;                               // the render: a take, out
-        }
-        return p;
-    }
-
-    //==========================================================================
     // a small gold caption on the plate: paints text, takes no clicks
     class LichCaption : public juce::Component
     {
@@ -819,30 +663,18 @@ namespace
         std::vector<E> es;
     };
 
-    // A small card's body: a dial (80 high), then a stack
-    class DialStack : public juce::Component
+    // Two dials side by side
+    class TwoDials : public juce::Component
     {
     public:
-        DialStack (sk::SkProcessorBase& p, int dialParam, const juce::String& dialLabel, int secondParam = -1) : stack (p)
-        {
-            dial = std::make_unique<Knob> (p, dialParam, dialLabel);
-            addAndMakeVisible (*dial);
-            if (secondParam >= 0) { dial2 = std::make_unique<Knob> (p, secondParam, juce::String()); addAndMakeVisible (*dial2); }
-            addAndMakeVisible (stack);
-        }
+        TwoDials (sk::SkProcessorBase& p, int a, int b) : left (p, a, {}), right (p, b, {}) { addAndMakeVisible (left); addAndMakeVisible (right); }
         void resized() override
         {
-            if (dial2 != nullptr)   // two dials side by side
-            {
-                dial->setBounds (0, 0, getWidth() / 2, 80);
-                dial2->setBounds (getWidth() / 2, 0, getWidth() - getWidth() / 2, 80);
-            }
-            else dial->setBounds (0, 0, getWidth(), 80);
-            stack.setBounds (0, 80, getWidth(), getHeight() - 80);
+            left.setBounds (0, 0, getWidth() / 2, getHeight());
+            right.setBounds (getWidth() / 2, 0, getWidth() - getWidth() / 2, getHeight());
         }
-        Stack stack;
     private:
-        std::unique_ptr<Knob> dial, dial2;
+        Knob left, right;
     };
 
     // The Beast's four recordings (memory slots 1 to 4): click a row to load one, x to clear it, drop files on a row
@@ -903,6 +735,14 @@ namespace
             loadFiles (fs, juce::jmax (0, rowAt (y)));
         }
 
+        // files dropped anywhere on the plate's list: into the first empty rows
+        void add (const std::vector<juce::File>& fs)
+        {
+            int k = 0;
+            while (k < 3 && (view.beastMask >> k & 1) != 0) ++k;
+            loadFiles (fs, k);
+        }
+
     private:
         int rowAt (int y) const { return juce::jlimit (-1, 3, y * 4 / juce::jmax (1, getHeight())); }
         juce::String name (int k) const
@@ -943,7 +783,7 @@ namespace
         std::unique_ptr<juce::FileChooser> chooser;
     };
 
-    // RENDER: record a take (ARM INPUT) or load one, and drag out four takes rendered with the whole line in view
+    // RENDER: record a take (RECORD A TAKE) or load one, and drag out four takes rendered with the whole line in view
     // (LichRender.h): take 1 as set, takes 2 to 4 varied. They render again in the background whenever a setting changes.
     class RenderPane : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
     {
@@ -969,7 +809,7 @@ namespace
                 addAndMakeVisible (*b);
                 return b;
             };
-            arm = mk ("ARM INPUT", [this] { proc.sendCommand (cmdArm); });
+            arm = mk ("RECORD A TAKE", [this] { proc.sendCommand (cmdArm); });
             arm->setTooltip ("Arm, then say the line once on the track: it is recorded (up to 10 s, it stops after a pause) and rendered. Click again to cancel.");
             load = mk ("LOAD A TAKE", [this] { sound.browse ([this] (const juce::String& e) { msg = e; }); });
             load->setTooltip ("Load a recorded line from a file (up to 10 s) instead of recording it.");
@@ -982,7 +822,7 @@ namespace
             chip.readyText = "DRAG THE TAKES";
             chip.busyText = "RENDERING...";
             chip.files = [this] { return set.files(); };
-            chip.busy = [this] { return set.busy(); };
+            chip.busy = [this] { return sound.hasSound() && set.busy(); };
             chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
             chip.setTooltip ("Four takes of your line: 1 as set, 2 to 4 varied. Drag them onto a track. Right-click to save a copy.");
             addAndMakeVisible (chip);
@@ -1039,7 +879,7 @@ namespace
                 : view.recording ? juce::String ("RECORDING: say the line")
                 : view.armed ? juce::String ("ARMED: say the line on the track")
                 : sound.hasSound() ? sound.soundName() + "  " + juce::String (sound.seconds(), 1) + " s"
-                : juce::String ("no take: ARM INPUT or drop a file here");
+                : juce::String ("no take: RECORD A TAKE or drop a file here");
             g.drawFittedText (top, r.reduced (6.0f, 2.0f).withHeight (14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
         }
 
@@ -1063,7 +903,7 @@ namespace
                 if (lastCaptures >= 0 && view.captures != lastCaptures) { sound.captured(); msg.clear(); }
                 lastCaptures = view.captures;
                 set.poll (changed, sound.hasSound());
-                arm->setButtonText (view.recording ? "RECORDING" : (view.armed ? "ARMED..." : "ARM INPUT"));
+                arm->setButtonText (view.recording ? "RECORDING" : (view.armed ? "ARMED..." : "RECORD A TAKE"));
             }
             chip.repaint();
             if (isShowing()) repaint();
@@ -1081,69 +921,28 @@ namespace
         bool dropping = false;
     };
 
-    // One stage of the big card: a dial and a tip on the left, the settings on the right (317 x 184 in all)
-    class Pane : public juce::Component
-    {
-    public:
-        explicit Pane (sk::SkProcessorBase& p) : left (p), right (p)
-        {
-            addAndMakeVisible (left);
-            addAndMakeVisible (right);
-        }
-        void setDial (std::unique_ptr<Knob> k) { dial = std::move (k); addAndMakeVisible (*dial); }
-        void resized() override
-        {
-            const int cw = (getWidth() - 13) / 2;
-            int ly = 0;
-            if (dial != nullptr) { dial->setBounds (0, 0, cw, 100); ly = 100; }
-            left.setBounds (0, ly, cw, getHeight() - ly);
-            right.setBounds (cw + 13, 0, cw, getHeight());
-        }
-        Stack left, right;
-    private:
-        std::unique_ptr<Knob> dial;
-    };
-
-    // The gear's pop-up: the rarely used listening and rendering settings, and the latency note
+    // The gear's pop-up: what you set once
     class ExtrasPanel : public juce::Component, private juce::Timer
     {
     public:
-        explicit ExtrasPanel (sk::SkProcessorBase& p) : proc (p), latency ("Pre-whisper adds about 0.4 s of latency while it is on; your DAW compensates for it.")
+        explicit ExtrasPanel (sk::SkProcessorBase& p) : proc (p)
         {
-            headphones = std::make_unique<ToggleRow> (p, p.headphonesParam(), "Headphones (Binaural)");
-            lfe = std::make_unique<Row> (p, p.lfeParam(), "LFE Send");
-            lock = std::make_unique<ToggleRow> (p, p.lockParam(), "Lock Randomness (repeatable)");
-            reroll = std::make_unique<sk::ui::TextButton> ("RESEED");
+            int y = title (0, "THE VOICE", 8);
+            y = row (pClean, y); y = row (pVary, y); y = row (pWidth, y); y = row (pCeiling, y);
+            y = title (1, "ECHO", y + 6);
+            y = row (pEchoTime, y); y = row (pEchoRepeats, y);
+            y = title (2, "BETWEEN WORDS", y + 6);
+            auto id = std::make_unique<sk::ui::ChoiceGrid> (p, pIdle, 5);
+            y = put (std::move (id), y, 24);
+            y = row (pIdleLevel, y);
+            y = title (3, "LISTENING AND RENDERING", y + 6);
+            headphones = put2 (std::make_unique<ToggleRow> (p, p.headphonesParam(), "Headphones (Binaural)"), y);
+            lfe = put2 (std::make_unique<Row> (p, p.lfeParam(), "LFE Send"), y);
+            put2 (std::make_unique<ToggleRow> (p, p.lockParam(), "Lock Randomness (repeatable)"), y);
+            auto* reroll = put2 (std::make_unique<sk::ui::TextButton> ("RESEED"), y, 28);
             reroll->onClick = [this] { proc.reroll(); };
-            reroll->setTooltip ("Draw a new random seed: the doubles, the takes of Variation and the other random choices.");
-            int y = 30;
-            for (juce::Component* c : { (juce::Component*) headphones.get(), (juce::Component*) lfe.get(), (juce::Component*) lock.get() })
-            {
-                c->setBounds (14, y, 272, 22);
-                addAndMakeVisible (*c);
-                y += 26;
-            }
-            reroll->setBounds (14, y + 6, 272, 28);
-            addAndMakeVisible (reroll.get());
-            y += 6 + 28 + 8;
-            const int nh = latency.heightFor (272);
-            latency.setBounds (14, y, 272, nh);
-            addAndMakeVisible (latency);
-            // 1.18: the bass and the glue (on by default)
-            mixY = y + nh + 12;
-            mixRows[0] = std::make_unique<Row> (p, pWeight, "Weight");
-            mixRows[1] = std::make_unique<Row> (p, pGlue, "Glue");
-            int my = mixY + 22;
-            for (auto& r : mixRows) { r->setBounds (14, my, 272, 22); addAndMakeVisible (*r); my += 26; }
-            // 1.13: the Matterize-style slam stage
-            slamY = my + 6;
-            slamRows[0] = std::make_unique<Row> (p, pSlam, "Slam");
-            slamRows[1] = std::make_unique<Row> (p, pSquash, "Squash");
-            slamRows[2] = std::make_unique<Row> (p, pPunch, "Punch");
-            slamRows[3] = std::make_unique<Row> (p, pCrunch, "Crunch");
-            int sy = slamY + 22;
-            for (auto& r : slamRows) { r->setBounds (14, sy, 272, 22); addAndMakeVisible (*r); sy += 26; }
-            setSize (300, sy + 8);
+            reroll->setTooltip ("Draw a new random seed: the pack, the takes of Variation and the other random choices.");
+            setSize (300, y + 6);
             update();
             sk::motion::decorateSliders (*this);
             startTimerHz (5);
@@ -1155,12 +954,14 @@ namespace
             g.fillAll (skc::panel);
             g.setColour (skc::brass);
             g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
-            g.drawText ("LISTENING & RENDERING", 14, 8, 272, 16, juce::Justification::centredLeft, false);
-            g.drawText ("MIX-READY AND ALIVE", 14, mixY, 272, 16, juce::Justification::centredLeft, false);
-            g.drawText ("SLAM (OFF BY DEFAULT)", 14, slamY, 272, 16, juce::Justification::centredLeft, false);
+            for (auto& t : titles) g.drawText (t.second, 14, t.first, 272, 16, juce::Justification::centredLeft, false);
         }
 
     private:
+        int title (int i, const char* text, int y) { titles[(size_t) i] = { y, text }; return y + 21; }
+        int put (std::unique_ptr<juce::Component> c, int y, int h) { c->setBounds (14, y, 272, h); addAndMakeVisible (*c); owned.push_back (std::move (c)); return y + h + 4; }
+        template <class C> C* put2 (std::unique_ptr<C> c, int& y, int h = 22) { auto* raw = c.get(); y = put (std::move (c), y, h); return raw; }
+        int row (int param, int y) { return put (std::make_unique<Row> (proc, param, juce::String()), y, 22); }
         void timerCallback() override { update(); }
         void update()
         {
@@ -1171,508 +972,326 @@ namespace
         }
 
         sk::SkProcessorBase& proc;
-        std::unique_ptr<ToggleRow> headphones, lock;
-        std::unique_ptr<Row> lfe;
-        std::unique_ptr<sk::ui::TextButton> reroll;
-        sk::ui::Note latency;
-        std::array<std::unique_ptr<Row>, 4> slamRows;
-        std::array<std::unique_ptr<Row>, 2> mixRows;
-        int slamY = 200, mixY = 180;
+        std::vector<std::unique_ptr<juce::Component>> owned;
+        std::array<std::pair<int, juce::String>, 4> titles;
+        ToggleRow* headphones = nullptr;
+        Row* lfe = nullptr;
     };
 
     //==========================================================================
-    // The small pictures at the top of the three small cards (viewBox 150 x 46), each reading every parameter on its card.
-    void drawArt (int which, juce::Graphics& g, juce::Rectangle<float> box, sk::SkProcessorBase& p)
+    // What you hear: one line for each part, how much of it is on, and a dot that switches it off and back on.
+    // Drag along a bar to set the amount. The voice's own bar is a meter.
+    class HearList : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
-        const float s = box.getHeight() / 46.0f;
-        g.addTransform (juce::AffineTransform::scale (s).translated (box.getCentreX() - 75.0f * s, box.getY()));
-        const auto gold = skc::brass, dimGold = skc::brass.withAlpha (0.45f);
-        constexpr float twoPi = juce::MathConstants<float>::twoPi, halfPi = juce::MathConstants<float>::halfPi;
-        auto hsh = [] (int i, float seed) { const float v = std::sin ((float) i * 12.9898f + seed) * 43758.5453f; return v - std::floor (v); };
+    public:
+        HearList (LichProcessor& p, std::function<void()> openBeast) : proc (p), beastPage (std::move (openBeast)) { startTimerHz (15); }
 
-        switch (which)
+        void paint (juce::Graphics& g) override
         {
-            case 0:   // the voice: Ribcage = the chest, Throat = the neck (a bigger throat is a wider tube), Pitch = how fast the wave runs, Rasp = grit on it
+            for (int i = 0; i < kLines; ++i)
             {
-                const float pit = n01 (p, pPitch), thr = n01 (p, pThroat), rib = n01 (p, pRibcage), rasp = n01 (p, pRasp);
-                const float cr = 6.0f + 12.0f * rib, rx = cr * 1.25f, cx = 10.0f + rx, cy = 23.0f;
-                const float neck = 2.5f + 8.0f * (1.0f - thr);
-                const float tubeX = cx + rx * 0.9f;
-                g.setColour (dimGold);
-                g.drawEllipse (cx - rx, cy - cr, rx * 2.0f, cr * 2.0f, 1.0f);
-                g.drawLine (tubeX, cy - neck, 132.0f, cy - neck, 1.0f);
-                g.drawLine (tubeX, cy + neck, 132.0f, cy + neck, 1.0f);
-                g.drawLine (132.0f, cy - neck, 142.0f, cy - neck - 4.0f, 1.0f);
-                g.drawLine (132.0f, cy + neck, 142.0f, cy + neck + 4.0f, 1.0f);
-                juce::Path w;
-                const float x0 = cx - rx * 0.8f, x1 = 138.0f;
-                const float cycles = 2.5f + 7.5f * pit;
-                for (int i = 0; i <= 64; ++i)
-                {
-                    const float x = x0 + (x1 - x0) * (float) i / 64.0f;
-                    const float u = (x - cx) / rx;
-                    const float half = u < 0.9f ? juce::jmax (neck, cr * std::sqrt (juce::jmax (0.0f, 1.0f - u * u))) : neck;
-                    const float ph = (x - x0) / (x1 - x0) * cycles * twoPi;
-                    const float y = cy + juce::jlimit (-half + 1.0f, half - 1.0f, std::sin (ph) * half * 0.7f + rasp * (hsh (i, 4.0f) - 0.5f) * half * 1.4f);
-                    if (i == 0) w.startNewSubPath (x, y); else w.lineTo (x, y);
-                }
-                g.setColour (skc::spark);
-                g.strokePath (w, juce::PathStrokeType (1.2f));
-                break;
-            }
-            case 1:   // the rot: ribs that go missing with Rot, ghost copies above them for the Dead, a slope for Rot Over Time
-            {
-                const float dead = n01 (p, pDead), rot = n01 (p, pRot);
-                const int dec = juce::jlimit (0, 2, (int) std::lround (p.getParam (pDecay)));
-                const int ghosts = (int) std::ceil (dead * 3.0f);
-                for (int k = ghosts; k >= 0; --k)
-                    for (int i = 0; i < 17; ++i)
-                    {
-                        const float x = 11.0f + 7.8f * (float) i, h = 8.0f + 14.0f * hsh (i, 2.0f);
-                        const bool gone = hsh (i, 5.0f) < rot * 0.85f;
-                        const float yb = 42.0f - 5.0f * (float) k;
-                        const float al = k == 0 ? 1.0f : dead * 0.55f / (float) k;
-                        g.setColour ((k == 0 && ! gone ? gold : dimGold).withAlpha (k == 0 ? (gone ? 0.5f : 1.0f) : al));
-                        g.drawLine (x, yb, x, yb - (gone && k == 0 ? h * 0.25f : h), k == 0 ? 1.6f : 1.0f);
-                    }
-                if (dec > 0)
-                {
-                    const float dashes[] = { 3.0f, 3.0f };
-                    g.setColour (skc::rust.withAlpha (0.8f));
-                    g.drawDashedLine (juce::Line<float> (10.0f, 6.0f, 140.0f, dec == 1 ? 20.0f : 38.0f), dashes, 2, 1.0f);
-                }
-                break;
-            }
-            default:  // the output: a meter held under the Ceiling (Output sets the height), a spread of wet dots (Spread, Mix) over a dry one
-            {
-                const float wd = n01 (p, pWidth), mx = n01 (p, pMix);
-                // both on one dBFS scale (-30..+6): the bar is a typical -6 dBFS peak moved by Output, so it only goes rust when Output pushes that peak over the Ceiling
-                const auto toN = [] (float db) { return juce::jlimit (0.0f, 1.0f, (db + 30.0f) / 36.0f); };
-                const float outN = toN (-6.0f + p.getParam (pOutput)), ceilN = toN (p.getParam (pCeiling));
-                const float bh = 34.0f * outN, ch = 34.0f * ceilN, top = juce::jmin (bh, ch);
-                g.setColour (gold.withAlpha (0.8f));
-                g.fillRect (14.0f, 42.0f - top, 16.0f, top);
-                if (bh > ch) { g.setColour (skc::rust.withAlpha (0.6f)); g.fillRect (14.0f, 42.0f - bh, 16.0f, bh - ch); }
-                const float dashes[] = { 3.0f, 2.0f };
-                g.setColour (skc::rust.withAlpha (0.9f));
-                g.drawDashedLine (juce::Line<float> (9.0f, 42.0f - ch, 35.0f, 42.0f - ch), dashes, 2, 1.0f);
-                g.setColour (dimGold);
-                g.drawLine (9.0f, 42.0f, 35.0f, 42.0f, 1.0f);
-                const float span = 22.0f + 38.0f * wd;
-                for (int i = 0; i < 7; ++i)
-                {
-                    const float t = (float) i / 6.0f - 0.5f;
-                    const float x = 92.0f + t * 2.0f * span, y = 34.0f - 20.0f * (1.0f - 4.0f * t * t);
-                    g.setColour (skc::spark.withAlpha (0.2f + 0.8f * mx));
-                    g.fillEllipse (x - 2.2f, y - 2.2f, 4.4f, 4.4f);
-                }
-                g.setColour (skc::text.withAlpha (0.25f + 0.75f * (1.0f - mx)));
-                g.fillEllipse (92.0f - 3.0f, 38.0f - 3.0f, 6.0f, 6.0f);
-                g.setColour (dimGold);
-                g.drawLine (92.0f - 62.0f, 42.0f, 92.0f + 62.0f, 42.0f, 0.8f);
-                (void) halfPi;
-                break;
+                const auto r = line (i);
+                const float amount = shown (i);
+                const bool on = i == 0 || amount > 0.004f, hov = hover == i;
+                const auto d = dot (i);
+                g.setColour (on ? skc::brass : skc::bg);
+                g.fillEllipse (d);
+                g.setColour (on ? skc::brass : (hov ? skc::text : skc::dim));
+                g.drawEllipse (d.reduced (0.5f), 1.1f);
+
+                g.setColour (on || hov ? skc::text : skc::dim);
+                g.setFont (grimoire::on() ? grimoire::display (13.5f) : skc::sans (11.5f, on));
+                g.drawText (skc::tr (kNames[i]), r.withLeft (24.0f).withWidth (54.0f), juce::Justification::centredLeft, false);
+
+                const auto t = bar (i);
+                g.setColour (skc::text.withAlpha (0.09f));
+                g.fillRect (t);
+                const float w = i == 0 ? meter : amount;
+                if (w > 0.004f) { g.setColour (skc::brass.withAlpha (on ? 1.0f : 0.4f)); g.fillRect (t.withWidth (juce::jmax (2.0f, t.getWidth() * w))); }
+
+                g.setColour (on ? skc::text : skc::dim);
+                g.setFont (skc::sans (10.5f, on));
+                g.drawFittedText (value (i), r.withLeft (t.getRight() + 10.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
             }
         }
-    }
 
-    // The big card's picture: the stage's little glyph, its name, the line about it, and how much of it is on
-    void drawStageArt (juce::Graphics& g, juce::Rectangle<float> box, sk::SkProcessorBase& p, int stage)
-    {
-        const auto& d = kDefs[stage];
-        const bool isModule = LichChain::isModule (stage);
-        const bool on = stage == LichChain::kBeastStage ? n01 (p, pBeast) > 0.001f : (! isModule || moduleAmount (p, stage - 2) > 0.001f);
-        const juce::Rectangle<float> gb (box.getX() + 6.0f, box.getY() + 4.0f, 36.0f, 36.0f);
-        g.setColour (skc::brass.withAlpha (on ? 1.0f : 0.45f));
-        g.strokePath (glyphPath (stage), juce::PathStrokeType (1.5f), juce::AffineTransform::scale (gb.getWidth() / 40.0f).translated (gb.getX(), gb.getY()));
-
-        juce::String value;
-        if (stage == 0)      value = choiceName (p, pInput);
-        else if (stage == 1) value = choiceName (p, pCreature);
-        else if (stage == LichChain::kBeastStage)  value = n01 (p, pBeast) > 0.001f ? skc::formatValue (p.info (pBeast), p.getParam (pBeast)) : juce::String ("off");
-        else if (stage == LichChain::kRenderStage) value = juce::String();
-        else                 value = moduleValue (p, stage - 2);
-
-        const float tx = box.getX() + 52.0f;
-        g.setColour (skc::text);
-        g.setFont (grimoire::on() ? grimoire::display (15.0f) : skc::title (11.5f).withExtraKerningFactor (0.1f));
-        g.drawFittedText (juce::String (d.name).toUpperCase(), juce::Rectangle<float> (tx, box.getY() + 3.0f, box.getWidth() - 52.0f - 84.0f, 17.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
-        g.setColour (on ? skc::brass : skc::dim);
-        g.setFont (skc::sans (11.5f, true));
-        g.drawFittedText (value, juce::Rectangle<float> (box.getRight() - 84.0f, box.getY() + 3.0f, 78.0f, 17.0f).toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
-        g.setColour (skc::dim);
-        g.setFont (grimoire::on() ? grimoire::italic (12.0f) : skc::sans (10.5f));
-        g.drawFittedText (d.line, juce::Rectangle<float> (tx, box.getY() + 21.0f, box.getWidth() - 52.0f - 8.0f, 20.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-    }
-}
-
-//==============================================================================
-// The chain on the plate
-juce::Rectangle<float> LichChain::chipRect (int stage) const
-{
-    constexpr float padX = 10.0f, gap = 8.0f;
-    const float inner = (float) getWidth() - 2.0f * padX;
-    // the top row: what comes in, who it becomes, the Beast under it, the render
-    if (stage == 0) return { padX, 10.0f, 84.0f, 30.0f };
-    if (stage == 1) return { padX + 90.0f, 10.0f, 112.0f, 30.0f };
-    if (stage == kBeastStage)  return { padX + 208.0f, 10.0f, 74.0f, 30.0f };
-    if (stage == kRenderStage) return { padX + 288.0f, 10.0f, 74.0f, 30.0f };
-    const int m = stage - 2;
-    const float cw = (inner - 3.0f * gap) / 4.0f;
-    return { padX + (float) (m % 4) * (cw + gap), 50.0f + (float) (m / 4) * 41.0f, cw, 36.0f };
-}
-
-juce::Rectangle<float> LichChain::powerRect (int stage) const
-{
-    const auto r = chipRect (stage);
-    return { r.getX(), r.getY(), 22.0f, 20.0f };
-}
-
-int LichChain::stageAt (juce::Point<float> p) const
-{
-    for (int s = 0; s < kStages; ++s)
-        if (chipRect (s).contains (p)) return s;
-    return -1;
-}
-
-void LichChain::setHover (int stage, bool power)
-{
-    if (stage != hover || power != hoverPower)
-    {
-        hover = stage; hoverPower = power;
-        repaint();
-    }
-}
-
-void LichChain::mouseMove (const juce::MouseEvent& e)
-{
-    const int s = stageAt (e.position);
-    setHover (s, isModule (s) && powerRect (s).contains (e.position));
-    setMouseCursor (s >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
-}
-
-void LichChain::mouseDown (const juce::MouseEvent& e)
-{
-    const int s = stageAt (e.position);
-    if (s < 0) return;
-    if (isModule (s) && powerRect (s).contains (e.position)) togglePower (s - 2);
-    else if (select) select (s);
-    repaint();
-}
-
-// Off = nothing of the module plays: its knob at zero and what Tier / Size add muted (3.4.0: they kept playing).
-// On = the mute lifted and the knob back where it was (or 50 % when nothing else would play). The second voice is on when a creature is chosen and its level is up.
-void LichChain::togglePower (int m)
-{
-    const int param = kChain[m].param;
-    const bool on = moduleAmount (proc, m) > 0.001f;
-    const int bit = Dsp::muteBit (param);
-    const int mute = (int) std::lround (proc.getParam (pMacroMute));
-    if (bit >= 0) proc.setParamFromUi (pMacroMute, (float) (on ? (mute | (1 << bit)) : (mute & ~(1 << bit))));
-    if (param == pSecondLevel)
-    {
-        if (on)
+        juce::String getTooltip() override
         {
-            if ((int) std::lround (proc.getParam (pSecond)) != 0) memorySecond = proc.getParam (pSecond);
-            proc.setParamFromUi (pSecond, 0.0f);
+            static const char* const tips[kLines] = {
+                "Your voice as the creature, and how loud it is now. Pitch and Size are on card I.",
+                "The growl in your own throat pulses. Click the dot to switch it off and on, drag the bar to set it.",
+                "Air and whisper in the shape of your words. Click the dot to switch it off and on, drag the bar to set it.",
+                "A second, lower voice under yours. Click the dot to switch it off and on, drag the bar to set it.",
+                "More throats beside yours, each with its own timing. Click the dot to switch it off and on, drag the bar to set it.",
+                "Your own animal recordings, cut to your words. Click the name to choose the recordings, or drop files here." };
+            return hover >= 0 ? juce::String (tips[hover]) : juce::String();
         }
-        else if (memorySecond > 0.5f || moduleAmount (proc, m) <= 0.001f)   // (a Boss's own lower voice may be enough)
+
+        void mouseMove (const juce::MouseEvent& e) override
         {
-            if ((int) std::lround (proc.getParam (pSecond)) == 0)
-                proc.setParamFromUi (pSecond, memorySecond > 0.5f ? memorySecond : proc.getParam (pCreature) + 1.0f);   // (the same creature as yours)
-            if (proc.getParam (pSecondLevel) < 0.5f) proc.setParamFromUi (pSecondLevel, 60.0f);
+            const int i = lineAt (e.position);
+            if (i != hover) { hover = i; repaint(); }
+            const bool click = i > 0 && (dotSide (e.position) || onBar (e.position) || i == kBeastLine);
+            setMouseCursor (click ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
         }
-        return;
-    }
-    const auto& inf = proc.info (param);
-    if (on)
-    {
-        if (proc.getParam (param) > inf.lo + 0.5f) memory[(size_t) m] = proc.getParam (param);
-        proc.setParamFromUi (param, inf.lo);
-    }
-    else if (memory[(size_t) m] > inf.lo + 0.5f)
-        proc.setParamFromUi (param, memory[(size_t) m]);
-    else if (moduleAmount (proc, m) <= 0.001f)
-        proc.setParamFromUi (param, 50.0f);
-}
+        void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            const int i = lineAt (e.position);
+            held = -1;
+            if (i <= 0) return;
+            if (dotSide (e.position)) { toggle (i); return; }
+            if (onBar (e.position))
+            {
+                held = i;
+                if (auto* par = proc.state->getParameter (proc.info (kParam[i]).id)) par->beginChangeGesture();
+                setFrom (e.position.x);
+                return;
+            }
+            if (i == kBeastLine && beastPage) beastPage();
+        }
+        void mouseDrag (const juce::MouseEvent& e) override { if (held > 0) setFrom (e.position.x); }
+        void mouseUp (const juce::MouseEvent&) override
+        {
+            if (held > 0) if (auto* par = proc.state->getParameter (proc.info (kParam[held]).id)) par->endChangeGesture();
+            held = -1;
+        }
 
-void LichChain::paint (juce::Graphics& g)
-{
-    const auto b = getLocalBounds().toFloat();
-    if (skc::soft) skc::softInset (g, b, 10.0f);
-    else
-    {
-        g.setColour (skc::bg.withAlpha (0.88f));
-        g.fillRoundedRectangle (b, 3.0f);
-        g.setColour (skc::border);
-        g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
-    }
+    private:
+        static constexpr int kLines = 6, kBeastLine = 5;
+        static inline const char* const kNames[kLines] = { "Voice", "Growl", "Breath", "Under", "Pack", "Beast" };
+        static inline const int kParam[kLines] = { pPitch, pGrowl, pBreath, pUnder, pPack, pBeast };
 
-    auto frame = [&] (juce::Rectangle<float> r, bool selected, bool hov, bool on)
-    {
-        g.setColour (selected ? skc::brass.withAlpha (0.2f) : (on ? skc::panel.brighter (0.05f) : skc::panel.darker (0.2f)));
-        g.fillRoundedRectangle (r, 3.0f);
-        g.setColour (selected ? skc::brass : (hov ? skc::dim : (on ? skc::brass.withAlpha (0.5f) : skc::border)));
-        g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, selected ? 1.6f : 1.0f);
-    };
-    auto chevron = [&] (float x, float y, bool on)
-    {
-        juce::Path ch;
-        ch.startNewSubPath (x - 1.5f, y - 3.5f);
-        ch.lineTo (x + 2.0f, y);
-        ch.lineTo (x - 1.5f, y + 3.5f);
-        g.setColour (skc::brass.withAlpha (on ? 0.8f : 0.3f));
-        g.strokePath (ch, juce::PathStrokeType (1.2f));
+        juce::Rectangle<float> line (int i) const { const float h = (float) getHeight() / (float) kLines; return { 0.0f, h * (float) i, (float) getWidth(), h }; }
+        juce::Rectangle<float> dot (int i) const { return juce::Rectangle<float> (10.0f, 10.0f).withCentre ({ 9.0f, line (i).getCentreY() }); }
+        juce::Rectangle<float> bar (int i) const { return { 80.0f, line (i).getCentreY() - 3.0f, (float) getWidth() - 80.0f - 100.0f, 6.0f }; }
+        int lineAt (juce::Point<float> p) const { return juce::jlimit (0, kLines - 1, (int) (p.y * (float) kLines / (float) juce::jmax (1, getHeight()))); }
+        static bool dotSide (juce::Point<float> p) { return p.x < 22.0f; }
+        bool onBar (juce::Point<float> p) const { return p.x >= 78.0f && p.x <= bar (0).getRight() + 4.0f; }
+
+        float shown (int i) const { return i == 0 ? 1.0f : juce::jlimit (0.0f, 1.0f, proc.getParam (kParam[i]) / 100.0f); }
+        juce::String choice (int param) const
+        {
+            const auto& inf = proc.info (param);
+            return skc::tr (juce::String (inf.choices[juce::jlimit (0, inf.numChoices - 1, (int) std::lround (proc.getParam (param)))]));
+        }
+        juce::String value (int i) const
+        {
+            if (i == 0) return (proc.getParam (pInput) > 0.5f ? choice (pInput) + ", " : juce::String()) + skc::formatValue (proc.info (pPitch), proc.getParam (pPitch));
+            if (i == kBeastLine && view.beastMask == 0) return skc::tr ("drop a sound");
+            const float v = proc.getParam (kParam[i]);
+            if (v < 0.5f) return skc::tr ("off");
+            const auto pc = juce::String (juce::roundToInt (v)) + " %";
+            if (i == 1) return pc + "  " + choice (pGrowlType);
+            if (i == 3) return pc + "  " + choice (pUnderDepth);
+            if (i == 4) return pc + "  x " + juce::String (juce::roundToInt (proc.getParam (pPackCount)));
+            return pc;
+        }
+        void toggle (int i)
+        {
+            const float v = proc.getParam (kParam[i]);
+            if (v > 0.5f) { memory[(size_t) i] = v; proc.setParamFromUi (kParam[i], 0.0f); }
+            else proc.setParamFromUi (kParam[i], memory[(size_t) i] > 0.5f ? memory[(size_t) i] : 50.0f);
+            repaint();
+        }
+        void setFrom (float x)
+        {
+            const auto b = bar (held);
+            if (auto* par = proc.state->getParameter (proc.info (kParam[held]).id))
+                par->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, std::round ((x - b.getX()) / b.getWidth() * 100.0f) / 100.0f));
+            repaint();
+        }
+        void timerCallback() override
+        {
+            proc.copyView (view);
+            meter += (juce::jlimit (0.0f, 1.0f, view.voice) - meter) * 0.5f;
+            if (isShowing()) repaint();
+        }
+
+        LichProcessor& proc;
+        std::function<void()> beastPage;
+        Dsp::View view;
+        float meter = 0.0f;
+        int hover = -1, held = -1;
+        std::array<float, kLines> memory {};   // the amount a part had before its dot switched it off
     };
 
-    // the top row: what comes in, who it becomes, the Beast under it, the render
-    for (int s : { 0, 1, (int) kBeastStage, (int) kRenderStage })
+    //==========================================================================
+    // The plate's right panel. Three pages in one place: what you hear, the Beast's recordings, the rendered takes.
+    // (The takes stay alive while hidden, so they keep rendering in the background.)
+    class HearPanel : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
     {
-        const auto r = chipRect (s);
-        const bool beastOn = n01 (proc, pBeast) > 0.001f;
-        frame (r, sel == s, hover == s, s != kBeastStage || beastOn);
-        g.setColour (skc::brass);
-        g.setFont (grimoire::on() ? grimoire::display (11.5f) : skc::title (9.0f));
-        const char* names[] = { "INPUT", "CREATURE", "BEAST", "RENDER" };
-        g.drawText (names[s == 0 ? 0 : s == 1 ? 1 : s == kBeastStage ? 2 : 3], juce::Rectangle<float> (r.getX() + 8.0f, r.getY() + 2.0f, r.getWidth() - 16.0f, 12.0f), juce::Justification::centredLeft, false);
-        juce::String v;
-        if (s == 0) v = choiceName (proc, pInput);
-        else if (s == 1) v = choiceName (proc, pCreature) + " " + choiceName (proc, pSize);
-        else if (s == kBeastStage) v = beastOn ? skc::formatValue (proc.info (pBeast), proc.getParam (pBeast)) : juce::String ("off");
-        else v = renderInfo ? renderInfo() : juce::String();
-        g.setColour (s == kBeastStage && ! beastOn ? skc::dim : skc::text);
-        g.setFont (skc::sans (11.0f, true));
-        g.drawFittedText (v, juce::Rectangle<float> (r.getX() + 8.0f, r.getY() + 14.0f, r.getWidth() - 16.0f, 14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
-    }
-    chevron (chipRect (0).getRight() + 4.0f, chipRect (0).getCentreY(), true);
+    public:
+        enum Page { hear, beast, takes };
 
-    // the twelve modules, in signal order
-    for (int m = 0; m < 12; ++m)
-    {
-        const int s = m + 2;
-        const auto r = chipRect (s);
-        const float amount = moduleAmount (proc, m);
-        const bool on = amount > 0.001f, selected = sel == s, hov = hover == s;
-        frame (r, selected, hov, on);
-
-        const juce::Rectangle<float> dot (r.getX() + 7.0f, r.getY() + 6.0f, 9.0f, 9.0f);
-        const bool dotHover = hov && hoverPower;
-        g.setColour (on ? skc::brass : skc::panel);
-        g.fillEllipse (dot);
-        g.setColour (on ? skc::brass : (dotHover ? skc::text : skc::dim));
-        g.drawEllipse (dot.reduced (0.5f), dotHover ? 1.6f : 1.0f);
-
-        g.setColour (on || selected ? skc::text : skc::dim);
-        g.setFont (skc::sans (10.5f, on));
-        g.drawFittedText (kChain[m].name, juce::Rectangle<float> (r.getX() + 20.0f, r.getY() + 3.0f, r.getWidth() - 24.0f, 14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-
-        g.setColour (on ? skc::brass : skc::dim);
-        g.setFont (skc::sans (10.0f, on));
-        g.drawFittedText (moduleValue (proc, m), juce::Rectangle<float> (r.getX() + 8.0f, r.getY() + 17.0f, r.getWidth() - 16.0f, 12.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-
-        const juce::Rectangle<float> track (r.getX() + 8.0f, r.getY() + 31.0f, r.getWidth() - 16.0f, 3.0f);
-        g.setColour (skc::bg);
-        g.fillRect (track);
-        if (on)
+        HearPanel (LichProcessor& p, std::function<void()> openGear)
+            : list (p, [this] { show (beast); }), input (p, pInput, 2), slots (p), render (p), left (p), right (p)
         {
+            addAndMakeVisible (list);
+            addAndMakeVisible (input);
+            addChildComponent (slots);
+            addChildComponent (left);
+            addChildComponent (right);
+            addChildComponent (render);
+            left.slider (pBeast, "Beast");
+            left.stepper (pBeastSound, "Sound");
+            right.slider (pBeastFollow, "Follow");
+            right.slider (pBeastShape, "Shape");
+            right.slider (pBeastPitch, "Pitch");
+            beastKey.setTooltip ("Your own animal recordings under the voice: up to four, cut to your words.");
+            takesKey.setTooltip ("Record or load a line and drag out four finished takes of it.");
+            back.setTooltip ("Back to what you hear.");
+            gear.setTooltip ("More: clean, variation, spread, ceiling, echo time and repeats, the sound between words, headphones, LFE send, lock randomness and RESEED.");
+            beastKey.onClick = [this] { show (beast); };
+            takesKey.onClick = [this] { show (takes); };
+            back.onClick = [this] { show (hear); };
+            gear.onClick = std::move (openGear);
+            addAndMakeVisible (beastKey);
+            addAndMakeVisible (takesKey);
+            addChildComponent (back);
+            addAndMakeVisible (gear);
+            startTimerHz (4);
+        }
+
+        void show (Page p)
+        {
+            page = p;
+            for (auto* c : { (juce::Component*) &list, (juce::Component*) &input, (juce::Component*) &beastKey, (juce::Component*) &takesKey, (juce::Component*) &gear }) c->setVisible (p == hear);
+            for (auto* c : { (juce::Component*) &slots, (juce::Component*) &left, (juce::Component*) &right }) c->setVisible (p == beast);
+            render.setVisible (p == takes);
+            back.setVisible (p != hear);
+            repaint();
+        }
+        juce::Component& gearButton() { return gear; }
+
+        void resized() override
+        {
+            const int w = getWidth(), h = getHeight();
+            gear.setBounds (w - 30, 7, 22, 22);
+            back.setBounds (w - 74, 7, 62, 22);
+            list.setBounds (10, 30, w - 20, h - 30 - 38);
+            input.setBounds (10, h - 34, 156, 26);
+            beastKey.setBounds (172, h - 32, 58, 22);
+            takesKey.setBounds (236, h - 32, 66, 22);
+            render.setBounds (12, 32, w - 24, h - 40);
+            const int cw = (w - 24 - 14) / 2;
+            slots.setBounds (12, 34, cw, 84);
+            left.setBounds (12, 124, cw, h - 130);
+            right.setBounds (12 + cw + 14, 34, cw, h - 40);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto b = getLocalBounds().toFloat();
+            skc::softInset (g, b, 10.0f);
             g.setColour (skc::brass);
-            g.fillRect (track.withWidth (juce::jmax (2.0f, track.getWidth() * amount)));
+            g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.12f));
+            g.drawText (skc::tr (page == hear ? "WHAT YOU HEAR" : page == beast ? "THE BEAST" : "RENDER TAKES"), 12, 9, 220, 18, juce::Justification::centredLeft, false);
+            g.setFont (skc::sans (10.0f));
+            g.setColour (skc::dim);
+            if (page == hear) g.drawFittedText (render.info() == "no take" ? skc::tr ("latency 74 ms") : skc::tr ("take: ") + render.info(), getWidth() - 102, getHeight() - 32, 92, 22, juce::Justification::centredRight, 1, 0.7f);
+            if (page == beast)
+                g.drawFittedText (skc::tr ("They play only while you speak, as loud as you are."), 12 + (getWidth() - 38) / 2 + 14, 136, (getWidth() - 38) / 2, 40, juce::Justification::topLeft, 2, 0.8f);
         }
-    }
 
-    // the foot: where it goes, and what the chain costs in time
-    const float fy = 174.0f;
-    g.setFont (skc::sans (10.5f));
-    g.setColour (skc::dim);
-    {   // what is on (Mix, Output and Ceiling are on the OUTPUT card)
-        int nOn = 0;
-        for (int m = 0; m < 12; ++m) if (moduleAmount (proc, m) > 0.001f) ++nOn;
-        g.drawFittedText (nOn == 0 ? juce::String ("no spells on: click a dot to switch one on") : juce::String (nOn) + (nOn == 1 ? " spell on" : " spells on"),
-                          juce::Rectangle<float> (10.0f, fy, 250.0f, 18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-    }
-    const bool lat = proc.getParam (pPreWhisper) > 0.5f;
-    g.setColour (lat ? skc::brass : skc::dim);
-    g.drawFittedText (lat ? "latency 0.45 s (pre-whisper)" : "latency 48 ms", juce::Rectangle<float> (b.getWidth() - 10.0f - 130.0f, fy, 130.0f, 18.0f).toNearestInt(),
-                      juce::Justification::centredRight, 1, 0.8f);
-}
-
-//==============================================================================
-// The big card's panes
-LichStageCard::LichStageCard (LichProcessor& typed)
-{
-    sk::SkProcessorBase& p = typed;
-    for (int s = 0; s < kStages; ++s)
-    {
-        if (s == LichChain::kRenderStage)
+        bool isInterestedInFileDrag (const juce::StringArray& files) override { return page != takes && sk::rite::wantsAudio (files); }
+        void filesDropped (const juce::StringArray& files, int, int) override
         {
-            auto rp = std::make_unique<RenderPane> (typed);
-            render = rp.get();
-            addChildComponent (*rp);
-            panes.push_back (std::move (rp));
-            continue;
+            std::vector<juce::File> fs;
+            for (auto& f : files) if (sk::render::isAudioFile (f)) fs.push_back (juce::File (f));
+            slots.add (fs);
+            show (beast);
         }
-        auto pane = std::make_unique<Pane> (p);
-        auto& L = pane->left;
-        auto& R = pane->right;
-        const juce::String tip = kDefs[s].tip;
-        auto dial = [&] (int param, const juce::String& label = {}) { pane->setDial (std::make_unique<Knob> (p, param, label)); };
 
-        switch (s)
-        {
-            case 0:   // the input: what it is, and the clean-up in front of the creature
-                L.stepper (pInput, "Input");
-                L.toggle (pTracking);
-                L.toggle (pAutoLevel);
-                L.note (tip);
-                R.slider (pGate);
-                R.slider (pDeEss, "De-Ess");
-                R.slider (pLeveler, "Leveler");   // 1.18: a slow gain rider, so every take gives the same creature
-                R.slider (pPolish, "Polish");     // 1.18: closes the gaps, takes the hiss off the airy layers
-                break;
-            case 1:   // the creature: size and danger, then what it does between and at the start of phrases
-                L.stepper (pSize, "Size");
-                L.stepper (pTier, "Tier");
-                L.slider (pVary, "Variation");
-                L.slider (pCreatureAmt, "Creature");   // 1.13: 0 bypasses the creature voice
-                L.slider (pClarity, "Clarity");        // 1.13: your own consonants back over the creature
-                R.stepper (pEnv, "Room");
-                R.slider (pDistance);
-                R.stepper (pIdle, "Idle");
-                R.slider (pIdleLevel, "Idle Level");
-                R.slider (pMouth, "Mouth");            // 3.2.0: the resonances move with your vowels
-                break;
-            case 2:  dial (pGrowl);  R.stepper (pGrowlType, "Type"); L.note (tip); break;
-            case 3:  dial (pSub);    R.stepper (pSubOct, "Octave");  L.note (tip); break;
-            case 4:  dial (pDoubles); R.slider (pDoubleCount, "Count"); R.slider (pLoose); L.note (tip); break;
-            case 5:  dial (pHarmony); R.stepper (pInterval, "Interval"); L.note (tip); break;
-            case 6:  dial (pSpirit); R.note (tip); break;
-            case 7:  dial (pChorus); R.slider (pChorusRate, "Rate"); L.note (tip); break;
-            case 8:  dial (pTremble); R.slider (pTrembleRate, "Rate"); L.note (tip); break;
-            case 9:  dial (pHex);    R.slider (pHexFreq, "Tone"); L.note (tip); break;
-            case 10: dial (pEcho);   R.slider (pEchoTime, "Time"); R.slider (pEchoFb, "Repeats"); L.note (tip); break;
-            case 11: dial (pSecondLevel, "Level"); R.stepper (pSecond, "Creature"); R.slider (pSecondPitch, "Pitch"); L.note (tip); break;
-            case 12: dial (pPreWhisper); R.note (tip); break;
-            case LichChain::kBeastStage:
-                dial (pBeast);
-                L.custom (std::make_unique<BeastSlots> (typed), 80);
-                R.stepper (pBeastSound, "Sound");
-                R.slider (pBeastFollow, "Follow");
-                R.slider (pBeastShape, "Shape");
-                R.slider (pBeastPitch, "Pitch");
-                break;
-            default: dial (pPossess); R.note (tip); break;
-        }
-        addChildComponent (*pane);
-        panes.push_back (std::move (pane));
-    }
-    show (2);
-}
+    private:
+        void timerCallback() override { if (page == hear && isShowing()) repaint (getWidth() - 110, getHeight() - 34, 110, 30); }
 
-juce::String LichStageCard::renderInfo() const
-{
-    return render != nullptr ? static_cast<RenderPane*> (render)->info() : juce::String();
-}
-
-void LichStageCard::show (int stage)
-{
-    for (size_t i = 0; i < panes.size(); ++i) panes[i]->setVisible ((int) i == stage);
-}
-
-void LichStageCard::resized()
-{
-    for (auto& p : panes) p->setBounds (getLocalBounds());
+        HearList list;
+        sk::ui::ChoiceGrid input;
+        BeastSlots slots;
+        RenderPane render;
+        Stack left, right;
+        sk::ui::TextButton beastKey { "BEAST" }, takesKey { "TAKES" }, back { "BACK" };
+        LichGear gear;
+        Page page = hear;
+    };
 }
 
 //==============================================================================
 LichEditor::LichEditor (LichProcessor& p)
     : Editor (p, { "Li", "ch", "your voice, undead",
-                   "LICH", "UNDEAD VOICE", { "LICH" }, sk::ui::Emblem::eye, 3, "BOOK II", 2, 5 }),
-      typed (p), map (p)
+                   "LICH", "UNDEAD VOICE", { "LICH" }, sk::ui::Emblem::eye, 3, "BOOK II", 2, 4 }),
+      map (p)
 {
     setMap (map);
 
-    setPosterArtHeight (43);   // the card pictures clear of the dials under them
-    // the plate (860 x 212): the creatures at the left, the skull in the middle, the chain at the right, the gear in the corner
+    // the plate (860 x 212): the creatures at the left, the figure in the middle, what you hear at the right
     plate (std::make_unique<LichCaption> ("CREATURE"), { 18, 11, 140, 18 });
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pCreature, 2);
         cg->setListStyle (true);
         plate (std::move (cg), { 14, 32, 152, 156 });   // six rows of 26
     }
-    chain = plate (std::make_unique<LichChain> (proc, [this] (int s) { selectStage (s); }), LichMap::chainPanel);
+    plate (std::make_unique<HearPanel> (p, [this] { openExtras(); }), LichMap::hearPanel);
+
+    auto grid = [&p] (int param, int cols) { return std::make_unique<sk::ui::ChoiceGrid> (p, param, cols); };
+
+    // ---- the row of four cards (a 34 px header, a 226 px body, a 46 px foot): from the throat outwards
+    wideCard (0, "VOICE", "how high, how big");
     {
-        auto* gr = plate (std::make_unique<LichGear>(), { 826, 14, 22, 22 });
-        gr->setTooltip ("More: headphones (binaural), LFE send, lock randomness, RESEED, the latency note, the bass Weight and the Glue, and the Slam stage (Slam, Squash, Punch, Crunch).");
-        gr->onClick = [this] { openExtras(); };
-        gear = gr;
+        auto s = std::make_unique<Stack> (proc);
+        s->custom (std::make_unique<TwoDials> (proc, pPitch, pSize), 104);
+        s->slider (pChest);
+        s->slider (pAlive);
+        s->note ("Alive: the small unevenness of a real throat.");
+        custom (0, std::move (s), 226);
     }
-
-    auto art = [this] (int which)
+    wideCard (0, "THROAT", "what it does with your words");
     {
-        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, which] (juce::Graphics& g, juce::Rectangle<float> box)
-                                                                               { drawArt (which, g, box, proc); });
-    };
-
-    // ---- the row of cards (74 px header and picture, a 181 px body, a 46 px foot)
-    wideCard (0, "VOICE", "its shape", art (0));
-    {
-        auto d = std::make_unique<DialStack> (proc, pPitch, juce::String(), pOrganic);   // 3.0.0: Organic, how alive the throat is, out of the gear
-        d->stack.slider (pThroat);
-        d->stack.slider (pRibcage);
-        d->stack.slider (pRasp);
-        custom (0, std::move (d), 181);
+        auto s = std::make_unique<Stack> (proc);
+        s->custom (std::make_unique<Knob> (proc, pGrowl, juce::String()), 104);
+        s->custom (grid (pGrowlType, 4), 26);
+        s->slider (pBreath);
+        s->note ("The growl follows how hard you push.");
+        custom (0, std::move (s), 226);
     }
-
-    wideCard (0, "ROT", "its decay", art (1));
+    wideCard (0, "OTHERS", "who speaks with you");
     {
-        auto d = std::make_unique<DialStack> (proc, pRot, juce::String());
-        d->stack.slider (pDead);
-        d->stack.stepper (pDecay, "Rot Over Time");
-        d->stack.button ("RESTORE", [this] { typed.sendCommand (cmdRestore); });
-        custom (0, std::move (d), 181);
+        auto s = std::make_unique<Stack> (proc);
+        s->custom (std::make_unique<TwoDials> (proc, pUnder, pPack), 80);
+        s->custom (grid (pUnderDepth, 3), 24);
+        s->slider (pPackCount);
+        s->slider (pLoose);
+        s->custom (grid (pPackPitch, 2), 44);
+        custom (0, std::move (s), 226);
     }
-
-    wideCard (0, "OUTPUT", "where it goes", art (2));
+    wideCard (0, "PLACE", "where it stands");
     {
-        auto d = std::make_unique<DialStack> (proc, pMix, juce::String());
-        d->stack.slider (pWidth, "Spread");
-        d->stack.slider (pOutput);
-        d->stack.slider (pCeiling);
-        custom (0, std::move (d), 181);
+        auto s = std::make_unique<Stack> (proc);
+        s->custom (grid (pRoom, 5), 26);
+        s->slider (pRoomAmount);
+        s->slider (pDistance);
+        s->slider (pEcho);
+        s->slider (pMix);
+        s->slider (pOutput);
+        custom (0, std::move (s), 226);
     }
-
-    // the big card takes two units: the stage picked on the chain
-    wideCard (0, "SPELL", "pick one on the chain",
-              [this] (juce::Graphics& g, juce::Rectangle<float> box) { drawStageArt (g, box, proc, stage); }, 2);
-    stageCard = custom (0, std::make_unique<LichStageCard> (typed), 184);
-    if (chain != nullptr) chain->renderInfo = [this] { return stageCard != nullptr ? stageCard->renderInfo() : juce::String(); };
 
     enableLightMode();
     finish();
-    selectStage (stage);
-}
-
-void LichEditor::selectStage (int s)
-{
-    stage = juce::jlimit (0, kStages - 1, s);
-    if (stageCard != nullptr) stageCard->show (stage);
-    if (chain != nullptr) chain->setSelected (stage);
-    repaint (20, kPosterY + 26, 860, 46);
 }
 
 void LichEditor::openExtras()
 {
-    if (gear == nullptr) return;
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (proc), getLocalArea (gear, gear->getLocalBounds()), this);
+    popup.open (std::make_unique<ExtrasPanel> (proc), map.getBounds().translated (LichMap::hearPanel.getX() + LichMap::hearPanel.getWidth() - 30, 7).withSize (22, 22), this);
 }
 
 void LichEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
     Dsp::View v;
-    const bool have = typed.copyView (v);
-    // live readings only (the creature and the pitch are on the plate and the VOICE card)
+    const bool have = static_cast<LichProcessor&> (proc).copyView (v);
     labels.add ("VOICE");    values.add (have && v.voiced && v.f0 > 0.0f ? juce::String ((int) std::lround (v.f0)) + " Hz" : juce::String ("-"));
-    labels.add ("GATE");     values.add (have ? juce::String (v.gated ? "shut" : "open") : juce::String ("-"));
-    rightLabel = "ROT";
-    rightValue = have ? juce::String ((int) std::lround (v.rotNow * 100.0f)) + " %" : fmt (pRot);
+    labels.add ("MIC");      values.add (have ? juce::String (v.quiet ? "quiet" : "open") : juce::String ("-"));
+    rightLabel = "PITCH";
+    rightValue = fmt (pPitch);
 }

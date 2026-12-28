@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.1 | Loot | 3.2.0 |
-| Beastiary | 1.37.1 | Lich | 3.10.1 |
+| Beastiary | 1.37.1 | Lich | 4.0.0 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.15.1 |
@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.17.0 |
 | | | Thud | 1.17.0 |
 | | | Throng | 1.3.1 |
-| | | Conflagration | 0.17.0 |
+| | | Conflagration | 0.18.0 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
@@ -151,6 +151,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The level is held to Ono 1's loudness (measured on the 17 presets, within about 3 dB). A take that is cancelled while recording no longer spoils the sound that was there, and a grunt recorded during a render is kept.
 - First tests: `t_takes`, `t_grunts`. Drawn and run in the real window on Linux (record, drop, remove, save, reopen, old session); not built as a VST3. Tuned by measurement on game recordings, not by ear.
 
+### Lich 4.0.0 (2026-12-28): a clean voice, and a smaller plugin
+- The buzz and grit came from the pitch shift, not the effects: its pulse marks jumped between the two sides of the wave and its pitch came 20 ms late. Both are fixed. On the low test voice, 5 semitones down, there is about 8 dB less noise between the harmonics (-11.3 dB, it was -3.6).
+- 34 controls instead of 66: Pitch, Size, Chest, Alive; Growl (four kinds) and Breath; Under and Pack; Room, Distance, Echo; the Beast, the takes and the breathing between words. Rot, Rasp, Hex, The Dead, Possession, Tier, Slam and the rest are gone; `docs/LICH.md` lists where each one went.
+- Growl is made in the voice's own pulses and leaves the note steady. Under is a larger throat an octave or two down, not a sine. Pack is up to six throats. No creature's tone rings.
+- 30 presets, all new, each with its own mix of parts instead of growl on everything; within about 2 dB of the input's level, but for Distant Warning.
+- A new window: WHAT YOU HEAR shows each part with a bar and an on/off dot, and four cards hold the rest. The Beast and the takes open in the same panel.
+- Latency is 74 ms (it was 48). A 3.x session opens with its settings translated to the nearest new ones, so it does not sound the same.
 ### Nimbus 1.26.0 (2026-12-28): one control for notes, Rhythm in every mode, a Follow you can see
 - **Notes** takes the place of Quantize and of the chord, which switched Quantize off without saying so: the scales as before, plus Major, Minor, Sus4, Maj 7, Min 7 and Dim chords. Jitter only moves between those notes. Stretch, Looping Delay and Spectral play every note of the chord at once (Spectral had no chord). **In a Key** (it was the Follow Pitch dial, which only worked as a switch) puts everything in the key of Root.
 - **The note it listens to** is now kept with the sound in the buffer: grains read older sound, but went by the note heard now, so many missed the chord. In an A minor chord over a test melody, the energy on A, C and E went from 34 to 61 % (Granular), 25 to 73 % (Stretch), 48 to 67 % (Looping Delay) and 42 to 49 % (Spectral). It follows one note at a time.
@@ -198,6 +205,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Fixed: Auto Align could stay stuck on a shift that no longer fitted.
 - Window: with the Role on Master, three cards (the match, the glue, the out); a layer says what its Master does, and its own Capture is in the gear.
 - A Master from an older session or preset opens with Match and Glue off and sounds bit for bit as before. The manual's text is new; its PDF is not printed yet.
+
+### Conflagration 0.18.0 (2026-12-28): twenty patches made to burn
+- **Voices:** Burning Litany, Radio Martyr, Possession, Ash Whisper.
+- **Drums:** Powder Keg, Hammer and Embers, Chain Gang, Sparks off the Anvil.
+- **Bass, guitars and synths:** Coal Seam, Amp on Fire, Molten Strings, Wick and Wire, Organ of Hell.
+- **Pads and impacts:** Slow Cremation, Pilgrim's Torch, Melting Windows, Meteor.
+- **Whole mixes:** Scorched Earth, Burn the Bridge, Final Judgement.
+- **Preset menu:** the patches made to burn are grouped by the sound they suit. The other presets are in three lists under them.
+- **Output ceiling:** peaks between the samples are now held about 1 dB under full scale, where bright, loud hits could pass it by up to 5 dB. The latency is the same. A sound that never reaches the ceiling is unchanged; Gated Pad, Played by Runes and Solo Vigil, which lean on it all the time, come out 0.4 to 1.2 dB quieter.
+- The new ones come after the five earlier ones, so the numbers of the older presets, and old sessions, stay as they were.
 
 ### Conflagration 0.17.0 (2026-12-28): the grimoire window
 - The window is in the grimoire look, dark or on paper (the Light key). The sound, the presets and every control are the same.

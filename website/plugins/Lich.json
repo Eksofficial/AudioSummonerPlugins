@@ -7,19 +7,19 @@
    "creatures"
   ],
   [
-   "12",
-   "chain modules"
+   "34",
+   "controls"
   ],
   [
-   "46",
-   "presets, Init included"
+   "30",
+   "presets, and Init"
   ],
   [
    "Key",
    "one-time, works offline"
   ]
  ],
- "caption": "Lich, the grand Hand: creature list, skull plate, twelve-module chain and the Spell card",
+ "caption": "Lich: the creature list, the figure, what you hear, and the four cards",
  "cover": {
   "motif": "beast",
   "seed": 37
@@ -28,8 +28,8 @@
   {
    "title": "What it is",
    "paras": [
-    "Lich turns a voice into a creature. Pick one of twelve: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon, Orc, Goblin, Insectoid, Eldritch or Construct. Your pitch is tracked and every pulse of your voice is re-spoken, so shifts stay clean.",
-    "On top you can stack a growl, sub, doubles, harmony, chorus, ring modulation, echoes, a second creature, backwards whispers and possession, plus game reactions (variation, tiers, sizes, distance, rooms, idle breathing). Creature and Clarity let your own voice back in, and a Slam stage can make it hit hard. It is made for monsters, NPCs and voice-over."
+    "Lich turns a voice into a creature. Pick one of twelve: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon, Orc, Goblin, Insectoid, Eldritch or Construct. Your voice is taken apart into its own pulses and spoken again from another throat, so it stays a voice.",
+    "Then decide what the throat does (growl, breath), who speaks with you (a deeper voice under yours, a pack beside you) and where it stands (room, distance, echo). It is made for monsters, NPCs and voice-over."
    ]
   },
   {
@@ -38,33 +38,31 @@
     "Windows: copy **Lich.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
     "Put Lich as an insert on the track with the voice. Mono, stereo, 5.1 and 7.1 inputs work; the output can be stereo, 5.1 or 7.1. Feed it one dry voice.",
     "Load the preset **Lich: Archlich** and speak or play a dialogue line through it.",
-    "Drag the skull: up and down changes **Pitch**, sideways changes **Rot**. Double-click resets both.",
-    "Click a creature name on the left to change who you are. Click a module on the chain to open it in the **Spell** card; its dot switches it on or off."
+    "Drag the figure: up and down changes **Pitch**, sideways changes **Size**. Double-click resets both.",
+    "Click a creature on the left to change who you are. Under **What you hear**, click a dot to switch a part off and on, or drag its bar.",
+    "For drums, chords or effects, switch the key from **Voice** to **Anything Else**."
    ]
   },
   {
    "title": "How the sound flows",
    "flow": [
-    "Input, Gate, De-Ess, Polish (noise expander), Leveler",
-    "Pitch tracking",
-    "Creature voice, Clarity",
-    "Growl",
-    "Sub, Doubles, Harmony, Spirit",
-    "The Dead, Spells",
-    "Second Voice, Pre-whisper, Possession",
-    "Rot, Slam",
-    "Weight, Glue, Auto Level (K-weighted)",
-    "Mix, Output, bass-safe limiter at the Ceiling"
+    "Input, Clean",
+    "Your voice's pulses, moved by Pitch and Size",
+    "Growl, Breath, Under, Beast",
+    "The creature's tone, Chest",
+    "Pack, Echo, Room",
+    "Distance, level matched to yours",
+    "Mix, Output, limiter at the Ceiling"
    ],
    "paras": [
-    "After the Input and the Creature come twelve modules in order, left to right and top to bottom: Growl, Sub, Doubles, Harmony, Spirit, Chorus, Tremble, Hex, Grave Echo, Second Voice, Pre-whisper, Possession. A module at zero is dimmed and says *off*. Its dot switches it off and remembers the amount.",
-    "Idle needs no input. Creature fades from the creature to your own voice (0 % bypasses the creature, the modules still work), and Clarity brings your consonants back over it. The optional Slam stage (gear popup) acts on the finished output. A look-ahead limiter holds the Ceiling at the end. In the gear popup, LFE Send is dimmed unless the output is 5.1 or 7.1, and Headphones is dimmed on a surround output."
+    "**Clean** steadies your level, softens hard S sounds and holds down the room between words before the creature hears you. The result is matched to your own loudness, so a preset does not jump in level.",
+    "The gear in the corner holds what you set once: Clean, Variation, Spread, Ceiling, Echo Time and Repeats, the sound between words, Headphones and LFE Send (5.1 and 7.1 only)."
    ]
   },
   {
    "title": "The controls",
    "paras": [
-    "The window is a wide plate with four cards under it. On the plate: the **creature list** on the left, the **skull** in the middle, the **chain** on the right, and a gear for extras in the corner. The top bar holds the preset menu, Undo, Redo and BYPASS. The three small cards (The Voice, The Rot, The Output) have pictures that follow their settings. The big card (The Spell) shows the stage picked on the chain."
+    "On the plate: the **creature list**, the **figure** and **What you hear**, with one bar for each part. Four cards stand under it: **Voice** (how high, how big), **Throat** (growl and breath), **Others** (the voice under yours and the pack) and **Place** (room, distance, echo, mix). The top bar holds the presets, Undo, Redo and Bypass."
    ],
    "table": {
     "cols": [
@@ -76,137 +74,97 @@
      [
       "Creature",
       "Ghoul / Wraith / Lich / Banshee / Revenant / Demon / Dragon / Orc / Goblin / Insectoid / Eldritch / Construct",
-      "What you become. Each one has its own throat, growl, voices of the dead and decay; the new ones have their own tricks (a dragon's roar, an insect's buzz, the Eldritch's many mouths, the Construct's dead monotone)."
+      "What you become: the tone of its throat and mouth. The Construct also speaks on one fixed note."
      ],
      [
       "Pitch",
       "-24–12 st",
-      "Transposes the voice (the throat moves with it). The pitch is tracked, so the shift stays clean."
+      "Moves your voice up or down, and most of the throat with it."
      ],
      [
-      "Throat",
+      "Size",
       "-12–12 st",
-      "Size of the throat on its own: down for a bigger creature, up for a smaller one. The voice's own shape is moved (not just filtered), so big creatures sound big without sounding slowed down."
+      "The size of the throat on its own: down for a bigger creature, up for a smaller one."
      ],
      [
-      "Ribcage",
+      "Chest",
       "0–100 %",
-      "A hollow chest the voice rings inside."
+      "The body under the throat: more low end that rises and falls with the voice."
      ],
      [
-      "Rasp",
+      "Alive",
       "0–100 %",
-      "Grit and drive in the throat."
+      "The small unevenness of a real throat: the pitch wanders and no two pulses are quite the same. 0 is perfectly even."
      ],
      [
-      "The Dead",
+      "Growl",
       "0–100 %",
-      "The voices of the dead, echoing you around the room."
+      "Makes the throat rough. Some pulses are weaker than others, as in a real growl, while the note stays steady. It grows when you push and eases when you speak softly."
      ],
      [
-      "Rot",
+      "Growl Kind",
+      "Growl / Snarl / Rattle / Wet",
+      "Growl: every other pulse is weak, a deep even roughness. Snarl: uneven and harder. Rattle: a slow creak, a few strong pulses at a time."
+     ],
+     [
+      "Breath",
       "0–100 %",
-      "Decay: wow and flutter, dropouts, lost bits, a darker, broken voice."
+      "Air in the voice, shaped by your words. At 100 only the whisper is left."
      ],
      [
-      "Rot Over Time",
-      "Off / Slow / Fast",
-      "Rot creeps in by itself while you play (Restore brings it back). Off: Rot stays where you set it."
-     ],
-     [
-      "Width",
+      "Under",
       "0–100 %",
-      "How wide the dead, the doubles and the chorus are spread."
+      "A second, larger throat below yours, speaking with you."
      ],
      [
-      "Mix",
+      "Under Depth",
+      "1 Oct / Wide / 2 Oct",
+      "How deep the lower voice sits. 1 Oct: an octave down. Wide: an octave down in a much larger throat."
+     ],
+     [
+      "Pack",
       "0–100 %",
-      "Dry voice against the creature."
+      "Other creatures speaking with you, each with its own throat, timing and place."
      ],
      [
-      "Output",
-      "-24–12 dB",
-      "Output level."
+      "How Many",
+      "1–6",
+      "How many of them, 1 to 6."
      ],
      [
-      "Ceiling",
-      "-12–0 dB",
-      "Maximum output level (look-ahead limiter)."
+      "Pack Pitch",
+      "Unison / Octave / Low Fourths / Scatter",
+      "Where the pack sings. Unison: round your pitch. Octave: an octave under it."
      ],
      [
-      "Sub",
+      "Loose",
       "0–100 %",
-      "A sub voice under you, one or two octaves down, following your pitch."
+      "How far apart the pack is: tight, like one voice doubled, or a ragged crowd."
      ],
      [
-      "Sub Octave",
-      "-1 Oct / -2 Oct",
-      "How far down the sub voice sits."
-     ],
-     [
-      "Doubles",
+      "Spread",
       "0–100 %",
-      "Copies of the creature's voice, each a little late, a little off pitch and in its own place: one voice becomes many."
+      "How far the pack and the echoes spread to the sides."
      ],
      [
-      "Double Count",
-      "1–8",
-      "How many doubles (1 to 8)."
+      "Room Kind",
+      "Tomb / Cave / Hall / Forest / Open",
+      "The room: Tomb (cold stone), Cave (huge and dark), Hall (short and tight), Forest (soft) or Open (almost none)."
      ],
      [
-      "Looseness",
+      "Room",
       "0–100 %",
-      "How loosely the doubles follow you: tight like a double-tracked take, or a ragged crowd."
+      "How much of the room you hear."
      ],
      [
-      "Harmony",
+      "Distance",
       "0–100 %",
-      "A second creature voice singing with you at the chosen interval."
+      "How far away it is: quieter, duller, and more of what you hear is the room."
      ],
      [
-      "Interval",
-      "-Octave / -Fifth / Tritone / Minor 3rd / Fifth / Octave",
-      "The interval the harmony voice sings at."
-     ],
-     [
-      "Spirit",
+      "Echo",
       "0–100 %",
-      "A thin, airy ghost of the voice an octave above."
-     ],
-     [
-      "Chorus",
-      "0–100 %",
-      "A slow, wide chorus on the creature's voice."
-     ],
-     [
-      "Chorus Rate",
-      "0.05–6 Hz",
-      "How fast the chorus moves."
-     ],
-     [
-      "Tremble",
-      "0–100 %",
-      "A trembling pitch on the voice (vibrato), on top of the creature's own."
-     ],
-     [
-      "Tremble Rate",
-      "1–12 Hz",
-      "How fast the voice trembles."
-     ],
-     [
-      "Hex",
-      "0–100 %",
-      "Ring modulation: a metallic, inhuman edge."
-     ],
-     [
-      "Hex Tone",
-      "20–1200 Hz",
-      "The tone of the ring modulator: low is a buzzing rattle, high is cold metal."
-     ],
-     [
-      "Grave Echo",
-      "0–100 %",
-      "Echoes of the creature, darkening as they repeat."
+      "Echoes that darken as they repeat."
      ],
      [
       "Echo Time",
@@ -216,92 +174,42 @@
      [
       "Echo Repeats",
       "0–90 %",
-      "How many times the echo repeats."
+      "How long the echo goes on."
      ],
      [
-      "Growl",
+      "Mix",
       "0–100 %",
-      "A growl inside your words (it follows your pitch and loudness)."
+      "Your own voice against the creature."
      ],
      [
-      "Growl Type",
-      "Vocal Fry / Death Growl / Roar / Gargle / Hiss",
-      "Vocal Fry (a creaking rattle), Death Growl (the false-cord rattle an octave down), Roar (driven, with breath), Gargle (wet and bubbling) or Hiss (a breathy, snake-like voice)."
+      "Output",
+      "-24–12 dB",
+      "Output level. The creature is kept about as loud as you are, whatever the settings."
      ],
      [
-      "Gate",
-      "-90–-20 dB",
-      "Below this level the input is silenced. Polish also closes the gaps by itself, following your room's noise."
-     ],
-     [
-      "De-Ess",
-      "0–100 %",
-      "Softens harsh S and SH sounds before they're turned into a creature."
-     ],
-     [
-      "Auto Level",
-      "on / off",
-      "Keeps the creature as loud as your voice (a little above it, measured the way the ear hears loudness, so a deep creature is not quieter than a thin one), whatever the settings."
-     ],
-     [
-      "Second Voice",
-      "Off / Ghoul / Wraith / Lich / Banshee / Revenant / Demon / Dragon / Orc / Goblin / Insectoid / Eldritch / Construct",
-      "A second creature underneath the first, with its own pitch: the possessed double voice."
-     ],
-     [
-      "Second Pitch",
-      "-24–12 st",
-      "The second voice's pitch."
-     ],
-     [
-      "Second Level",
-      "0–100 %",
-      "The second voice's level."
-     ],
-     [
-      "Pre-Whisper",
-      "0–100 %",
-      "Your words whispered backwards just before you say them. Needs a short look-ahead: while it's on, the plugin adds about 0.4 s of latency (your DAW compensates)."
-     ],
-     [
-      "Possession",
-      "0–100 %",
-      "Possession: sudden pitch jumps, octave drops and stuttering syllables, more and wilder the higher it is."
+      "Ceiling",
+      "-12–0 dB",
+      "The loudest it can get (look-ahead limiter)."
      ],
      [
       "Input",
-      "Voice / Instrument",
-      "Voice: your pitch is tracked and every pulse of your voice is re-spoken (the cleanest shifts). Instrument: for anything that is not a single voice (drums, chords, effects); plain overlapping grains, and Throat uses its spectral shifter."
+      "Voice / Anything Else",
+      "Voice: one voice at a time, followed pulse by pulse (the cleanest). Anything Else: chords, drums, effects and several voices, moved without looking for a voice."
+     ],
+     [
+      "Clean",
+      "0–100 %",
+      "Gets the voice ready: evens out quiet and loud takes, softens room noise between words, and eases sharp S sounds. 0 leaves it as it is."
      ],
      [
       "Variation",
       "0–100 %",
-      "Every new phrase (after a short silence) is a slightly different take: pitch, throat and growl are re-rolled. Re-seed to change the sequence. Off: every take is the same."
-     ],
-     [
-      "Size",
-      "Small / Medium / Large / Colossal",
-      "How big the creature is: moves pitch and throat together and adds weight. Medium leaves your settings alone."
-     ],
-     [
-      "Tier",
-      "Minion / Elite / Boss",
-      "How dangerous: Elite adds weight and the dead; Boss also layers doubles, a harmony and a second, lower voice."
-     ],
-     [
-      "Distance",
-      "0–100 %",
-      "How far away it is: quieter and duller, and more of what you hear is the room."
-     ],
-     [
-      "Environment",
-      "Tomb / Cave / Hall / Forest / Open",
-      "The room: Tomb (cold stone), Cave (huge, dark), Hall (short and tight), Forest (soft and diffuse), Open (almost no room)."
+      "Every new phrase is a slightly different take: pitch, size and growl are drawn again. 0: every take is the same."
      ],
      [
       "Idle",
       "Off / Breath / Wheeze / Purr / Snore",
-      "Breath, Wheeze, Purr or Snore while you are silent, so the creature is alive when it is not speaking. It goes through the same throat and chest. Needs no input."
+      "Breath, Wheeze, Purr or Snore while you are silent, through the same throat."
      ],
      [
       "Idle Level",
@@ -309,94 +217,29 @@
       "How loud the idle sound is."
      ],
      [
-      "Creature",
-      "0–100 %",
-      "How much of the creature voice you hear, against your own voice. 100% is the creature; 0% bypasses the creature voice completely (your own voice goes through) while the layers around it (Sub, Doubles, The Dead, Spells and the rest) keep working. A way to A/B it, or to keep your own words and add only the creature's layers."
-     ],
-     [
-      "Clarity",
-      "0–100 %",
-      "Keeps your words understandable: brings your own consonants (the s, t, k and f sounds, everything above about 2.4 kHz) back over the creature. The creature voice alone can swallow speech; this puts the edges of the words back. 0 is off."
-     ],
-     [
-      "Squash",
-      "0–100 %",
-      "Squashes the low, middle and high of the creature separately (a three-band compressor, after Matterize), so it gets dense and heavy instead of just louder. 0 is off. Slam raises it too."
-     ],
-     [
-      "Punch",
-      "0–100 %",
-      "Pushes the front of every word forward so the squash does not flatten the attacks. 0 is off. Slam raises it too."
-     ],
-     [
-      "Crunch",
-      "0–100 %",
-      "Adds a crunchy, aggressive edge to the middle of the voice, like Matterize's Crunch. 0 is off. Slam raises it too."
-     ],
-     [
-      "Slam",
-      "0–100 %",
-      "One control for intensity: it raises Squash, Punch and Crunch together and pushes the sound into the ceiling, so the creature hits like a wall. 0 is off. The ceiling still holds the top."
-     ],
-     [
-      "Pitch Tracking",
-      "on / off",
-      "On: your pitch is tracked, so every shift stays clean and the voices follow you. Off: no pitch detection at all (saves CPU). The pitch and the voices become fixed shifts from your input as it is (Input behaves as Instrument), the sub is shifted not sung, and the Construct stops locking to its monotone."
-     ],
-     [
-      "Leveler",
-      "0–100 %",
-      "Rides your level before the creature hears it, so a quiet take and a loud one give the same creature (it also keeps the growl and the chest steady). Slow, so words keep their shape. 0 is off."
-     ],
-     [
-      "Polish",
-      "0–100 %",
-      "Clean-up: closes the gaps so room noise and breaths do not become monsters (it learns how noisy your room is), takes the hiss and fizz off the airy layers (Spirit, whispers, Hiss, Idle), softens Rot's bit crushing and the top of the wet voice. 0 is the old, noisier sound."
-     ],
-     [
-      "Glue",
-      "0–100 %",
-      "Glue compression on the creature, after the layers: pulls the loud syllables toward the quiet ones so the voice sits steady in a mix. 0 is off."
-     ],
-     [
-      "Weight",
-      "0–100 %",
-      "Bass weight: a little body low down and harmonics on the bass, so the low voice is heard on small speakers too (it follows your level). 0 is off."
-     ],
-     [
-      "Organic",
-      "0–100 %",
-      "How alive the creature is. Every re-spoken pulse gets the small unevenness a real throat has (a fraction of a percent in its timing, a few percent in its level), the pitch wanders a little, and the sub is made mostly of your own voice dropped an octave instead of a clean sine. 0 is the old, steadier sound; 100 is rough and living."
-     ],
-     [
       "Beast",
       "0–100 %",
-      "Your own animal recordings under the voice (load up to four on the BEAST stage: pigs, lions, seals, walrus, your own snarls). They play only while you speak, as loud as you are, bend with your pitch and take on the shape of your words."
+      "Your own animal recordings under the voice (load up to four). They play only while you speak, as loud as you are, and take on the shape of your words. Silent until you load one."
      ],
      [
       "Beast Sound",
       "Sound 1 / Sound 2 / Sound 3 / Sound 4 / Cycle",
-      "Which loaded recording the Beast plays. Cycle takes the next one at every new phrase."
+      "Which recording plays. Cycle takes the next one at every new phrase."
      ],
      [
       "Beast Follow",
       "0–100 %",
-      "How far the Beast bends with the rises and falls of your pitch (0: it keeps its own pitch)."
+      "How far the recording bends with your pitch."
      ],
      [
       "Beast Shape",
       "0–100 %",
-      "How much the Beast takes on the shape of your words (0: the raw animal, following only your loudness; 100: it says your vowels)."
+      "How much the recording takes on the shape of your words. 0 is the raw animal."
      ],
      [
       "Beast Pitch",
       "-24–12 st",
-      "Moves the Beast's recordings up or down."
-     ],
-     [
-      "Mouth",
-      "0–100 %",
-      "The creature's resonances move with your vowels (ah, ee, oo), the way a real mouth moves, instead of staying fixed. 0 is the old, fixed tone."
+      "Moves the recordings up or down."
      ]
     ]
    }
@@ -404,7 +247,7 @@
   {
    "title": "Good to know",
    "bullets": [
-    "**Latency:** about 48 ms always (40 ms look-ahead plus the 8 ms limiter). Pre-whisper adds about 0.4 s more while it is above 0 %. Both are reported to the host, and the dry signal is delayed to match.",
+    "**Latency:** 74 ms, always. It is reported to the host, and the dry signal is delayed to match. The takes have none.",
     "**Channels:** input mono, stereo, 5.1 or 7.1; output stereo, 5.1 or 7.1.",
     "**Tail:** 6 seconds, so echoes and the room ring out.",
     "**Automation:** every control is automatable, as is Bypass. CPU is moderate.",
@@ -413,17 +256,24 @@
    ]
   },
   {
-   "title": "New in 3.7.0",
-   "bullets": [
-    "**BEAST**: up to four of your own animal recordings play under the voice, following its loudness, pitch and shape. **RENDER**: record a phrase and get four takes to drag out. **Mouth** makes the creature's first two resonances follow your vowels.",
-    "Slam works on every output in 5.1 and 7.1. The creature amount and tricks fade instead of clicking. A module's power button now also turns off what Tier and Size add to it. Renders wait for the tail to die away.",
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   "title": "Dark and Light",
+   "paras": [
+    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the pictures and the main plate stay dark so they read the same. Turn it on with the small half-filled disc key at the top of the window. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
    ]
   },
   {
-   "title": "Presets and version 3.8.0",
+   "title": "New in 4.0.0",
+   "bullets": [
+    "A new voice engine: the buzz and grit of version 3 came from its pitch shift, which is replaced.",
+    "34 controls in place of 66, a new window and 30 new presets.",
+    "**Takes**: record or load a line and drag out four finished takes. **Beast**: up to four of your own recordings under the voice.",
+    "A project made with version 3 opens with its settings moved to the nearest new ones, and will sound different."
+   ]
+  },
+  {
+   "title": "Presets and version 4.0.0",
    "paras": [
-    "**46 presets** ship with Lich 3.8.0."
+    "**31 presets** ship with Lich 4.0.0."
    ],
    "bullets": [
     "Init",
@@ -434,18 +284,13 @@
     "Orc: Raw",
     "Orc: Brute Chief",
     "Orc: Shaman Chant",
-    "Orc: Grunt",
-    "Orc: Warlord",
     "Troll: Cave Dweller",
     "Giant: Mountain",
     "Demon: Lesser",
-    "Demon: Pit Lord",
     "Demon: Archdemon",
-    "Demon: Whispering Tempter",
-    "Demon: Possessed Host",
-    "Dragon: Young Wyrm",
+    "Demon: Tempter",
+    "Dragon: Young",
     "Dragon: Ancient",
-    "Dragon: Speaking",
     "Lich: Archlich",
     "Lich: Tomb King",
     "Ghoul: Crypt Feeder",
@@ -454,35 +299,25 @@
     "Wraith: Haunting",
     "Ghost: Whisper",
     "Banshee: Wail",
-    "Golem: Stone Guardian",
+    "Golem: Stone",
     "Construct: Sentinel",
-    "Insectoid: Hive Drone",
+    "Insectoid: Drone",
     "Insectoid: Hive Queen",
-    "Eldritch: Elder Thing",
-    "Eldritch: Murmuring Voices",
-    "Game: Minion Attack",
-    "Game: Elite Pain",
-    "Game: Distant Warning",
-    "Game: Sleeping Troll",
-    "Game: Crypt Breather",
-    "Beast: Wolf Under The Voice"
-   ]
-  },
-  {
-   "title": "Dark and Light",
-   "paras": [
-    "The window has two looks, Dark and Light. Light is warm parchment with dark brown ink; the pictures and the main plate stay dark so they read the same. Turn it on with the small half-filled disc key at the top of the window. The choice is saved once for every Audio Summoner plugin that has a Light look, so the whole set follows. It changes only how the window looks, never the sound."
+    "Eldritch: Many Mouths",
+    "Game: Attack Bark",
+    "Game: Clear Dialogue",
+    "Game: Distant Warning"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.7.0."
+    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 4.0.0."
    ]
   }
  ],
  "readme": {
-  "intro": "Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more. Your pitch is tracked, then a chain of twelve modules adds growls, doubles, harmony, echoes, rot and possession. Creature and Clarity blend your own voice back in.",
+  "intro": "Lich turns a voice into a creature: ghoul, wraith, demon, dragon and eight more. Your voice is spoken again from another throat; add growl, breath, a deeper voice under yours, a pack beside you and a place to stand in.",
   "install": [
    "Windows: copy Lich.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
@@ -491,16 +326,15 @@
   "quickstart": [
    "Load the preset Lich: Archlich.",
    "Speak or play a dialogue line through the track.",
-   "Drag the skull up and down for Pitch, sideways for Rot.",
-   "Click a module on the chain to open it in the Spell card."
+   "Drag the figure up and down for Pitch, sideways for Size.",
+   "Under What you hear, click a dot to switch a part off and on, or drag its bar."
   ],
   "notes": [
    "One-time key, works offline.",
-   "Latency is about 48 ms. Pre-whisper adds about 0.4 s while it is on, and your DAW compensates.",
-   "Output is stereo, 5.1 or 7.1. Headphones (Binaural) is in the gear popup.",
-   "36 presets (Init plus 35).",
-   "Optional Slam stage (gear popup): Slam, Squash, Punch, Crunch.",
-   "Mix-ready: Polish closes the gaps, Leveler steadies your level, Auto Level lands the creature a little above you."
+   "Latency is 74 ms, and your DAW compensates.",
+   "Output is stereo, 5.1 or 7.1. Headphones (Binaural) is behind the gear.",
+   "30 presets, and Init.",
+   "A project made with version 3 opens with its settings moved to the nearest new ones, and will sound different."
   ]
  }
 }
