@@ -96,7 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Chantry | 1.31.0 |
 | | | Chisel | 1.28.0 |
 | | | Nimbus | 1.24.1 |
-| | | Anvil | 1.20.1 |
+| | | Anvil | 1.21.0 |
 | | | Warden | 1.11.1 |
 | | | Fray | 1.15.0 |
 | | | Vault | 1.16.1 |
@@ -143,6 +143,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Anvil 1.21.0 (2026-12-28): all four bands at once, three colours, and a meter for every speaker
+- **ALL BANDS**, a strip under the graph: one key sets the saturator of all four bands (it reads MIXED while they differ, and PUT THE FOUR BACK undoes it), and **Drive All** adds to every band's Drive. The bands' own dials stay where they are; each shows its total and a mark, MAX at 100.
+- What Drive All adds is held to about the same loudness: at 60 a drum loop, a chord and a quiet chord move by about 2.5 dB at most (by up to 14 dB without it). At 100 a loop can rise 3 to 5 dB, Fold the most. A band's own Drive sounds as before.
+- Three **colour** saturators beside the six: **Iron** (thickness: gentle 2nd and 3rd harmonics from the low notes), **Velvet** (loud highs rounded off), **Halo** (octaves only, on top). About 6 % harmonics or less at Drive 50 (Tape 15 %), and they keep their level. The picker shows them as what they add.
+- EXTRAS, SURROUND: every speaker **before and after** the shaping, how much the saturators change it, and how far its hits and its body moved, in dB. A stereo track shows L and R, with Centre, Rear and the LFE key dimmed.
+- GAME, EVERY SPEAKER: the WET bar no longer shows a change when nothing is set (it read the crossovers' phase shift as one).
+- Old sessions, presets and stepped saturator lanes keep their types (a sloped lane can brush a colour on its way); the 53 presets sound the same, bit for bit. A session or preset that uses a new colour opens as Fuzz in 1.20 and older. New 3D plates for MAIN and EXTRAS.
+- Kit, opt-in: `sk::choiceGrown` (a choice list that grew keeps its old places on a host's lane and in Puppeteer), `Fader::pillText` and `mark`, an engine's `meterDry` for the WET meter. No other plugin uses them.
+- Tested offline on synthetic sound (`t_colour.cpp`, 82 checks, with the older tests) and in the real processor and window on Linux; not built for a DAW.
+
 ### Cataclysm 3.0.0 (2026-12-28): one dial that makes any sound heavier
 - A small window in the grimoire look with one dial, **Heavier**. The engine is new: it measures what the sound lacks and adds a thump from its hits, an octave under its note, or more of its own lows, at close to the same loudness. The top eases down as the dial goes up.
 - **2.x sessions and presets keep their sound**: the 2.x engine is kept whole behind a new parameter, `classic`, with a button to switch. Same ids and latency (12 ms); the old controls are listed as "2.x ...". The 25 factory presets are gone as a list.

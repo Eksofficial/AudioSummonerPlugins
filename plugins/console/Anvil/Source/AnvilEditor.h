@@ -7,6 +7,7 @@
 // Anvil's window (1.12.0: the path pad, Prism's layout). MAIN: the glass (the three crossovers | Auto Place, Speed, Ceiling; the gain of every band over time
 // in the middle), four band cards (Solo, Mute, the saturator, Attack, Sustain, Level, Depth, Drive, a meter), Mix and Output at the foot. EXTRAS: the glass
 // (where the saturator sits, Hit Sat, Sat Blend | Stereo, Oversample, Delta Listen; the four curves and the bands), THE FOLLOWERS and SURROUND cards.
+// 1.21.0: under the graph one strip for all four bands (a saturator key and Drive All); on EXTRAS the SURROUND card has a before / after meter of every speaker.
 // GAME: the band, the Intensity map on the glass (Weapon, Busy Mix), THE HITS and EVERY SPEAKER. Before 1.12.0: a scope of what every band is doing (the gain each band has now as a line, the hit it is in as a glow), four bands (Solo, Mute, a saturator key
 // that opens a picker with a picture of each curve, Attack, Sustain, Level, Depth, the Drive as a fader) with a small meter each, and the crossovers. Page 2: the followers; where the
 // saturator sits and Hit Sat; the surround amounts and Delta Listen.
@@ -26,6 +27,10 @@ private:
     void drawMap (juce::Graphics& g, juce::Rectangle<float> r);
     void drawRate (juce::Graphics& g, juce::Rectangle<float> r);
     void drawCurves (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r);
+    float totalDrive (int band) const;                               // 0 to 1: the band's Drive with Drive All and the Intensity map, through its Depth
+    int commonType() const;                                          // the type all four bands share, or -1
+    void pickType (int type);
     float cellValue (int t, int b) const;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
     static juce::Colour bandColour (int i);
@@ -51,5 +56,9 @@ private:
     sk::game::Touch gridTouch;
     int dragCell = -1; float dragY0 = 0.0f, dragV0 = 0.0f;
     juce::String msg; int msgTicks = 0;
-    std::unique_ptr<juce::Component> picker; int pickTarget = 0;     // the saturator picker and the band it is for
+    std::unique_ptr<juce::Component> picker; int pickTarget = 0;     // the saturator picker and the band it is for (-1: all four)
+    sk::con::Key* allKey = nullptr;
+    std::vector<sk::con::Fader*> driveFaders; std::vector<juce::Component*> surroundOnly;
+    float lastAll = -1.0f; int liveMask = 3;
+    bool canPutBack = false; float putBack[4] {}; int putBackPreset = -1, putBackType = 0;     // the four types from before the last ALL BANDS pick
 };

@@ -181,15 +181,42 @@ void AnvilConsole::drawRate (juce::Graphics& g, juce::Rectangle<float> r)
 }
 
 //==============================================================================
-// the saturator picker (opened from a band's saturator key): the six saturators with a picture of each curve, and a larger picture and a line about the one chosen or under the mouse
+// the saturator picker (opened from a band's saturator key, or for all four bands): the six curves and the three colours, each with a picture, and a larger
+// picture and a line about the one chosen or under the mouse
 namespace
 {
+    // a colour type has no one curve: a picture of what it adds. Iron and Halo: the note and the harmonics put on it (heights in dB, from the engine's own
+    // measure of a -12 dBFS tone at Drive 20, 50 and 100). Velvet: how a loud sound's top is let down (the dim line is a quiet one)
+    void colourPicture (juce::Graphics& g, int type, float d, juce::Rectangle<float> a, juce::Colour c)
+    {
+        g.setColour (kTextDim.withAlpha (0.3f)); g.drawHorizontalLine ((int) a.getBottom(), a.getX(), a.getRight());
+        if (type == anv::tVelvet)
+        {
+            auto line = [&] (float drop) { juce::Path p; const float y0 = a.getY() + a.getHeight() * 0.25f; p.startNewSubPath (a.getX(), y0); p.lineTo (a.getX() + a.getWidth() * 0.45f, y0);
+                                            p.cubicTo (a.getX() + a.getWidth() * 0.65f, y0, a.getX() + a.getWidth() * 0.65f, y0 + drop, a.getX() + a.getWidth() * 0.85f, y0 + drop); p.lineTo (a.getRight(), y0 + drop); return p; };
+            g.setColour (kTextDim.withAlpha (0.6f)); g.strokePath (line (0.0f), juce::PathStrokeType (1.0f));
+            g.setColour (c); g.strokePath (line (a.getHeight() * (0.15f + 0.4f * std::sqrt (d))), juce::PathStrokeType (1.8f));
+            return;
+        }
+        static const float iron[3][4] = { { 0, -31, -45, -58 }, { 0, -25, -32, -42 }, { 0, -24, -24, -34 } }, halo[3][4] = { { 0, -33, -99, -72 }, { 0, -24, -99, -53 }, { 0, -18, -99, -40 } };
+        const float at = d <= 0.5f ? juce::jlimit (0.0f, 1.0f, (d - 0.2f) / 0.3f) : 1.0f + (d - 0.5f) * 2.0f; const int k = juce::jlimit (0, 1, (int) at); const float f = juce::jlimit (0.0f, 1.0f, at - (float) k);
+        for (int h = 0; h < 4; ++h)
+        {
+            const auto& t = type == anv::tIron ? iron : halo; const float db = t[k][h] + (t[k + 1][h] - t[k][h]) * f, u = juce::jlimit (0.0f, 1.0f, (db + 66.0f) / 66.0f);
+            const float w = a.getWidth() * 0.12f, x = a.getX() + a.getWidth() * (0.14f + 0.24f * (float) h) - w * 0.5f;
+            g.setColour (h == 0 ? kTextDim.withAlpha (0.55f) : c); g.fillRect (x, a.getBottom() - a.getHeight() * u, w, a.getHeight() * u);
+        }
+    }
+    const char* colourWords (int type) { return type == anv::tIron ? "ADDS 2ND AND 3RD, FROM THE LOWS" : (type == anv::tVelvet ? "ROUNDS OFF LOUD HIGHS" : "ADDS OCTAVES, ON TOP"); }
+
     struct SatPicker : juce::Component
     {
         std::function<int()> current; std::function<float()> drive; std::function<void (int)> onPick; std::function<juce::Colour()> colour;
+        std::function<juce::String()> who; std::function<bool()> canPutBack; std::function<void()> onPutBack;
         int hover = -1;
-        static constexpr int cols = 3, cw = 128, chh = 104;
-        static juce::Rectangle<float> cell (int i) { return { (float) ((i % cols) * cw + 2), (float) ((i / cols) * chh + 2), (float) cw - 4, (float) chh - 4 }; }
+        static constexpr int cols = 3, cw = 128, chh = 96, head = 14;
+        static juce::Rectangle<float> cell (int i) { const int row = i / cols; return { (float) ((i % cols) * cw + 2), (float) (row * chh + 2 + head * (i >= anv::kColour ? 2 : 1)), (float) cw - 4, (float) chh - 4 }; }
+        static juce::Rectangle<float> backKey() { return { 392.0f, 262.0f, 186.0f, 24.0f }; }
         static void curvePath (juce::Path& p, int type, float d, juce::Rectangle<float> a)
         {
             for (int i = 0; i <= 96; ++i)
@@ -204,40 +231,72 @@ namespace
             g.setColour (kTextDim.withAlpha (0.3f)); g.drawVerticalLine ((int) a.getCentreX(), a.getY(), a.getBottom()); g.drawHorizontalLine ((int) a.getCentreY(), a.getX(), a.getRight());
             g.drawLine (a.getX(), a.getBottom(), a.getRight(), a.getY(), 0.6f);
         }
+        static void picture (juce::Graphics& g, int type, float d, juce::Rectangle<float> a, juce::Colour c, float thick)
+        {
+            if (type >= anv::kColour) { colourPicture (g, type, d, a.reduced (4.0f, 2.0f), c); return; }
+            axes (g, a); juce::Path p; curvePath (p, type, d, a); g.setColour (c); g.strokePath (p, juce::PathStrokeType (thick));
+        }
         void paint (juce::Graphics& g) override
         {
-            const int cur = current ? current() : 0, shown = hover >= 0 ? hover : cur;
+            const int cur = current ? current() : 0, shown = hover >= 0 ? hover : juce::jmax (0, cur);
             const auto bc = colour ? colour() : kLit;
+            g.setColour (kInk); g.setFont (mono (8.5f));
+            g.drawText ("DISTORTION", juce::Rectangle<float> (4.0f, 0.0f, 200.0f, (float) head), juce::Justification::centredLeft, false);
+            g.drawText ("COLOUR . GENTLER, MORE TONE THAN DIRT", juce::Rectangle<float> (4.0f, (float) (2 * chh + head), 380.0f, (float) head), juce::Justification::centredLeft, false);
             for (int i = 0; i < anv::kTypes; ++i)
             {
                 const auto c = cell (i);
                 g.setColour (kScreen); g.fillRoundedRectangle (c, 4.0f);
                 g.setColour (i == cur ? bc : (i == hover ? kTextDim : kTextDim.withAlpha (0.25f))); g.drawRoundedRectangle (c, 4.0f, i == cur ? 2.0f : 1.0f);
-                const auto a = c.reduced (12.0f, 6.0f).withTrimmedBottom (16.0f);
-                axes (g, a);
-                juce::Path p; curvePath (p, i, 0.5f, a);
-                g.setColour (i == cur ? bc : kText); g.strokePath (p, juce::PathStrokeType (1.6f));
+                picture (g, i, 0.5f, c.reduced (12.0f, 6.0f).withTrimmedBottom (16.0f), i == cur ? bc : kText, 1.6f);
                 g.setColour (i == cur ? bc : kTextDim); g.setFont (mono (9.0f));
                 g.drawText (juce::String (anv::kTypeNames[i]).toUpperCase(), c.withTrimmedTop (c.getHeight() - 16.0f), juce::Justification::centred, true);
             }
-            const auto big = juce::Rectangle<float> (392.0f, 2.0f, 186.0f, 128.0f);
+            const auto big = juce::Rectangle<float> (392.0f, (float) head + 2.0f, 186.0f, 128.0f);
+            g.setColour (kInk); g.setFont (mono (8.5f)); if (who) g.drawText (who(), juce::Rectangle<float> (392.0f, 0.0f, 186.0f, (float) head), juce::Justification::centredLeft, false);
             g.setColour (kScreen); g.fillRoundedRectangle (big, 5.0f);
-            const auto a = big.reduced (14.0f, 14.0f);
-            axes (g, a);
-            const float d = juce::jmax (0.25f, drive ? drive() : 0.5f);
-            juce::Path p; curvePath (p, shown, d, a);
-            g.setColour (bc); g.strokePath (p, juce::PathStrokeType (2.0f));
+            const float d = juce::jlimit (0.25f, 1.0f, drive ? drive() : 0.5f);
+            picture (g, shown, d, big.reduced (14.0f, 16.0f), bc, 2.0f);
             g.setColour (kTextDim); g.setFont (mono (7.5f));
-            g.drawText ("OUT AT " + juce::String (juce::roundToInt (d * 100.0f)) + "% DRIVE", big.reduced (6.0f, 3.0f).withHeight (10.0f), juce::Justification::left, false);
-            g.setColour (kInk); g.setFont (mono (10.0f)); g.drawText (juce::String (anv::kTypeNames[shown]).toUpperCase() + (shown == cur ? "  (CHOSEN)" : ""), juce::Rectangle<float> (392.0f, 136.0f, 186.0f, 14.0f), juce::Justification::centredLeft, true);
+            g.drawText ("AT " + juce::String (juce::roundToInt (d * 100.0f)) + "% DRIVE", big.reduced (6.0f, 3.0f).withHeight (10.0f), juce::Justification::left, false);
+            g.setColour (kInk); g.setFont (mono (10.0f)); g.drawText (juce::String (anv::kTypeNames[shown]).toUpperCase() + (shown == cur ? "  (CHOSEN)" : ""), juce::Rectangle<float> (392.0f, 150.0f, 186.0f, 14.0f), juce::Justification::centredLeft, true);
             g.setColour (kInkDim); g.setFont (mono (8.0f, false));
-            g.drawFittedText (anv::kTypeInfo[shown], juce::Rectangle<int> (392, 154, 186, 60), juce::Justification::topLeft, 6);
+            g.drawFittedText (anv::kTypeInfo[shown], juce::Rectangle<int> (392, 168, 186, 58), juce::Justification::topLeft, 6);
+            if (shown >= anv::kColour) g.drawFittedText ("The distortions also get louder with Drive; the colours do not.", juce::Rectangle<int> (392, 230, 186, 24), juce::Justification::topLeft, 2, 1.0f);
+            if (canPutBack && canPutBack())
+            {
+                const auto k = backKey(); g.setColour (kScreen); g.fillRoundedRectangle (k, 4.0f); g.setColour (bc); g.drawRoundedRectangle (k, 4.0f, 1.0f);
+                g.setColour (kText); g.setFont (mono (9.0f)); g.drawText ("PUT THE FOUR BACK", k, juce::Justification::centred, false);
+            }
         }
         int cellAt (juce::Point<int> pt) const { for (int i = 0; i < anv::kTypes; ++i) if (cell (i).contains (pt.toFloat())) return i; return -1; }
         void mouseMove (const juce::MouseEvent& e) override { const int h = cellAt (e.getPosition()); if (h != hover) { hover = h; repaint(); } }
         void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
-        void mouseDown (const juce::MouseEvent& e) override { const int i = cellAt (e.getPosition()); if (i >= 0 && onPick) { onPick (i); repaint(); } }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (canPutBack && canPutBack() && backKey().contains (e.position)) { onPutBack(); repaint(); return; }
+            const int i = cellAt (e.getPosition()); if (i >= 0 && onPick) { onPick (i); repaint(); }
+        }
     };
+}
+
+float AnvilConsole::totalDrive (int b) const
+{
+    const float own = haveView ? view.effDrv[(size_t) b] : juce::jmin (100.0f, typed.getParam (pDrv0 + b) + typed.getParam (pDrvAll));
+    return own * 0.01f * typed.getParam (pDepth0 + b) * 0.01f;
+}
+int AnvilConsole::commonType() const
+{
+    const int t = juce::roundToInt (typed.getParam (pType0));
+    for (int b = 1; b < 4; ++b) if (juce::roundToInt (typed.getParam (pType0 + b)) != t) return -1;
+    return t;
+}
+void AnvilConsole::pickType (int type)
+{
+    if (pickTarget >= 0) { typed.setParamFromUi (pType0 + pickTarget, (float) type); return; }
+    if (! canPutBack) for (int b = 0; b < 4; ++b) putBack[b] = typed.getParam (pType0 + b);       // (trying several one after the other: PUT BACK goes to the first)
+    for (int b = 0; b < 4; ++b) if (juce::roundToInt (typed.getParam (pType0 + b)) != type) typed.setParamFromUi (pType0 + b, (float) type);
+    canPutBack = true; putBackType = type; putBackPreset = typed.getPresetIndex();
 }
 
 //==============================================================================
@@ -275,6 +334,14 @@ void AnvilConsole::tick()
         if (sec >= 10.0f) autoFinish();
     }
     else if (autoShow > 0) --autoShow;
+    {   // the strip for all four bands, and what follows it
+        const int t = commonType(); const juce::String n = t >= 0 ? juce::String (kTypeNames[juce::jlimit (0, kTypes - 1, t)]).toUpperCase() : juce::String ("MIXED: SET ALL...");
+        if (allKey != nullptr && allKey->text != n) { allKey->text = n; allKey->repaint(); }
+        if (canPutBack && (t != putBackType || typed.getPresetIndex() != putBackPreset)) canPutBack = false;      // a band, a preset or the dice changed them since
+        if (const float al = typed.getParam (pDrvAll); al != lastAll) { lastAll = al; for (auto* f : driveFaders) f->repaint(); }
+        float m8[8]; liveMask = typed.copyMeters (m8);
+        const float al = (liveMask & ~3) != 0 ? 1.0f : 0.42f; for (auto* c : surroundOnly) if (c->getAlpha() != al) c->setAlpha (al);
+    }
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
@@ -309,11 +376,11 @@ void AnvilConsole::drawCurves (juce::Graphics& g, juce::Rectangle<float> r)
     g.drawLine (a.getX(), a.getBottom(), a.getRight(), a.getY(), 0.6f);
     for (int b = 0; b < 4; ++b)
     {
-        const int ty = juce::roundToInt (typed.getParam (pType0 + b)); const double d = typed.getParam (pDrv0 + b) * 0.01 * typed.getParam (pDepth0 + b) * 0.01;
+        const int ty = juce::jlimit (0, kTypes - 1, juce::roundToInt (typed.getParam (pType0 + b))); const double d = totalDrive (b);
         juce::Path p;
         for (int i = 0; i <= 80; ++i)
         {
-            const double u = -1.0 + 2.0 * i / 80.0, y = d < 1.0e-4 ? u : anv::Dsp::curveAt (ty, u * 0.5, d) * 2.0;
+            const double u = -1.0 + 2.0 * i / 80.0, y = d < 1.0e-4 || ty >= kColour ? u : anv::Dsp::curveAt (ty, u * 0.5, d) * 2.0;      // (a colour has no curve of its own: a straight line and its words)
             const float x = a.getX() + a.getWidth() * (float) i / 80.0f, yy = a.getCentreY() - (float) std::clamp (y, -1.15, 1.15) / 1.15f * a.getHeight() * 0.5f;
             if (i == 0) p.startNewSubPath (x, yy); else p.lineTo (x, yy);
         }
@@ -322,6 +389,50 @@ void AnvilConsole::drawCurves (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (bandColour (b)); g.fillRect (row.getX(), row.getCentreY() - 1.0f, 14.0f, 3.0f);
         g.setFont (mono (9.0f)); g.drawText (juce::String (kBandNames[b]).toUpperCase(), row.withTrimmedLeft (20.0f), juce::Justification::centredLeft, false);
         g.setColour (kText); g.drawText (juce::String (kTypeNames[juce::jlimit (0, kTypes - 1, ty)]).toUpperCase() + "  " + juce::String (juce::roundToInt (d * 100.0)) + "%", row, juce::Justification::centredRight, false);
+        if (ty >= kColour) { g.setColour (kTextDim); g.setFont (mono (7.5f)); g.drawText (colourWords (ty), row.translated (0.0f, 13.0f), juce::Justification::centredRight, false); }
+    }
+}
+
+// EXTRAS: every speaker before and after the shaping, how much the saturators change it, and how far its hits and its body moved. Before Output, the limiter
+// and Distance, so it is what the bands do and nothing else. The columns follow the track's own speakers (the monitor key runs a stereo track as 7.1)
+void AnvilConsole::drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    static const char* nm[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
+    const auto satC = juce::Colour (0xffd6788c), was = kTextDim.withAlpha (0.8f), is = kText;
+    const auto* bp = typed.state->getParameter ("bypass"); const bool surround = (liveMask & ~3) != 0, off = bp != nullptr && bp->getValue() > 0.5f;
+    const float x0 = r.getX() + 34.0f, w = (r.getRight() - 6.0f - x0) / 8.0f, top = r.getY() + 19.0f, bot = r.getBottom() - 46.0f, h = bot - top;
+    g.setFont (mono (8.0f));
+    auto word = [&] (const char* t, float x, juce::Colour c) { g.setColour (c); g.drawText (t, juce::Rectangle<float> (r.getX() + x, r.getY() + 4.0f, 90.0f, 11.0f), juce::Justification::centredLeft, false); };
+    word ("BEFORE", 8.0f, was); word ("AFTER", 50.0f, is); word ("SAT CHANGE", 88.0f, satC);
+    bool heard = false, some = false; for (int b = 0; b < 4; ++b) { heard = heard || typed.getParam (pSolo0 + b) > 0.5f; some = some || typed.getParam (pMute0 + b) > 0.5f; }
+    const juce::String state = off ? "BYPASSED" : (typed.getParam (pDelta) > 0.5f ? "DELTA LISTEN IS ON" : (heard ? "WITH SOLO" : (some ? "WITH MUTE" : (surround ? "" : "5.1 / 7.1 TRACKS"))));
+    g.setColour (off || heard || some || typed.getParam (pDelta) > 0.5f ? (dark ? sk::slate::emberHi : kLit) : kTextDim);
+    g.drawText (state, juce::Rectangle<float> (r.getRight() - 130.0f, r.getY() + 4.0f, 124.0f, 11.0f), juce::Justification::centredRight, false);
+    g.setColour (kTextDim.withAlpha (0.3f)); for (float q : { -6.0f, -18.0f, -36.0f }) g.drawHorizontalLine ((int) (bot - h * sk::game::dbPos (juce::Decibels::decibelsToGain (q))), x0, r.getRight() - 6.0f);
+    g.setColour (kTextDim);
+    g.drawText ("HIT", juce::Rectangle<float> (r.getX() + 8.0f, bot + 3.0f, 30.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText ("BODY", juce::Rectangle<float> (r.getX() + 8.0f, bot + 15.0f, 30.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText ("dB", juce::Rectangle<float> (r.getX() + 8.0f, top, 30.0f, 12.0f), juce::Justification::centredLeft, false);
+    for (int c = 0; c < 8; ++c)
+    {
+        const size_t k = (size_t) c; const bool on = ((liveMask >> c) & 1) != 0, shaped = on && haveView && view.spkShaped[k];
+        const float x = x0 + w * (float) c, bw = w * 0.30f;
+        auto bar = [&] (float bx, float bwid, float lin, juce::Colour col)
+        {
+            g.setColour (juce::Colours::black.withAlpha (on ? 0.5f : 0.25f)); g.fillRect (bx, top, bwid, h);
+            if (on && haveView) { const float p = sk::game::dbPos (lin); g.setColour (col); g.fillRect (bx, bot - h * p, bwid, h * p); }
+        };
+        bar (x + w * 0.10f, bw, view.spkIn[k], was); bar (x + w * 0.42f, bw, view.spkOut[k], shaped ? is : was); bar (x + w * 0.76f, w * 0.13f, view.spkSat[k], satC);
+        auto num = [&] (float y, float v)
+        {
+            const bool live = shaped && view.spkIn[k] > 0.001f; const int q = juce::roundToInt (v);
+            g.setColour (live ? kText : kTextDim.withAlpha (on ? 0.9f : 0.4f)); g.setFont (mono (9.0f));
+            g.drawText (! live ? juce::String ("--") : (q > 0 ? "+" : "") + juce::String (q), juce::Rectangle<float> (x - 2.0f, y, w + 4.0f, 12.0f), juce::Justification::centred, false);
+        };
+        if (on && c == 3 && haveView && ! shaped) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("DRY", juce::Rectangle<float> (x - 2.0f, bot + 3.0f, w + 4.0f, 12.0f), juce::Justification::centred, false); }
+        else { num (bot + 3.0f, view.spkHit[k]); num (bot + 15.0f, view.spkBody[k]); }
+        g.setColour (on ? kText : kTextDim.withAlpha (0.45f)); g.setFont (mono (8.5f));
+        g.drawText (nm[c], juce::Rectangle<float> (x - 2.0f, bot + 29.0f, w + 4.0f, 12.0f), juce::Justification::centred, false);
     }
 }
 
@@ -332,8 +443,8 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     //==========================================================================
     // MAIN. The glass: the crossovers | Auto Place, Speed, Ceiling; every band's gain over time in the middle. Under it the four bands.
     {
-        const juce::Rectangle<int> G (30, 72, 840, 264);
-        panel ({ 20, 64, 860, 280 });
+        const juce::Rectangle<int> G (30, 72, 840, 218);
+        panel ({ 20, 64, 860, 234 });
         glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawScope (g, pad.reduced (4.0f, 2.0f)); });
         valueCell (cellRect (G, false, 0), "LOW / LOW MID", pX1);
         valueCell (cellRect (G, false, 1), "LM / HIGH MID", pX2);
@@ -346,16 +457,28 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
         valueCell (cellRect (G, true, 2), "CEILING", pCeiling);
     }
     // the saturator picker: one popover, for the band whose key opened it
-    const int satPop = popPanel ("SATURATOR", "Click a saturator to choose it for this band. The small picture is its curve at 50 % drive: the wave goes in along the bottom and comes out along the side. Click outside to close.", 600, 262, { 150, 200 });
+    const int satPop = popPanel ("SATURATOR", "Click a saturator to choose it. A curve shows the wave going in along the bottom and coming out along the side, at 50 % drive; a colour shows what it adds. Click outside to close.", 600, 380, { 150, 150 });
     picker = std::make_unique<SatPicker>();
     {
         auto* mp = static_cast<SatPicker*> (picker.get());
-        mp->current = [this] { return juce::roundToInt (typed.getParam (pType0 + pickTarget)); };
-        mp->drive = [this] { return typed.getParam (pDrv0 + pickTarget) * 0.01f; };
-        mp->onPick = [this] (int i) { typed.setParamFromUi (pType0 + pickTarget, (float) i); };
-        mp->colour = [this] { return bandColour (pickTarget); };
-        mp->setBounds (10, 28, 584, 220);
+        mp->current = [this] { return pickTarget < 0 ? commonType() : juce::roundToInt (typed.getParam (pType0 + pickTarget)); };
+        mp->drive = [this] { float d = 0.0f; for (int b = 0; b < 4; ++b) if (pickTarget < 0 || pickTarget == b) d = juce::jmax (d, totalDrive (b)); return d; };
+        mp->onPick = [this] (int i) { pickType (i); };
+        mp->who = [this] { return pickTarget < 0 ? juce::String ("FOR ALL FOUR BANDS") : "FOR THE " + juce::String (kBandNames[pickTarget]) + " BAND"; };
+        mp->canPutBack = [this] { return pickTarget < 0 && canPutBack; };
+        mp->onPutBack = [this] { for (int b = 0; b < 4; ++b) typed.setParamFromUi (pType0 + b, putBack[b]); canPutBack = false; };
+        mp->colour = [this] { return pickTarget < 0 ? kLit : bandColour (pickTarget); };
+        mp->setBounds (10, 26, 584, 318);
         popPanels[(size_t) satPop]->addAndMakeVisible (*mp);
+    }
+    // all four bands at once: one strip under the graph
+    panel ({ 20, 304, 860, 40 });
+    label ("ALL BANDS", { 32.0f, 304.0f, 76.0f, 40.0f });
+    allKey = key ({}, { 112, 313, 196, 22 }, 9.5f, [] { return false; }, [this, satPop] { pickTarget = -1; openPop (satPop); },
+                  "The saturator of all four bands at once: click and pick one, and every band takes it. Each band can still be changed on its own afterwards. It reads MIXED while the bands differ. If your host is playing back a band's own saturator lane, that lane takes its band back.");
+    {
+        auto* f = fader (pDrvAll, "DRIVE ALL", { 330, 308, 540, 32 }, 72.0f); f->rnd = false;
+        f->pillText = [this] { const int v = juce::roundToInt (typed.getParam (pDrvAll)); return (v > 0 ? "+" : "") + juce::String (v) + " %"; };
     }
     // the four bands, one card each
     for (int i = 0; i < 4; ++i)
@@ -369,7 +492,9 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
         const int dw = (w - 12) / 4;
         dial (pAtk0 + i, "Attack", { x + 6, 402, dw, 80 }); dial (pSus0 + i, "Sustain", { x + 6 + dw, 402, dw, 80 });
         dial (pLvl0 + i, "Level", { x + 6 + 2 * dw, 402, dw, 80 }); dial (pDepth0 + i, "Depth", { x + 6 + 3 * dw, 402, dw, 80 });
-        auto* f = fader (pDrv0 + i, "DRIVE", { x + 8, 484, w - 16, 22 }, 46.0f); f->pillW = 54.0f;
+        auto* f = fader (pDrv0 + i, "DRIVE", { x + 8, 484, w - 16, 22 }, 46.0f); f->pillW = 54.0f; driveFaders.push_back (f);
+        f->pillText = [this, i] { const float al = typed.getParam (pDrvAll), t = typed.getParam (pDrv0 + i) + al; return al > 0.0f && t >= 99.5f ? juce::String ("MAX") : juce::String (juce::roundToInt (t)) + " %"; };      // with Drive All: the total
+        f->mark = [this, i] { const float al = typed.getParam (pDrvAll); return al > 0.0f ? juce::jmin (1.0f, (typed.getParam (pDrv0 + i) + al) * 0.01f) : -1.0f; };
         screen ({ x + 6, 508, w - 12, 28 }, [this, i] (juce::Graphics& g, juce::Rectangle<float> r) { drawMini (g, r, i); });
     }
 
@@ -395,11 +520,12 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
         toggleCell (cellRect (G, true, 1), "OVERSAMPLE", pOver, "4X", "OFF");
         toggleCell (cellRect (G, true, 2), "DELTA LISTEN", pDelta);
     }
-    card ({ 20, 352, 452, 188 }, "THE FOLLOWERS", "HOW EACH BAND HEARS A HIT");
-    dial (pRange, "Range", { 30, 378, 108, 112 }); dial (pFloor, "Floor", { 138, 378, 108, 112 }); dial (pFast, "Fast", { 246, 378, 108, 112 }); dial (pSlow, "Slow", { 354, 378, 108, 112 });
-    card ({ 480, 352, 400, 188 }, "SURROUND", "5.1 AND 7.1 TRACKS");
-    dial (pCentre, "Centre", { 492, 378, 108, 112 }); dial (pRear, "Rear", { 600, 378, 108, 112 });
-    toggleKey (pLfe, "SHAPE THE LFE", { 720, 412, 148, 34 }, 10.0f);
+    card ({ 20, 352, 352, 188 }, "THE FOLLOWERS", "HOW A HIT IS HEARD");
+    dial (pRange, "Range", { 26, 384, 84, 108 }); dial (pFloor, "Floor", { 111, 384, 84, 108 }); dial (pFast, "Fast", { 196, 384, 84, 108 }); dial (pSlow, "Slow", { 281, 384, 84, 108 });
+    card ({ 380, 352, 500, 188 }, "SURROUND", "THE SHAPING ON EACH SPEAKER");
+    surroundOnly.push_back (dial (pCentre, "Centre", { 386, 380, 80, 104 })); surroundOnly.push_back (dial (pRear, "Rear", { 466, 380, 80, 104 }));
+    toggleKey (pLfe, "SHAPE THE LFE", { 392, 498, 148, 28 }, 9.5f); surroundOnly.push_back (keys.back().get());
+    screen ({ 556, 374, 316, 158 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
 
     //==========================================================================
     // PAGE 3: GAME. One Intensity for the whole hit: the band, the Intensity map on the glass, the hit rate and the output meters

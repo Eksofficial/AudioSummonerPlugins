@@ -541,6 +541,8 @@ namespace sk::con
     public:
         bool rnd = true, foot = false;               // foot: on the strip of every page (footFaders)
         bool plated = false;                         // the 3D look: the slot and the thumb are the plate's
+        std::function<juce::String()> pillText;      // opt-in: other words in the value box (a total, say)
+        std::function<float()> mark;                 // opt-in: a second place on the track (0 to 1; under 0 none)
         Fader (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), label (std::move (lbl))
         {
             prm = proc.state->getParameter (proc.info (idx).id);
@@ -561,7 +563,8 @@ namespace sk::con
             const juce::Rectangle<float> pill (b.getRight() - pillW, b.getCentreY() - 9.0f, pillW - 2.0f, 18.0f);
             g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
             g.setColour (kText); g.setFont (mono (9.5f));
-            g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), pill, juce::Justification::centred, true);
+            g.drawText (pillText ? pillText() : skc::formatValue (proc.info (index), proc.getParam (index)), pill, juce::Justification::centred, true);
+            if (const float mk = mark ? mark() : -1.0f; mk >= 0.0f) { g.setColour (kText); g.fillRect (tr.getX() + tr.getWidth() * juce::jmin (1.0f, mk) - 1.0f, tr.getCentreY() - 7.0f, 2.0f, 14.0f); }
             if (sk::rnd::isLocked (proc, index)) sk::rnd::drawLock (g, pill, kLit);
             if (atMax()) maxRunes (g, { edge.x, edge.y - 7.0f }, index, b.getCentreY() - 9.0f);
         }

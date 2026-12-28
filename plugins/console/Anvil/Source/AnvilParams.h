@@ -2,7 +2,7 @@
 
 // Anvil parameter table and presets: a multiband transient shaper with a saturator in every band.
 // Four bands (three Linkwitz-Riley crossovers). Each band has an Attack and a Sustain dial (no threshold: the attack is found as the fast level running
-// ahead of the slow level), a Drive with a choice of four saturators, and a Level. The saturation can follow the transient (Hit Sat), so the drive
+// ahead of the slow level), a Drive with a choice of nine saturators, and a Level. The saturation can follow the transient (Hit Sat), so the drive
 // bites only on the hit, or only on the tail.
 
 #include "SkParams.h"
@@ -10,15 +10,19 @@
 
 namespace anv
 {
-    inline constexpr int kTypes = 6;
-    inline const char* const kTypeNames[kTypes] = { "Tape", "Tube", "Diode", "Fold", "Clip", "Fuzz" };
+    inline constexpr int kTypes = 9;        // the six curves, then (1.21.0) the three colours: always add at the end, the index is saved
+    inline constexpr int kColour = 6, tIron = 6, tVelvet = 7, tHalo = 8;
+    inline const char* const kTypeNames[kTypes] = { "Tape", "Tube", "Diode", "Fold", "Clip", "Fuzz", "Iron", "Velvet", "Halo" };
     inline const char* const kTypeInfo[kTypes] = {
         "Smooth and even on both halves of the wave (odd harmonics): warmth, then a rounded squash. The safe one.",
         "Lopsided, so even harmonics too: thicker and sweeter, the low mids bloom. Good on bass, voices and drum bodies.",
         "One hard side and one soft side: a grainy, buzzy bite that grows quickly with the Drive.",
         "The wave folds back on itself at the top: a metallic, ringing edge with many high partials. Best on highs, used lightly.",
         "A hard clipper with a small knee: flat tops, loud and bright, the peaks simply stop. For snare cracks and slammed transients.",
-        "Part rectified: an octave above and a buzzing fuzz. Rude on purpose; strong on high mids and guitars, gritty on hits." };
+        "Part rectified: an octave above and a buzzing fuzz. Rude on purpose; strong on high mids and guitars, gritty on hits.",
+        "Colour. Thickness: the low notes of the band gain gentle 2nd and 3rd harmonics, like a sound through a transformer. Quiet and loud get the same.",
+        "Colour. Softness: the upper half of the band eases down while it is loud, so splashes and spikes round off. Hardly any harmonics.",
+        "Colour. Shine: octaves of the band's upper half and nothing else, with the mud filtered out. For air on voices, cymbals and pads." };
     inline const char* const kPosNames[2]    = { "Before Shaper", "After Shaper" };
     inline const char* const kStModeNames[3] = { "Linked", "Dual", "Mid / Side" };
     inline const char* const kWeaponNames[6] = { "Custom", "Pistol", "Rifle", "Shotgun", "Sword", "Explosion" };
@@ -39,6 +43,7 @@ namespace anv
         pIntens, pWeapon, pBusy,                                                    // page 3
         pIgA0, pIgA1, pIgA2, pIgA3, pIgS0, pIgS1, pIgS2, pIgS3, pIgD0, pIgD1, pIgD2, pIgD3, pIgL0, pIgL1, pIgL2, pIgL3,
         pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
+        pDrvAll,                                                                    // 1.21.0: Drive All, on the main page
         kNumParams
     };
 
@@ -79,10 +84,10 @@ namespace anv
         sk::cont   ("mix",     "Mix",         0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",  "Output",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",     -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
-        sk::choice ("type0", "Low Saturator", kTypeNames, 0),
-        sk::choice ("type1", "Low Mid Saturator", kTypeNames, 0),
-        sk::choice ("type2", "High Mid Saturator", kTypeNames, 0),
-        sk::choice ("type3", "High Saturator", kTypeNames, 0),
+        sk::choiceGrown ("type0", "Low Saturator", kTypeNames, 0, 6),
+        sk::choiceGrown ("type1", "Low Mid Saturator", kTypeNames, 0, 6),
+        sk::choiceGrown ("type2", "High Mid Saturator", kTypeNames, 0, 6),
+        sk::choiceGrown ("type3", "High Saturator", kTypeNames, 0, 6),
         sk::toggle ("solo0", "Low Solo", false),
         sk::toggle ("solo1", "Low Mid Solo", false),
         sk::toggle ("solo2", "High Mid Solo", false),
@@ -128,6 +133,7 @@ namespace anv
         sk::cont ("igl2", "Map High Mid Level", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("igl3", "Map High Level", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("drvall", "Drive All", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -207,10 +213,11 @@ namespace anv
             case pX2: return "Where the Low Mid band ends and the High Mid band begins.";
             case pX3: return "Where the High Mid band ends and the High band begins.";
             case pSpeed: return "How fast every follower runs, in all bands. Faster catches shorter clicks, slower works on the larger swing of a phrase.";
+            case pDrvAll: return "Adds this much to the Drive of all four bands; their own dials stay where they are. A band stops at 100 (MAX), the others keep rising. What it adds is held to about the same loudness, so you hear the tone and not a jump in level. A band with Depth at 0 stays clean. A factory preset sets it back to 0.";
             case pMix: return "Dry to shaped. The dry sound is delayed and phase-matched to line up with the bands, so a blend does not comb at the crossovers.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter on every pair of channels).";
-            case pType0: case pType1: case pType2: case pType3: return "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics. Diode: a hard side and a soft side. Fold: the wave folds back on itself, a metallic edge. Clip: a hard clipper, flat tops. Fuzz: part rectified, an octave and a buzz. Click to pick from the pictures.";
+            case pType0: case pType1: case pType2: case pType3: return "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics. Diode: a hard side and a soft side. Fold: the wave folds back on itself, a metallic edge. Clip: a hard clipper, flat tops. Fuzz: part rectified, an octave and a buzz. The colours change the tone with far less distortion. Iron: thickness. Velvet: loud highs rounded off. Halo: shine, octaves only. Click to pick from the pictures.";
             case pSolo0: case pSolo1: case pSolo2: case pSolo3: return "Hear this band alone (several can be soloed together).";
             case pMute0: case pMute1: case pMute2: case pMute3: return "Silence this band.";
             case pDepth0: case pDepth1: case pDepth2: case pDepth3: return "How much of this band's Attack, Sustain and Drive is applied: 0 leaves the band as it is, 100 is the dial settings in full.";
