@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
-| Matterize | 1.15.1 | Leviathan | 1.14.0 |
+| Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.1 | Loot | 3.1.2 |
 | Beastiary | 1.37.1 | Lich | 3.10.1 |
 | Siegecraft | 2.15.1 |  |  |
@@ -144,6 +144,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Matterize 1.16.0 (2026-12-28): Added Only replaces Wet Only
+- **Wet Only** played the processed sound before Dry/Wet, which is the normal output wherever Dry/Wet is at 100: in 25 of the 30 presets it did nothing. **Added Only** plays what Matterize adds (Body, Sub, and the dirt from Drive, Crunch and Clip) without your original, at the level it has in the full sound, under the Ceiling. Squash, Punch, Tail and the levels only change the original, so they are not heard in it.
+- Where nothing is added (Init, Subtle Bus Glue, Soft Landing, Transient Only, Air and Snap, or Dry/Wet at 0) it is silent, and the button is dim and reads NOTHING ADDED. The display's bright line shows what you hear.
+- **Old sessions:** saved with Wet Only on, they open with Dry/Wet at 100 and the button off, which is the same sound (with Match on the level can shift a little). The parameter `wetonly` is gone and `added` is new, so automation of Wet Only stops working. The normal sound, the latency and the presets are unchanged (bit-identical).
+- Tested offline on generated sound: `tests/added_test.cpp` (226 checks) and the real processor on Linux (old sessions, switching, mono, block sizes, Bypass, Match). It uses about 3 points more of a core while it is on. The manual now lists the 30 presets.
+
 ### Masonry 1.28.0, Hollow 1.27.0 (2026-12-28): Room is 10 dB quieter
 - **Masonry:** Room's reflections and its Bass Modes are 10 dB lower in new instances: over 47 presets they stood about 5 dB above the dry sound in 7.1 and 8 dB above it on headphones (synthetic voice, loudness weighted). Slapback, the dry sound, Mix and Reflect are unchanged; Mix 100 on a send is 10 dB lower too.
 - **Room Level** (Masonry's options menu, new parameter `roomLevel`): Normal, or As before 1.28. A session from before this version opens with the old level, bit for bit the old sound. Presets leave it alone.

@@ -81,7 +81,7 @@ private:
     MzSpectrumView display;
     MzPresetBar presetBar;
     MzPowerButton bypassButton;
-    MzTextButton wetButton { "WET ONLY" };   // (was DELTA)
+    MzTextButton addedButton { "ADDED ONLY" };   // (was WET ONLY)
     MzTextButton matchButton { "MATCH" };
     MzHSlider ceilingSlider { "CEILING", mz::pCeiling };
 
@@ -89,7 +89,7 @@ private:
     std::array<MzKnob*, mz::kNumParams> knobFor {};
     std::vector<std::unique_ptr<juce::SliderParameterAttachment>> sliderAtts;
     std::unique_ptr<juce::SliderParameterAttachment> ceilingAtt;
-    std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt, wetAtt, matchAtt;
+    std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt, addedAtt, matchAtt;
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
