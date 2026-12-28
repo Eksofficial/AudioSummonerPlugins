@@ -64,8 +64,8 @@ on:
         description: 'Conflagration'
         type: boolean
         default: false
-      hailstone:
-        description: 'Hailstone'
+      glacier:
+        description: 'Glacier'
         type: boolean
         default: false
       mac:
@@ -214,10 +214,10 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  hailstone:
-    if: ${{ inputs.hailstone }}
+  glacier:
+    if: ${{ inputs.glacier }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Hailstone
+      plugin: Glacier
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

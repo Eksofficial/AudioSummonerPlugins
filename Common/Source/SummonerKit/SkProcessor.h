@@ -554,7 +554,7 @@ namespace sk
             pristine->prepare (sampleRate);
             pristine->regenerate (seed);
             }
-            if constexpr (T::hasMemory)
+            if constexpr (T::hasMemory && ! HasRestart<Dsp>::value)
             {
                 std::vector<float>().swap (pristine->memAudio());   // captured audio is never copied
                 std::vector<float>().swap (pristine->memMeta());

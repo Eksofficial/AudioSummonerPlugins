@@ -2,8 +2,8 @@
 // Chorus (after Chantry), Tape stop, Delay (after Prism) and Grain (after Nimbus): everything that reads a recording of the last moments.
 #include "FxCore.h"
 #include "CabalSimd.h"
-#include "../../../alternative/Hailstone/Source/HailstonePattern.h"   // the Delay's "Stones" characters are Hailstone's patterns
-#include "../../../alternative/Hailstone/Source/HailstonePresets.h"
+#include "../../../../retired/Hailstone/Source/HailstonePattern.h"   // the Delay's "Stones" characters are Hailstone's patterns
+#include "../../../../retired/Hailstone/Source/HailstonePresets.h"
 namespace cnc { namespace fx
 {
     // ================================================================ Chorus

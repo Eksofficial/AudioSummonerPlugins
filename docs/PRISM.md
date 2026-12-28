@@ -2,7 +2,7 @@
 
 A delay of 16 separate echoes that you draw, or that a falling stone or a recording's rhythm makes. In Pillars (`plugins/console/Prism`, paid,
 plugin code `Prsm`). Mono, stereo, binaural, 5.1, 7.1 and the monitor key. 4.0.0 is a rebuild on Hailstone's engine (`docs/HAILSTONE.md`, copied
-into Prism under the namespace `prm`); sessions from 3.x and earlier do not load the same. Hailstone is to be replaced by another plugin.
+into Prism under the namespace `prm`); sessions from 3.x and earlier do not load the same. Hailstone is retired (`retired/Hailstone`); Glacier took its place.
 
 ## The three pages
 **MAIN.** The glass: the echoes on a time line (drag a stone for one echo's time and level), and under it one lane at a time, chosen by the keys

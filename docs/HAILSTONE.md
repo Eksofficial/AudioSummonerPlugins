@@ -1,8 +1,10 @@
 # Hailstone
 
+**Retired 2026-12-28**: Prism does all it did, and Glacier took its place. The code stays because Cabal reads its patterns.
+
 A delay of 16 separate echoes that you draw, or that a falling stone makes. For ricochets, debris, spell trails and shattering. An effect
 (VST3, Fx / Delay); mono, stereo, binaural, 5.1 and 7.1. The idea of 16 taps with a pitch and a filter each is the Cylonix Rainmaker's; the
-design and the code are our own. In `plugins/alternative/Hailstone`, wide Hand window (frame 3), plugin code `Hail`.
+design and the code are our own. In `retired/Hailstone`, wide Hand window (frame 3), plugin code `Hail`.
 
 ## Using it
 Load a preset and play a hit. On the plate, the list on the left chooses what you see and draw:

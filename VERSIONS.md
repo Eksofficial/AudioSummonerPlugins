@@ -84,7 +84,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Orbit | 1.6.0 |
 | | | Biome | 1.5.0 |
 | | | Colosseum | 0.1.0 |
-| | | Hailstone | 0.1.1 |
+| | | Glacier | 0.1.0 |
+| | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.7.2 |
 | | | Horizon | 1.6.0 |
@@ -112,7 +113,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
-| | | Cabal | 1.26.0 |
+| | | Cabal | 1.26.1 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.0 |
 | | | Scour | 0.7.0 |
@@ -142,6 +143,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Glacier 0.1.0 (2026-12-28): new, in Hailstone's place
+- Your input rings inside another sound: your own (dropped or armed) or one of five built-in ices, cut, stretched, reversed and melted.
+- **Freeze** holds one moment of it as an endless ring; a **frequency shifter** or ring modulator slides the ring, and the **Current** sends it round again, always dying away.
+- Duck, game Distance, eight exported variations, mono to 7.1 and binaural, 18 factory presets. Free for now.
+- The engine is tested offline with synthetic sound; the window is drawn with the screenshot tool on Linux.
+
+### Cabal 1.26.1 (2026-12-28)
+- Hailstone is retired; the Delay's Stones patterns are read from `retired/Hailstone`. No change in sound.
+
 ### Prism 4.0.2, Nimbus 1.24.1 (2026-12-28): echoes that never died, and clicks
 - **Prism:** with Feedback and Repeat Dry both high the echoes never died away; Repeat now goes round a record of its own. Freeze keeps the loop length it started with (changing Length under it could click). Changing Feeds Back or Echoes under Feedback no longer ticks.
 - **Nimbus:** Reverb Time, Shimmer Mod and Room Size no longer click when they change while sound plays: all three glide sample by sample. A shrinking room bends the pitch up while it glides.

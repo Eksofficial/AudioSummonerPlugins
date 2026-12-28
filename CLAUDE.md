@@ -54,7 +54,7 @@ Tune from my listening notes:
 - **Prism** 4.0.2 (`docs/PRISM.md`): preset levels, Feedback and Reverse by ear.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
-- **Hailstone** 0.1.1: Prism covers it; to be replaced by a new plugin that keeps its colours (pick one; Cabal includes its patterns, so its code goes to `retired/`).
+- **Glacier** 0.1.0 (`docs/GLACIER.md`): preset levels, the five built-in ices, Freeze and the Current by ear; name of its website page and price.
 - **Tank** 0.1.1 (`docs/TANK.md`): the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
 - **Forsaken** 0.2.0 (`docs/FORSAKEN.md`): the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.
 - **Effigy, Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
@@ -65,7 +65,7 @@ Still to build or decide:
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
-- Hailstone is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
+- Glacier is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Summoner Link is missing on Apothecary, Hollow, Masonry, Scribe and Warband (own processors).
 - Warband (keep its current art): a polish pass was offered (parameter smoothing, click-free bypass and preset switches first), and its manual PDF needs a rebuild for Recruits.
@@ -84,7 +84,7 @@ Known and left:
 - Ashes FX (`plugins/instruments/AshesFX`) is built from `Ashes/Source`: a change there bumps both VERSION files. Cabal FX is retired; its `CABAL_FX` code is still in `Cabal/Source` and is not built.
 - Cabal's Impact plays Testudo, Caltrop, Palisade, Springald and Deadfall (`Cabal/Source/ImpactEngine.h`): a change to their sound bumps `Cabal`.
 - Cabal also plays Forged's and Gurdy's models (`Cabal/Source/SpiritOrganic.h`): a change that alters their sound bumps `Cabal` too.
-- Cabal also runs Anvil, Vault, Warden's limiter, Crema (`CremaBands.h`), Hailstone's patterns, Gnomicide's voice (`GnomicideVoice.h`), Reaver and the Springald and Deadfall machines: a change that alters their sound bumps `Cabal` too.
+- Cabal also runs Anvil, Vault, Warden's limiter, Crema (`CremaBands.h`), Hailstone's patterns (`retired/Hailstone`), Gnomicide's voice (`GnomicideVoice.h`), Reaver and the Springald and Deadfall machines: a change that alters their sound bumps `Cabal` too.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in

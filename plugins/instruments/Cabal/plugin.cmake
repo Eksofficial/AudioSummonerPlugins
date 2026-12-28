@@ -4,7 +4,7 @@ file(GLOB _cabal_src CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/Source/*.h ${CM
 summoner_add_instrument(Cabal Cbal "Instrument|Synth" ${_cabal_src})
 target_include_directories(Cabal PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../Ashes/Source ${CMAKE_CURRENT_LIST_DIR}/../Gurdy/Source ${CMAKE_CURRENT_LIST_DIR}/../Forged/Source
     # the Delay's Stones characters are Hailstone's patterns (FxTime.h)
-    ${CMAKE_CURRENT_LIST_DIR}/../../alternative/Hailstone/Source
+    ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Hailstone/Source
     # Impact plays these instruments' engines (ImpactEngine.h)
     ${CMAKE_CURRENT_LIST_DIR}/../Testudo/Source ${CMAKE_CURRENT_LIST_DIR}/../Caltrop/Source ${CMAKE_CURRENT_LIST_DIR}/../Palisade/Source ${CMAKE_CURRENT_LIST_DIR}/../Springald/Source ${CMAKE_CURRENT_LIST_DIR}/../Deadfall/Source
     # Dust's Horde speaks with Gnomicide's voice (GnomicideVoice.h)

@@ -56,8 +56,8 @@ on:
         description: '98. Ashes FX'
         type: boolean
         default: false
-      hailstone:
-        description: '99. Hailstone'
+      glacier:
+        description: '99. Glacier'
         type: boolean
         default: false
       tank:
@@ -202,11 +202,11 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  hailstone:
-    if: ${{ inputs.hailstone }}
+  glacier:
+    if: ${{ inputs.glacier }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Hailstone
+      plugin: Glacier
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
