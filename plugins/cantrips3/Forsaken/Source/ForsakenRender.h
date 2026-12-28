@@ -53,6 +53,24 @@ namespace fsk
         return true;
     }
 
+    // Every exit point (0..1 of the length) on the best place in the 250 ms before it, as Best spot would have it live. Two that would meet stay
+    // 90 ms apart: the later one keeps its place.
+    inline std::vector<float> bestSpots (const float* L, const float* R, int len, double sr, const std::vector<float>& at)
+    {
+        std::vector<int> cut; sk::CutSpot spot; spot.prepare (sr, kLooks[2]);
+        for (float w : at)
+        {
+            const int asked = cutSample (w, len, sr), first = std::max (0, asked - (int) (0.95 * sr)), room = std::min (asked - first, (int) (kLooks[2] * sr));
+            spot.clear(); spot.anchor (first);
+            for (int i = first; i < asked; ++i) { const float x[2] = { L[i], R != nullptr ? R[i] : L[i] }; spot.push (x, 2); }
+            const int to = std::max (std::min (asked, (int) std::ceil (0.002 * sr)), asked - spot.choose (room));
+            bool near = false; for (int o : cut) near = near || std::abs (o - to) < (int) (0.09 * sr);
+            cut.push_back (near ? asked : to);
+        }
+        std::vector<float> out; for (int c : cut) out.push_back ((float) ((double) c / len));
+        return out;
+    }
+
     // Where a sound could be cancelled by its own events: just after the strongest new things in it (something has begun and is
     // interrupted). Up to `most` places as 0..1 of the length, in order. Few events give few places.
     inline std::vector<float> findExits (const float* L, const float* R, int len, double sr, int most)

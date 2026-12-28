@@ -6,8 +6,8 @@
 static double cpu() { timespec t; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
 int main()
 {
-    struct Case { double sr; int block, nch; };
-    for (const Case k : { Case { 96000, 64, 2 }, Case { 96000, 64, 8 }, Case { 48000, 64, 2 }, Case { 48000, 64, 8 }, Case { 48000, 32, 2 } })
+    struct Case { double sr; int block, nch; bool look = false; };
+    for (const Case k : { Case { 96000, 64, 2 }, Case { 96000, 64, 8 }, Case { 48000, 64, 2 }, Case { 48000, 64, 8 }, Case { 48000, 32, 2 }, Case { 96000, 64, 8, true } })
     {
         St in[4]; for (int i = 0; i < 4; ++i) in[i] = makeSound (std::array<int, 4> { sSpell, sEngine, sCharge, sVoice }[(size_t) i], k.sr, 1.2);
         const int cut = (int) (0.6 * k.sr) / k.block * k.block, from = cut - 8 * k.block, blocks = 8 + (int) (0.45 * k.sr) / k.block, reps = k.sr > 90000 ? 9 : 11;
@@ -17,7 +17,7 @@ int main()
         for (int e = 0; e < kNumEndings; ++e)
         {
             auto d = std::make_unique<Dsp>(); d->prepare (k.sr); if (k.nch > 2) d->setLayoutMask (0xFF);
-            auto p = defaults(); p[pEnding] = (float) e; p[pGrab] = 400; p[pLength] = 1.0f; p[pScatter] = 60; p[pTone] = 30; p[pLayer] = 50;
+            auto p = defaults(); p[pEnding] = (float) e; p[pGrab] = 400; p[pLength] = 1.0f; p[pScatter] = 60; p[pTone] = 30; p[pLayer] = 50; if (k.look) { p[pWay] = wayBest; p[pLook] = 0; }
             std::vector<std::vector<double>> t ((size_t) blocks);
             for (int rep = 0; rep < reps; ++rep)
             {
@@ -34,10 +34,10 @@ int main()
             for (int b = 0; b < blocks; ++b)
             {
                 auto& v = t[(size_t) b]; std::sort (v.begin(), v.end()); const double m = v[v.size() / 2];
-                if (b < 8) idle = std::max (idle, m); else { mean += m / (blocks - 8) / kNumEndings; if (b == 8 && m > worst) { worst = m; who = kEndingNames[e]; } if (b > 8) after = std::max (after, m); }
+                if (b < 8) idle = std::max (idle, m); else { mean += m / (blocks - 8) / kNumEndings; if ((k.look ? m > worst : b == 8 && m > worst)) { worst = m; who = kEndingNames[e]; } if (b > 8) after = std::max (after, m); }
             }
         }
-        printf ("%.0f Hz, blocks of %d, %s: the block of the cut %.0f %% (%s), the worst after it %.0f %%, ending on average %.1f %%, just passing %.1f %%\n", k.sr, k.block, k.nch == 2 ? "stereo" : "7.1", 100 * worst, who, 100 * after, 100 * mean, 100 * idle);
+        printf ("%.0f Hz, blocks of %d, %s: the block of the cut %.0f %% (%s), the worst after it %.0f %%, ending on average %.1f %%, just passing %.1f %%\n", k.sr, k.block, k.nch == 2 ? "stereo" : k.look ? "7.1, looking ahead" : "7.1", 100 * worst, who, 100 * after, 100 * mean, 100 * idle);
         if (k.block != 64 || std::max (worst, after) < 0.40) break;
         CHECK (attempt < 2, "over 40 %% of the block three times");
         }

@@ -5,17 +5,33 @@ Cantrips III, Rite 2.0 window (`plugins/cantrips3/Forsaken`), free. Players canc
 | File | What it is |
 |---|---|
 | `ForsakenVoice.h` | One ending of every channel: the held last moment, the join, the ten endings, Space. Plain C++. |
-| `ForsakenDsp.h` | The live engine: pass-through, cancel, the ways back, MIDI, ARM (stereo), the audition. |
-| `ForsakenRender.h` | The files (`renderCancel`), how many variations fit, and `findExits` (the sound's own events). |
+| `ForsakenDsp.h` | The live engine: pass-through, cancel, the look-ahead, the ways back, MIDI, ARM (stereo), the audition. |
+| `Common/Source/SummonerKit/SkCutSpot.h` | Where a sound is best cut (shared, plain C++). |
+| `ForsakenRender.h` | The files (`renderCancel`), how many variations fit, `findExits` (the sound's own events) and `bestSpots`. |
 | `ForsakenParams.h` | Parameters, 22 presets, help. |
-| `tests/` | `t_join` (the join, how far the endings differ), `t_live` (the engine as a host runs it), `t_surround` (every layout), `t_cost` (the block with the cut), `t_sets` (presets, controls, seeds, files), all sharing `fsk_test.h`. |
+| `tests/` | `t_join` (the join, how far the endings differ), `t_live` (the engine as a host runs it, in Exact), `t_look` (Best spot and By itself), `t_surround` (every layout), `t_cost` (the block with the cut), `t_sets` (presets, controls, seeds, files), all sharing `fsk_test.h`. |
 
 ## Using it
 Drop a sound on the screen (or Arm and play one on the track). Drag the blade to where the player cancels. Click an ending to hear it from there. A click on the waveform hears a cancel at that spot; a double-click puts another blade there (up to 8), a right-click on a blade removes it. Points spreads them evenly or puts them at the sound's own events (45 ms after each of the strongest new things in it, so something has begun and is interrupted). Play runs from the start to the chosen blade.
 
 Files: every exit point times Variations. "Ending only" starts exactly at the exit point, so the game stops the source there and starts the file; "Start + ending" is the whole cancelled sound. Exit points fall on whole milliseconds and the name carries the time (`Forsaken - Arcane Charge - 142233-5 - Fizzle from 1250 ms v1.wav`). The kept sound is never trimmed at the front, so times are the source file's own. A set holds at most 240 s of audio: with long whole sounds fewer variations are made and the status line says so. Output and Ceiling apply to the files too: leave Output at 0 dB for an ending that must join the source in the game.
 
-Live: a click on the waveform or an ending cuts what is passing and lets it back after the ending. Cancel (a click, automation, any MIDI note) cuts what is passing between two samples. Sound Returns: when released; on the next sound (60 ms of quiet, then something new); after the ending. The only latency is the ceiling limiter's 1.5 ms.
+Live: a click on the waveform or an ending cuts what is passing and lets it back after the ending. Cancel (a click, automation, any MIDI note) cuts what is passing between two samples. Sound Returns: when released; on the next sound (60 ms of quiet, then something new); after the ending. In Exact the only latency is the ceiling limiter's 1.5 ms.
+
+## Where it cuts (Cut At, 0.4.0)
+- **Exact:** the next sample. The engine is what 0.3.1 was, sample for sample.
+- **Best spot** (new instances): the cut asked for at p goes to the best place in the Look-ahead (60, 120, 250 ms) before p. All of it is known and none of it has been heard, so nothing waits and no cut is later than asked. A note while the host plays, and automation, prefer the place nearest to p; a click, and a note while it is stopped, the one heard soonest.
+- **By itself:** a new sound is let through for Let Through, then cut at the first place with nothing better in the look-ahead after it. 0.4 s of quiet ends a sound and gives the track back (When released and On the next sound mean the same here); After the ending gives it back at once, and what comes back is cut again in its turn. A sound shorter than Let Through plays whole. Release ends the wait. A click, Cancel or a note still cuts, once for that sound.
+
+**How.** The track waits in a delay in front of the engine, which stays as it is. `sk::CutSpot` marks every 2 ms of what comes in, from the 0.65 s before it only: level against the loudest 10 ms of the last 0.4 s, a fresh onset in the last 24 ms, how even level and colour (three bands, each channel's own, so out-of-phase stereo counts) were for 0.1 s. All speakers share the marks; the LFE counts when nothing else sounds. The 2 ms grid lies on the host's timeline (`setPlayhead`).
+
+**Requests** (hold, click, tap, alone, release, open) carry the sample they fall on and the settings of the moment they were asked for. A place that lies where the track is still cut waits for the return, at most until where it was asked for, so quick notes all count. No place lies before a jump of the playhead. Releases and settings go through the same delay; MIDI Notes Cancel, Cancel and the three new parameters act on what comes in.
+
+**The room.** By itself takes the quietest 50 ms of the last 3 s as the room: quiet is under twice that (never above a tenth of the sound's top). What was only room when a sound starts (over 12 dB louder) counts for nothing.
+
+**Latency** goes to the host in `prepareToPlay`, when a session loads and when a key is pressed (`kLatencyFromParams`). Changing it while audio runs: 5 ms down, an empty delay, 5 ms up; what was on its way is dropped.
+
+Limits: a render has the cut that was heard when playback started at least 0.7 s before it. Automated Cancel falls on the host's block starts, so another block size can choose another place; a MIDI note does not. A note in a pause trims the sound before it, and a short note leaves a hole longer than itself: Exact is for both. Sounds closer than 0.4 s are one.
 
 Surround: mono, stereo, quad, 5.0, 5.1 and 7.1 tracks (`processMulti`; a mono track feeds both sides). Every channel, the LFE too, passes unchanged, stops at the same sample, ends from its own last moment and comes back with the others. The audition and the files are stereo and play in the front pair. Arm on a surround track keeps a stereo fold (front as it is, centre, sides and rears at -3 dB, no LFE), and so does a surround track into a stereo output.
 
@@ -50,6 +66,7 @@ An ending takes its settings at the cut: moving a dial changes the next one.
 ## Verdict rules (from the tests, synthetic sounds; they do not say it sounds good)
 - No jump in the first 8 ms larger than 1.6 times the sound's own in the 30 ms before (3000 cuts).
 - Live, audition and file are the same sample for sample, at any block size.
+- Looking ahead: never later than asked, the same sample wherever playback began (1.4 s or more before the cut), the ending is the file's from there, no request lost, 11 of 11 sounds heard first with room tone up to -45 dBFS.
 - In every layout: passing and coming back are the same numbers as the input, no channel steps at the cut, empty speakers stay empty, and the front of a 7.1 track alone is the stereo ending sample for sample.
 - The heaviest block stays under 40 % of its time (64 samples, 96 kHz, 7.1 too), as the median of repeated runs.
 - The two most alike endings are at least 0.5 apart (1 = 6 dB or an octave all along).
