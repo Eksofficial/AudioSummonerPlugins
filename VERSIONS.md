@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
-| Matterize | 1.15.1 | Leviathan | 1.14.0 |
+| Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.1 | Loot | 3.2.0 |
 | Beastiary | 1.37.1 | Lich | 3.10.1 |
 | Siegecraft | 2.15.1 |  |  |
@@ -144,6 +144,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Matterize 1.16.0 (2026-12-28): Added Only replaces Wet Only
+- **Wet Only** played the processed sound before Dry/Wet, which is the normal output wherever Dry/Wet is at 100: in 25 of the 30 presets it did nothing. **Added Only** plays what Matterize adds (Body, Sub, and the dirt from Drive, Crunch and Clip) without your original, at the level it has in the full sound, under the Ceiling. Squash, Punch, Tail and the levels only change the original, so they are not heard in it.
+- Where nothing is added (Init, Subtle Bus Glue, Soft Landing, Transient Only, Air and Snap, or Dry/Wet at 0) it is silent, and the button is dim and reads NOTHING ADDED. The display's bright line shows what you hear.
+- **Old sessions:** saved with Wet Only on, they open with Dry/Wet at 100 and the button off, which is the same sound (with Match on the level can shift a little). The parameter `wetonly` is gone and `added` is new, so automation of Wet Only stops working. The normal sound, the latency and the presets are unchanged (bit-identical).
+- Tested offline on generated sound: `tests/added_test.cpp` (226 checks) and the real processor on Linux (old sessions, switching, mono, block sizes, Bypass, Match). It uses about 3 points more of a core while it is on. The manual now lists the 30 presets.
+
 ### Exorcist 2.6.0 (2026-12-28): clip starts, silence between clips, dropped files, the fix buttons
 - **A clip that starts on a word** keeps it: the first half second was learned as noise and came out about 20 dB down. Nothing is taken away now until a noise has been heard (0.1 s of steady sound that is not a voice, or the quietest moments of the first 1.5 s). So the very start of a fresh play can hold a short piece of hiss.
 - **Silence between clips** (digital, dither, a gate's floor) no longer makes the hiss come back (SFX hits still starts afresh after each gap, because there every clip is its own sound). What it learned also stays when the host prepares the plugin again at the same rate, as some do before a bounce.
