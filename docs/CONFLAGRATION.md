@@ -142,4 +142,7 @@ A sink of eight channels. `NaveModule` (`ConflagrationSurround.h`) runs Canopy's
 
 `ConflagrationMatchUI.h`: the strip. A click is a short press of the Strike parameter, so a host that records automation writes it down; putting it out is a command and is not recorded. Tests: `tests/t_match.cpp`.
 
-**Next.** The grimoire window, twenty patches, and the release work (key, manual, page).
+## 0.17.0 (2026-12-28): the grimoire window
+`summoner_grimoire(Conflagration)`. The patch lies on a dark table in both looks (`table()`, the screen palette); cards, strip and sidebar take `pal()`, so they turn to paper in Light; `onCard()` deepens pale signal colours on them. `ConflagrationFlame.h` is one small sheet of flames, worked out at most 30 times a second and only while something burns, drawn on card heads, on the road and at the front of the fire. Jacks moved 6 units down in their strip so that their names fit over them (`ConflagrationLayout.h`), and the preset layouts were written again so that no cable crosses a card.
+
+**Next.** Twenty patches, and the release work (key, manual, page).

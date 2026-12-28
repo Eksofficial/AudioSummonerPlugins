@@ -46,7 +46,7 @@ namespace cfl
 
     inline const char* help (int i)
     {
-        if (i >= 0 && i < 16) return "A Slot moves one dial in the patch. In the window, turn a dial, then choose SLOTS and a Slot number to give that dial to the Slot; then automate the Slot in your host. A Slot does nothing until it is assigned, and it moves the dial only when its own value changes.";
+        if (i >= 0 && i < 16) return "A Slot moves one dial in the patch. In the window, turn a dial, then choose More, Slots and a Slot number to give that dial to the Slot; then automate the Slot in your host. A Slot does nothing until it is assigned, and it moves the dial only when its own value changes.";
         if (i == pLevel) return "Output level.";
         if (i == pFire) return "How far the fire has come. At 0 your patch plays as you set it. As you turn it up, the flame runs along the fuses toward the Out, and every card it reaches goes wild. Your dials are never changed: turn it back to 0 and the patch is as it was. Drop it to 0 at once and the hot echoes stop too, so the next beat is clean. Automate it in your host to build up to a drop.";
         if (i == pMix) return "How much of the patch you hear against the sound that came in. At 0 % the track passes untouched.";

@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.16.1 |
 | | | Thud | 1.16.0 |
 | | | Throng | 1.2.2 |
-| | | Conflagration | 0.16.0 |
+| | | Conflagration | 0.17.0 |
 | | | Sanctum | 0.15.3 |
 | | | Gurdy | 0.7.4 |
 | | | Forged | 0.7.3 |
@@ -144,6 +144,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Conflagration 0.17.0 (2026-12-28): the grimoire window
+- The window is in the grimoire look, dark or on paper (the Light key). The sound, the presets and every control are the same.
+- **Fire you can see:** flames stand on every card that has caught, and a ball of fire runs along the fuse to the next one.
+- **The strip:** the match, the bars, what comes after, the road of the fire, and Fire and Mix as dials.
+- **Readable cards:** bigger names in sentence case. The name of a jack stands over it and is no longer cut off.
+- **Header:** Add a card, Roll, Undo, Redo and Fit. Tidy, the fuse matrix, the Slots and your own presets are under More.
+- Kit, opt-in: `Spec::chipR` says where a Rite window's preset chip stands.
 
 ### Conflagration 0.16.0 (2026-12-28): the match
 - **Strike the match** and the fire climbs by itself: it starts on the next bar line and reaches the Out on a bar line, over 1, 2, 4, 8 or 16 bars (or 2, 5 or 10 seconds, at once). Click it again to put it out.

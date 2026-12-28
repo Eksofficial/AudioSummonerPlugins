@@ -1305,6 +1305,7 @@ namespace sk::rite
         juce::String sub {};                                                 // the grimoire look: a line under the name
         bool rings = false;                                                  // and the two rings round a machine
         int stripY = 0;                                                      // the step strip's top, for the dark screen under it (0: none)
+        juce::Rectangle<int> chipR {};                                       // opt-in: where the preset chip stands (empty: its usual place)
         // (new fields go here, at the end: most windows fill this in by position)
     };
 
@@ -1473,6 +1474,7 @@ namespace sk::rite
         {
             if (fxLayer != nullptr) fxLayer->setBounds (getLocalBounds());
             chip.setBounds (W - 18 - 28 - 6 - 28 - 8 - 182, 14, 182, 28);   // 182 wide (was 172): a little more room for long preset names, still clear of the "RITE" tag (196 clipped it)
+            if (! spec.chipR.isEmpty()) chip.setBounds (spec.chipR);
             gear.setBounds (W - 18 - 28 - 6 - 28, 14, 28, 28);
             help.setBounds (W - 18 - 28, 14, 28, 28);
             licenseButton.setBounds (stageR.getRight() - 150, stageR.getY() + 16, 108, 20);   // inside the card's top-right corner (clear of the corner flourish), only while unlicensed
