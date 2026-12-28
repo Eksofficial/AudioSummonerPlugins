@@ -862,6 +862,7 @@ host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound s
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Scour/Source plugins/cantrips3/Scour/tests/t_scour.cpp -o t_scour && ./t_scour`
 
 ## Effigy - perform it with your mouth (cantrips3, 2026-12-21)
+(RETIRED 2026-12-28: moved to `retired/Effigy` (last 0.4.0), not built.)
 
 `plugins/cantrips3/Effigy`, a Rite 2.0 (`SkRite2.h`), free. Engine `EffigyDsp.h` (plain C++), tests `tests/t_eff.cpp`. Name "Effigy - Foley".
 

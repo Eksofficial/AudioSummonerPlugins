@@ -117,7 +117,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.0 |
 | | | Scour | 0.7.0 |
-| | | Effigy | 0.4.0 |
+| | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.2.0 |
 | | | Tank | 0.2.0 |
 | | | Forsaken | 0.3.0 |
@@ -145,6 +145,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ## Changelog
 ### DownmixCheck 1.16.1 (2026-12-28): no inversion buttons on ACTIVITY
 - The small inversion buttons sat on top of ACTIVITY's first row. They now show only on LEVELS, where they sit above each meter; a channel you inverted stays inverted. The sound is unchanged.
+
+### Effigy retired (2026-12-28)
+Moved to `retired/Effigy`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 5. Last version 0.4.0.
 
 ### Anvil 1.21.0 (2026-12-28): all four bands at once, three colours, and a meter for every speaker
 - **ALL BANDS**, a strip under the graph: one key sets the saturator of all four bands (it reads MIXED while they differ, and PUT THE FOUR BACK undoes it), and **Drive All** adds to every band's Drive. The bands' own dials stay where they are; each shows its total and a mark, MAX at 100.
