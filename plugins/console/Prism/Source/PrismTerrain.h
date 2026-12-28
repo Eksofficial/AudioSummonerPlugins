@@ -1,5 +1,6 @@
 #pragma once
 
+// The terrain's world, and the stone of 4.0 and 4.1 ("Old Stone": sessions saved before 4.2 keep it; the new one is in PrismStone.h).
 // Hailstone's ground: a stone thrown over a line the user drew. Plain C++, no allocation, bounded work (a few thousand
 // operations), exact: every flight is a parabola and every landing is solved, not stepped, so the same settings give the same times
 // on every machine and at every sample rate, and it may run on the audio thread.

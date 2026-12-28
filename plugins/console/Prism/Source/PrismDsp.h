@@ -85,6 +85,7 @@ namespace prm
             limiter.prepare (sr);
             slotCap = (int) (kSoundSeconds * sr);
             memAudio_.assign ((size_t) slotCap, 0.0f); memMeta_.assign (3, 0.0f);
+            looks = std::max (30, (int) (120.0 * 48000.0 / sr));
             capture.prepare (sr, kSoundSeconds); capture.setTidy (true);
             cast = std::make_shared<CastTake>(); cast->cap = (int) (kCastSeconds * sr); cast->l.assign ((size_t) cast->cap, 0.0f); cast->r.assign ((size_t) cast->cap, 0.0f); cast->rate = sr;
             fastRel = std::exp (-1.0 / (0.012 * sr)); slowUp = 1.0 - std::exp (-1.0 / (0.010 * sr)); slowDn = 1.0 - std::exp (-1.0 / (0.13 * sr));
@@ -98,7 +99,7 @@ namespace prm
             w = 0; evHead = 0; repHead = repTail = 0; lastLoud = -1; fast = slow = 0; hold = 0; gate = 0; fbLp = fbHp = 0; variation = 0; openFrom = openTo = -1; baseStamp = 0; softDue = 0; lastHit = -1000000; tapeEnv = 0;
             for (auto& s : patStamp) s = 0;
             for (auto& s : patVar) s = 0xffffffffu;
-            stamp = 1;
+            stamp = 1; job = -1; for (auto& q : falls) q = {}; baseFall = {}; throwStamp = 1;
             for (auto& v : voice) { v.reset(); }
             for (auto& s : shard) s.on = false;
             nPending = 0; spatial.reset(); limiter.reset(); duckEnv = 0; wetEnv = 0; playPos = -1; hits = 0; live = 0; idle = 0;
@@ -108,7 +109,7 @@ namespace prm
             loopIn = loopLp = loopHp = 0; loopGain = 0; holdG = 0; holdAt = -1; floorW = 0; purgeGain = 1; purgeStage = 0; purgeRise = 1; wobPh = 0;
         }
 
-        void regenerate (unsigned int s) { seed = s; ++stamp; shardRoll = Roll (seed + 5u); }
+        void regenerate (unsigned int s) { seed = s; ++stamp; ++throwStamp; shardRoll = Roll (seed + 5u); }
         int getLatencySamples() const { return limiter.latency(); }
         void setTransport (double b, double, bool) { b = b > 1.0 ? b : 120.0; if (std::abs (b - bpm) > 1.0e-6) { bpm = b; ++stamp; } }
         void setOutput (OutMode m, double lfe) { hostMode = m; useMode (m); spatial.setLfe (lfe); }
@@ -116,6 +117,7 @@ namespace prm
         void setParams (const float* p)
         {
             if (havePar && std::equal (p, p + kNumParams, par)) return;
+            if (! havePar || ! sameThrow (p, par)) ++throwStamp;
             std::copy (p, p + kNumParams, par); havePar = true; ++stamp;
             duckAmt = p[pDuck]; const double m = p[pMix] * 0.01;
             dryG = std::min (1.0, 2.0 * (1.0 - m)); wetG = std::min (1.0, 2.0 * m) * dbToLin (p[pEcho]); outG = dbToLin (p[pOutput]);
@@ -387,8 +389,42 @@ namespace prm
         {
             if (par[pHuman] <= 0.0f) var = 0;
             const size_t k = var % kPatterns;
-            if (patVar[k] != var || patStamp[k] != stamp) { makePattern (par, bpm, seed, var, pats[k], flight); patVar[k] = var; patStamp[k] = stamp; }
+            if (patVar[k] != var || patStamp[k] != stamp) { makePattern (par, bpm, seed, var, pats[k], flight, newStone (par) ? &landings (var) : nullptr); patVar[k] = var; patStamp[k] = stamp; }
             return pats[k];
+        }
+
+        //------------------------------------------------------------------ the falling stone (4.2), worked out ahead of need
+        // The throw as set, this hit's and the next one's are kept ready: a changed setting or a used throw starts the work again, a few microseconds
+        // at a time. Until it is done the echoes keep the landings they have. What no one had time to prepare is worked out at once.
+        struct Fall { uint32_t var = 0xffffffffu, stamp = 0; bool have = false; Landings l; };
+        void workOut (Fall& f, const float* p, uint32_t var) { flyer.start (stoneThrow (p, seed, var)); flyer.finish(); job = -1; keepFall (f, p, var, throwStamp); }
+        void keepFall (Fall& f, const float* p, uint32_t var, uint32_t st) { f.l.choose (flyer, echoCount (p), p[pSkip] > 0.5f); f.var = var; f.stamp = st; f.have = true; }
+        const float* asSet() { std::copy (par, par + kNumParams, flat); flat[pHuman] = 0.0f; return flat; }
+        const Landings& landings (uint32_t var)
+        {
+            if (par[pHuman] <= 0.0f) return baseLandings();
+            auto& f = falls[var % kPatterns]; if (! f.have || f.var != var) workOut (f, par, var);
+            return f.l;
+        }
+        const Landings& baseLandings() { if (! baseFall.have) workOut (baseFall, asSet(), 0); return baseFall.l; }
+        void workAhead()
+        {
+            if (! newStone (par)) { job = -1; return; }
+            if (job < 0)
+            {
+                const bool each = par[pHuman] > 0.0f; auto stale = [&] (uint32_t v) { const auto& f = falls[v % kPatterns]; return ! f.have || f.var != v || f.stamp != throwStamp; };
+                if (! baseFall.have || baseFall.stamp != throwStamp) { job = 0; jobVar = 0; }
+                else if (each && stale (variation)) { job = 1; jobVar = variation; }
+                else if (each && par[pFreeze] < 0.5f && stale (variation + 1)) { job = 1; jobVar = variation + 1; }
+                else return;
+                std::copy (par, par + kNumParams, jobPar); if (job == 0) jobPar[pHuman] = 0.0f;
+                jobStamp = throwStamp; flyer.start (stoneThrow (jobPar, seed, jobVar));
+            }
+            flyer.run (looks);
+            if (! flyer.finished()) return;
+            const bool wasBase = job == 0; auto& f = wasBase ? baseFall : falls[jobVar % kPatterns]; const bool heard = wasBase || jobVar == variation; job = -1;
+            keepFall (f, jobPar, jobVar, jobStamp);
+            if (heard) ++stamp; else patVar[jobVar % kPatterns] = 0xffffffffu;
         }
 
         //------------------------------------------------------------------ every 32 samples
@@ -396,6 +432,7 @@ namespace prm
         {
             if (! havePar) return;
             const double c = first ? 1.0 : 1.0 - std::exp (-32.0 / (0.012 * sr));
+            workAhead();
             dryNow += (dryG - dryNow) * c; wetNow += (wetG - wetNow) * c; outNow += (outG - outNow) * c;
             duckUp = 1.0 - std::exp (-1.0 / (par[pDuckAtk] * 0.001 * sr)); duckDn = 1.0 - std::exp (-1.0 / (par[pDuckRel] * 0.001 * sr));
             const double over = clampd ((20.0 * std::log10 (duckEnv + 1.0e-6) + 42.0) / 26.0, 0.0, 1.0), dt = dbToLin (-duckAmt * over);
@@ -404,8 +441,8 @@ namespace prm
             gateRel = 1.0 - std::exp (-1.0 / (0.006 * sr));
             if (baseStamp != stamp)   // the Repeat's time is the pattern's as set, not one variation's
             {
-                baseStamp = stamp; std::copy (par, par + kNumParams, flat); flat[pHuman] = 0.0f;
-                Pattern pn; makePattern (flat, bpm, seed, 0, pn, flight); basePeriod = pn.period;
+                baseStamp = stamp; asSet();
+                const Landings* bl = newStone (par) ? &baseLandings() : nullptr; Pattern pn; makePattern (asSet(), bpm, seed, 0, pn, flight, bl); basePeriod = pn.period;
             }
             const int per = std::max (ahead + 2 * xf, (int) std::lround (basePeriod * sr));
             if (per != periodSmp)   // the Repeat moves to its new time: its hits follow the tape
@@ -776,6 +813,7 @@ namespace prm
         Event event[kEvents]; int64_t evHead = 0;
         Event repEvent[64]; int64_t repHead = 0, repTail = 0;
         Flight flight; float flat[kNumParams] = {}; uint32_t baseStamp = 0; double basePeriod = 1.0;
+        Flyer flyer; Fall falls[kPatterns], baseFall; float jobPar[kNumParams] = {}; int job = -1, looks = 120; uint32_t jobVar = 0, jobStamp = 0, throwStamp = 1;
         Pattern pats[kPatterns]; uint32_t patStamp[kPatterns] = {}, patVar[kPatterns] = {};
         Voice voice[kEchoes];
         Shard shard[kShardsMax]; int live = 0, idle = 0; Pend pending[kPending]; int nPending = 0; Roll shardRoll { 1 };

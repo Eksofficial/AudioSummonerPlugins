@@ -5,7 +5,7 @@
 // The engine began as Hailstone's; Prism adds feedback, reversed echoes, wobble, a freeze of the tape and the game Distance.
 
 #include "SkParams.h"
-#include "PrismTerrain.h"
+#include "PrismStone.h"
 #include <array>
 #include <deque>
 #include <cstdint>
@@ -36,6 +36,7 @@ namespace prm
         pDuck, pMix, pEcho, pOutput, pCeiling,
         pFeedback, pFeed, pFbTone, pReverse, pGrain, pWobble, pWobRate,                               // Prism's own: the loop, backwards, wow
         pHold, pPurge, pDuckAtk, pDuckRel, pGDist,
+        pShape, pOldStone,                                                                            // 4.2: the stone's shape; a session from before keeps the old stone
         pGround0,
         pTime0  = pGround0 + kGround,
         pLevel0 = pTime0 + kEchoes, pSemi0 = pLevel0 + kEchoes, pCut0 = pSemi0 + kEchoes, pRes0 = pCut0 + kEchoes,
@@ -199,6 +200,8 @@ namespace prm
             t[pDuckAtk]  = sk::cont ("duckatk", "Duck Attack", 1, 500, 1, 4, 0, "ms", 30);
             t[pDuckRel]  = sk::cont ("duckrel", "Duck Release", 5, 2000, 1, 160, 0, "ms", 200);
             t[pGDist]    = sk::cont ("gdist", "Distance", 0, 100, 1, 0, 0, "%");
+            t[pShape]    = sk::cont ("shape", "Stone Shape", 0, 100, 1, 30, 0, "%");
+            t[pOldStone] = sk::toggle ("oldstone", "Old Stone", false); t[pOldStone].automatable = false;
             float g[kGround]; shapeGround (gHills, 1, g);
             for (int i = 0; i < kGround; ++i) { t[(size_t) (pGround0 + i)] = sk::cont (keep ("ground" + std::to_string (i + 1)), keep ("Ground " + std::to_string (i + 1)), 0, 100, 0.01f, g[i], 0, "%"); }
             Lanes l; shapePattern (sBounce, 1, l);

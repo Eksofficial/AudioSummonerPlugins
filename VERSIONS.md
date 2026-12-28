@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.7.0 |
 | | | Reach | 1.6.2 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 4.1.0 |
+| | | Prism | 4.2.0 |
 | | | Vane | 1.27.0 |
 | | | Chantry 2 | 2.1.0 |
 | | | Chantry (retired) | 1.31.0 |
@@ -144,6 +144,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Prism 4.2.0 (2026-12-28): one Drawn / Terrain switch, and a truer stone
+- **What makes the echoes** is one switch, in the same place on MAIN and EXTRAS, and the glass only shows the one in charge: Terrain puts the ground and the falling stone on MAIN, Drawn takes them off both pages (EXTRAS then has Cast). The switch replaces the Times From cell and the TERRAIN and CAST tabs; the host still calls it Times From.
+- **The stone** has a size, a shape (new: Shape, round to jagged) and a spin, and each surface bounces, grips and slides in its own way. Harder hits give back less. Checked against published measurements (`docs/PRISM.md`). The loudest landings are heard, and a long fall runs out instead of stopping dead.
+- The window draws the throw heard last, also with Humanise (it used to draw one that was never heard), and marks the landings that Grid or Tighten have moved.
+- **Sessions and presets saved with 4.0 and 4.1 keep the old stone** and sound the same (43 presets, bit for bit). A key on the ground changes to the new one and back.
+- The eight terrain presets are retuned for the new stone and keep their level.
+
 ### Nimbus 1.26.0 (2026-12-28): one control for notes, Rhythm in every mode, a Follow you can see
 - **Notes** takes the place of Quantize and of the chord, which switched Quantize off without saying so: the scales as before, plus Major, Minor, Sus4, Maj 7, Min 7 and Dim chords. Jitter only moves between those notes. Stretch, Looping Delay and Spectral play every note of the chord at once (Spectral had no chord). **In a Key** (it was the Follow Pitch dial, which only worked as a switch) puts everything in the key of Root.
 - **The note it listens to** is now kept with the sound in the buffer: grains read older sound, but went by the note heard now, so many missed the chord. In an A minor chord over a test melody, the energy on A, C and E went from 34 to 61 % (Granular), 25 to 73 % (Stretch), 48 to 67 % (Looping Delay) and 42 to 49 % (Spectral). It follows one note at a time.
