@@ -8,6 +8,7 @@
 // it is shared by every plugin binary in the DAW and by plugins a host runs in separate processes.
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <functional>
 #include <memory>
 #include <type_traits>
 #include "SkLink.h"
@@ -76,6 +77,11 @@ namespace sk::link
         }
 
         Target target;
+        // opt-in (Traits::linkBeat, SkProcessor.h): runs after each heartbeat on the message thread. origin() is the id the session asked for when another live
+        // instance already had it (a copied track, a project open twice), 0 when this one has its own
+        std::function<void()> onBeat;
+        uint64_t origin() const { return wanted; }
+        const juce::String& track() const { return trackNow; }
 
         // from the host (any thread)
         template <class Props> void setTrack (const Props& props)
@@ -103,15 +109,20 @@ namespace sk::link
             const uint64_t want = saved.isEmpty() ? 0 : (uint64_t) saved.getHexValue64();
             if (want != target.linkId())
             {
-                if (want == 0 || ! target.adopt (want))
+                if (want != 0 && target.adopt (want)) wanted = 0;
+                else
+                {
+                    wanted = want;
                     state.state.setProperty ("linkId", juce::String::toHexString ((juce::int64) target.linkId()), nullptr);
+                }
             }
             juce::String t; uint32_t c = 0; bool dirty = false;
             {
                 const juce::SpinLock::ScopedLockType l (trackLock);
                 if (trackDirty) { t = pendingTrack; c = pendingColour; trackDirty = false; dirty = true; }
             }
-            if (dirty) target.setTrack (t.toRawUTF8(), c);
+            if (dirty) { target.setTrack (t.toRawUTF8(), c); trackNow = t; }
+            if (onBeat) onBeat();
         }
 
         void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
@@ -124,5 +135,7 @@ namespace sk::link
         juce::String pendingTrack;
         uint32_t pendingColour = 0;
         bool trackDirty = false;
+        uint64_t wanted = 0;
+        juce::String trackNow;
     };
 }

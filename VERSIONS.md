@@ -95,7 +95,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vane | 1.26.1 |
 | | | Chantry 2 | 2.0.0 |
 | | | Chantry (retired) | 1.31.0 |
-| | | Chisel | 1.28.0 |
+| | | Chisel | 1.29.0 |
 | | | Nimbus | 1.24.1 |
 | | | Anvil | 1.21.0 |
 | | | Warden | 1.11.1 |
@@ -144,6 +144,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Chisel 1.29.0 (2026-12-28): one window that shows everything that acts on the sound
+- **The graph tells the whole story:** the EQ as you set it (dashed) and the EQ right now (white), with the nodes, the auto cuts (squares A1 to A8: click, drag, remove), the Loud EQ and the room given to another track drawn on it. The cuts Learn adds used to be hidden from the main page.
+- **Six tabs under it** (Learn, EQ, Auto cuts, Loud EQ, Make room, Comp), each with a lamp, what it does now and its own switch. New parameter `eqon` (the EQ's switch, the last one, on by default).
+- **Make room replaces the Carve letters:** pick up to three tracks by name; nothing is set on them. Old sessions and presets with Send, Receive and a letter still work; the two Send presets are marked "(old)".
+- **Learn** marks what it placed, takes at most 10 dB in one place (a node and the auto cuts on top of each other could add up to more), may leave the compressor alone, and its Undo and strength work after the window was closed and leave alone what you moved.
+- New names on screen and in the DAW's automation list (Reacts, Auto cuts, Low and High cut, Make room); the ids are the same. EXTRAS is the speakers (with meters) and the analyzer; COMP's page is called BANDS.
+- The 59 presets are bit-identical to 1.28.0 (stereo and 7.1, 44.1 / 48 / 96 kHz). New 3D plates for every tab and page.
+- Kit, opt-in, nothing else uses it yet: `Console::tabPages` / `kTabs`, `bandPage`, `Key::litInk`, Traits `linkBeat`. `make_plates.py`: `--band`, and keys that sit in a well keep their own faces in the dark skin.
+
 ### Gradient 0.3.0 (2026-12-28): the layer you hear stands out
 - **Cards:** the layer you hear is a solid pale card with dark words. A bar on each card shows how much of the sound it is, levels included; a layer that fades in or out has a pale outline, and two about equal ones are both solid. The others step back. Stopped, the nearest layer has only the outline. Before, only a thin outline changed, and a single sound was never marked.
 - **Ladder:** the same layers have a pale diamond with their number, and the curves that sound turn pale.

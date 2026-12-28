@@ -94,7 +94,7 @@ namespace rkn
             static const float defF[kNodes] = { 90.0f, 250.0f, 1000.0f, 3500.0f, 7500.0f, 11000.0f };
             for (int k = 0; k < kNodes; ++k) { out.node[k] = k < n ? found[k] : NodeFit { defF[k], 0.0f, 1.0f, false }; }
             out.used = n;
-            if (! copy) fitHelpers (out, amount);
+            if (! copy) { fitHelpers (out, amount); capTogether (out); }
             // the high-pass: where the sound really begins
             double mx = -200.0; for (int c = lo; c <= hi; ++c) mx = std::max (mx, avg[(size_t) c]);
             out.hp = 20.0f;
@@ -139,6 +139,33 @@ namespace rkn
                 for (int c = std::max (lo, l - 1); c <= std::min (hi, r + 1); ++c) p90[(size_t) c] = 0.0;      // this one is taken: look for the next
             }
             out.helpers = n;
+        }
+
+        // 1.29.0: a node and the auto cuts near it add up, so a ring that comes and goes was cut twice (about 18 dB at one spot, and 10 of them while it was not
+        // there). Together they take off at most 10 dB anywhere. The auto cut has the first word, since it works only while its spot sticks out: the node gives
+        // way, and one with under 1 dB left is not placed.
+        static void capTogether (Fit& f)
+        {
+            constexpr double most = 10.0;
+            const auto at = [] (double hz, double g, double q, double x) { return magDb (peaking (48000.0, hz, g, q), x, 48000.0); };
+            for (int pass = 0; pass < 2; ++pass)                                      // first the auto cuts among themselves, then the nodes with them
+                for (int round = 0; round < 60; ++round)
+                {
+                    double worst = 0.05, wx = 0.0, give = 0.0;
+                    for (double x = 45.0; x < 16000.0; x *= 1.02)
+                    {
+                        double nodes = 0.0, cuts = 0.0, down = 0.0;
+                        for (const auto& h : f.helper) if (h.used) cuts += at (h.f, h.cut, h.q, x);
+                        if (cuts > -0.05) continue;
+                        if (pass == 1) for (const auto& n : f.node) if (n.used) { const double d = at (n.f, n.g, n.q, x); nodes += d; if (n.g < 0.0f) down += d; }
+                        const double over = -(nodes + cuts) - most, can = pass == 0 ? cuts : down;
+                        if (over > worst && can < -0.05) { worst = over; wx = x; give = can; }
+                    }
+                    if (wx == 0.0) break;
+                    const double keep = std::clamp (1.0 + worst / give, 0.0, 1.0);    // (give is negative) how much of what may give way stays
+                    if (pass == 0) { for (auto& h : f.helper) if (h.used && at (h.f, h.cut, h.q, wx) < -0.02) h.cut = (float) (h.cut * keep); }
+                    else for (auto& n : f.node) if (n.used && n.g < 0.0f && at (n.f, n.g, n.q, wx) < -0.02) { n.g = (float) (n.g * keep); if (n.g > -1.0f) { n.g = 0.0f; n.used = false; --f.used; } }
+                }
         }
 
         // MATCH (1.6.0): the nodes and the compressor that make THIS sound (averaged here) sound like the reference. The level difference is taken out first

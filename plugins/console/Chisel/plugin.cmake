@@ -12,6 +12,7 @@ summoner_add_plugin(Chisel Rcnr "Fx|EQ"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChiselDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChiselParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChiselLink.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ChiselRoom.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChiselLearn.h
 )
 target_link_libraries(Chisel PRIVATE ChiselAssets)
