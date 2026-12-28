@@ -104,7 +104,7 @@ namespace prm
             shardRoll = Roll (seed + 5u);
             for (auto& s : shardLog) s = {};
             shardLogN = 0; first = true;
-            loopIn = loopLp = loopHp = 0; loopGain = 0; holdG = 0; holdAt = -1; floorW = 0; purgeGain = 1; purgeStage = 0; wobPh = 0;
+            loopIn = loopLp = loopHp = 0; loopGain = 0; holdG = 0; holdAt = -1; floorW = 0; purgeGain = 1; purgeStage = 0; purgeRise = 1; wobPh = 0;
         }
 
         void regenerate (unsigned int s) { seed = s; ++stamp; shardRoll = Roll (seed + 5u); }
@@ -200,11 +200,11 @@ namespace prm
             double fb = 0.0;
             if (repeatNow > 1.0e-4)
             {
-                const double r = tape.readInt (periodSmp - 1) * repeatNow;
+                const double r = past (periodSmp) * repeatNow;
                 fbLp += (r - fbLp) * fbC; fbHp += (fbLp - fbHp) * fbH; fb = fbLp - fbHp;
             }
             // ---- Purge: the echoes fade out, what the tape holds is forgotten, and they fade in again
-            if (purgeStage == 1) { purgeGain -= 1.0 / (0.004 * sr); if (purgeGain <= 0.0) { purgeGain = 0.0; empty(); purgeStage = 2; } }
+            if (purgeStage == 1) { purgeGain -= 1.0 / (0.004 * sr); if (purgeGain <= 0.0) { purgeGain = 0.0; empty(); purgeStage = 2; purgeRise = 0; } }
             else if (purgeStage == 2) { purgeGain += 1.0 / (0.004 * sr); if (purgeGain >= 1.0) { purgeGain = 1.0; purgeStage = 0; } }
             double tw = xd + fb + loopIn;
             // ---- Freeze: the last pattern length goes round; its seam is crossfaded on the first pass, then stays
@@ -213,12 +213,14 @@ namespace prm
             {
                 if (holdAt < 0) holdAt = w;
                 const int per = periodSmp;
-                double loop = tape.readInt (per - 1);
+                double loop = past (per);
                 const int fadeN = std::min (per / 4, (int) (0.008 * sr)), k = (int) ((w - holdAt) % per);
-                if (k >= per - fadeN && 2 * per < tape.size - 8) { const double u = (double) (k - (per - fadeN) + 1) / fadeN; loop += u * (tape.readInt (2 * per - 1) - loop); }
+                if (k >= per - fadeN && 2 * per < tape.size - 8) { const double u = (double) (k - (per - fadeN) + 1) / fadeN; loop += u * (past (2 * per) - loop); }
                 tw += holdG * (loop - tw);
             }
             else holdAt = -1;
+            // after a Purge the tape starts again from nothing: faded in, so that a sound still playing comes back without a click
+            if (purgeRise < 1.0) { purgeRise = std::min (1.0, purgeRise + 1.0 / (0.006 * sr)); tw *= purgeRise * purgeRise * (3.0 - 2.0 * purgeRise); }
             tape.push (tw);
             if (std::abs (tw) > 1.0e-6) lastLoud = w;
             coarseSum += tw; if ((w & 7) == 7) { coarse[(size_t) ((w >> 3) & (int64_t) (coarse.size() - 1))] = (float) (coarseSum * 0.125); coarseSum = 0; }
@@ -321,6 +323,8 @@ namespace prm
             for (auto& v : voice) { v.bin.reset(); v.panSet = false; }
         }
         OutMode hostMode = OutMode::stereo;
+        // the sample `back` before the one being written; what was purged reads as silence
+        double past (int back) const { return w - back < floorW ? 0.0 : tape.readInt (back - 1); }
         void empty()
         {
             floorW = w; nPending = 0; live = 0; repTail = repHead; loopIn = loopLp = loopHp = 0; fbLp = fbHp = 0; holdAt = -1;
@@ -771,7 +775,7 @@ namespace prm
         std::vector<float> memAudio_, memMeta_; int slotCap = 0, memVersion = 0, playPos = -1; bool captureAllowed = false; sk::Capture capture;
         // Feedback, Freeze, Purge, Wobble
         double feedback = 0, loopGain = 0, loopIn = 0, loopLp = 0, loopHp = 0, loopC = 1, back = 0, backTrim = 1; int latest = -1; bool feedAll = false;
-        bool held = false, purgeWas = false; double holdG = 0, purgeGain = 1; int purgeStage = 0; int64_t holdAt = -1, floorW = 0;
+        bool held = false, purgeWas = false; double holdG = 0, purgeGain = 1, purgeRise = 1; int purgeStage = 0; int64_t holdAt = -1, floorW = 0;
         double wobPh = 0, wobInc = 0, wobDepth = 0, wobTarget = 0;
         std::shared_ptr<CastTake> cast;
     };

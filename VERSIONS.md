@@ -90,7 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.6.0 |
 | | | Reach | 1.6.0 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 4.0.0 |
+| | | Prism | 4.0.1 |
 | | | Vane | 1.26.1 |
 | | | Chantry | 1.31.0 |
 | | | Chisel | 1.28.0 |
@@ -141,6 +141,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Prism 4.0.1 (2026-12-28): Purge no longer clicks, and only Times From hands the times to the stone
+- Purge on a sound that is still playing: the echoes come back faded in instead of with a click.
+- Purge now also clears a frozen loop and what Repeat was about to play again.
+- EXTRAS: the TERRAIN tab, the ground keys and drawing on the ground no longer switch Times From to Terrain by themselves.
+
 ### Prism 4.0.0 (2026-12-27): rebuilt on Hailstone's engine, three pages
 - **Sixteen echoes** on Hailstone's engine (copied into Prism; Hailstone itself is unchanged): drawn lanes (Time, Level, Pitch, Filter, Place), the falling stone over ground you draw, Cast (a recording's rhythm), Shatter, surfaces, Grid and Tighten, On Hits, Humanise, Play and eight exported variations.
 - **What Prism adds to it:** Feedback (the last echo or all of them, with a tone control), Reverse with Grain, Wobble, Freeze and Purge, duck Attack and Release, and the game Distance. With all of these off it matches Hailstone sample for sample on Hailstone's 34 presets.

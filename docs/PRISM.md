@@ -13,7 +13,8 @@ double-click puts one back; six shape keys start a lane off.
 - Cards: Grid, Tighten, Tone; Pitch, Range, Filter, Pitch Set, Purge; Reverse, Grain, Wobble, Rate.
 
 **EXTRAS.** The glass is TERRAIN (draw the ground, drag the stone and the arrow that throws it) or CAST (drop or load a recording, arm the input,
-or tap; its hits become the echoes).
+or tap; its hits become the echoes). The stone only sets the echoes when **Times From** is on Terrain; the tab, the ground keys and drawing
+do not switch it.
 - Cells: Times From, Gravity, Bounce, Stone Size, Hardness, Walls, Skip The Fall, Launch.
 - Cards: Shatter, Pieces, Scatter, Pitch Up; the six surfaces and Ring; Spread, Rotate, Radius.
 

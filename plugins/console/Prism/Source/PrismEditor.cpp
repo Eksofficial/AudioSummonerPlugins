@@ -191,7 +191,7 @@ void PrismConsole::buildExtras()
     {
         auto h = std::make_unique<Pad>(); auto* pd = h.get();
         pd->setMouseCursor (juce::MouseCursor::CrosshairCursor);
-        pd->setTooltip ("Terrain: draw the ground, drag the stone, drag the arrow to throw it; every landing is an echo. Cast: drop or choose a recording and its hits become the echoes.");
+        pd->setTooltip ("Terrain: draw the ground, drag the stone, drag the arrow to throw it; with Times From on Terrain every landing is an echo. Cast: drop or choose a recording and its hits become the echoes.");
         pd->down = [this, pd] (const juce::MouseEvent& e) { groundDown (e.position, pd->getLocalBounds().toFloat()); };
         pd->drag = [this, pd] (const juce::MouseEvent& e) { groundDrag (e.position, pd->getLocalBounds().toFloat()); groundMove (e.position, pd->getLocalBounds().toFloat()); };
         pd->up = [this] (const juce::MouseEvent&) { release(); };
@@ -203,8 +203,8 @@ void PrismConsole::buildExtras()
     panel ({ 20, 368, 860, 36 }, true);
     for (int i = 0; i < 2; ++i)
         key (i == 0 ? "TERRAIN" : "CAST", { 28 + i * 80, 374, 76, 24 }, 10.0f, [this, i] { return ground == i; },
-             [this, i] { ground = i; typed.state->state.setProperty ("prismGround", i, nullptr); hoverText = {}; if (i == gTerrain) set (pSource, 1.0f); },
-             i == 0 ? "The ground and the stone: every landing is an echo. Choosing it makes the stone set the times."
+             [this, i] { ground = i; typed.state->state.setProperty ("prismGround", i, nullptr); hoverText = {}; },
+             i == 0 ? "The ground and the stone. To hear every landing as an echo, set Times From to Terrain."
                     : "Take the rhythm of a recording, of the input or of your taps.");
     for (int i = 0; i < 7; ++i)
         groundKeys[(size_t) i] = key ({}, { 196 + i * 98, 374, 94, 24 }, 9.0f,
@@ -869,7 +869,7 @@ void PrismConsole::paintTerrain (juce::Graphics& g, juce::Rectangle<float> pad)
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> THE GROUND . " + juce::String (terrain() ? juce::String (juce::jmax (0, flight.hits - first)) + " LANDINGS" : juce::String ("NOT IN USE: TIMES ARE DRAWN")), c.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
     juce::String t = msgTicks > 0 ? msg : hoverText;
-    if (t.isEmpty()) t = ! terrain() ? juce::String ("DRAW HERE OR SET TIMES FROM TO TERRAIN") : pat.e[0].on ? juce::String ("DRAW THE GROUND. DRAG THE STONE, AND THE ARROW TO THROW IT") : juce::String ("THIS THROW NEVER LANDS TWICE: MORE BOUNCE, MORE HEIGHT, OR WALLS");
+    if (t.isEmpty()) t = ! terrain() ? juce::String ("TO HEAR THE STONE, SET TIMES FROM TO TERRAIN") : pat.e[0].on ? juce::String ("DRAW THE GROUND. DRAG THE STONE, AND THE ARROW TO THROW IT") : juce::String ("THIS THROW NEVER LANDS TWICE: MORE BOUNCE, MORE HEIGHT, OR WALLS");
     const auto foot = c.withTop (c.getBottom() - 15.0f);
     g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRect (foot);
     g.setColour (kText); g.setFont (mono (8.5f)); g.drawFittedText (t, foot.reduced (8.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
@@ -917,7 +917,6 @@ void PrismConsole::groundDown (juce::Point<float> p, juce::Rectangle<float> pad)
     if (ground == gCast) { if (castPeaks.empty() && castHitList.empty()) openFile (true); return; }
     const auto hand = world (pad, now[pStartX] * 0.01 * kWorldW, now[pStartY] * 0.01 * kSkyH); const float an = now[pAngle] * 0.0174533f;
     const auto tip = hand + juce::Point<float> (std::cos (an), -std::sin (an)) * (16.0f + 7.0f * now[pLaunch]);
-    if (! terrain()) set (pSource, 1.0f);                                        // drawing on the ground makes the stone the times
     grab = tip.getDistanceFrom (p) < 11.0f ? gArrow : hand.getDistanceFrom (p) < 15.0f ? gStone : gGround;
     if (grab == gGround) groundDrag (p, pad);
 }
@@ -961,7 +960,7 @@ void PrismConsole::groundKey (int i)
     if (ground == gTerrain)
     {
         float g[kGround]; shapeGround (i, seed, g); for (int k = 0; k < kGround; ++k) set (pGround0 + k, g[k]);
-        set (pSource, 1.0f); return;
+        return;                                                                  // only Times From hands the times to the stone
     }
     if (i == 0) openFile (true);
     else if (i == 1) typed.sendCommand (Dsp::cmdCastArm);

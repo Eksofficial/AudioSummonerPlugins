@@ -101,5 +101,14 @@ int main()
         auto c = std::make_unique<Dsp>(); feed (*c, OutMode::stereo, 2, 0, 100, pk, true);
         CHECK (pk[0] > 0.02 && pk[2] + pk[4] + pk[5] + pk[6] + pk[7] < 1.0e-9, "stereo stays two channels (%.3f)", pk[0]);
     }
+    {   // Purge while a tone holds: what comes back fades in, and Freeze and Repeat do not bring the old sound back
+        auto held = [] (size_t i) { return 0.2 * std::sin (6.283185307 * 220 * (double) i / sr); };
+        P p = one (375); Rig r (p); r.run (2.0, held); r.step = 0; r.run (0.5, held); const double still = r.step; r.step = 0; r.set (pPurge, 1); r.run (1.5, held);
+        CHECK (r.step < 0.002, "purge on a held tone: largest step %.5f, holding still %.5f", r.step, still);
+        P f = one (300); Rig a (f); a.run (1.0, burst (400, 0.2, 0.9)); a.set (pHold, 1); a.run (1.0, silence); a.set (pPurge, 1); auto o = a.run (1.5, silence);
+        CHECK (rms (o, 0.1, 1.5) < 1.0e-5, "purge while frozen: %.2g left", rms (o, 0.1, 1.5));
+        P q = one (300); q[pRepeat] = 70; Rig b (q); b.run (1.0, burst (400, 0.2, 0.5)); b.set (pPurge, 1); auto u = b.run (1.5, silence);
+        CHECK (rms (u, 0.1, 1.5) < 1.0e-5, "purge with Repeat: %.2g left", rms (u, 0.1, 1.5));
+    }
     printf (fails ? "%d FAILED\n" : "all ok\n", fails); return fails;
 }
