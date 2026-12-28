@@ -60,6 +60,10 @@ on:
         description: 'Acolyte'
         type: boolean
         default: false
+      deathwatch:
+        description: 'Deathwatch'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -166,5 +170,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Acolyte
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  deathwatch:
+    if: ${{ inputs.deathwatch }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Deathwatch
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

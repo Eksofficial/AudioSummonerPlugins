@@ -134,6 +134,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.16.9 | | |
 | Scribe | 1.5.1 | | |
 | | | Acolyte | 0.3.0 |
+| | | Deathwatch | 0.1.0 |
 
 ## Acolyte
 
@@ -141,6 +142,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Deathwatch 0.1.0 (2026-12-27): new
+- Four beetles bore rhythm patterns into old wood and tap them out: seeds, seals, stir, flurries, loops of their own length, answer and restless, an omen of three knocks, four woods, and holes you bore yourself. Food is built in, a drawn sigil or your own recording. Follows the project or runs on Run or a held note; drags out MIDI and a rendered loop; up to 7.1. Free for now.
+- The engine is tested offline; the window has not been compiled yet.
+
 ### Loot 3.1.0, Horizon 1.6.0, Congregation 1.18.0, Reach 1.6.0, Siegecraft 2.15.0, Lich 3.10.0, Orbit 1.6.0, Biome 1.5.0, GoblinGate 1.16.0, SirLongbody 1.17.0 (2026-12-27): the grimoire look on the next three months' releases
 - **Window:** cut-corner panels and keys with fine lines and hollow diamonds, Cormorant Garamond lettering. Controls and sound unchanged.
 - **Dark:** each plugin keeps its own colours. The cantrips keep their pixel scenes.
