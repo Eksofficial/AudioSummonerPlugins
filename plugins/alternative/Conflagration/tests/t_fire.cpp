@@ -71,6 +71,13 @@ int main (int argc, char** argv)
         for (int i = 0; i < 96000; ++i) { const double x = 0.5 * a.src.next(); in.push_back (x); a.d.process (x, x, out); if (i > 48000 && std::abs (in[(size_t) (i - lat)]) < 0.4) err = std::max (err, std::abs (out[0] - in[(size_t) (i - lat)])); }
         check (err < 1.0e-3, "Mix 0: the input, in time (error " + std::to_string (err) + ")");
     }
+    if (part == 0)
+    {   // no clipping between the samples either: full-band noise bursts, far too loud, through a patch that burns (read at 8 times the rate)
+        Dsp d; d.prepare (48000.0); d.presetApplied (first + 9); float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pFire] = 60.0f; d.setParams (v);
+        std::mt19937 r (5); std::vector<double> o; double out[8]; for (int i = 0; i < 48000; ++i) { const double x = (i % 12000 < 1500 ? 1.8 : 0.0) * ((double) (r() % 20001) / 10000.0 - 1.0); d.process (x, x, out); o.push_back (out[0]); }
+        double pk = 0.0; for (size_t i = 64; i + 64 < o.size(); ++i) if (std::abs (o[i]) > 0.3) for (int p = 0; p < 8; ++p) { double y = 0.0; for (int k = -47; k <= 48; ++k) { const double t = (double) k - p / 8.0, u = 3.14159265358979 * t; y += o[i + (size_t) (k + 64) - 64] * (std::abs (t) < 1e-9 ? 1.0 : std::sin (u) / u * (0.5 + 0.5 * std::cos (u / 49.0))); } pk = std::max (pk, std::abs (y)); }
+        check (pk < 1.0, "the peak between the samples stays under full scale (" + std::to_string (pk) + ")");
+    }
     {   // undo: a preset is one step, and a restored session cannot be undone into an empty patch
         Dsp d; d.prepare (48000.0); check (! d.graph().canUndo(), "a new instance has nothing to undo");
         const std::string start = d.saveExtra(); d.presetApplied (3); d.graph().undo (makeModule); check (d.saveExtra() == start, "one undo takes a preset back");

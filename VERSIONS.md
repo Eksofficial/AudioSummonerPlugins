@@ -186,6 +186,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Pads and impacts:** Slow Cremation, Pilgrim's Torch, Melting Windows, Meteor.
 - **Whole mixes:** Scorched Earth, Burn the Bridge, Final Judgement.
 - **Preset menu:** the patches made to burn are grouped by the sound they suit. The other presets are in three lists under them.
+- **Output ceiling:** peaks between the samples are now held about 1 dB under full scale, where bright, loud hits could pass it by up to 5 dB. The latency is the same. A sound that never reaches the ceiling is unchanged; Gated Pad, Played by Runes and Solo Vigil, which lean on it all the time, come out 0.4 to 1.2 dB quieter.
 - The new ones come after the five earlier ones, so the numbers of the older presets, and old sessions, stay as they were.
 
 ### Conflagration 0.17.0 (2026-12-28): the grimoire window
