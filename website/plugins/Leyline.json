@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Leyline 1.2.0",
+ "caption": "Leyline 1.11.0",
  "cover": {
   "motif": "meter",
   "seed": 3
@@ -128,7 +128,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 1.2.0."
+   "Version 1.11.0."
   ]
  }
 }
