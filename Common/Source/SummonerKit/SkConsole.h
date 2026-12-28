@@ -223,6 +223,8 @@ namespace sk::con
     public:
         // opt-in: while altOn() is true the dial stands for another parameter (altIndex) under altLabel (Vane: Orbit Rate becomes One Turn when Sync is on)
         int altIndex = -1; juce::String altLabel; std::function<bool()> altOn;
+        // opt-in: the dial stands for whatever parameter pick() returns (-1 = keep the last one), under pickLabel() (Chantry 2: the effect chosen on a card)
+        std::function<int()> pick; std::function<juce::String()> pickLabel;
         std::function<bool()> enabledIf;                       // opt-in: while it returns false the dial is greyed out and takes no mouse (Fray: Mid / High Drive in 1 Band)
         bool active() const { return ! enabledIf || enabledIf(); }
         // opt-in: while greyOn() is true the dial is drawn dimmed (the setting is not used right now); it still takes the mouse (Vane: Fly Position while Auto is on)
@@ -241,10 +243,10 @@ namespace sk::con
         void follow()
         {
             const bool a = altIndex >= 0 && altOn && altOn();
-            const int want = a ? altIndex : baseIndex;
+            const int chosen = pick ? pick() : -1, want = pick ? (chosen >= 0 ? chosen : index) : (a ? altIndex : baseIndex);
             if (want == index) return;
             if (dragging && prm != nullptr) prm->endChangeGesture();
-            dragging = false; index = want; label = a ? altLabel : baseLabel;
+            dragging = false; index = want; label = pick && pickLabel ? pickLabel() : (a ? altLabel : baseLabel);
             prm = proc.state->getParameter (proc.info (index).id); setTooltip (proc.paramHelp (index));
             sk::help::setTipTitle (*this, juce::String (proc.info (index).name));   // the tip card's heading
             lastValue = -1.0e9f; repaint();
