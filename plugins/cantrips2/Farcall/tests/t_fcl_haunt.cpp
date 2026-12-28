@@ -29,7 +29,7 @@ int main()
     const double off = tailEnergy (p, bad, pk0);
     for (int h = 1; h <= 6; ++h)
     {
-        auto q = p; q[fcl::pHaunt] = (float) h; q[fcl::pHWeather] = h == 6 ? 50.0f : 0.0f;
+        auto q = p; q[fcl::pHaunt] = (float) h;
         const double on = tailEnergy (q, bad, pk);
         printf ("haunt place %d: tail energy %.4g (off %.4g), peak %.2f\n", h, on, off, pk);
         CHECK (on > off * 3.0 + 1e-6, "place %d adds no haunted tail", h);

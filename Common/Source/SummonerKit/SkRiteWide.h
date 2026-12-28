@@ -405,6 +405,7 @@ namespace sk::rite::wide
     protected:
         using Area = juce::Rectangle<int>;
         virtual void follow() {}
+        void touched() { undo.touched(); }   // a change of yours that is no mouse press (the wheel, a key), so Undo knows it
         void finish()
         {
             undo.place (*this);

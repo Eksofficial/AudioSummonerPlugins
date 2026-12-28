@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.19.1 |
 | | | Tongues | 1.17.0 |
 | | | Ouroboros | 1.22.1 |
-| | | Farcall | 3.7.1 |
+| | | Farcall | 4.0.0 |
 | | | Changeling (retired) | 1.17.1 |
 | | | Wayfarer | 1.15.0 |
 | | | Alembic | 1.3.1 |
@@ -144,6 +144,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Farcall 4.0.0 (2026-12-28): the disc is a panner, Weather is gone
+- **The side you drag the puck to is the side you hear.** New **Angle** (last in the list, 0 = straight ahead), also as a number in the corner of the disc. Shift-drag turns only, Ctrl or Cmd-drag moves only, a double-click puts it straight ahead, the arrow keys nudge it. Far away the place leans the same way, so a far sound still pans.
+- **Surround and headphones** put the sound at a real point round you and the place all around. They were faulty: until the audio was started a second time, 5.1 and 7.1 used the front left and right only, and headphones leaned to the right. **Old surround and headphone projects sound different.** Headphones has a row in the gear.
+- **Weather is gone** from the window and the sound. Old projects open with it silent; the setting stays in the list, unused. Six presets lose it; "The Abyss, in a Storm" is now "The Abyss", with more echoes, presence and scatter.
+- **GO with Doppler** no longer starts with a dive in pitch, and the pitch no longer stays 21 cents sharp for up to 28 s after a pass. The disc draws the path, and the puck travels along it.
+- Stereo projects are bit for bit the same without GO and Weather (39 presets checked). Factory presets leave the angle where you put it.
+- Kit: `rite::wide::Window` gained `touched()` (Undo hears of a key or the wheel); nothing else changes, so no other plugin is bumped.
+
 ### Exorcist 2.5.1, Coven 1.11.1, Crema 2.3.1 (2026-12-28): pop-ups in the window's colours
 - The boxes behind the gears were framed in dark blue, in Light too; they now match the window. Crema's boxes have a smaller cut on small keys. The sound is unchanged.
 
