@@ -123,7 +123,7 @@
    "title": "Good to know",
    "bullets": [
     "**Latency:** none. The plugin reports no latency and no tail.",
-    "**Channels:** 8 in, 8 out, 7.1 or discrete, the same on both sides. Stereo and 5.1 are not supported.",
+    "**Channels:** quad, 5.1 or 7.1 (or any 8-channel layout), the same in and out. Stereo is not supported.",
     "**Clicks:** every solo or mute change fades over about 4 ms.",
     "**CPU:** negligible. It only applies gain and reads meters.",
     "**Saved with the project:** solos, mutes, click mode and window size.",
