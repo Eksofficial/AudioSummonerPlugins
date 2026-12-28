@@ -1,12 +1,12 @@
 # Anvil
 
-*A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.*
+*A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with nine saturators (Tape, Tube, Diode, Fold, Clip, Fuzz, and the gentler colours Iron, Velvet and Halo) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.*
 
-**53** presets · **28** controls · **1.20.1** current version · **Key** one-time, works offline
+**53** presets · **29** controls · **1.21.0** current version · **Key** one-time, works offline
 
 ## What it is
 
-A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.
+A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with nine saturators (Tape, Tube, Diode, Fold, Clip, Fuzz, and the gentler colours Iron, Velvet and Halo) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.
 
 
 ## Install
@@ -22,8 +22,8 @@ A multiband transient shaper with a saturator in every band. Four bands split by
 
 ## Good to know
 
-- Free: no key.
-- Version 1.20.1.
+- Paid: works fully without a key, but goes silent for 5 seconds in every 50.
+- Version 1.21.0.
 
 ## More
 

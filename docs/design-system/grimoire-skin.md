@@ -8,7 +8,7 @@ Drawing only: a plugin keeps its machine, its screen, its controls and its accen
 `SK_GRIMOIRE` and `SK_LIGHT_PARCHMENT` and links the two fonts (`Common/Fonts`, SIL OFL). Without the call nothing changes.
 
 On it: Trim, Scour, Effigy, Forsaken, Gradient, Tank, Blinkstep, Acolyte (Rite 2.0, `SkRite2.h`) and Deadfall, Caltrop, Springald,
-Testudo, Palisade (`SkRite.h`). Cabal draws its own version of the look (`Cabal/Source/CabalLook.*`).
+Testudo, Palisade (`SkRite.h`), and Cataclysm (a small window of its own, `sk::rite::Window` with the skin's pieces). Cabal draws its own version of the look (`Cabal/Source/CabalLook.*`).
 
 ## Colours (`SkGrimoire.h`)
 | | Dark | Light |

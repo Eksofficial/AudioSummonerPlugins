@@ -7,9 +7,11 @@
 // attack is the fast level running ahead of the slow one (in dB), so there is no threshold. A band's gain, in dB, is
 //     Attack x Range x attack            (the hit)   +   Sustain x Range x (1 - attack) x presence      (the body: not while it is below Floor)
 // and a slow smoothing keeps it clean. The gains of the channels are averaged (Linked), kept apart (Dual) or taken on the middle and the sides.
-// The saturator (Tape, Tube, Diode, Fold) runs on the band either before or after the shaper; its drive can follow the hit (Hit Sat). Oversampling is
+// The saturator (Tape, Tube, Diode, Fold, Clip, Fuzz; from 1.21.0 the colours Iron, Velvet, Halo) runs on the band either before or after the shaper; its drive can follow the hit (Hit Sat). Oversampling is
 // done on the distortion's own part only: out = delayed band + the saturation's residue (what the saturator adds), so with Drive 0 the band passes
 // bit for bit (a fixed delay of 20 samples). 1.11.0: 4x oversampling with an 81-tap Kaiser filter (aliases about 80 dB down from 30 kHz). Then Mix, Delta, Output and a look-ahead limiter on every pair.
+// 1.21.0: Drive All adds to every band's Drive, and what it adds is held to about the same level (driveMatch). The colour types follow the level of the band and
+// add a filtered residue (struct Colour). The view has a before / after reading of every speaker (struct Spk).
 // processMulti: in = 8 slots (L R C LFE Ls Rs Lsr Rsr), numIn = 1, 2, 6 or 8; out = the same slots.
 
 #include "SkDsp.h"
@@ -38,6 +40,10 @@ namespace anv
             std::array<float, 4> effAtk {}, effSus {}, effDrv {}, effLvl {};   // each band's Attack, Sustain, Drive (percent) and Level (dB) with the Intensity map and Busy Mix applied
             int weapon = 0;
             float inLevel = 0.0f, outLevel = 0.0f;
+            // every speaker (L R C LFE Ls Rs Lsr Rsr): the level before the shaping and after it (before Output, the limiter and Distance; Delta Listen is
+            // not counted), how much the saturators change, and how far its hits and its body have moved (dB)
+            std::array<float, 8> spkIn {}, spkOut {}, spkSat {}, spkHit {}, spkBody {};
+            std::array<bool, 8> spkShaped {};
             float x[3] = { 150.0f, 900.0f, 4500.0f };
             bool analysing = false; float anaSec = 0.0f;                       // AUTO PLACE: listening now, and the seconds of sound heard so far
             std::array<float, kSpecN> spec {};                                 // the energy heard in each listening band
@@ -111,9 +117,13 @@ namespace anv
                 for (int m = 0; m < 4; ++m) for (int k = 0; k < kUpW; ++k) { const int j = m + 4 * k; coefU[m][kUpW - 1 - k] = j < kTaps ? coef[j] : 0.0; }
                 for (int j = 0; j < kDnW; ++j) coefD[kDnW - 1 - j] = j < kTaps ? coef[j] : 0.0;
             }
-            (void) antider (0, 0.0);                                   // fill the curve tables here: on first use they took about 20 ms on the audio thread
+            (void) antider (0, 0.0); (void) ironAnti (0.0); (void) sineGain (0, 0.5, 0.1);                                   // fill the curve tables here: on first use they took about 20 ms on the audio thread
             ana = false; smK = 1.0 - sk::timeCoef (0.010, sr);
             dcK = 1.0 - 240.0 / sr;                                    // the residue's DC blocker: about 38 Hz at every rate (was 0.995 at every rate: 153 Hz at 192 kHz)
+            auto k1 = [this] (double sec) { return 1.0 - std::exp (-1.0 / (sec * sr)); };
+            colA = k1 (0.0004); colS = k1 (0.002); velA = k1 (0.0008); velR = k1 (0.045); lvA = k1 (0.0003); lvR = k1 (0.25);
+            { static const double rel[4] = { 0.25, 0.18, 0.12, 0.08 }; for (int i = 0; i < 4; ++i) colR[i] = k1 (rel[i]); }
+            spkK = k1 (0.05); spkFast = k1 (0.005); spkFall = std::pow (10.0, -1.0 / sr); hitMoveK = k1 (0.03); bodyMoveK = k1 (0.15);
             onStep = 1.0 / (0.003 * sr); xfStep = 1.0 / (0.010 * sr);   // a saturator fades in and out over 3 ms when it starts or stops (Drive or Sat Blend to 0); a new type crossfades over 10 ms
             reset();
         }
@@ -125,6 +135,10 @@ namespace anv
             inPk = outPk = 0.0; tick = 0; intS = busyS = rate = 0.0; hitOn = false; msFlip = 0; lfeS = 0.0; lfeWarm = 0;
             for (auto& x : lfeRaw) x = 0.0;
             for (int i = 0; i < 4; ++i) vGain[i] = vHit[i] = vDrive[i] = vLvl[i] = 0.0;
+            for (auto& q : spk) q = Spk();
+            for (auto& r : mdRing) for (auto& x : r) x = 0.0;
+            mdPos = 0; for (auto& x : mdOut) x = 0.0;
+            allS = 0.0; turn = 1.0; turnWait = 0;
             cached = false; snapped = false; ran = false;               // the next setParams takes every dial at once, as after prepare()
         }
         void regenerate (unsigned int) {}
@@ -158,6 +172,7 @@ namespace anv
                 type[i] = std::clamp ((int) (v[pType0 + i] + 0.5f), 0, kTypes - 1); depth[i] = v[pDepth0 + i] * 0.01;
                 muted[i] = v[pMute0 + i] > 0.5f; solo[i] = v[pSolo0 + i] > 0.5f;
             }
+            allT = v[pDrvAll] * 0.01;
             weapon = std::clamp ((int) (v[pWeapon] + 0.5f), 0, 5); intTgt = v[pIntens] * 0.01; busyAmt = v[pBusy] * 0.01;
             for (int i = 0; i < 4; ++i)
             {
@@ -174,8 +189,9 @@ namespace anv
             range = v[pRange]; floorDb = v[pFloor]; fastMs = v[pFast]; slowMs = v[pSlow];
             {   // a switch into or out of Mid / Side: the filters' and delays' memories are carried over into the new pair (they are linear), so it does not click
                 const int nm = std::clamp ((int) (v[pStMode] + 0.5f), 0, 2);
-                if (ran && (nm == 2) != (stMode == 2)) msFlip = nm == 2 ? 1 : -1;
-                stMode = nm;
+                stTo = nm;
+                if (! ran || (nm == 2) == (stMode == 2)) stMode = nm;
+                else if (! hasColour()) { msFlip = nm == 2 ? 1 : -1; stMode = nm; }        // (with a colour type on, processMulti turns the pair when it is ready)
             }
             centreAmt = v[pCentre] * 0.01; rearAmt = v[pRear] * 0.01; lfeOn = v[pLfe] > 0.5f; delta = v[pDelta] > 0.5f;
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
@@ -184,7 +200,7 @@ namespace anv
                 intS = intTgt;
                 for (int i = 0; i < 4; ++i) if (intS > 0.0) { drv[i] = std::clamp (drvB[i] + gD[i] * intS, 0.0, 1.0); lvl[i] = sk::dbToLin (lvlB[i] + gL[i] * intS); }
                 xS[0] = x1; xS[1] = x2; xS[2] = x3; xMoving = false; setupCrossovers();
-                centreS = centreAmt; rearS = rearAmt; hitSatS = hitSat; posS = satAfter ? 1.0 : 0.0; overS = over ? 1.0 : 0.0; deltaS = delta ? 1.0 : 0.0; lfeS = lfeOn ? 1.0 : 0.0; lfeWarm = 0;
+                allS = allT; linkS = stMode == 0 ? 1.0 : 0.0; centreS = centreAmt; rearS = rearAmt; hitSatS = hitSat; posS = satAfter ? 1.0 : 0.0; overS = over ? 1.0 : 0.0; deltaS = delta ? 1.0 : 0.0; lfeS = lfeOn ? 1.0 : 0.0; lfeWarm = 0;
                 for (int i = 0; i < 4; ++i) depthS[i] = depth[i];
                 for (int i = 0; i < 4; ++i) { lvlS[i] = lvl[i]; drvS[i] = drv[i]; audS[i] = (anySolo ? solo[i] : ! muted[i]) ? 1.0 : 0.0; } mixS = mix; outS = outG; satMixS = satMix; snapped = true;
             }
@@ -206,7 +222,13 @@ namespace anv
         {
             for (int i = 0; i < 4; ++i) { v.gainDb[(size_t) i] = (float) vGain[i]; v.hit[(size_t) i] = (float) vHit[i]; v.drive[(size_t) i] = (float) vDrive[i]; v.level[(size_t) i] = (float) std::min (1.0, vLvl[i]); }
             v.intens = (float) intS; v.rate = (float) rate; v.busyNorm = (float) busyS; v.weapon = weapon;
-            for (int i = 0; i < 4; ++i) { v.effAtk[(size_t) i] = (float) (atk[i] * 100.0); v.effSus[(size_t) i] = (float) (sus[i] * 100.0); v.effDrv[(size_t) i] = (float) (drv[i] * 100.0); v.effLvl[(size_t) i] = (float) (20.0 * std::log10 (std::max (1.0e-6, lvl[i]))); }
+            for (int i = 0; i < 4; ++i) { v.effAtk[(size_t) i] = (float) (atk[i] * 100.0); v.effSus[(size_t) i] = (float) (sus[i] * 100.0); v.effDrv[(size_t) i] = (float) (std::min (1.0, drv[i] + allT) * 100.0); v.effLvl[(size_t) i] = (float) (20.0 * std::log10 (std::max (1.0e-6, lvl[i]))); }
+            for (int c = 0; c < 8; ++c)
+            {
+                const Spk& q = spk[c]; const size_t k = (size_t) c;
+                v.spkIn[k] = (float) std::sqrt (2.0 * q.in); v.spkOut[k] = (float) std::sqrt (2.0 * q.out); v.spkSat[k] = (float) std::sqrt (2.0 * q.sat);
+                v.spkHit[k] = (float) q.hit; v.spkBody[k] = (float) q.body; v.spkShaped[k] = q.shaped;
+            }
             v.slots = slotsUsed; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk);
             v.x[0] = (float) x1; v.x[1] = (float) x2; v.x[2] = (float) x3;
             v.analysing = ana; v.anaSec = (float) (anaSamples / sr);
@@ -245,6 +267,13 @@ namespace anv
                     for (int k = 0; k < kSpecN; ++k) { const double y = anaBank[k].process (m); anaE[k] += y * y; }
                 }
             }
+            if ((stTo == 2) != (stMode == 2))
+            {   // a colour type follows the level of its own channel, so what it adds cannot be carried over into the new pair: it fades out (10 ms), the pair turns, it comes back
+                turn = std::max (0.0, turn - xfStep);
+                if (turn <= 0.0) { msFlip = stTo == 2 ? 1 : -1; stMode = stTo; turnWait = 48; }
+            }
+            else if (turnWait > 0) --turnWait;
+            else if (turn < 1.0) turn = std::min (1.0, turn + xfStep);
             const bool ms = stMode == 2 && n >= 2;
             if (msFlip != 0) { if (n >= 2) msState (msFlip > 0 ? 0.5 : 1.0); msFlip = 0; }
             if (ms) { const double m = 0.5 * (x[0] + x[1]), s = 0.5 * (x[0] - x[1]); x[0] = m; x[1] = s; }
@@ -314,15 +343,16 @@ namespace anv
                 lvlS[i] += (lvl[i] - lvlS[i]) * smK; drvS[i] += (drv[i] - drvS[i]) * smK; if (drv[i] == 0.0 && drvS[i] < 1.0e-5) drvS[i] = 0.0;
                 audS[i] += (((anySolo ? solo[i] : ! muted[i]) ? 1.0 : 0.0) - audS[i]) * smK;
             }
+            allS += (allT - allS) * smK; if (allT == 0.0 && allS < 1.0e-5) allS = 0.0;
             ran = true; mixS += (mix - mixS) * smK; outS += (outG - outS) * smK;
             satMixS += (satMix - satMixS) * smK; if (satMix == 0.0 && satMixS < 1.0e-5) satMixS = 0.0;     // Sat Blend glides too
-            const double link = stMode == 0 ? 1.0 : 0.0;
-            double wet[8] = {};
+            const double link = stMode == 0 ? 1.0 : 0.0; if (link != linkS) { linkS += (link - linkS) * smK; if (std::abs (link - linkS) < 1.0e-5) linkS = link; }
+            double wet[8] = {}, satCh[8] = {}, hitCh[8] = {};
             double vg[4] = {}, vh[4] = {}, vd[4] = {}, vl[4] = {}, vgw[4] = {};
             for (int c = 0; c < n; ++c)
             {
                 if (! act[c]) { wet[c] = dry[c]; continue; }
-                double acc = 0.0;
+                double acc = 0.0, sat = 0.0, hSum = 0.0, hW = 1.0e-12;
                 for (int i = 0; i < 4; ++i)
                 {
                     Chan::Band& b = ch[(size_t) c].b[i];
@@ -332,16 +362,25 @@ namespace anv
                     b.tr = hitNow[i][c] + hitK * (b.tr - hitNow[i][c]);
                     // the drive, following the hit if asked
                     const double k = 1.0 + hitSatS * (2.0 * b.tr - 1.0);
-                    const double dEff = std::clamp (drvS[i] * depthS[i] * amtD[c] * k, 0.0, 1.5);
-                    double y;
+                    // dOwn: what the band's own Drive (and the Intensity map) gives; dEff: with Drive All on top. The sum stops at 100, then Depth, Centre / Rear and Hit Sat
+                    const double dOwn = std::clamp (drvS[i] * depthS[i] * amtD[c] * k, 0.0, 1.5);
+                    const double dEff = allS > 0.0 ? std::clamp (std::min (1.0, drvS[i] + allS) * depthS[i] * amtD[c] * k, 0.0, 1.5) : dOwn;
+                    // a band only Drive All drives fades in over its first 10 % (Fuzz jumped in at 1 %)
+                    const double wk = allS > 0.0 ? std::max (std::min (1.0, dEff * 10.0), std::min (1.0, dOwn * 50.0)) : 1.0;
+                    if (b.on <= 0.0 || ! ran || std::abs (wk - b.wake) < 1.0e-6) b.wake = wk; else b.wake += (wk - b.wake) * smK;
+                    double y, match = 1.0;
                     if (posS >= 1.0)      y = saturate (ch[(size_t) c], i, band[c][i] * sk::dbToLin (b.g), dEff);
                     else if (posS <= 0.0) y = saturate (ch[(size_t) c], i, band[c][i], dEff) * sk::dbToLin (b.g);
                     else                  y = saturate (ch[(size_t) c], i, band[c][i] * sk::dbToLin (b.g * posS), dEff) * sk::dbToLin (b.g * (1.0 - posS));   // moving over
+                    if (allS > 0.0) { match = driveMatch (c, i, n, dOwn, dEff); y *= match; } else b.matching = false;
                     y *= lvlS[i];
                     acc += y * audS[i];
+                    // what the saturator changed here (its input is one step back in the delay line), at the level it is heard
+                    sat += (y - satIn (ch[(size_t) c], i) * (posS >= 1.0 ? 1.0 : (posS <= 0.0 ? sk::dbToLin (b.g) : sk::dbToLin (b.g * (1.0 - posS)))) * lvlS[i]) * audS[i];
+                    hSum += b.tr * b.f; hW += b.f;
                     vg[i] += b.g; vgw[i] += b.g * wgt[i][c]; vh[i] += b.tr * wgt[i][c]; vd[i] += dEff; vl[i] = std::max (vl[i], std::abs (y));
                 }
-                wet[c] = acc;
+                wet[c] = acc; satCh[c] = sat * mixS * (c == 3 ? lfeS : 1.0); hitCh[c] = hSum / hW;
             }
             for (int i = 0; i < 4; ++i)
             {
@@ -353,16 +392,22 @@ namespace anv
                 const double h = std::max (vHit[0], vHit[1]);
                 if (! hitOn && h > 0.6) { hitOn = true; rate += 1.0; } else if (hitOn && h < 0.3) hitOn = false;
             }
-            double o[8] = {};
+            double o[8] = {}, before[8] = {}, after[8] = {};
             for (int c = 0; c < n; ++c)
             {
                 const double df = wet[c] - dry[c];
+                before[c] = dry[c]; after[c] = dry[c] * (1.0 - mixS) + wet[c] * mixS; if (c == 3) after[c] = rawL + (after[c] - rawL) * lfeS;
                 double s = deltaS >= 1.0 ? df : dry[c] * (1.0 - mixS) + wet[c] * mixS;
                 if (deltaS > 0.0 && deltaS < 1.0) s += (df - s) * deltaS;
                 if (c == 3 && act[c] && lfeS < 1.0) { const double u = rawL * (1.0 - deltaS); s = u + (s - u) * lfeS; }
                 o[c] = s;
             }
-            if (ms) { const double m = o[0], s = o[1]; o[0] = m + s; o[1] = m - s; }
+            if (ms)
+            {
+                auto dec = [] (double* v2) { const double m = v2[0], s = v2[1]; v2[0] = m + s; v2[1] = m - s; };
+                dec (o); dec (before); dec (after); dec (satCh); hitCh[0] = hitCh[1] = std::max (hitCh[0], hitCh[1]);
+            }
+            readSpeakers (n, before, after, satCh, hitCh, lfeS);
             for (int c = 0; c < n; ++c) o[c] *= outS;
             if (limOn) for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
             double op = 0.0;
@@ -373,6 +418,9 @@ namespace anv
         }
         void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
 
+        // the untouched sound on a speaker, delayed and phase-matched to the output now (the window's WET meter measures against it: against the plain input the
+        // split's own phase shift read as a change)
+        double meterDry (int c) const { return c >= 0 && c < 8 ? mdOut[c] : 0.0; }
         // the gain a band has in dB for the first channel (tests, window)
         double bandGain (int i) const { return vGain[i]; }
         // a saturator's curve (the window's picker draws it): the shape at a gain, with the make-up the band uses
@@ -386,9 +434,18 @@ namespace anv
     private:
         static constexpr int kTaps = 81, kUpN = 32, kDnN = 128;      // the filter, and the rings of the base-rate input and of the 4x residue
         static constexpr int kUpW = 24, kDnW = 84;               // (each ring is written twice, so the filters read one unbroken run of this many)
+        // a colour type's own state (two of them, so that one can fade out while another comes in)
+        struct Colour
+        {
+            double env = 0.0, scale = 0.0, l1 = 0.0, d1 = 0.0, l2 = 0.0, eh = 0.0, h1 = 0.0, h2 = 0.0, av = 0.0, aF = 0.0, hu[2 * kUpN] = {}, hd[2 * kDnN] = {};
+            int pd = 0; bool cold = true;
+        };
+        // a speaker's readings for the window (mean squares and dB)
+        struct Spk { double in = 0.0, out = 0.0, sat = 0.0, fi = 0.0, fo = 0.0, hit = 0.0, body = 0.0; bool shaped = false; };
         struct Chan
         {
-            struct Band { double f = 0.0, s = 0.0, g = 0.0, tr = 0.0, dc = 0.0, dcPrev = 0.0, hu[2 * kUpN] = {}, hd[2 * kDnN] = {}; int pu = 0, pd = 0;
+            struct Band { Colour col[2]; int colNow = 0; double pf = 0.0; int pType = 0, now = -1; double lv = 0.0, wake = 1.0, match = 1.0, mStep = 0.0; int mLeft = 0; bool matching = false;      // the colour types; a change between them and the old six crossfades (pf)
+                          double f = 0.0, s = 0.0, g = 0.0, tr = 0.0, dc = 0.0, dcPrev = 0.0, hu[2 * kUpN] = {}, hd[2 * kDnN] = {}; int pu = 0, pd = 0;
                           double hold = 0.0, holdPrev = 0.0; int holdLeft = 0; double cD = -1.0, cG = 1.0, cComp = 1.0; int cType = -1; double av = 0.0, aF = 0.0, au = 0.0, on = 0.0, oComp = 1.0, aFo = 0.0, xf = 0.0; int oType = 0; bool cold = true, live = false; };
             sk::Biquad lp2[2], hp2[2], lp1[2], hp1[2], lp3[2], hp3[2], ap1, ap3, apD[3];
             Band b[4]; double dry[32] = {}; int dp = 0;
@@ -401,6 +458,14 @@ namespace anv
         }
         void setupCrossovers()
         {
+            {   // the colour types work inside their band: a low part (from an octave over its lower edge down) and an upper half (over its middle)
+                const double fe[5] = { 35.0, xS[0], xS[1], xS[2], 14000.0 };
+                for (int i = 0; i < 4; ++i)
+                {
+                    colLo[i] = 1.0 - std::exp (-6.283185307179586 * std::min (fe[i] * 2.0, sr * 0.45) / sr);
+                    colMid[i] = 1.0 - std::exp (-6.283185307179586 * std::min (std::sqrt (fe[i] * fe[i + 1]), sr * 0.45) / sr);
+                }
+            }
             Chan& c = ch[0]; const double f1 = xS[0], f2 = xS[1], f3 = xS[2];
             c.lp2[0].lowpass (sr, f2); c.hp2[0].highpass (sr, f2);
             c.lp1[0].lowpass (sr, f1); c.hp1[0].highpass (sr, f1);
@@ -488,36 +553,148 @@ namespace anv
             const double t2 = t * t, t3 = t2 * t;
             return (2 * t3 - 3 * t2 + 1) * f0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * f1 + (t3 - t2) * m1;
         }
-        // the band after saturation: the band, delayed by kDelay, plus what the saturator adds (oversampled when asked)
-        double saturate (Chan& c, int i, double x, double d)
+        // the level a tone of this peak keeps through a saturator, its make-up included (1 = as it came in). One curve per type over the level that reaches it,
+        // filled once; the colour types hold their level by themselves
+        static double sineGain (int t, double d, double peak)
         {
-            Chan::Band& b = c.b[i];
-            // the delay of the clean signal (same for every path)
-            c.dl[i][c.dlp[i]] = x; const double xd = c.dl[i][(c.dlp[i] + 32 - kDelay) & 31]; c.dlp[i] = (c.dlp[i] + 1) & 31;
-            // keep the oversampler's history moving
-            b.hu[b.pu] = b.hu[b.pu + kUpN] = x; const int p0 = b.pu; b.pu = (b.pu + 1) & (kUpN - 1);
-            // the saturator fades in and out (3 ms) instead of starting and stopping at once (Drive 0, Sat Blend 0, Hit Sat between hits)
-            b.on = d >= 1.0e-4 && satMixS >= 1.0e-4 ? std::min (1.0, b.on + onStep) : std::max (0.0, b.on - onStep);
-            if (b.on <= 0.0)
+            if (d < 1.0e-4 || t >= kColour) return 1.0;
+            struct Tab
             {
-                b.cold = true; b.live = false; b.xf = 0.0; for (int m = 0; m < 4; ++m) { push (b, 0.0); b.pd = (b.pd + 1) & (kDnN - 1); }
-                const double tail = dcBlock (b, 0.0);                                 // the DC blocker's own tail rings out (cutting it clicked)
-                if (std::abs (b.dc) < 1.0e-15) b.dc = 0.0;
-                return xd + tail;
+                double r[kColour][201] {};
+                Tab()
+                {
+                    for (int q = 0; q < kColour; ++q)
+                        for (int k = 0; k < 201; ++k)
+                        {
+                            const double a = std::pow (10.0, (k - 120) / 40.0); double y2 = 0.0, m = 0.0;
+                            for (int j = 0; j < 128; ++j) { const double y = shape (q, a * std::sin (6.283185307179586 * (j + 0.5) / 128.0)); y2 += y * y; m += y; }
+                            r[q][k] = std::sqrt (std::max (0.0, 2.0 * (y2 / 128.0 - m * m / 16384.0)));
+                        }
+                    // Fold turns back on itself, so a tone's level swings with the drive; a real sound has many levels at once: averaged over +-6 dB
+                    double w[201]; std::copy (r[3], r[3] + 201, w);
+                    for (int k = 0; k < 201; ++k) { double e = 0.0; int c = 0; for (int j = std::max (0, k - 12); j <= std::min (200, k + 12); ++j, ++c) e += w[j] * w[j] * std::pow (10.0, (k - j) / 20.0); r[3][k] = std::sqrt (e / c); }
+                }
+            };
+            static const Tab tab;
+            const double g = sk::dbToLin (36.0 * d), a = std::max (g * peak, 1.001e-3), x = std::clamp (120.0 + 40.0 * std::log10 (a), 0.0, 199.0); const int k = (int) x;
+            return std::max (0.05, (tab.r[t][k] + (tab.r[t][k + 1] - tab.r[t][k]) * (x - k)) * makeUp (t, g) * g / a);
+        }
+        // how much the band's level moves at drive d with what is sounding now (two types while one crossfades into another), on this fade-in and Sat Blend
+        double bandGain (const Chan::Band& b, double d, double lv, double part) const
+        {
+            auto of = [&] (int t)
+            {
+                if (t >= kColour || t < 0) return 1.0;                                       // (a colour holds its level by itself)
+                const double g = sineGain (t, d, lv);
+                return b.xf > 0.0 && t == b.cType ? g + (sineGain (b.oType, d, lv) - g) * b.xf : g;
+            };
+            double g = of (b.now); if (b.pf > 0.0) g += (of (b.pType) - g) * std::min (1.0, b.pf);
+            return 1.0 + satMixS * b.on * part * (g - 1.0);
+        }
+        // the gain that keeps a band's level when Drive All raises it from dOwn to dEff: worked out from the curve and the level now, so a band that is not
+        // saturated is not touched. A pair of speakers shares it when the stereo is Linked. Every eight samples, with a straight line between
+        double driveMatch (int c, int i, int n, double dOwn, double dEff)
+        {
+            static const int mateOf[8] = { 1, 0, 2, 3, 5, 4, 7, 6 };
+            Chan::Band& b = ch[(size_t) c].b[i];
+            if (--b.mLeft < 0 || ! b.matching)
+            {
+                const int m = mateOf[c]; const double lv = m < n ? b.lv + linkS * (std::max (b.lv, ch[(size_t) m].b[i].lv) - b.lv) : b.lv;
+                const double to = dEff > dOwn ? bandGain (b, dOwn, lv, std::min (1.0, dOwn * 50.0)) / std::max (0.02, bandGain (b, dEff, lv, b.wake)) : 1.0;
+                if (! b.matching) { b.matching = true; b.match = ran ? 1.0 : to; }
+                b.mLeft = 7; b.mStep = (to - b.match) * 0.125;
             }
-            const double sm = satMixS * b.on;
+            return b.match += b.mStep;
+        }
+        static double makeUp (int t, double g)
+        {
+            const double ref = g * 0.25;
+            return t == 3 ? 0.63662 * std::pow (g, -0.37) : 0.25 / std::max (0.1, 0.5 * (std::abs (shape (t, ref)) + std::abs (shape (t, -ref))));
+        }
+
+        // THE COLOUR TYPES (1.21.0). Each adds a residue to the untouched band, as the others do, but its curve is fed a copy that follows the level (quiet and
+        // loud sound get about the same colour) and what it adds is filtered.
+        //   Iron:   the band's low part through a soft, lopsided curve: gentle 2nd and 3rd harmonics, and the low part kept up. Thickness, like a transformer.
+        //   Velvet: the band's upper half eases down while it is loud. Hardly any harmonics.
+        //   Halo:   an even curve on the band's upper half, and its low by-products filtered out: octaves only.
+        static double ironShape (double v) { constexpr double B = 0.35, T = 0.3363755443363322, K = 0.8868514931724362; return std::tanh (v + B) - T - K * v; }
+        // Iron's anti-derivative from a table (Hermite, slopes from the curve), straight past +-6
+        static double ironAnti (double v)
+        {
+            struct Tab
+            {
+                enum { N = 2048 }; double F[N + 1] {}, S[N + 1] {};
+                Tab()
+                {
+                    constexpr double B = 0.35, T = 0.3363755443363322, K = 0.8868514931724362; auto lc = [] (double x) { const double a = std::abs (x); return a + std::log1p (std::exp (-2.0 * a)); };
+                    for (int k = 0; k <= N; ++k) { const double x = -6.0 + 12.0 * k / N; S[k] = ironShape (x); F[k] = lc (x + B) - lc (B) - T * x - 0.5 * K * x * x; }
+                }
+            };
+            static const Tab tab; constexpr double h = 12.0 / (double) Tab::N;
+            if (v >= 6.0) return tab.F[Tab::N] + tab.S[Tab::N] * (v - 6.0);
+            if (v <= -6.0) return tab.F[0] + tab.S[0] * (v + 6.0);
+            const double x = (v + 6.0) / h; const int k = std::min ((int) Tab::N - 1, (int) x); const double t = x - k, t2 = t * t, t3 = t2 * t;
+            return (2 * t3 - 3 * t2 + 1) * tab.F[k] + (t3 - 2 * t2 + t) * tab.S[k] * h + (-2 * t3 + 3 * t2) * tab.F[k + 1] + (t3 - t2) * tab.S[k + 1] * h;
+        }
+        static double haloShape (double v) { return std::sqrt (1.0 + v * v) - 1.0; }
+        static double haloAnti (double v) { const double r = std::sqrt (1.0 + v * v), a = std::abs (v), as = std::log (a + r); return 0.5 * (v * r + (v < 0.0 ? -as : as)) - v; }
+        // what a colour type adds: x is the band now, xd the band kDelay samples ago (the residue lines up with xd)
+        double colour (Colour& q, int i, int t, double x, double xd, double d)
+        {
+            d = std::min (d, 1.0); const double lo = colLo[i], mid = colMid[i], rd = std::sqrt (d);
+            const double ax = std::abs (x); q.env += (ax - q.env) * (ax > q.env ? colA : colR[i]);
+            if (t == tVelvet)
+            {
+                q.l1 += (x - q.l1) * mid; const double ah = std::abs (x - q.l1); q.eh += (ah - q.eh) * (ah > q.eh ? velA : velR);
+                q.d1 += (xd - q.d1) * mid;
+                static const double depth4[4] = { 0.5, 1.0, 2.0, 2.0 };                       // less in the low bands: there the upper half is the knock of a kick
+                const double over1 = q.eh * sk::dbToLin (14.0 + 22.0 * d), gr = 1.0 / (1.0 + depth4[i] * rd * over1 / (1.0 + 0.8 * over1));
+                return (xd - q.d1) * (gr - 1.0) + 0.12 * d * xd;                              // (a little of the band back, so it does not lose level)
+            }
+            const bool iron = t == tIron;
+            const double e = std::max (1.0e-3, q.env), s = std::sqrt (e * std::sqrt (e)) * 0.7071067811865476, G = iron ? 0.25 + 1.75 * d : 0.2 + 1.8 * d;
+            if (s > q.scale) q.scale = s; else q.scale += (s - q.scale) * colS;               // (it never lags a hit: after silence Iron spiked by 16 dB)
+            auto feed = [&] (double& z, double in) { double p; if (iron) { z += (in - z) * lo; p = z * 1.6; } else { z += (in - z) * mid; p = in - z * 0.75; } return std::clamp (p / q.scale * G, -4.0, 4.0); };
+            auto anti = [&] (double v) { return iron ? ironAnti (v) : haloAnti (v); };
+            auto curve = [&] (double v) { return iron ? ironShape (v) : haloShape (v); };
+            const double u0 = feed (q.l1, x), d0 = feed (q.d1, xd), back = q.scale / G;
+            const int at = q.pd >> 2;                                                         // (the input ring turns once for four steps of the 4x ring)
+            q.hu[at] = q.hu[at + kUpN] = u0;
+            double y = 0.0;
+            if (overS > 0.0)
+            {
+                int dOut = 0;
+                for (int m = 0; m < 4; ++m)
+                {
+                    const double v = 4.0 * dot (coefU[m], q.hu + at + kUpN - (kUpW - 1), kUpW), Fv = anti (v);
+                    if (q.cold) { q.av = v; q.aF = Fv; q.cold = false; }
+                    const double dv = v - q.av, sh = std::abs (dv) > 1.0e-4 ? (Fv - q.aF) / dv : curve (0.5 * (v + q.av));
+                    q.hd[q.pd] = q.hd[q.pd + kDnN] = sh * back; q.av = v; q.aF = Fv;
+                    if (m == 0) dOut = q.pd;
+                    q.pd = (q.pd + 1) & (kDnN - 1);
+                }
+                y = dot (coefD, q.hd + dOut + kDnN - (kDnW - 1), kDnW);
+            }
+            else { q.cold = true; for (int m = 0; m < 4; ++m) { q.hd[q.pd] = q.hd[q.pd + kDnN] = 0.0; q.pd = (q.pd + 1) & (kDnN - 1); } }
+            if (overS < 1.0) y += (curve (d0) * back - y) * (1.0 - overS);
+            if (iron) { q.l2 += (xd - q.l2) * lo; return y * rd + q.l2 * 0.55 * d; }
+            q.h1 += (y - q.h1) * mid; y -= q.h1; q.h2 += (y - q.h2) * mid; y -= q.h2;
+            return y * 0.9 * rd;
+        }
+
+        // one of the six curves: what it adds to the band (before Sat Blend), oversampled when asked
+        double classic (Chan::Band& b, int p0, int ty, double xd, double d)
+        {
             // the drive (0 to 36 dB; 54 dB at the top of the Hit Sat range) and the make-up (a -12 dBFS sine keeps its level; the lopsided shapes are weighed
             // by both of their halves): worked out again only when the drive or the type moves (1.11.0)
-            if (d != b.cD || type[i] != b.cType)
+            if (d != b.cD || ty != b.cType)
             {
-                if (type[i] != b.cType)                                   // a new type crossfades from the old curve over 10 ms, and the
+                if (ty != b.cType)                                        // a new type crossfades from the old curve over 10 ms, and the
                 {                                                          // anti-aliasing step starts on the new curve (it clicked on a type change)
                     if (b.cType >= 0 && b.live) { b.oType = b.cType; b.oComp = b.cComp; b.aFo = b.aF; b.xf = 1.0; }
-                    b.aF = antider (type[i], b.av);
+                    b.aF = antider (ty, b.av);
                 }
-                b.cD = d; b.cType = type[i]; b.cG = sk::dbToLin (36.0 * d);
-                const double ref = b.cG * 0.25;
-                b.cComp = type[i] == 3 ? 0.63662 * std::pow (b.cG, -0.37) : 0.25 / std::max (0.1, 0.5 * (std::abs (shape (type[i], ref)) + std::abs (shape (type[i], -ref))));
+                b.cD = d; b.cType = ty; b.cG = sk::dbToLin (36.0 * d); b.cComp = makeUp (ty, b.cG);
             }
             const double g = b.cG, comp = b.cComp;
             b.live = true;
@@ -530,11 +707,11 @@ namespace anv
                 {
                     double u = dot (coefU[m], b.hu + p0 + kUpN - (kUpW - 1), kUpW);
                     u *= 4.0;
-                    if (b.cold) { b.au = u; b.av = u * g; b.aF = antider (type[i], b.av); if (b.xf > 0.0) b.aFo = antider (b.oType, b.av); b.cold = false; }   // starting again: no stale step
+                    if (b.cold) { b.au = u; b.av = u * g; b.aF = antider (ty, b.av); if (b.xf > 0.0) b.aFo = antider (b.oType, b.av); b.cold = false; }   // starting again: no stale step
                     // the residue (what the saturator adds) with first-order anti-derivative anti-aliasing: the curve's mean over the step from the
                     // last 4x sample to this one (1.11.0); half a 4x sample late, so the plain part is taken half a sample late too
-                    const double v = u * g, Fv = antider (type[i], v), dv = v - b.av;
-                    const double sh = std::abs (dv) > 1.0e-4 ? (Fv - b.aF) / dv : shape (type[i], 0.5 * (v + b.av));
+                    const double v = u * g, Fv = antider (ty, v), dv = v - b.av;
+                    const double sh = std::abs (dv) > 1.0e-4 ? (Fv - b.aF) / dv : shape (ty, 0.5 * (v + b.av));
                     double shc = sh * comp;
                     if (b.xf > 0.0)
                     {
@@ -548,15 +725,77 @@ namespace anv
                 }
                 // down: the residue through the same low-pass, one output in four (taken at the first slot, so the round trip is 80 / 4 = 20 samples)
                 const double y = dot (coefD, b.hd + dOut + kDnN - (kDnW - 1), kDnW);
-                if (overS >= 1.0) { b.xf = std::max (0.0, b.xf - xfStep); return xd + dcBlock (b, y * sm); }
+                if (overS >= 1.0) { b.xf = std::max (0.0, b.xf - xfStep); return y; }
                 yOver = y;
             }
             else { b.cold = true; for (int m = 0; m < 4; ++m) { push (b, 0.0); b.pd = (b.pd + 1) & (kDnN - 1); } }      // an empty ring for when it is switched on again
             // not oversampled (or fading to or from it): on the delayed signal itself
-            double s0 = shape (type[i], xd * g) * comp;
+            double s0 = shape (ty, xd * g) * comp;
             if (b.xf > 0.0) { s0 += (shape (b.oType, xd * g) * b.oComp - s0) * b.xf; b.xf = std::max (0.0, b.xf - xfStep); }
             double r0 = s0 - xd; if (overS > 0.0) r0 += (yOver - r0) * overS;
-            return xd + dcBlock (b, r0 * sm);
+            return r0;
+        }
+        // the six curves are not running: an empty ring, and a fresh start the next time
+        static void classicRest (Chan::Band& b) { b.cold = true; b.live = false; b.xf = 0.0; for (int m = 0; m < 4; ++m) { push (b, 0.0); b.pd = (b.pd + 1) & (kDnN - 1); } }
+
+        // what went into the saturator, lined up with what came out
+        static double satIn (const Chan& c, int i) { return c.dl[i][(c.dlp[i] + 63 - kDelay) & 31]; }
+        // the band after saturation: the band, delayed by kDelay, plus what the saturator adds (oversampled when asked)
+        double saturate (Chan& c, int i, double x, double d)
+        {
+            Chan::Band& b = c.b[i];
+            { const double ax = std::abs (x); b.lv += (ax - b.lv) * (ax > b.lv ? lvA : lvR); }
+            // the delay of the clean signal (same for every path)
+            c.dl[i][c.dlp[i]] = x; const double xd = c.dl[i][(c.dlp[i] + 32 - kDelay) & 31]; c.dlp[i] = (c.dlp[i] + 1) & 31;
+            // keep the oversampler's history moving
+            b.hu[b.pu] = b.hu[b.pu + kUpN] = x; const int p0 = b.pu; b.pu = (b.pu + 1) & (kUpN - 1);
+            // the saturator fades in and out (3 ms) instead of starting and stopping at once (Drive 0, Sat Blend 0, Hit Sat between hits)
+            b.on = d >= 1.0e-4 && satMixS >= 1.0e-4 ? std::min (1.0, b.on + onStep) : std::max (0.0, b.on - onStep);
+            if (b.on <= 0.0)
+            {
+                classicRest (b); b.pf = 0.0; b.now = -1;
+                const double tail = dcBlock (b, 0.0);                                 // the DC blocker's own tail rings out (cutting it clicked)
+                if (std::abs (b.dc) < 1.0e-15) b.dc = 0.0;
+                return xd + tail;
+            }
+            const double sm = satMixS * b.on * b.wake;
+            // the type now. Between two of the six curves the curves crossfade (classic); to, from or between the colour types both run for 10 ms
+            if (b.now != type[i] && b.pf <= 0.0)
+            {
+                const int was = b.now; b.now = type[i];
+                if (b.now >= kColour) { b.colNow ^= 1; b.col[b.colNow] = Colour(); b.col[b.colNow].env = b.lv; }
+                if (was >= 0 && (was >= kColour || b.now >= kColour)) { b.pType = was; b.pf = 1.0 + 40.0 * xfStep; }      // (40 samples first, so the new one's filters are full before it is heard)
+            }
+            const bool fades = b.pf > 0.0; const int t = b.now;
+            double y;
+            if (t < kColour) y = classic (b, p0, t, xd, d);
+            else { y = turn * colour (b.col[b.colNow], i, t, x, xd, d); if (! fades || b.pType >= kColour) classicRest (b); }
+            if (fades)
+            {
+                const double old = b.pType < kColour ? classic (b, p0, b.pType, xd, d) : turn * colour (b.col[t >= kColour ? b.colNow ^ 1 : b.colNow], i, b.pType, x, xd, d);
+                y += (old - y) * std::min (1.0, b.pf); b.pf = std::max (0.0, b.pf - xfStep);
+            }
+            return xd + dcBlock (b, y * sm);
+        }
+        // the readings of every speaker for the window: its level before and after the shaping, what the saturators change, and how far hits and body moved
+        void readSpeakers (int n, const double* before, const double* after, const double* satCh, const double* hitCh, double lfe)
+        {
+            const int late = limOn ? lim[0].latency() : 0;
+            for (int c = 0; c < 8; ++c)
+            {
+                Spk& q = spk[c]; const double a = c < n ? before[c] : 0.0, z = c < n ? after[c] : 0.0, r = c < n ? satCh[c] : 0.0;
+                mdRing[c][mdPos] = a; mdOut[c] = mdRing[c][(mdPos + 1024 - late) & 1023];
+                q.shaped = c < n && (c != 3 || lfe > 0.0);
+                q.in += (a * a - q.in) * spkK; q.out += (z * z - q.out) * spkK; q.sat += ((q.shaped ? r * r : 0.0) - q.sat) * spkK;
+                q.fi += (a * a - q.fi) * spkFast; q.fo += (z * z - q.fo) * spkFast;
+                if (c < n && (mdPos & 15) == 0 && q.fi > 1.0e-7)                                     // over -70 dBFS; sixteen samples at a time
+                {
+                    const double mv = std::clamp (10.0 * std::log10 ((q.fo + 1.0e-12) / q.fi), -60.0, 60.0);
+                    if (hitCh[c] > 0.5) q.hit += (mv - q.hit) * std::min (1.0, 16.0 * hitMoveK); else if (hitCh[c] < 0.2) q.body += (mv - q.body) * std::min (1.0, 16.0 * bodyMoveK);
+                }
+                else if (q.in < 1.0e-9) { q.hit *= 0.9999; q.body *= 0.9999; }
+            }
+            mdPos = (mdPos + 1) & 1023;
         }
         static void push (Chan::Band& b, double y) { b.hd[b.pd] = b.hd[b.pd + kDnN] = y; }
         // the filters' sum in four strands (n a multiple of 4): the same result to the last digit or two, and faster
@@ -582,6 +821,15 @@ namespace anv
                 Chan::Band& a = A.b[i]; Chan::Band& b2 = B.b[i];
                 for (int j = 0; j < 2 * kUpN; ++j) mx (a.hu[j], b2.hu[j]);
                 for (int j = 0; j < 2 * kDnN; ++j) mx (a.hd[j], b2.hd[j]);
+                for (int j = 0; j < 2; ++j)
+                {   // the colour types: their plain filters and delay lines turn with the pair; what follows the level takes the louder of the two
+                    Colour& p = a.col[j]; Colour& q = b2.col[j]; const double sc = std::max (p.scale, q.scale);
+                    for (int h = 0; h < 2 * kUpN; ++h) { p.hu[h] *= p.scale; q.hu[h] *= q.scale; mx (p.hu[h], q.hu[h]); if (sc > 0.0) { p.hu[h] /= sc; q.hu[h] /= sc; } }
+                    for (int h = 0; h < 2 * kDnN; ++h) mx (p.hd[h], q.hd[h]);
+                    mx (p.l1, q.l1); mx (p.d1, q.d1); mx (p.l2, q.l2); mx (p.h1, q.h1); mx (p.h2, q.h2);
+                    p.scale = q.scale = sc; p.env = q.env = std::max (p.env, q.env); p.eh = q.eh = std::max (p.eh, q.eh); p.cold = q.cold = true;
+                }
+                a.lv = b2.lv = std::max (a.lv, b2.lv);
                 mx (a.dc, b2.dc); mx (a.dcPrev, b2.dcPrev); mx (a.au, b2.au);
                 a.av = a.au * a.cG; b2.av = b2.au * b2.cG;
                 if (a.cType >= 0) a.aF = antider (a.cType, a.av);
@@ -589,6 +837,12 @@ namespace anv
             }
         }
 
+        double allT = 0.0, allS = 0.0, linkS = 1.0, colA = 0.01, colS = 0.01, velA = 0.02, velR = 0.0005, lvA = 0.01, lvR = 0.0001, colR[4] {}, colLo[4] {}, colMid[4] {};
+        double turn = 1.0; int turnWait = 0, stTo = 0;         // Mid / Side with a colour type on: what it adds steps aside while the pair turns
+        // a colour type sounding on the front pair now (what is running, not what the dials say: the Intensity map can drive it, and an old one can still be fading)
+        bool hasColour() const { for (int c = 0; c < 2; ++c) for (const auto& b : ch[(size_t) c].b) if (b.now >= kColour || (b.pf > 0.0 && b.pType >= kColour)) return true; return false; }
+        double spkK = 0.0004, spkFast = 0.004, spkFall = 0.99995, hitMoveK = 0.0007, bodyMoveK = 0.00014;
+        Spk spk[8]; double mdRing[8][1024] {}, mdOut[8] {}; int mdPos = 0;
         double dcK = 0.995, onStep = 0.007, xfStep = 0.002, satMixS = 1.0; int msFlip = 0;
         double xS[3] = { 150.0, 900.0, 4500.0 }, centreS = 1.0, rearS = 1.0, hitSatS = 0.0, depthS[4] { 1, 1, 1, 1 }, posS = 1.0, overS = 1.0, deltaS = 0.0, lfeS = 0.0, lfeRaw[32] = {};
         int lfeWarm = 0; bool xMoving = false, limOn = true;

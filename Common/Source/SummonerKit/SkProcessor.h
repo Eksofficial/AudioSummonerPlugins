@@ -311,6 +311,11 @@ namespace sk
     template <class X, class = void> struct HasUpgradeState : std::false_type {};
     template <class X> struct HasUpgradeState<X, std::void_t<decltype (X::upgradeState (std::declval<juce::ValueTree&>()))>> : std::true_type {};
 
+    // opt-in: Traits::upgradePreset (const XmlElement&, float* values): the same for a user preset's file; called once its values are read (each
+    // held to the parameter's range of today, a missing one at its default), so that values whose meaning or range changed can be put right (Cataclysm).
+    template <class X, class = void> struct HasUpgradePreset : std::false_type {};
+    template <class X> struct HasUpgradePreset<X, std::void_t<decltype (X::upgradePreset (std::declval<const juce::XmlElement&>(), std::declval<float*>()))>> : std::true_type {};
+
     // opt-in: Traits::oldId (const char* id): what a parameter was called in older versions (null when it never changed). Sessions and
     // user presets saved under the old id load into the new one. Never use "bypass", "headphones", "lfe" or "lock" as a plugin's own id: the
     // kit adds parameters with those ids, and a host then moves the kit's one (createLayout checks it).
@@ -500,6 +505,32 @@ namespace sk
         juce::NormalisableRange<float> range { 0.0f, 1.0f, 1.0f };
         std::atomic<float> value;
         float defaultValue;
+    };
+
+    // A choice whose list grew after release (sk::choiceGrown): its old choices keep their places on a host's lane.
+    class GrownChoice : public juce::RangedAudioParameter
+    {
+    public:
+        GrownChoice (const juce::ParameterID& id, const ParamInfo& p, const juce::StringArray& choices)
+            : juce::RangedAudioParameter (id, p.name, juce::AudioProcessorParameterWithIDAttributes().withAutomatable (p.automatable)), names (choices), had (p.grownFrom),
+              range (0.0f, (float) (choices.size() - 1),
+                     [h = p.grownFrom, n = choices.size()] (float, float, float place) { return (float) grownIndex (h, n, place); },
+                     [h = p.grownFrom] (float, float, float index) { return (float) grownPlace (h, index); },
+                     [] (float lo, float hi, float v) { return juce::jlimit (lo, hi, std::round (v)); }),
+              value ((float) grownPlace (p.grownFrom, p.def)), defaultValue ((float) grownPlace (p.grownFrom, p.def)) {}
+        const juce::NormalisableRange<float>& getNormalisableRange() const override { return range; }
+        float getValue() const override { return value.load(); }
+        void setValue (float n) override { value.store ((float) grownPlace (had, grownIndex (had, names.size(), n))); }
+        float getDefaultValue() const override { return defaultValue; }
+        int getNumSteps() const override { return 2 * had - 1; }
+        bool isDiscrete() const override { return true; }
+        juce::String getText (float n, int) const override { return names[grownIndex (had, names.size(), n)]; }
+        float getValueForText (const juce::String& t) const override { const int i = names.indexOf (t.trim(), true); return i >= 0 ? (float) grownPlace (had, i) : defaultValue; }
+    private:
+        const juce::StringArray names; const int had;
+        juce::NormalisableRange<float> range;
+        std::atomic<float> value;
+        const float defaultValue;
     };
 
     template <class T>
@@ -995,7 +1026,7 @@ namespace sk
                     ch[c][i] = dd + (wet - dd) * w;
                     pkIn = juce::jmax (pkIn, std::abs (d));
                     pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
-                    if (k >= 0) { meterBlk[(size_t) k] = juce::jmax (meterBlk[(size_t) k], std::abs (ch[c][i])); wetBlk[(size_t) k] = juce::jmax (wetBlk[(size_t) k], std::abs (ch[c][i] - dd)); }
+                    if (k >= 0) { meterBlk[(size_t) k] = juce::jmax (meterBlk[(size_t) k], std::abs (ch[c][i])); wetBlk[(size_t) k] = juce::jmax (wetBlk[(size_t) k], std::abs (ch[c][i] - wetAgainst (k, dd, w))); }
                 }
                 if (++dryPos >= dn) dryPos = 0;
 
@@ -1412,6 +1443,7 @@ namespace sk
                     for (int i = 0; i < N; ++i)
                         if (e->getStringAttribute ("id") == T::params()[i].id || isOldId (e->getStringAttribute ("id"), i))
                             v[(size_t) i] = juce::jlimit (T::params()[i].lo, T::params()[i].hi, (float) e->getDoubleAttribute ("value"));
+                if constexpr (HasUpgradePreset<T>::value) T::upgradePreset (*xml, v.data());
                 names.add (xml->getStringAttribute ("name", f.getFileNameWithoutExtension()));
                 values.push_back (std::move (v));
                 seeds.push_back ((unsigned int) xml->getStringAttribute ("seed", "0").getLargeIntValue());
@@ -1642,6 +1674,14 @@ namespace sk
         juce::AudioProcessorValueTreeState apvts;
 
     private:
+        // what the WET meter compares the output with: the delayed input, or (opt-in: an engine with meterDry (slot)) the engine's own phase-matched dry sound
+        template <class X, class = void> struct HasMeterDry : std::false_type {};
+        template <class X> struct HasMeterDry<X, std::void_t<decltype (std::declval<const X&>().meterDry (0))>> : std::true_type {};
+        float wetAgainst (int slot, float dd, float w) const
+        {
+            if constexpr (HasMeterDry<Dsp>::value) if (lastMonitor == sk::mon::off) return dd + ((float) dsp.meterDry (slot) - dd) * w;
+            juce::ignoreUnused (slot, w); return dd;
+        }
         sk::lic::Nag nag;
         // the audio thread: a strike or a falling roof from the window is heard by the other machines too (MIDI and patterns are already)
         void heardFromWindow (int type, float b)
@@ -1743,7 +1783,8 @@ namespace sk
                 {
                     juce::StringArray names;
                     for (int c = 0; c < p.numChoices; ++c) names.add (p.choices[c]);
-                    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { p.id, 1 }, p.name, names, (int) p.def,
+                    if (p.grownFrom > 1) layout.add (std::make_unique<GrownChoice> (juce::ParameterID { p.id, 1 }, p, names));
+                    else layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { p.id, 1 }, p.name, names, (int) p.def,
                                                                                 juce::AudioParameterChoiceAttributes().withAutomatable (p.automatable)));
                 }
                 else

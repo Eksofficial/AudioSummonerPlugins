@@ -330,7 +330,7 @@ namespace sk::link
             initBus (*bus);
             id = newId;
             plugin = pluginName; params = p; numP = n < kParams ? n : kParams; sigs = sigNames; numSig = nSig < kSignals - 2 ? nSig : kSignals - 2;
-            for (int i = 0; i < numP; ++i) { descs[i] = descOf (params[i]); skews[i] = skewOf (descs[i]); }
+            for (int i = 0; i < numP; ++i) { descs[i] = descOf (params[i]); skews[i] = skewOf (descs[i]); grown[i] = params[i].grownFrom; }
             return claim();
         }
         void detach()
@@ -496,9 +496,9 @@ namespace sk::link
             for (int k = 0; k < numP; ++k)
             {
                 if (! touchedP[k]) { if (i == 0) ringOff[k].store (0.0f, std::memory_order_relaxed); continue; }
-                const double b01 = to01 (descs[k], skews[k], base[k]);
+                const double b01 = grown[k] > 1 ? grownPlace (grown[k], base[k]) : to01 (descs[k], skews[k], base[k]);
                 const double m01 = std::fmin (1.0, std::fmax (0.0, b01 + off[k]));
-                out[k] = (float) from01 (descs[k], skews[k], m01);
+                out[k] = grown[k] > 1 ? (float) grownIndex (grown[k], descs[k].numChoices, m01) : (float) from01 (descs[k], skews[k], m01);
                 ringOff[k].store ((float) (m01 - b01), std::memory_order_relaxed);
             }
         }
@@ -568,6 +568,7 @@ namespace sk::link
         int numP = 0, numSig = 0;
         ParamDesc descs[kParams] {};
         double skews[kParams] {};
+        int grown[kParams] {};       // a choice list that grew: its old places (sk::choiceGrown)
         char trackName[48] {};
         uint32_t trackColour = 0;
 

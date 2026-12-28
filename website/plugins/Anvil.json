@@ -1,17 +1,17 @@
 {
  "name": "Anvil",
- "tagline": "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.",
+ "tagline": "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with nine saturators (Tape, Tube, Diode, Fold, Clip, Fuzz, and the gentler colours Iron, Velvet and Halo) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.",
  "stats": [
   [
    "53",
    "presets"
   ],
   [
-   "28",
+   "29",
    "controls"
   ],
   [
-   "1.20.1",
+   "1.21.0",
    "current version"
   ],
   [
@@ -28,7 +28,7 @@
   {
    "title": "What it is",
    "paras": [
-    "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1."
+    "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with nine saturators (Tape, Tube, Diode, Fold, Clip, Fuzz, and the gentler colours Iron, Velvet and Halo) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1."
    ]
   },
   {
@@ -111,6 +111,11 @@
       "How hard this band is saturated. The make-up gain is set for a loud sound (a -12 dBFS tone keeps about its level), so on loud material the dial changes the colour more than the loudness; quiet sound comes up a lot as it is driven (a -30 dBFS tone by about 19 dB at Drive 100)."
      ],
      [
+      "Drive All",
+      "0–100 %",
+      "Adds this much to the Drive of all four bands; their own dials stay where they are. A band stops at 100, the others keep rising. What it adds is held to about the same loudness."
+     ],
+     [
       "Low Level",
       "-12–12 dB",
       "This band's level after the shaper and the saturator."
@@ -167,23 +172,23 @@
      ],
      [
       "Low Saturator",
-      "Tape / Tube / Diode / Fold / Clip / Fuzz",
-      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics."
+      "Tape / Tube / Diode / Fold / Clip / Fuzz / Iron / Velvet / Halo",
+      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics. Diode: a hard side and a soft side. Fold: the wave folds back on itself. Clip: flat tops. Fuzz: an octave and a buzz. The colours change the tone with far less distortion. Iron: thickness. Velvet: loud highs rounded off. Halo: shine, octaves only."
      ],
      [
       "Low Mid Saturator",
-      "Tape / Tube / Diode / Fold / Clip / Fuzz",
-      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics."
+      "Tape / Tube / Diode / Fold / Clip / Fuzz / Iron / Velvet / Halo",
+      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics. Diode: a hard side and a soft side. Fold: the wave folds back on itself. Clip: flat tops. Fuzz: an octave and a buzz. The colours change the tone with far less distortion. Iron: thickness. Velvet: loud highs rounded off. Halo: shine, octaves only."
      ],
      [
       "High Mid Saturator",
-      "Tape / Tube / Diode / Fold / Clip / Fuzz",
-      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics."
+      "Tape / Tube / Diode / Fold / Clip / Fuzz / Iron / Velvet / Halo",
+      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics. Diode: a hard side and a soft side. Fold: the wave folds back on itself. Clip: flat tops. Fuzz: an octave and a buzz. The colours change the tone with far less distortion. Iron: thickness. Velvet: loud highs rounded off. Halo: shine, octaves only."
      ],
      [
       "High Saturator",
-      "Tape / Tube / Diode / Fold / Clip / Fuzz",
-      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics."
+      "Tape / Tube / Diode / Fold / Clip / Fuzz / Iron / Velvet / Halo",
+      "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics. Diode: a hard side and a soft side. Fold: the wave folds back on itself. Clip: flat tops. Fuzz: an octave and a buzz. The colours change the tone with far less distortion. Iron: thickness. Velvet: loud highs rounded off. Halo: shine, octaves only."
      ],
      [
       "Low Solo",
@@ -416,10 +421,10 @@
   {
    "title": "Good to know",
    "bullets": [
-    "It is free: no key needed.",
+    "It is a paid plugin: see Your licence key.",
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
-   "note": "Version 1.20.1."
+   "note": "Version 1.21.0."
   },
   {
    "title": "New in 1.18.0",
@@ -440,9 +445,18 @@
    ]
   },
   {
-   "title": "Presets and version 1.20.1",
+   "title": "New in 1.21",
+   "bullets": [
+    "**All bands**: one key sets all four saturators, and **Drive All** pushes them together.",
+    "Three gentler saturators: **Iron** for thickness, **Velvet** for softer loud highs, **Halo** for shine.",
+    "The extras page shows **every speaker** before and after the shaping.",
+    "Old sessions keep their saturators. The new three open as Fuzz in older versions."
+   ]
+  },
+  {
+   "title": "Presets and version 1.21.0",
    "paras": [
-    "**53 presets** ship with Anvil 1.20.1."
+    "**53 presets** ship with Anvil 1.21.0."
    ],
    "bullets": [
     "Init",
@@ -490,12 +504,12 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Anvil is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.20.1."
+    "Anvil is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.21.0."
    ]
   }
  ],
  "readme": {
-  "intro": "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.",
+  "intro": "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with nine saturators (Tape, Tube, Diode, Fold, Clip, Fuzz, and the gentler colours Iron, Velvet and Halo) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
@@ -506,8 +520,8 @@
    "Open the gear for more settings."
   ],
   "notes": [
-   "Free: no key.",
-   "Version 1.20.1."
+   "Paid: works fully without a key, but goes silent for 5 seconds in every 50.",
+   "Version 1.21.0."
   ]
  }
 }
