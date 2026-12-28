@@ -283,6 +283,46 @@ int main()
         check (ok, "switching Look-ahead during play: finite, latency never above its maximum");
     }
 
+    // --- 1.11.0: a quiet voice after a loud one, a tight file, the pause, room tone cut to silence, a restart, Range's note ---
+    {
+        auto q = P; q[pRange] = 24;
+        double worst = 0; for (double gap : { 0.15, 0.3 })
+        {
+            auto s2 = build (SR, { -12, -32, -14, -34 }, gap);
+            auto o = render (s2.x, q, SR); lineErr (s2, o, 1, q, errs);
+            for (double e : errs) worst = std::max (worst, std::abs (e));
+        }
+        check (worst < 2.5, "20 dB quieter after a 0.15 or 0.3 s gap: every line within 2.5 dB (worst " + std::to_string (worst).substr (0, 4) + ")");
+        // a 0.2 s word that starts on the first sample, silence after it
+        double tight = 0; for (double L : { -34.0, -14.0 })
+        {
+            auto v = voice (SR, 0.2, 130.0, 5u); double e = 0; KWeight k; k.prepare (SR); for (double a : v) { const double y = k.process (a); e += 2 * y * y; }
+            const double gain = std::pow (10.0, (L - (10 * std::log10 (e / v.size()) - 0.691)) / 20.0); for (auto& a : v) a *= gain;
+            const size_t n = v.size(); v.resize (n + (size_t) SR, 0.0);
+            auto o = render (v, q, SR); e = 0; k.reset(); for (size_t i = 14472; i < 14472 + n; ++i) { const double y = k.process (o.l[i]); e += 2 * y * y; }
+            tight = std::max (tight, std::abs (10 * std::log10 (e / n) - 0.691 + 20.0));
+        }
+        check (tight < 3.0, "a short word cut tight on its first sample is levelled (worst " + std::to_string (tight).substr (0, 4) + " dB)");
+        // the gain in the pause is the line's, not that of its fading end
+        auto s3 = build (SR, { -30, -30 }, 2.0, -58.0); auto o3 = render (s3.x, q, SR, true);
+        double mean = 0; int n = 0; for (double t = s3.lines[0].start + 0.6; t < s3.lines[0].start + 2.2; t += 0.01) { mean += o3.views[(size_t) (t * 100)].gain; ++n; }
+        const double pause = o3.views[(size_t) ((s3.lines[0].start + s3.lines[0].len + 1.3) * 100)].gain;
+        check (pause < mean / n + 2.0, "a pause is lifted no more than its line (+2 dB): line " + std::to_string (mean / n).substr (0, 4) + ", pause " + std::to_string (pause).substr (0, 4));
+        // room tone cut to silence stays as it was
+        std::vector<double> rt ((size_t) (4 * SR), 0.0); seedV = 8; for (size_t i = 0; i < (size_t) (3 * SR); ++i) rt[i] = 0.004 * rnd();
+        auto ort = render (rt, q, SR, true); double mg = 0; for (auto& v : ort.views) mg = std::max (mg, (double) std::abs (v.gain));
+        check (mg < 0.01, "room tone cut to silence is not lifted at its end (max " + std::to_string (mg) + ")");
+        // prepare() again: as new
+        Dsp a, b; a.prepare (SR); a.setParams (P.data()); b.prepare (SR); b.setParams (P.data()); double x1[8], x2[8], df = 0;
+        for (double v : sc.x) a.process (v, v, x1);
+        a.prepare (SR); a.setParams (P.data()); for (double v : s3.x) { a.process (v, v, x1); b.process (v, v, x2); df = std::max (df, std::abs (x1[0] - x2[0])); }
+        check (df == 0.0, "after prepare() again it is a new engine, bit for bit");
+        // Range's note
+        auto s4 = build (SR, { -40 }); auto o4 = render (s4.x, P, SR, true); const float sb = o4.views[(size_t) ((s4.lines[0].start + 1.2) * 100)].shortBy;
+        auto o5 = render (s4.x, q, SR, true); const float sb2 = o5.views[(size_t) ((s4.lines[0].start + 1.2) * 100)].shortBy;
+        check (sb > 5.0f && sb < 11.0f && sb2 == 0.0f, "Range 12 on a -40 take says it is held (" + std::to_string (sb).substr (0, 4) + " dB short), Range 24 does not");
+    }
+
     std::printf (fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

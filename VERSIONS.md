@@ -65,7 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Revenant | 2.8.1 |
 | | | Slumber | 0.20.0 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.10.0 |
+| | | Leyline | 1.11.0 |
 | | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
@@ -149,6 +149,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Room Level** (Masonry's options menu, new parameter `roomLevel`): Normal, or As before 1.28. A session from before this version opens with the old level, bit for bit the old sound. Presets leave it alone.
 - **Hollow:** After Masonry follows Masonry's Room Level. A linked Masonry tells it which one it plays (`SkRoomLevel.h`, the spare word of `SkRoomLink.h`) and Hollow keeps the last answer with the session; not linked, a new Hollow expects the quieter Room and an older session the louder one. The tail stays within 1 dB of its level in the six rooms tested; without this it came out up to 8 dB too quiet.
 - Tests: `Masonry/tests/level_test.cpp`, `Hollow/tests/pair_test.cpp`; the session cases in `Hollow/tests/link_test.cpp` need JUCE.
+
+### Leyline 1.11.0 (2026-12-28): it lands closer to the Level
+- **Whole takes** read about 0.3 dB under the Level on a loudness meter, not 0.75: a small fixed correction by Look-ahead and Speed, measured on 25 takes (18 real recordings, 7 computer voices). At the new default Speed 23 of them are within 1 dB.
+- **A quiet voice right after a loud one** is no longer kept down: a jump in level after a gap of 0.1 s or more is a new speaker (20 dB apart with 0.3 s between them: 0.4 dB low on average, 3.8 before).
+- **Pauses** get the gain of the whole line, not of its fading last word, so room noise rises no more than the voice. **Files cut tight** on a short sound are levelled (they could keep their own level).
+- **A mono track** plays on both sides: the 2026-12-22 fix sat on the inner engine, where the kit does not look. **Surround:** the side speakers count 1.41, as on a meter.
+- **Speed starts at 75** in new copies (50 before), and Streaming -16, Broadcast -23 and Game Dialogue -24 use Strength 100, so they reach their numbers. Saved sessions keep their settings; their lines come out about 0.5 dB louder.
+- The line at the bottom adds "held by Range" when Range keeps a take away from the Level. The help says "usually within 1 dB", not "exactly", and explains mono files.
 
 ### Chisel 1.29.0 (2026-12-28): one window that shows everything that acts on the sound
 - **The graph tells the whole story:** the EQ as you set it (dashed) and the EQ right now (white), with the nodes, the auto cuts (squares A1 to A8: click, drag, remove), the Loud EQ and the room given to another track drawn on it. The cuts Learn adds used to be hidden from the main page.
