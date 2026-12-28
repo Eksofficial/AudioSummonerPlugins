@@ -50,8 +50,10 @@ namespace
         "Pull is how much of that crema is in the output: 0 is your sound as it was, 100 all crema. Drag the lever or turn the dial.\n\n"
         "PULL A SHOT takes Pull to 100 % for as long as it is on. Automate it for a moment of full crema.\n\n"
         "At the top, drag the two lines to choose where the bands meet. Each band has a meter with two lines you can drag: louder than the red line is pressed, quieter than the amber line is lifted. "
-        "The thin bar beside it shows what the band is doing now. A band's Up and Down dials set how much of the main Up and Down it gets, Level how loud it is after the squeeze, SOLO lets you hear it alone.\n\n"
+        "The thin bar beside it shows what the band is doing now. A band's Up share and Down share set how much of the main Up and Down it gets, Level how loud it is after the squeeze, SOLO lets you hear it alone.\n\n"
         "Along the bottom: Time is how quickly it grabs and lets go, Input how hard the sound is pushed in, and nothing quieter than Floor is lifted. "
+        "Roast colours the squeezed sound: light (left) makes a new top from the mids, dark (right) thickens the lows and mids. "
+        "FOLLOW LEVEL moves the lines with how loud your sound is, so a preset does the same to a quiet sound as to a loud one; the meters show the level against the lines. "
         "LEVEL MATCH keeps the result about as loud as your sound. DELTA plays only what Crema changes.\n\n"
         "In the gear: light mode, Stereo Link and the Ceiling. The machine's gauge is how hard it is working, the lamps are the bands, and the cup fills with what comes out.";
 
@@ -252,7 +254,9 @@ void CremaScene::render (sk::cantrip::Pix& canvas)
         px.rect (kGaugeX - 1, kGaugeY - 1, 2, 2, rgb (0x2a1a10));
     }
 
-    // the cup, its crema and the stream
+    // the cup, its crema and the stream: the coffee's colour is Roast
+    const float roast = param (pRoast) * 0.01f;
+    auto roasted = [roast] (uint32_t c) { return roast > 0.0f ? mixc (c, 0x140a06, roast * 0.7f) : mixc (c, 0xe8c088, -roast * 0.6f); };
     if (emptying <= 0.0f || fill > 0.05f)
     {
         px.rect (kCupX, kCupY, kCupW, kCupH, rgb (0xe8e2d8));
@@ -264,9 +268,9 @@ void CremaScene::render (sk::cantrip::Pix& canvas)
         if (lvl > 0)
         {
             const int top = kCupY + kCupH - 2 - lvl;
-            px.rect (kCupX + 2, top, kCupW - 4, lvl, rgb (0x4a2a16));
+            px.rect (kCupX + 2, top, kCupW - 4, lvl, roasted (0x4a2a16));
             const int crema = std::min (lvl, 1 + (int) std::lround (shownPull * 3.0f));   // more Pull, thicker crema
-            px.rect (kCupX + 2, top, kCupW - 4, crema, mixc (0x9a6a3a, 0xd8a868, shownPull));
+            px.rect (kCupX + 2, top, kCupW - 4, crema, roasted (mixc (0x9a6a3a, 0xd8a868, shownPull)));
             for (int x = kCupX + 3; x < kCupX + kCupW - 3; x += 4) px.set (x + ((int) (time * 3.0) % 3), top, rgb (0xf0c890));
         }
         px.rect (kCupX, kCupY + kCupH - 1, kCupW, 1, rgb (0xb8b0a4));
@@ -277,7 +281,7 @@ void CremaScene::render (sk::cantrip::Pix& canvas)
         const int w = flow > 0.6f ? 2 : 1;
         for (int y = kSpoutY + 1; y < surface; ++y)
             if (flow > 0.25f || ((y + (int) (time * 40.0)) % 3) != 0)   // a thin stream breaks into drops
-                px.rect (kSpoutX - w / 2, y, w, 1, mixc (0x5a3218, 0xb07a40, flow));
+                px.rect (kSpoutX - w / 2, y, w, 1, roasted (mixc (0x5a3218, 0xb07a40, flow)));
     }
     // steam over a busy cup
     if (flow > 0.5f && fill > 0.2f)
@@ -409,12 +413,12 @@ namespace cremaui
             setTooltip ("The wide bar is the band's level going in. Drag the red line: louder than that is pressed (Down). Drag the amber line: quieter than that is lifted (Up). "
                         "The dotted line is Floor. The thin bar is the change now, up for lifted, down for pressed. Double-click a line for its default.");
         }
-        void show (float lv, float g)
+        void show (float lv, float g, float off)   // off: how far Follow Level has moved the lines; they stand still here and the level is drawn against them
         {
             lv = juce::jlimit (-80.0f, 0.0f, lv);
-            const juce::String k = juce::String ((int) std::lround (lv * 3.0f)) + "," + juce::String (g, 1) + "," + juce::String (up()) + "," + juce::String (down()) + "," + juce::String (proc.getParam (pFloor));
+            const juce::String k = juce::String ((int) std::lround (lv * 3.0f)) + "," + juce::String (g, 1) + "," + juce::String (up()) + "," + juce::String (down()) + "," + juce::String (proc.getParam (pFloor)) + "," + juce::String (off, 1);
             if (k == shown) return;
-            shown = k; level = lv; gain = std::abs (g) < 0.05f ? 0.0f : g;
+            shown = k; floorOff = -0.5f * off; level = lv; gain = std::abs (g) < 0.05f ? 0.0f : g;
             repaint();
         }
         void paint (juce::Graphics& g) override
@@ -430,7 +434,7 @@ namespace cremaui
             const float mid = thin.getCentreY(), h = juce::jlimit (-1.0f, 1.0f, gain / 24.0f) * thin.getHeight() * 0.5f;
             g.setColour (gain >= 0.0f ? liftColour() : pressColour()); g.fillRect (juce::Rectangle<float> (thin.getX(), juce::jmin (mid, mid - h), thin.getWidth(), std::abs (h)));
             g.setColour (P.line); g.drawRect (well, 1.0f); g.drawRect (thin, 1.0f); g.fillRect (thin.getX() - 2.0f, mid - 0.5f, thin.getWidth() + 4.0f, 1.0f);
-            { const float yf = yOf (proc.getParam (pFloor)); g.setColour (P.dim); for (float x = well.getX(); x < well.getRight(); x += 4.0f) g.fillRect (x, yf, 2.0f, 1.0f); }
+            { const float yf = yOf (proc.getParam (pFloor) + floorOff); g.setColour (P.dim); for (float x = well.getX(); x < well.getRight(); x += 4.0f) g.fillRect (x, yf, 2.0f, 1.0f); }
             // the two lines, their names' values pushed apart when they meet
             const float push = juce::jmax (0.0f, 13.0f - (yu - yd)) * 0.5f;
             handle (g, yd, yd - push, pressColour(), down(), hover == 1 || grip == 1);
@@ -479,7 +483,7 @@ namespace cremaui
         Held held;
         int band, hover = -1, grip = -1;
         juce::String shown;
-        float level = -80.0f, gain = 0.0f;
+        float level = -80.0f, gain = 0.0f, floorOff = 0.0f;
     };
 }
 
@@ -513,11 +517,11 @@ CremaEditor::CremaEditor (CremaProcessor& p) : Editor (p, cremaSpec()), typed (p
         b->setTooltip (p.paramHelp (pSolo));
         b->onClick = [this, i] { typed.setParamFromUi (pSolo, (int) std::lround (typed.getParam (pSolo)) == i + 1 ? 0.0f : (float) (i + 1)); tick(); };
         addAndMakeVisible (*b);
-        bandDials.push_back (node (pLoUp + i, "Up", 0.0f));
-        bandDials.push_back (node (pLoDown + i, "Down", 0.0f));
+        bandDials.push_back (node (pLoUp + i, "Up share", 0.0f));
+        bandDials.push_back (node (pLoDown + i, "Down share", 0.0f));
         bandDials.push_back (node (pLoLevel + i, "Level", 0.0f));
     }
-    static const struct { int param; const char* label; } d[7] = { { pPull, "Pull" }, { pUp, "Up" }, { pDown, "Down" }, { pTime, "Time" }, { pInput, "Input" }, { pFloor, "Floor" }, { pOutput, "Output" } };
+    static const struct { int param; const char* label; } d[8] = { { pPull, "Pull" }, { pUp, "Up" }, { pDown, "Down" }, { pTime, "Time" }, { pRoast, "Roast" }, { pInput, "Input" }, { pFloor, "Floor" }, { pOutput, "Output" } };
     for (auto& x : d) dials.push_back (node (x.param, x.label, 0.0f));
 
     auto flip = [this, &p] (const char* text, int param)
@@ -528,6 +532,7 @@ CremaEditor::CremaEditor (CremaProcessor& p) : Editor (p, cremaSpec()), typed (p
     };
     shotButton = flip ("PULL A SHOT", pShot);
     matchButton = flip ("LEVEL MATCH", pMatch);
+    followButton = flip ("FOLLOW LEVEL", pFollow);
     deltaButton = flip ("DELTA", pDelta);
 
     setting (pLink, "Stereo link");
@@ -539,7 +544,7 @@ CremaEditor::CremaEditor (CremaProcessor& p) : Editor (p, cremaSpec()), typed (p
     {
         const auto& v = scene.currentView();
         split->show (v.gainDb);
-        for (int i = 0; i < 3; ++i) meters[(size_t) i]->show (scene.hasView() ? v.inDb[i] : -80.0f, v.gainDb[i]);
+        for (int i = 0; i < 3; ++i) meters[(size_t) i]->show (scene.hasView() ? v.inDb[i] - v.lineOff : -80.0f, v.gainDb[i], v.lineOff);
     };
     ready = true;
     resized();
@@ -561,10 +566,11 @@ void CremaEditor::resized()
         solos[(size_t) i]->setBounds (r.getRight() - 62, r.getY() + 4, 56, 21);
         for (int k = 0; k < 3; ++k) bandDials[(size_t) (i * 3 + k)]->setBounds (r.getRight() - 82, r.getY() + 29 + k * 84, 78, 84);
     }
-    for (int i = 0; i < 7; ++i) dials[(size_t) i]->setBounds (kDialsR.getX() + kDialsR.getWidth() * (2 * i + 1) / 14 - 38, kDialsR.getY() + 10, 76, 84);
+    for (int i = 0; i < 8; ++i) dials[(size_t) i]->setBounds (kDialsR.getX() + kDialsR.getWidth() * (2 * i + 1) / 16 - 33, kDialsR.getY() + 10, 66, 84);
     shotButton->setBounds (20, 528, 288, 36);
-    matchButton->setBounds (320, 528, 266, 36);
-    deltaButton->setBounds (594, 528, 266, 36);
+    matchButton->setBounds (320, 528, 174, 36);
+    followButton->setBounds (503, 528, 174, 36);
+    deltaButton->setBounds (686, 528, 174, 36);
 }
 
 void CremaEditor::paint (juce::Graphics& g)
@@ -572,6 +578,19 @@ void CremaEditor::paint (juce::Graphics& g)
     Editor::paint (g);
     for (int i = 0; i < 3; ++i) sk::rite::wide::plate (g, bandR (i).toFloat(), kBands[i]);
     sk::rite::wide::plate (g, kDialsR.toFloat(), {});
+    const auto& P = sk::rite::pal();
+    // Roast's two ends, beside its dial
+    const int rx = kDialsR.getX() + kDialsR.getWidth() * 9 / 16;
+    g.setColour (P.dim); g.setFont (sk::gm::italic (10.5f));
+    g.drawText ("light", rx - 46, kDialsR.getY() + 5, 30, 12, juce::Justification::centred, false);
+    g.drawText ("dark", rx + 16, kDialsR.getY() + 5, 30, 12, juce::Justification::centred, false);
+    // what the preset does, while it is as it came
+    if (line.isEmpty()) return;
+    juce::Path d; const float cx = 27.0f, cy = 582.0f;
+    d.addQuadrilateral (cx, cy - 4.0f, cx + 4.0f, cy, cx, cy + 4.0f, cx - 4.0f, cy);
+    g.setColour (P.accent); g.fillPath (d);
+    g.setColour (P.ink); g.setFont (sk::gm::italic (15.5f));
+    g.drawFittedText (line, 38, 571, 820, 22, juce::Justification::centredLeft, 1, 0.8f);
 }
 
 void CremaEditor::tick()
@@ -583,16 +602,24 @@ void CremaEditor::tick()
     if (shotButton->getButtonText() != t) shotButton->setButtonText (t);
     shotButton->setToggleState (shot, juce::dontSendNotification);
     matchButton->setToggleState (typed.getParam (pMatch) > 0.5f, juce::dontSendNotification);
+    followButton->setToggleState (typed.getParam (pFollow) > 0.5f, juce::dontSendNotification);
     deltaButton->setToggleState (typed.getParam (pDelta) > 0.5f, juce::dontSendNotification);
+    const int idx = typed.getPresetIndex();
+    const juce::String l = idx >= 0 && idx < typed.numFactoryPresets() && ! typed.presetIsEdited() ? juce::String (presetLine (idx)) : juce::String();
+    if (l != line) { line = l; repaint (18, 568, 844, 28); }
     const int solo = (int) std::lround (typed.getParam (pSolo));
     for (int i = 0; i < 3; ++i) solos[(size_t) i]->setToggleState (solo == i + 1, juce::dontSendNotification);
 }
 
-void CremaEditor::status (juce::String& s)
+// the line at the foot of the window (the place of the kit's status line belongs to what the preset does)
+void CremaEditor::footer (juce::String& left, juce::String& right)
 {
+    Editor::footer (left, right);   // (right: Stereo, Binaural, 5.1 or 7.1)
     const auto& v = scene.currentView();
-    s = typed.getParam (pMatch) > 0.5f ? "Level match " + juce::String (v.matchDb >= 0.05f ? "+" : "") + juce::String (v.matchDb, 1) + " dB" : juce::String ("Level match off");
+    juce::String s = typed.getParam (pMatch) > 0.5f ? "Level match " + juce::String (v.matchDb >= 0.05f ? "+" : "") + juce::String (v.matchDb, 1) + " dB" : juce::String ("Level match off");
+    if (typed.getParam (pFollow) > 0.5f && scene.hasView() && v.follow) s << "   .   following peaks at " << juce::String ((int) std::lround (v.followDb)) << " dB";
     if (typed.getParam (pDelta) > 0.5f) s << "   .   delta: only what changes";
     if (const int solo = (int) std::lround (typed.getParam (pSolo)); solo > 0) s << "   .   solo: " << juce::String (kBands[juce::jlimit (0, 2, solo - 1)]).toLowerCase();
     if (typed.getParam (pPull) < 0.5f && typed.getParam (pShot) < 0.5f) s << "   .   Pull is at 0: your sound as it was";
+    right = s + "   .   " + right;
 }

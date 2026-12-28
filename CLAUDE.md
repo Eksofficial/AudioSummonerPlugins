@@ -57,6 +57,7 @@ Tune from my listening notes:
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
 - **Glacier** 0.1.0 (`docs/GLACIER.md`): preset levels, the five built-in ices, Freeze and the Current by ear; name of its website page and price.
+- **Crema** 2.3.0 (`docs/CANTRIPS.md`): the 16 presets, Follow Level and Roast on real recordings.
 - **Biome** 1.7.0 (`docs/BIOME.md`): the cuts, fades, levels and distances on real recordings.
 - **Tank** 0.1.1 (`docs/TANK.md`): the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
 - **Forsaken** 0.2.0 (`docs/FORSAKEN.md`): the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.

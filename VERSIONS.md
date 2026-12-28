@@ -110,7 +110,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Pestilence | 0.7.3 |
 | | | Carrion | 0.8.3 |
 | | | Blinkstep | 0.8.1 |
-| | | Crema | 2.2.0 |
+| | | Crema | 2.3.0 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.7.0 |
 | | | AshesFX | 0.7.0 |
@@ -147,6 +147,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Aether 1.24.2 (2026-12-28): it compiles on Windows
 - The Mode menu's code did not compile with Microsoft's compiler, so 1.24.0 and 1.24.1 never had a Windows build. Sound and window are the same.
 - Manual, readme, screenshots and the website page are brought up to 1.24: Voice, the chord on the dial, LISTEN, 38 presets, 4 modes.
+### Crema 2.3.0 (2026-12-28): presets that sound apart
+- **16 presets in place of 19**, one job each. The old ones were nearly one sound: on generated drums, voice, pad, impact, footsteps and a mix they differed by 2.2 dB on average with loudness evened out (House Blend and Drum Bus Glue by 0.2); the new ones differ by 5.6. Kept and retuned: House Blend, Room Behind the Drums, Hold the Boom, Tame the Harsh Top, Footstep Detail, Trailer Slab. Rebuilt under a new name: Loud and Close (Double Shot), Voice Up Close (Voice Forward), Crushed to Grit (Sci-fi Grit), Tail Bloom (Impact Bloom). New: Lift the Quiet Parts, Flatten the Hits, Hits Jump Out, Pump and Breathe, Thick and Dark, Air on Top.
+- **Follow Level** (a button, on in new instances): the Up and Down lines move with how loud the sound is, Floor half as far, so a preset does the same to a quiet sound as to a loud one. In surround all speakers share one memory. With it Level Match starts near its target, holds in gaps, and is quicker when a quieter part follows a loud one.
+- **Roast** (-100 to 100, 0 = none): colours the squeezed part. Dark thickens lows and mids and folds the top down; light makes a new top from the mids.
+- **The window:** a line that says what the preset does, Roast and FOLLOW LEVEL, Up share and Down share on the bands, and coffee that turns lighter or darker with Roast.
+- **Old sessions and user presets keep their sound** (Follow Level and Roast stay off in them; 160 pairs of random settings bit-identical to 2.2.0, mono to 7.1, 44.1 to 192 kHz). A session from before shows Custom as its preset, and a host that automates the preset number lands on another preset. `CremaBands.h` is untouched, so Cabal is the same.
 
 ### Exorcist 2.5.0, Coven 1.11.0, Crema 2.2.0, Leyline 1.10.0, Sieve 1.15.0 (2026-12-28): the grimoire look
 - Cut corners, fine lines and Cormorant Garamond, as in Testudo and Cabal. Dark keeps each plugin's own colours, Light is the parchment. Every control is where it was and the sound is unchanged. Crema gets a line under its name, and its preset arrows stand at the ends of the name.

@@ -757,15 +757,17 @@ A multiband transient shaper with a saturator in every band (paid, licence produ
 Any voice, mostly speech, becomes a choir, a chant or a crowd (a Rite, free, adapted from Warband's group idea; `ThrongDsp.h`, `docs` in VERSIONS.md "Throng 1.0.0"). Chantry is a tuned delay bank; Throng is individual people. The voice is cleaned first (plosive softener, look-ahead de-esser, 60 Hz high-pass) and copied to up to sixteen people, each reading it through a grain pitch shifter with their own timing, drifting tuning, size of voice, tone, breath and place. Style (Choir, Chant, Crowd), Group, Variety, Harmony (Octaves, Fifths, Major, Minor on a share of the people, no pitch tracking), Spread (front of a stereo field, or round a 5.1 / 7.1 listener), Room (Hall, Chapel, Open Air), De-ess, Lead Voice, Crowd Seed. The group is levelled to the voice (power division plus a slow RMS follower), so it stays as loud as the voice at any size. Latency 64 ms. Engine tested offline on synthetic speech (`plugins/cantrips3/Throng/tests/t_thr.cpp`, 17 checks); not heard: every timing, detune, size and level is a first guess; the Chant style is the least distinct (looser timing and no vibrato). Not done: tempo-synced chant, per-person pitch tracking, export of takes.
 
 ## Crema - three-band crema for anything (cantrips, 2026-12-15)
-(2.1.0; free; 19 presets; group `cantrips`; engine tested offline with synthetic signals.) Upward and downward compression in three bands, the
+(2.3.0; free; 16 presets; group `cantrips`; engine tested offline with synthetic signals.) Upward and downward compression in three bands, the
 loud-and-close OTT sound, with a Pull that brews it into your sound. Mono, stereo, 5.1 and 7.1; latency 1.5 ms (the Ceiling limiter).
 - **On screen (2.0.0, a wide Rite: `SkRiteWide.h`, no longer a Cantrip window; the folder and group stay `cantrips`)**: across the top Low Split (40 to 400 Hz, 88) and
   High Split (1 to 8 kHz, 2.5 k), dragged on a 20 Hz to 20 kHz strip whose bands are tinted by what they do. Left, the pixel machine (`CremaScene`, 144 x 197, drawn at 2x; the
   old picture moved by `kOx`, `kOy`): the lever sits at Pull (up = your sound, down = all crema), dips when a shot is pulled, and can be dragged. The gauge reads how hard the
   bands work (the mean of the three band gains, 0 to 12 dB, scaled by Pull), the lamps are low, mid, high (amber lifting, red pressing, a white mark under a soloed band), the
   stream follows the output level and the cup fills (thicker crema at more Pull) and is swapped when full. Right, a plate per band: the meter (level, the Down line in red and the
-  Up line in amber, both dragged, Floor dotted, the gain now as a thin bar), the band's share of Up and of Down (0 to 200 %), Level (+-12 dB, on the squeezed part), SOLO.
-  Under them **Pull** (default 40 %), **Up**, **Down**, **Time** (50 % each), Input, Floor, Output; then **PULL A SHOT** (STOP THE SHOT while on), LEVEL MATCH, DELTA.
+  Up line in amber, both dragged, Floor dotted, the gain now as a thin bar), the band's Up share and Down share (0 to 200 %), Level (+-12 dB, on the squeezed part), SOLO.
+  Under them **Pull** (default 40 %), **Up**, **Down**, **Time** (50 % each), **Roast** (light to dark; the coffee takes its colour), Input, Floor, Output; then **PULL A SHOT** (STOP THE SHOT while on), LEVEL MATCH, FOLLOW LEVEL, DELTA.
+  Under the buttons a sentence says what the factory preset does (`kPresetLines`, in the presets' order) while it is untouched; the footer shows the level match and the peak level being followed. With FOLLOW LEVEL
+  the meters draw the level against the lines, so the lines stand still.
   Gear: Light mode, Stereo Link (Linked / Dual), Ceiling. Undo and redo in the header.
 - **Engine** (`CremaDsp.h`): Linkwitz-Riley crossovers (24 dB per octave) as in Reckoner's multiband, so the bands add back flat. Each band: a peak detector
   (13 ms hold, 5 ms fall) and one gain in dB = the lift below the band's Up line (-40 dBFS by default; it stops at the Down line; Up: up to 4:1, at most +24 dB, faded out over the 6 dB above Floor) minus the cut above
@@ -774,12 +776,17 @@ loud-and-close OTT sound, with a Pull that brews it into your sound. Mono, stere
   the squeezed part. Level match turns the squeezed part toward the clean bands over about 400 ms (at most +-12 dB, held through silence). PULL A SHOT takes Pull
   toward 100 % (about 150 ms) and back (about 400 ms). Delta plays output minus the clean bands. Surround: every pair (L R, C, Ls Rs, Lsr Rsr) has its own Crema,
   the LFE is only delayed by the limiter's look-ahead.
+- **Follow Level** (2.3.0, `crm::Follow`; on in new instances, 0 in older sessions and user presets: `CremaTraits::upgradeState`, `upgradePreset`): a memory of the sound's peaks before Input (up in 2 ms, down 6 dB in 5 s,
+  held 34 dB under it; a part 10 dB quieter that lasts 1.5 s, or 3 s when 34 dB quieter, is gone down to at 6 dB a second; nothing under -60 dBFS counts). The lines are written for a peak of -8 dBFS and move by the difference
+  (-30 to +12 dB), Floor by half of it. 5.1 and 7.1 share one memory (`Multi::all`, without the LFE). With it Level match starts at `settledMatch()`, holds while the pair is 25 dB under its own peaks, and runs at 90 ms once a quieter part has lasted 0.3 s.
+- **Roast** (2.3.0): on the squeezed part, before Level match. Dark: a lopsided tanh round each band's Down line on lows and mids, the high band down by up to 9 dB, the low band up by 2.5. Light: harmonics of the mids above 1.2 kHz, high-passed at 3 kHz,
+  the high band up by up to 4 dB, the low band down by 5. The mids' curve runs at twice the rate with the curve averaged between samples: false tones below 19 kHz are at least 53 dB down. Glides over 20 ms, cleared at 0. CPU with dark Roast about 1.6 % stereo, 6 % in 7.1.
 - **Offline test results** (synthetic sines and noise): Pull 0 with Input +12 returns 20 Hz to 18 kHz within 0.0002 dB; Down 100 gives -22.9 dBFS for a -6 dBFS tone
   (20:1 says -23.1); Up 100 lifts a -50 dBFS tone 7.54 dB (4:1 says 7.5) and a tone under Floor 0 dB; attack 4.9 ms and release 127 ms after the hold at Time 50
   (5 and 126.5 set); Level match within 0.06 dB on every preset; silence in = silence out at 44.1 to 192 kHz; block sizes 1 to 4096 identical; no denormals in a
   10 s tail; CPU about 0.8 % of one core in stereo, 3 % in 7.1.
 - **Still missing**: a sidechain (the kit has no bus for it yet).
-- Presets: House Blend, Gentle Crema, Morning Cup, Voice Forward, Drum Bus Glue, Pad Shimmer, Ristretto, Double Shot, Lungo, Sci-fi Grit, Riser Lift, Impact Bloom, UI Crisp; since 2.1.0, with their own Up and Down lines: Whisper Lift, Room Behind the Drums, Hold the Boom, Tame the Harsh Top, Footstep Detail, Trailer Slab.
+- Presets (2.3.0): House Blend, Loud and Close, Lift the Quiet Parts, Flatten the Hits, Hits Jump Out, Pump and Breathe, Voice Up Close, Room Behind the Drums, Footstep Detail, Tail Bloom, Hold the Boom, Tame the Harsh Top, Thick and Dark, Air on Top, Crushed to Grit, Trailer Slab. A new one needs its own job: with loudness evened out the closest two differ by 2.2 dB on average (the 19 before: 0.2).
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Crema/Source plugins/cantrips/Crema/tests/t_crema.cpp -o t_crema && ./t_crema`
 
 ## Blinkstep (cantrips3, redesigned in 0.7.0; full description in `docs/BLINKSTEP.md`)
