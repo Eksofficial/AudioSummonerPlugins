@@ -62,7 +62,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Masquerade (retired) | 2.5.1 |
 | | | Aether | 1.24.3 |
 | | | Reaver | 2.6.0 |
-| | | Revenant | 2.8.1 |
+| | | Revenant | 2.9.0 |
 | | | Slumber | 0.20.0 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.11.0 |
@@ -354,6 +354,12 @@ Moved to `retired/Masquerade`; out of `CMakeLists.txt`, `names.cmake`, `descript
 
 ### Farcall 4.1.0 (2026-12-28): the grimoire look
 - Cut corners, fine lines, Cormorant Garamond and full-height numbers. Dark keeps its own blue, Light is the parchment. Every control is where it was and the sound is unchanged.
+
+### Revenant 2.9.0 (2026-12-29): Render and Live only
+- **Tension is gone** from the window, the help and the presets (its eight, and Tension Build Loud Blow): 16 presets are left. Render and Live sound the same, sample for sample.
+- **Window:** two modes across the top; the swell has eight larger dials (Width is one now); what only Live uses and the levels each have a plate.
+- **Old projects** open and play as they were saved, those in Tension too: neither mode is lit then, the line at the bottom says why, and the three takes still drag out. Every parameter keeps its id and place, so the host's automation list still names the Tension ones. The preset's name follows into the shorter list (a removed one reads Custom).
+- Tests: `t_revenant.cpp` checks the shorter list; `t_tension.cpp` stays for the old projects.
 
 ### Aether 1.24.3, Cataclysm 3.0.2, Revenant 2.8.1, Loot 3.1.2, Crema 2.3.2, Congregation 1.18.2, Corruption 1.19.2, Grindstone 1.19.2, Ono 1.16.1, Ouroboros 1.22.2, Tongues 1.17.1, Wayfarer 1.15.1, Blinkstep 0.8.2, Forsaken 0.3.2, Gradient 0.3.1, Horizon 1.6.2, Reach 1.6.2, Scour 0.7.2, Starchaser 1.8.1, Tank 0.2.2, Throng 1.3.1, Trim 0.5.2, Acolyte 0.3.2, Caltrop 0.10.2, Deadfall 0.12.2, Deathwatch 0.1.3, Palisade 0.7.2, Springald 0.10.2, Testudo 0.10.2 (2026-12-28): the runes round a dial at its maximum are whole
 - They drifted past the edge of the dial's own space and were cut off there; they now fade out before it. The sound is unchanged.

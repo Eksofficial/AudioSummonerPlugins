@@ -1,6 +1,7 @@
 #pragma once
 
-// Revenant, Tension mode (2.0.0): what Gallows was, folded in. Plain C++.
+// Revenant, the old Tension mode (2.0.0 to 2.8.1): what Gallows was, folded in. Plain C++. Since 2.9.0 no window, preset or help offers it;
+// it is kept only so that a project saved with it plays as it did.
 //
 // Your sound (looped without a seam if it is shorter than the build) climbs an Arc over Length: the filter closes, the pitch sags
 // (a tape slowing), a pulse quickens and deepens, the level rises; then the Hush (the sound fades away and the quiet holds) and, at the
