@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound (retired) | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
-| Warband | 2.5.2 | Loot | 3.2.0 |
+| Warband | 2.5.2 | Loot | 3.2.1 |
 | Beastiary | 1.37.2 | Lich | 4.0.0 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -40,12 +40,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble (retired) | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.17.1 |
-| Legion | 3.8.0 | Corruption | 1.19.2 |
-| Inferno | 1.6.0 | Congregation | 1.18.2 |
+| Legion | 3.8.0 | Corruption | 1.19.3 |
+| Inferno | 1.6.0 | Congregation | 1.18.3 |
 | Liturgy | 1.21.0 | Ono | 2.0.0 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.3 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.4 |
 | | | Tongues | 1.17.1 |
-| | | Ouroboros | 1.22.3 |
+| | | Ouroboros | 1.22.4 |
 | | | Farcall | 4.1.0 |
 | | | Changeling (retired) | 1.17.1 |
 | | | Wayfarer | 1.15.1 |
@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.10.0 |
 | | | Coven | 1.12.0 |
 | | | Masquerade (retired) | 2.5.1 |
-| | | Aether | 1.24.3 |
+| | | Aether | 1.24.4 |
 | | | Reaver | 2.6.0 |
 | | | Revenant | 2.8.1 |
 | | | Slumber | 0.20.0 |
@@ -88,8 +88,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.8.1 |
-| | | Horizon | 1.7.0 |
-| | | Reach | 1.6.2 |
+| | | Horizon | 1.7.1 |
+| | | Reach | 1.6.3 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.2.0 |
 | | | Vane | 1.27.0 |
@@ -103,30 +103,30 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.17.0 |
 | | | Thud | 1.17.0 |
 | | | Throng | 1.3.1 |
-| | | Conflagration | 0.18.1 |
+| | | Conflagration | 0.18.2 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
 | | | Pestilence | 0.8.0 |
 | | | Carrion | 0.9.0 |
-| | | Blinkstep | 0.8.2 |
+| | | Blinkstep | 0.8.3 |
 | | | Crema | 2.3.2 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.8.0 |
 | | | AshesFX | 0.8.0 |
 | | | Cabal | 1.26.3 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.5.2 |
-| | | Scour | 0.7.2 |
+| | | Trim | 0.5.3 |
+| | | Scour | 0.7.3 |
 | | | Effigy (retired) | 0.4.0 |
-| | | Gradient | 0.3.1 |
-| | | Tank | 0.2.2 |
-| | | Forsaken | 0.4.0 |
-| | | Deadfall | 0.12.2 |
-| | | Caltrop | 0.10.2 |
-| | | Springald | 0.10.2 |
-| | | Testudo | 0.10.2 |
-| | | Palisade | 0.7.2 |
+| | | Gradient | 0.3.2 |
+| | | Tank | 0.2.3 |
+| | | Forsaken | 0.4.1 |
+| | | Deadfall | 0.12.3 |
+| | | Caltrop | 0.10.3 |
+| | | Springald | 0.10.3 |
+| | | Testudo | 0.10.3 |
+| | | Palisade | 0.7.3 |
 | DownmixCheck | 1.16.4 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
@@ -135,8 +135,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Pan71 | 1.15.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.6.0 | | |
-| | | Acolyte | 0.3.2 |
-| | | Deathwatch | 0.1.3 |
+| | | Acolyte | 0.3.3 |
+| | | Deathwatch | 0.1.4 |
 
 ## Acolyte
 
@@ -144,6 +144,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Tank 0.2.3, Blinkstep 0.8.3, Forsaken 0.4.1, Gradient 0.3.2, Scour 0.7.3, Trim 0.5.3, Acolyte 0.3.3, Aether 1.24.4, Conflagration 0.18.2, Loot 3.2.1, Congregation 1.18.3, Corruption 1.19.3, Grindstone 1.19.4, Ouroboros 1.22.4, Horizon 1.7.1, Reach 1.6.3, Caltrop 0.10.3, Deadfall 0.12.3, Deathwatch 0.1.4, Palisade 0.7.3, Springald 0.10.3, Testudo 0.10.3 (2026-12-29): the preset arrows stay in one place
+- The two arrows beside the preset name stand at the ends of the box (they moved with the length of the name), so one spot steps through every preset. All the room beside the name steps; the name opens the list, as before. The other Rites already drew them there.
+
 ### Gnomicide 1.16.0, Bonecrawl 1.19.0, DownmixCheck 1.16.4, Beastiary 1.37.2, Ouroboros 1.22.3, Grindstone 1.19.3 (2026-12-29): faults seen while filming the demo videos
 - **Gnomicide:** the Mood you pick works. It was set back to Mischief on every step, and to Fury on any track above about -30 dB. With Moods Change off the picked mood stays; with it on, it is the mood they come back to after a fright, a smash, a click or a long silence. A loud track alone no longer makes them furious. Ten of the 12 presets change (all but Angry Mob and Fury Practice, already in Fury), and most play quieter, because Fury is the loudest mood; the preset values are as they were. `tests/t_mood.cpp` (new): the five moods, Moods Change on and off, quiet and loud.
 - **Bonecrawl:** Battle Sounds is 10 dB lower at every setting (100 % was about 8 dB over a -19 dB track in a steady fight, now 2 dB under). Saved projects and the five presets that use it play the fight quieter; the track and the gear sound the same. The button reads CLEAR THE ROOM (it was cut off), health from 100 up is shown whole, and gold is shortened (23M) before it would touch it.
