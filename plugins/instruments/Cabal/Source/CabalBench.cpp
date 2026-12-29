@@ -5,6 +5,7 @@
 #if CABAL_BENCH
 #include "CabalEditor.h"
 #include "CabalLook.h"
+#include <juce_audio_utils/juce_audio_utils.h>
 
 using namespace cnc;
 
@@ -122,7 +123,7 @@ namespace cnc::ui
                 auto u = std::make_unique<C> (h, std::forward<A> (a)...); auto& c = *u; c.setBounds (r.toNearestInt()); addAndMakeVisible (c); parts.push_back (std::move (u)); return c;
             }
             void hold (std::unique_ptr<Panel> p) { addAndMakeVisible (*p); panels.push_back (p.get()); parts.push_back (std::move (p)); }
-            static juce::StringArray effectNames() { juce::StringArray s; for (int f = 0; f < kFx; ++f) s.add (kFxName[f]); return s; }
+            static juce::StringArray effectNames() { juce::StringArray s; for (const char* n : { "Drive", "Chorus", "Transient", "EQ", "Compressor", "Tape stop", "Delay", "Grain", "Afterimage", "Reverb" }) s.add (n); return s; }   // in the order of cnc::Fx
             // never from inside a child's own click: the children are remade at the next tick
             void go (int m, int f) { h.p.benchSet (m, f); mode = m; effect = f; again = true; }
 
