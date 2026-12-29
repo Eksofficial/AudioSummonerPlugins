@@ -209,13 +209,19 @@ void GrindstoneStage::draw (juce::Graphics& g)
     }
 
     // the middle: where you are
+    // the lines under the time are spaced wide; a long one gets just as much spacing as fits its width, so its end is never cut off
+    const auto fitted = [] (float height, float spacing, const juce::String& t, float width)
+    {
+        const auto f = cinzel (height);
+        while (spacing > 0.0f && juce::GlyphArrangement::getStringWidth (f.withExtraKerningFactor (spacing), t) > width) spacing -= 0.02f;
+        return f.withExtraKerningFactor (juce::jmax (0.0f, spacing));
+    };
     {
         const float secs = haveView ? view.pos * view.seconds : 0.0f;
         g.setColour (P.ink);
         g.setFont (cinzel (24.0f).withExtraKerningFactor (0.06f));
         g.drawText (has ? juce::String (secs, 2) + " s" : juce::String ("--"), juce::Rectangle<float> (c.x - 70.0f, c.y - 24.0f, 140.0f, 28.0f), juce::Justification::centred, false);
         g.setColour (P.accent);
-        g.setFont (cinzel (10.5f).withExtraKerningFactor (0.3f));
         juce::String q = "NO SOUND";
         if (has)
         {
@@ -225,7 +231,8 @@ void GrindstoneStage::draw (juce::Graphics& g)
             const float st = param (pPitch);
             if (std::abs (st) > 0.05f) q += "   " + juce::String (st > 0 ? "+" : "") + juce::String (st, 1) + " ST";
         }
-        g.drawText (q, juce::Rectangle<float> (c.x - 110.0f, c.y + 6.0f, 220.0f, 14.0f), juce::Justification::centred, false);
+        g.setFont (fitted (10.5f, 0.3f, q, 188.0f));
+        g.drawText (q, juce::Rectangle<float> (c.x - 116.0f, c.y + 6.0f, 232.0f, 14.0f), juce::Justification::centred, false);
     }
 
     if (dropping)

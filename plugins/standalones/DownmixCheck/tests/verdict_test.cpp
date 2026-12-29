@@ -10,9 +10,13 @@ int main()
 {
     Params p;
     { ModeAnalysis m; Verdict v = makeVerdict (m, p); check (v.n == 0 && v.level == 0, "all clear gives no issues"); }
-    { ModeAnalysis m; m.flags = flagClipRisk; m.foldPeakDb = 2.3f; Verdict v = makeVerdict (m, p);
+    { ModeAnalysis m; m.flags = flagClipRisk; m.clipPeakDb = 2.3f; Verdict v = makeVerdict (m, p);
       check (v.n == 1 && v.issue[0].kind == issueClip && v.level == 2, "clip risk is an issue");
       check (v.issue[0].nFix == 2 && v.issue[0].fix[0].action == fixNormalise && v.issue[0].fix[1].action == fixTrimDown && v.issue[0].fix[1].value >= 3.0f, "clip risk offers Normalise and a trim of at least 3 dB");
+      Params pn = p; pn.normalise = 1; Verdict wn = makeVerdict (m, pn);
+      check (wn.n == 1 && wn.issue[0].nFix == 1 && wn.issue[0].fix[0].action == fixTrimDown, "a clip that Normalise does not stop still warns, and offers the trim");
+      m.normaliseHelps = false; wn = makeVerdict (m, p);
+      check (wn.issue[0].nFix == 1 && wn.issue[0].fix[0].action == fixTrimDown, "7.1 does not offer Normalise");
       FixTarget t[4]; const int n = fixTargets (v.issue[0].fix[1], p, t); check (n == 1 && t[0].value <= -3.0f, "the trim fix writes a lower output trim");
       Params q = p; q.normalise = 1; Verdict w = makeVerdict (m, q); check (w.issue[0].nFix == 1 && w.issue[0].fix[0].action == fixTrimDown, "with Normalise already on only the trim is offered"); }
     { ModeAnalysis m; m.flags = flagPhaseCollapse; m.correlation = -0.6f; m.disappearMask = (1u << chLFE) | (1u << chC); Verdict v = makeVerdict (m, p);
@@ -25,7 +29,7 @@ int main()
       Params q = p; q.foldLfe = 1; Verdict w = makeVerdict (m, q); check (w.issue[0].nFix == 0, "nothing to offer when Fold LFE is already on"); }
     { ModeAnalysis m; m.levelLossDb = -9.0f; Verdict v = makeVerdict (m, p); check (v.n == 1 && v.issue[0].kind == issueLoss && v.level == 1 && v.issue[0].fix[0].action == fixTrimUp, "a quiet fold-down is a warning with a trim up"); }
     { ModeAnalysis m; m.disappearMask = 1u << chRs; Verdict v = makeVerdict (m, p); check (v.n == 1 && v.issue[0].kind == issueCancel && v.level == 1, "a cancelling channel is a warning"); }
-    { ModeAnalysis m; m.flags = flagClipRisk | flagPhaseCollapse | flagMonoLoss | flagLfeLost; m.foldPeakDb = 1.0f; Verdict v = makeVerdict (m, p); check (v.n == 4 && v.level == 2, "four problems at once are all reported"); }
+    { ModeAnalysis m; m.flags = flagClipRisk | flagPhaseCollapse | flagMonoLoss | flagLfeLost; m.clipPeakDb = 1.0f; Verdict v = makeVerdict (m, p); check (v.n == 4 && v.level == 2, "four problems at once are all reported"); }
 
     // 1.15.0: the pair that cancels, with a fix for just that pair
     {   ModeAnalysis m; m.flags = flagPhaseCollapse; m.disappearMask = (1u << chLs) | (1u << chRs); m.pairA = chLs; m.pairB = chRs; m.pairKeepDb = -30.0f; m.correlation = 0.0f;
@@ -68,7 +72,7 @@ int main()
         check (again.issue[0].nFix < before.issue[0].nFix && (again.issue[0].nFix == 0 || again.issue[0].fix[0].action != before.issue[0].fix[0].action), "and that fix is withdrawn");
         // a new problem appears
         FixChecker f3; f3.begin (before.issue[0], before.issue[0].fix[0], listenMono, before);
-        ModeAnalysis m3; m3.flags = flagClipRisk; m3.foldPeakDb = 3.0f; Verdict after = makeVerdict (m3, p); got = false;
+        ModeAnalysis m3; m3.flags = flagClipRisk; m3.clipPeakDb = 3.0f; Verdict after = makeVerdict (m3, p); got = false;
         for (int i = 0; i < 100 && ! got; ++i) got = f3.update (after, listenMono, true, 0.1);
         check (got && f3.outcome().state == 4 && f3.outcome().other == issueClip, "the issue gone but a clip risk appeared: side effect");
         // worse

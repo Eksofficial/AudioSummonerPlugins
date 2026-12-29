@@ -67,10 +67,10 @@ inline Verdict makeVerdict (const ModeAnalysis& m, const Params& p, float lrImba
 
     if ((m.flags & flagClipRisk) != 0)
     {
-        Issue& i = add (issueClip, m.foldPeakDb);
-        i.badness = std::max (0.0f, m.foldPeakDb);
-        if (! p.normalise) fix (i, fixNormalise);
-        const float down = std::min (12.0f, std::max (1.0f, std::ceil (m.foldPeakDb + 1.0f)));
+        Issue& i = add (issueClip, m.clipPeakDb);   // as it leaves the plugin: Normalise and Trim are already in it
+        i.badness = std::max (0.0f, m.clipPeakDb);
+        if (! p.normalise && m.normaliseHelps) fix (i, fixNormalise);
+        const float down = std::min (12.0f, std::max (1.0f, std::ceil (m.clipPeakDb + 1.0f)));
         if (p.outputTrimDb > -23.0f) fix (i, fixTrimDown, down);
     }
     if ((m.flags & flagPhaseCollapse) != 0)

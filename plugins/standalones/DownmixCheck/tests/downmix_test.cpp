@@ -169,6 +169,28 @@ static void testCentreAndAnalysis (double sr)
         Params p = base(); e.reset(); e.setParams (p); render (e, in, out);
         const Analysis a = e.analysis();
         CHECK ((a.mode[2].flags & flagClipRisk) && ! (a.mode[0].flags & flagClipRisk), "clipRisk st %u 71 %u", a.mode[2].flags, a.mode[0].flags);
+        CHECK (a.mode[2].clipPeakDb > 0.0f && std::fabs (a.mode[2].clipPeakDb - a.mode[2].foldPeakDb) < 0.1f, "clip peak %.2f fold %.2f", a.mode[2].clipPeakDb, a.mode[2].foldPeakDb);
+    }
+    // 1.16.4: the clip warning is about the sound as it leaves the plugin, so it agrees with the output's own peak for every mode, Normalise and Trim
+    for (int set : { coefItu, coefLoudSurrounds, coefDolbyStyle, coefLtRt })
+        for (int mode = 0; mode < kNumModes; ++mode)
+            for (int norm : { 0, 1 })
+                for (float trim : { -12.0f, -3.0f, 0.0f, 12.0f })
+                {
+                    Params p = base(); p.coefSet = set; p.listenMode = mode; p.normalise = norm; p.outputTrimDb = trim;
+                    e.reset(); e.setParams (p); render (e, in, out);
+                    float pk = 0.0f; for (auto& v : out.ch) for (size_t t = v.size() / 2; t < v.size(); ++t) pk = std::max (pk, std::fabs (v[t]));   // (the matrix rings a little higher as it starts)
+                    const ModeAnalysis& m = e.analysis().mode[mode];
+                    CHECK (((m.flags & flagClipRisk) != 0) == (pk > kClipAt), "set %d mode %d norm %d trim %.0f: flag %u, output peak %.3f", set, mode, norm, trim, m.flags & flagClipRisk, pk);
+                    CHECK (! (m.flags & flagClipRisk) || std::fabs (m.clipPeakDb - 20.0f * std::log10 (pk)) < 0.1f, "clip peak %.2f, output %.2f dB", m.clipPeakDb, 20.0f * std::log10 (pk));
+                }
+    {   // full scale on every channel with Normalise: exactly 0 dBFS at the output is no clip; turning Normalise on clears the warning within its one-second hold
+        Params p = base(); p.listenMode = listenStereo;
+        Buf full; fill (full, (long) (1.5 * sr), [&] (long t, int) { return std::sin (2 * M_PI * 200 * t / sr) >= 0 ? 1.0f : -1.0f; });
+        e.reset(); e.setParams (p); render (e, full, out);
+        CHECK (e.analysis().mode[2].flags & flagClipRisk, "full scale without Normalise clips");
+        p.normalise = 1; e.setParams (p); render (e, full, out);
+        CHECK (! (e.analysis().mode[2].flags & flagClipRisk), "still flagged with Normalise on (%.4f dB)", e.analysis().mode[2].outPeakDb);
     }
 }
 

@@ -250,43 +250,21 @@ namespace gnm
             moodNow = m; moodHold = holdS; afterMood = after;
         }
 
+        // The mood you picked is their temper: with Moods Change off they keep it, with it on they come back to it.
         void updateMood (double dt)
         {
-            // Autonomous mood simulation
             silentFor = inLvl < 0.002 ? silentFor + dt : 0.0;
+            anger = std::min (10.0, std::max (0.0, anger - dt * 0.8));   // frights and smashes add to it; it cools down by itself
 
-            // Agitation / anger builds up from sustained loud music or repeated attacks
-            if (inLvl > 0.035) anger = std::min (10.0, anger + dt * 2.2);
-            else anger = std::max (0.0, anger - dt * 0.8);
-
+            if (! swing) { moodNow = mood; moodHold = 0.0; afterMood = -1; return; }
             if (moodHold > 0.0)
             {
                 moodHold -= dt;
-                if (moodHold <= 0.0)
-                {
-                    if (afterMood >= 0) { moodNow = afterMood; moodHold = 4.0; afterMood = -1; }
-                    else if (anger > 2.5) { moodNow = 3; moodHold = 5.0; } // stay furious while agitated
-                    else if (silentFor > 5.0) moodNow = 0;
-                    else moodNow = 1;
-                }
+                if (moodHold > 0.0) return;
+                if (afterMood >= 0) { moodNow = afterMood; moodHold = 4.0; afterMood = -1; return; }
+                if (anger > 2.5) { moodNow = 3; moodHold = 5.0; return; }   // stay furious while agitated
             }
-            else
-            {
-                if (anger > 2.6)
-                {
-                    // Aggressive audio makes them furious
-                    moodNow = 3;
-                    moodHold = 4.0 + 2.0 * rng.uni();
-                }
-                else if (silentFor > 5.0)
-                {
-                    moodNow = 0; // Curious in silence
-                }
-                else
-                {
-                    moodNow = 1; // Mischief by default
-                }
-            }
+            moodNow = silentFor > 5.0 ? 0 : mood;   // a long silence makes them curious
         }
 
         struct Syl : voice::Syllable { int spk = -1; sk::Pan pan; };

@@ -29,12 +29,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.9.1 | Castbound | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.2 | Loot | 3.2.0 |
-| Beastiary | 1.37.1 | Lich | 4.0.0 |
+| Beastiary | 1.37.2 | Lich | 4.0.0 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.15.1 |
+| Incant | 1.3.1 | Gnomicide | 1.16.0 |
 | Hearth | 1.5.1 | Mimic | 1.17.1 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.18.1 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.19.0 |
 |  |  | ItsComing | 1.4.1 |
 |  |  | GoblinGate | 1.16.1 |
 |  |  | Bramble (retired) | 1.11.1 |
@@ -43,9 +43,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 3.8.0 | Corruption | 1.19.2 |
 | Inferno | 1.6.0 | Congregation | 1.18.2 |
 | Liturgy | 1.21.0 | Ono | 2.0.0 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.2 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.3 |
 | | | Tongues | 1.17.1 |
-| | | Ouroboros | 1.22.2 |
+| | | Ouroboros | 1.22.3 |
 | | | Farcall | 4.1.0 |
 | | | Changeling (retired) | 1.17.1 |
 | | | Wayfarer | 1.15.1 |
@@ -127,7 +127,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Springald | 0.10.2 |
 | | | Testudo | 0.10.2 |
 | | | Palisade | 0.7.2 |
-| DownmixCheck | 1.16.3 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.16.4 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
 | Masonry | 1.29.0 | | |
@@ -144,6 +144,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Gnomicide 1.16.0, Bonecrawl 1.19.0, DownmixCheck 1.16.4, Beastiary 1.37.2, Ouroboros 1.22.3, Grindstone 1.19.3 (2026-12-29): faults seen while filming the demo videos
+- **Gnomicide:** the Mood you pick works. It was set back to Mischief on every step, and to Fury on any track above about -30 dB. With Moods Change off the picked mood stays; with it on, it is the mood they come back to after a fright, a smash, a click or a long silence. A loud track alone no longer makes them furious. Ten of the 12 presets change (all but Angry Mob and Fury Practice, already in Fury), and most play quieter, because Fury is the loudest mood; the preset values are as they were. `tests/t_mood.cpp` (new): the five moods, Moods Change on and off, quiet and loud.
+- **Bonecrawl:** Battle Sounds is 10 dB lower at every setting (100 % was about 8 dB over a -19 dB track in a steady fight, now 2 dB under). Saved projects and the five presets that use it play the fight quieter; the track and the gear sound the same. The button reads CLEAR THE ROOM (it was cut off), health from 100 up is shown whole, and gold is shortened (23M) before it would touch it.
+- **DownmixCheck:** the clip warning and Fold Peak read the sound as it leaves the plugin, after Normalise and Trim. With Normalise on it no longer says "will clip" when nothing clips, and it now warns when a raised Trim does clip. The warning keeps showing the peak that clipped for its one second, and 7.1 no longer offers Normalise, which does nothing there. The sound is bit-identical.
+- **Beastiary:** the pop-up heading says PACK BEHAVIOUR (ON) while Answer Each Other or Charge / Flee is up (it always said OFF).
+- **Ouroboros, Grindstone:** the lines in the middle of the ring close up their letter spacing when they are long, so HIDDEN BY BLUR, BREATHES with GHOST, SCRUBBING, WITH MOTHS and the pitch are never cut off.
+
 ### Masonry 1.29.0, Hollow 1.28.0, Pan71 1.15.0, Warband 2.5.2 (2026-12-28): Puppeteer reaches the rooms and the panner
 - **Masonry, Hollow, Pan71:** Puppeteer can move them: size, distance, materials, decay, angle, motion and the rest (52, 44 and 35 controls), and their In Level and Out Level can move other plugins. Left out: the seed and what is set once for a track (preview, stereo track, channels, Room Level, After Masonry). Not moved by Puppeteer they sound exactly as before.
 - They move once per audio block, because a room is rebuilt when its size changes. Your own settings never change, so the live room link between Masonry and Hollow passes on what you set, not what Puppeteer adds.

@@ -17,6 +17,7 @@ namespace bcr
     {
     public:
         static constexpr int NV = 24, NG = 6;
+        static constexpr double kBattleTop = 0.31622776601683794;   // Battle Sounds at 100 %: -10 dB (1.19.0; it was 0 dB, well over the track)
 
         struct View
         {
@@ -111,7 +112,7 @@ namespace bcr
             chain.set (types, amts, bpm, kSlots);
             const int gl = (int) (0.02 * sr);
             mix.to (v[pMix] / 100.0, gl);
-            battle.to (v[pBattle] / 100.0, gl);
+            battle.to (kBattleTop * v[pBattle] / 100.0, gl);
             outGain.to (sk::dbToLin (v[pOutput]), gl);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             dirty = false;

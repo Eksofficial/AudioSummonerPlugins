@@ -302,8 +302,13 @@ void StatusRow::paint (juce::Graphics& g)
     }
     else
     {
-        sk::cantrip::drawText (g, "GOLD " + juce::String (d.gold), 0, 4, 2, P.gold);
-        sk::cantrip::drawText (g, "HP " + juce::String ((int) d.hp) + "/" + juce::String (d.maxHp()), 150, 4, 2, juce::Colour (0xffe86a5a));
+        // health keeps its place until it needs more room (from 100 up), then moves left so its end stays in the row; a fortune is shortened before it would touch it
+        const auto hp = "HP " + juce::String ((int) d.hp) + "/" + juce::String (d.maxHp());
+        const int hx = juce::jmin (150, getWidth() - sk::cantrip::textWidth (hp, 2) - 2);
+        auto gold = "GOLD " + juce::String (d.gold);
+        if (sk::cantrip::textWidth (gold, 2) + 8 > hx) gold = "GOLD " + (d.gold < 1000000 ? juce::String (d.gold / 1000) + "K" : juce::String (d.gold / 1000000) + "M");
+        sk::cantrip::drawText (g, gold, 0, 4, 2, P.gold);
+        sk::cantrip::drawText (g, hp, hx, 4, 2, juce::Colour (0xffe86a5a));
     }
 }
 
@@ -469,7 +474,7 @@ void BonecrawlEditor::tick()
     if (const auto r = proc.state->state.getProperty ("run", "").toString(); r != lastRun) { lastRun = r; dungeon.game.load (r.toStdString()); saveTicks = 0; }
     if (++saveTicks >= 50) { saveTicks = 0; saveRun(); }
     if (restButton != nullptr)
-        restButton->setButtonText (dungeon.game.camping ? "BACK TO THE FIGHT" : (dungeon.game.canCamp() ? "REST AT CAMP" : "CAMP: CLEAR THE ROOM"));
+        restButton->setButtonText (dungeon.game.camping ? "BACK TO THE FIGHT" : (dungeon.game.canCamp() ? "REST AT CAMP" : "CLEAR THE ROOM"));
     if ((typed.getParam (pRest) > 0.5f) != dungeon.game.camping) typed.setParamFromUi (pRest, dungeon.game.camping ? 1.0f : 0.0f);
 }
 

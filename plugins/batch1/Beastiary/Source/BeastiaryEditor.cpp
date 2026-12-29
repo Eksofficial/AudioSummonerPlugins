@@ -592,7 +592,7 @@ namespace
             g.setColour (skc::brass);
             g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
             g.drawText ("LISTENING & RENDERING", 14, 8, 272, 16, juce::Justification::centredLeft, false);
-            g.drawText ("PACK BEHAVIOUR (OFF)", 14, extrasY, 272, 16, juce::Justification::centredLeft, false);
+            g.drawText (behaving ? "PACK BEHAVIOUR (ON)" : "PACK BEHAVIOUR (OFF)", 14, extrasY, 272, 16, juce::Justification::centredLeft, false);
         }
 
     private:
@@ -605,6 +605,9 @@ namespace
             lfe->setDimmed (! surround, "5.1 / 7.1 only");
             headphones->setAlpha (surround ? 0.4f : 1.0f);
             headphones->setInterceptsMouseClicks (! surround, ! surround);
+            // the heading says ON while the pack does something by itself (Charge Now and Fly-by Now are one-shots)
+            const bool on = proc.getParam (pAnswer) > 0.0f || proc.getParam (pCharge) != 0.0f;
+            if (on != behaving) { behaving = on; repaint(); }
         }
 
         sk::SkProcessorBase& proc;
@@ -614,6 +617,7 @@ namespace
         std::unique_ptr<Row> answer, charge, flyTime;
         std::unique_ptr<sk::ui::ChoiceGrid> flyPath;
         int extrasY = 150;
+        bool behaving = false;
     };
 }
 

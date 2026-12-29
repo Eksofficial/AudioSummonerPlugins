@@ -477,7 +477,7 @@ void DownmixCheckAudioProcessorEditor::drawAnalysis (juce::Graphics& g)
         { "LEVEL LOSS",    dbText (m.levelLossDb) + " dB",                          m.levelLossDb < -6.0f },
         { "CORRELATION",   juce::String (m.correlation, 2),                          (m.flags & dmx::flagPhaseCollapse) != 0 },
         { "MONO COLLAPSE", dbText (m.monoCollapseDb) + " dB",                        (m.flags & dmx::flagMonoLoss) != 0 },
-        { "FOLD PEAK",     dbText (m.foldPeakDb) + " dBFS",                          (m.flags & dmx::flagClipRisk) != 0 } };
+        { "FOLD PEAK",     dbText ((m.flags & dmx::flagClipRisk) != 0 ? m.clipPeakDb : m.outPeakDb) + " dBFS", (m.flags & dmx::flagClipRisk) != 0 } };
     const float w = analysisRect.getWidth() / 4.0f;
     for (int i = 0; i < 4; ++i)
     {

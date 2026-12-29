@@ -40,6 +40,7 @@ static constexpr double kSmoothTauSec = 0.015;        // gains, coefficients, bl
 static constexpr double kModeFadeSec = 0.030;         // listen-mode crossfade
 static constexpr double kLimReleaseSec = 0.050;
 static constexpr double kClipHoldSec = 1.0;
+static constexpr float kClipAt = 1.0002f;              // over full scale; a peak of exactly 0 dBFS (a full-scale mix with Normalise) is no clip, whatever the rounding
 static constexpr float kLfeLostThresholdDb = -50.0f;  // LFE RMS above this counts as "has energy"
 static constexpr float kCancelDb = -6.0f;             // pair cancellation for "disappears"
 static constexpr float kMonoLossDb = -6.0f;
@@ -85,7 +86,10 @@ struct ModeAnalysis
     float correlation = 0.0f;     // fold L/R correlation (-1..1; mono = 1; 0 when silent)
     float monoCollapseDb = 0.0f;  // RMS((L+R)/2) vs RMS(L,R) of the fold's L/R (mono uses Lo/Ro)
     float foldPeakDb = kFloorDb;  // un-normalised, untrimmed fold peak (300 ms release)
-    uint32_t flags = 0;           // Flag bits
+    float outPeakDb = kFloorDb;   // the same peak as it leaves the plugin, after Normalise and Trim (300 ms release)
+    float clipPeakDb = kFloorDb;  // while flagClipRisk is up: the peak that clipped (> 0 dBFS), held as long as the flag
+    bool normaliseHelps = true;   // false for 7.1, which has no fold for Normalise to lower
+    uint32_t flags = 0;           // Flag bits (flagClipRisk is judged on the sound as it leaves, after Normalise and Trim)
     uint32_t disappearMask = 0;   // bit c = input channel c cancels > 6 dB against another channel
     int pairA = -1, pairB = -1;   // the two input channels that cancel most in this fold (-1: none)
     float pairKeepDb = 0.0f;      // what those two keep of their own power when summed (dB, <= -2.2; -40 floor)
@@ -198,6 +202,7 @@ public:
         std::memset (inPowS, 0, sizeof (inPowS)); std::memset (slowPow, 0, sizeof (slowPow));
         std::memset (inPkEnv, 0, sizeof (inPkEnv));
         std::memset (foldPkEnv, 0, sizeof (foldPkEnv));
+        std::memset (outPkEnv, 0, sizeof (outPkEnv)); std::memset (clipPk, 0, sizeof (clipPk));
         std::memset (clipCount, 0, sizeof (clipCount));
         lfeGuardPowS = 0.0; grEnv = 0.0f;
         lowMainsPowS = 0.0; std::memset (foldLowA, 0, sizeof (foldLowA)); std::memset (foldLowB, 0, sizeof (foldLowB));
@@ -380,7 +385,7 @@ private:
     {
         double inSq[kNumCh] = {}, cov[36] = {}, lfeSq = 0.0;
         double lowMainsSq = 0.0, fA[3] = {}, fB[3] = {};   // the low band (below the crossover): the mains, and the stereo / mono / quad folds without and with the LFE
-        float inPk[kNumCh] = {}, foldPk[kNumModes] = {}, minG = 1.0f;
+        float inPk[kNumCh] = {}, foldPk[kNumModes] = {}, outPk[kNumModes] = {}, minG = 1.0f;
         float* const dl = delayBuf.data();
 
         for (int t = off; t < off + len; ++t)
@@ -475,11 +480,21 @@ private:
             float pk0 = 0.0f;
             for (int c = 0; c < kNumCh; ++c) pk0 = std::max (pk0, std::fabs (s[c]));
             const float pk1 = std::max ({ std::fabs (s[chL]), std::fabs (s[chR]), std::fabs (s[chC]), std::fabs (s[chLFE]), std::fabs (ls5), std::fabs (rs5) });
-            foldPk[0] = std::max (foldPk[0], pk0);
-            foldPk[1] = std::max (foldPk[1], pk1);
-            foldPk[2] = std::max (foldPk[2], std::max (std::fabs (lo), std::fabs (ro)));
-            foldPk[3] = std::max (foldPk[3], std::fabs (mo));
-            foldPk[4] = std::max ({ foldPk[4], std::fabs (loQ), std::fabs (roQ), std::fabs (ls5), std::fabs (rs5) });
+            const float pks[kNumModes] = { pk0, pk1, std::max (std::fabs (lo), std::fabs (ro)), std::fabs (mo),
+                                           std::max ({ std::fabs (loQ), std::fabs (roQ), std::fabs (ls5), std::fabs (rs5) }) };
+
+            // --- each mode's gain with Normalise (1 without it)
+            const float sumSt = 1.0f + cC + cS * (1.0f + cR) + cLf;
+            const float sumQd = std::max (1.0f + cC + cLf, 1.0f + cR);
+            const float sums[kNumModes] = { 1.0f, 1.0f + cR, sumSt, sumSt, sumQd };
+            float gMode[kNumModes];
+            for (int m = 0; m < kNumModes; ++m)
+            {
+                const float gN = sums[m] > 1.0f ? 1.0f / sums[m] : 1.0f;
+                gMode[m] = 1.0f + nB * (gN - 1.0f);
+                foldPk[m] = std::max (foldPk[m], pks[m]);
+                outPk[m] = std::max (outPk[m], pks[m] * gMode[m] * trim);
+            }
 
             for (int i = 0, k = 0; i < kNumCh; ++i)
                 for (int j = i; j < kNumCh; ++j, ++k) cov[k] += (double) s[i] * s[j];
@@ -487,17 +502,13 @@ private:
             // --- listen-mode crossfade (normalised weights, so overlapping switches stay continuous)
             float o[kNumCh] = {};
             float wsum = 0.0f;
-            const float sumSt = 1.0f + cC + cS * (1.0f + cR) + cLf;
-            const float sumQd = std::max (1.0f + cC + cLf, 1.0f + cR);
             for (int m = 0; m < kNumModes; ++m)
             {
                 if (w[m] < wTarget[m]) w[m] = std::min (wTarget[m], w[m] + fadeStep);
                 else if (w[m] > wTarget[m]) w[m] = std::max (wTarget[m], w[m] - fadeStep);
                 if (w[m] <= 0.0f) continue;
                 wsum += w[m];
-                float sumAbs = m == listen71 ? 1.0f : (m == listen51 ? 1.0f + cR : (m == listenQuad ? sumQd : sumSt));
-                const float gN = sumAbs > 1.0f ? 1.0f / sumAbs : 1.0f;
-                const float gm = w[m] * (1.0f + nB * (gN - 1.0f));
+                const float gm = w[m] * gMode[m];
                 switch (m)
                 {
                     case listen71: for (int c = 0; c < kNumCh; ++c) o[c] += gm * s[c]; break;
@@ -518,7 +529,7 @@ private:
         pushActivity (len, inSq);
         chunkLowMainsSq = lowMainsSq;
         for (int k = 0; k < 3; ++k) { chunkFoldA[k] = fA[k]; chunkFoldB[k] = fB[k]; }
-        updateAnalysis (len, inSq, inPk, cov, foldPk, lfeSq, minG);
+        updateAnalysis (len, inSq, inPk, cov, foldPk, outPk, lfeSq, minG);
     }
 
     // Hold-min over W samples then a W-sample box average: the gain applied to a sample that
@@ -551,7 +562,7 @@ private:
     }
 
     void updateAnalysis (int len, const double* inSq, const float* inPk, const double* cov,
-                         const float* foldPk, double lfeSq, float minG)
+                         const float* foldPk, const float* outPk, double lfeSq, float minG)
     {
         const double a = std::exp (-(double) len / (kAnalysisTauSec * sr));
         const float af = (float) a;
@@ -676,7 +687,12 @@ private:
 
             foldPkEnv[m] = std::max (foldPk[m], foldPkEnv[m] * af);
             ma.foldPeakDb = lin2db (foldPkEnv[m]);
-            if (foldPk[m] > 1.0f) clipCount[m] = clipHold; else clipCount[m] = std::max (0, clipCount[m] - len);
+            outPkEnv[m] = std::max (outPk[m], outPkEnv[m] * af);
+            ma.outPeakDb = lin2db (outPkEnv[m]);
+            if (outPk[m] > kClipAt) { clipPk[m] = std::max (outPk[m], clipPk[m] * af); clipCount[m] = clipHold; }
+            else if ((clipCount[m] = std::max (0, clipCount[m] - len)) == 0) clipPk[m] = 0.0f;
+            ma.clipPeakDb = lin2db (clipPk[m]);
+            ma.normaliseHelps = m != listen71;
 
             uint32_t f = 0;
             const float corrForPhase = m == listenMono ? 1.0f : ma.correlation;
@@ -765,7 +781,7 @@ private:
     double covS[36] = {}, inPowS[kNumCh] = {}, lfeGuardPowS = 0.0;
     double lowMainsPowS = 0.0, foldLowA[3] = {}, foldLowB[3] = {}, chunkLowMainsSq = 0.0, chunkFoldA[3] = {}, chunkFoldB[3] = {};
     float lfeFoldLin = 1.0f;
-    float inPkEnv[kNumCh] = {}, foldPkEnv[kNumModes] = {}, grEnv = 0.0f;
+    float inPkEnv[kNumCh] = {}, foldPkEnv[kNumModes] = {}, outPkEnv[kNumModes] = {}, clipPk[kNumModes] = {}, grEnv = 0.0f;
     int clipCount[kNumModes] = {};
     Analysis work, pub;
 
