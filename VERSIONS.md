@@ -62,7 +62,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Masquerade (retired) | 2.5.1 |
 | | | Aether | 1.24.3 |
 | | | Reaver | 2.6.0 |
-| | | Revenant | 2.8.1 |
+| | | Revenant | 2.9.0 |
 | | | Slumber | 0.20.0 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.11.0 |
@@ -102,7 +102,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Fray | 1.16.0 |
 | | | Vault | 1.17.0 |
 | | | Thud | 1.17.0 |
-| | | Throng | 1.3.1 |
+| | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.1 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
@@ -147,6 +147,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Tank 0.3.0 (2026-12-29): a pulled spring is heard
 - **Pull, and a spring dragged on the screen:** the springs twang when they are pulled and louder when they are let go, in all 26 presets. With nothing ringing in them they used to move in silence; only the presets that howl by themselves were heard. The further the pull, the louder; Pull Amount 0 stays silent.
 - Springs that already ring loudly only bend, as before. Your track, kicks, notes, plucks and the dragged-out takes sound the same (all 26 presets bit for bit, stereo and 7.1). New test `tests/t_pull.cpp`.
+
+### Throng retired (2026-12-29)
+Moved to `retired/Throng`; out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 4. Last version 1.3.1. The REAPER script's Choir and crowd chain starts with Chantry 2's Choir now, and its Alien and monster voice chain no longer offers Throng.
 
 ### Gnomicide 1.16.0, Bonecrawl 1.19.0, DownmixCheck 1.16.4, Beastiary 1.37.2, Ouroboros 1.22.3, Grindstone 1.19.3 (2026-12-29): faults seen while filming the demo videos
 - **Gnomicide:** the Mood you pick works. It was set back to Mischief on every step, and to Fury on any track above about -30 dB. With Moods Change off the picked mood stays; with it on, it is the mood they come back to after a fright, a smash, a click or a long silence. A loud track alone no longer makes them furious. Ten of the 12 presets change (all but Angry Mob and Fury Practice, already in Fury), and most play quieter, because Fury is the loudest mood; the preset values are as they were. `tests/t_mood.cpp` (new): the five moods, Moods Change on and off, quiet and loud.
@@ -345,6 +348,12 @@ Moved to `retired/Masquerade`; out of `CMakeLists.txt`, `names.cmake`, `descript
 
 ### Farcall 4.1.0 (2026-12-28): the grimoire look
 - Cut corners, fine lines, Cormorant Garamond and full-height numbers. Dark keeps its own blue, Light is the parchment. Every control is where it was and the sound is unchanged.
+
+### Revenant 2.9.0 (2026-12-29): Render and Live only
+- **Tension is gone** from the window, the help and the presets (its eight, and Tension Build Loud Blow): 16 presets are left. Render and Live sound the same, sample for sample.
+- **Window:** two modes across the top; the swell has eight larger dials (Width is one now); what only Live uses and the levels each have a plate.
+- **Old projects** open and play as they were saved, those in Tension too: neither mode is lit then, the line at the bottom says why, and the three takes still drag out. Every parameter keeps its id and place, so the host's automation list still names the Tension ones. The preset's name follows into the shorter list (a removed one reads Custom).
+- Tests: `t_revenant.cpp` checks the shorter list; `t_tension.cpp` stays for the old projects.
 
 ### Aether 1.24.3, Cataclysm 3.0.2, Revenant 2.8.1, Loot 3.1.2, Crema 2.3.2, Congregation 1.18.2, Corruption 1.19.2, Grindstone 1.19.2, Ono 1.16.1, Ouroboros 1.22.2, Tongues 1.17.1, Wayfarer 1.15.1, Blinkstep 0.8.2, Forsaken 0.3.2, Gradient 0.3.1, Horizon 1.6.2, Reach 1.6.2, Scour 0.7.2, Starchaser 1.8.1, Tank 0.2.2, Throng 1.3.1, Trim 0.5.2, Acolyte 0.3.2, Caltrop 0.10.2, Deadfall 0.12.2, Deathwatch 0.1.3, Palisade 0.7.2, Springald 0.10.2, Testudo 0.10.2 (2026-12-28): the runes round a dial at its maximum are whole
 - They drifted past the edge of the dial's own space and were cut off there; they now fade out before it. The sound is unchanged.

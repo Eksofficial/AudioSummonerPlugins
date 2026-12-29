@@ -4,7 +4,7 @@
     python3 tools/reaper/dump_params.py            (needs g++ and the repo only)"""
 import glob, os, re, subprocess, sys, tempfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-PLUGINS = ("Vessel Anvil Prism Loot Forged Chantry2 Nimbus Temper Vault Fray Thud Vane Cataclysm Horizon Reach Reaver Throng Shellshock Slumber "
+PLUGINS = ("Vessel Anvil Prism Loot Forged Chantry2 Nimbus Temper Vault Fray Thud Vane Cataclysm Horizon Reach Reaver Shellshock Slumber "
            "Carrion Pestilence Aether Chisel Warden Exorcist Herald Blinkstep Crema Gurdy Biome Ashes").split()
 names = {}
 for l in open(os.path.join(ROOT, 'Common', 'names.cmake')):
