@@ -117,7 +117,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cabal | 1.26.3 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.2 |
-| | | Scour | 0.7.2 |
+| | | Scour | 0.8.0 |
 | | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.3.1 |
 | | | Tank | 0.2.2 |
@@ -144,6 +144,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Scour 0.8.0 (2026-12-29): drag the order, Delta, Learn only where it learns
+- **Drag a module along the chain** to run it earlier or later; the Order cell is gone. Any order of the nine works. The usual orders keep their 67 ms; one that pulls apart modules which share a stage adds latency (at most 184 ms at 48 kHz), which the screen shows while you drag. A click still picks a module. Reset order is in the gear.
+- **Keep is now Delta** everywhere, in the host's parameter list too (the ids are the same).
+- **Learn** shows on Noise only; on Hum the same key is Learn Hum, which was only in the Mains menu (it is still there). Bypass moved to the cell under Delta.
+- The chain now shows De-bleed second, where it has always run. The latency in the footer is a whole number.
+- Fixed: changing the Order again while the last change was still settling could leave Scour silent.
+- Old projects, presets and automated Orders sound the same: 256 renders and 40 saved projects bit for bit. The setting `order` grew a ninth choice (Your own) without moving the first eight; the dragged order is `chain`. Tests: `t_order` (new), `t_scour`.
+
 ### Gnomicide 1.16.0, Bonecrawl 1.19.0, DownmixCheck 1.16.4, Beastiary 1.37.2, Ouroboros 1.22.3, Grindstone 1.19.3 (2026-12-29): faults seen while filming the demo videos
 - **Gnomicide:** the Mood you pick works. It was set back to Mischief on every step, and to Fury on any track above about -30 dB. With Moods Change off the picked mood stays; with it on, it is the mood they come back to after a fright, a smash, a click or a long silence. A loud track alone no longer makes them furious. Ten of the 12 presets change (all but Angry Mob and Fury Practice, already in Fury), and most play quieter, because Fury is the loudest mood; the preset values are as they were. `tests/t_mood.cpp` (new): the five moods, Moods Change on and off, quiet and loud.
 - **Bonecrawl:** Battle Sounds is 10 dB lower at every setting (100 % was about 8 dB over a -19 dB track in a steady fight, now 2 dB under). Saved projects and the five presets that use it play the fight quieter; the track and the gear sound the same. The button reads CLEAR THE ROOM (it was cut off), health from 100 up is shown whole, and gold is shortened (23M) before it would touch it.
