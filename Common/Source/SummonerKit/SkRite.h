@@ -610,17 +610,12 @@ namespace sk::rite
                 if (proc.presetIsEdited()) word += "*";
                 g.setColour (P.ink);
                 g.setFont (sk::gm::book (13.5f));
-                const float room = b.getWidth() - 52.0f, tw = juce::jmin (room, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), word));
+                const float room = b.getWidth() - 52.0f;   // the name stays between the two zones that step (mouseDown)
                 g.drawFittedText (word, juce::Rectangle<float> (b.getCentreX() - room * 0.5f, b.getY(), room, b.getHeight() - 1.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
                 g.setFont (sk::gm::book (16.0f));
                 for (int side = 0; side < 2; ++side)
                 {
-                   #ifdef SK_GRIMOIRE_R2
-                    const float x = side == 0 ? b.getX() + 12.0f : b.getRight() - 12.0f;   // over the zones that step (22 px, as before the look)
-                    juce::ignoreUnused (tw);
-                   #else
-                    const float x = b.getCentreX() + (side == 0 ? -1.0f : 1.0f) * (tw * 0.5f + 14.0f);
-                   #endif
+                    const float x = side == 0 ? b.getX() + 12.0f : b.getRight() - 12.0f;   // always here, whatever the name's length, over the zones that step
                     g.drawText (juce::String::charToString ((juce::juce_wchar) (side == 0 ? 0x2039 : 0x203a)), juce::Rectangle<float> (x - 8.0f, b.getY() - 1.0f, 16.0f, b.getHeight() - 1.0f), juce::Justification::centred, false);
                 }
                 return;
@@ -660,7 +655,7 @@ namespace sk::rite
         {
             const int n = proc.numPresets();
            #if defined (SK_GRIMOIRE) && ! defined (SK_GRIMOIRE_R2)
-            const int arm = getWidth() / 4;
+            const int arm = 27;   // all the room beside the name: a click there steps, a click on the name opens the list
            #else
             const int arm = 22;
            #endif
