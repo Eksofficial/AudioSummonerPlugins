@@ -151,6 +151,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The chain now shows De-bleed second, where it has always run. The latency in the footer is a whole number.
 - Fixed: changing the Order again while the last change was still settling could leave Scour silent.
 - Old projects, presets and automated Orders sound the same: 256 renders and 40 saved projects bit for bit. The setting `order` grew a ninth choice (Your own) without moving the first eight; the dragged order is `chain`. Tests: `t_order` (new), `t_scour`.
+
 ### Throng retired (2026-12-29)
 Moved to `retired/Throng`; out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 4. Last version 1.3.1. The REAPER script's Choir and crowd chain starts with Chantry 2's Choir now, and its Alien and monster voice chain no longer offers Throng.
 
