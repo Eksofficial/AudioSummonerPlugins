@@ -826,8 +826,14 @@ default:                                                                   // to
     {
         auto* H = &h; std::vector<Panel::Tab> t;
         auto add = [&] (const char* n, int count, int first, Col k) { for (int i = 0; i < count; ++i) t.push_back ({ Str (n) + Str (i + 1), k, first + i, [H, s = first + i] { return H->rowsFrom (s) > 0; }, i == 0 ? Str() : Str (i + 1) }); };      // Env 1, 2, 3, 4: the family's name once
+#if CABAL_BENCH
+        if (which == 0) add ("Env ", 2, kFxBuild ? mEnv1 + 1 : mEnv1, col (T().fam[famEnv]));      // on a source ENV 1 is the volume; on the track, two free ones
+        else if (which == 1) add ("LFO ", 2, mLfo1, col (T().fam[famLfo]));
+        if (which == 0 && kFxBuild) { t[0].name = "Env 1"; t[1].name = "2"; }
+#else
         if (which == 0) add ("Env ", 4, mEnv1, col (T().fam[famEnv]));
         else if (which == 1) add ("LFO ", 6, mLfo1, col (T().fam[famLfo]));
+#endif
         else
         {
             add ("Steps ", 2, mSeq1, col (T().fam[famSeq])); add ("Random ", 2, mRnd1, col (T().fam[famRnd]));

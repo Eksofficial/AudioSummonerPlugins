@@ -92,6 +92,14 @@ on:
         description: 'Deathwatch'
         type: boolean
         default: false
+      cabalbench:
+        description: 'Cabal Bench (test tool)'
+        type: boolean
+        default: false
+      cabalbenchfx:
+        description: 'Cabal Bench FX (test tool)'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -267,5 +275,21 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Deathwatch
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  cabalbench:
+    if: ${{ inputs.cabalbench }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: CabalBench
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  cabalbenchfx:
+    if: ${{ inputs.cabalbenchfx }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: CabalBenchFX
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

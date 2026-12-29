@@ -539,6 +539,10 @@ namespace cnc
 #if CABAL_FX
             s.nextBlock(); input.channels = inputN < 2 ? 2 : inputN; auto now = [this] (int c) { return val (c); }; input.before (s, now, inMute);
             { InputLayer::Note tn[8]; const int m = input.listen (s, now, tn); for (int i = 0; i < m && nEv < kEvents; ++i) { int j = nEv++; for (; j > 0 && ev[(size_t) (j - 1)].at > tn[i].at; --j) ev[(size_t) j] = ev[(size_t) (j - 1)]; ev[(size_t) j] = { tn[i].type, 1, tn[i].note, tn[i].vel, tn[i].at }; } }
+#if CABAL_BENCH
+            // the bench on a track: a silent note is always held, so that the LFOs run with nothing to strike them
+            if (lead() == nullptr && nEv < kEvents) ev[(size_t) nEv++] = { 1, 16, 0, 100, kBlock - 1 };
+#endif
 #endif
             // ---- the events of the 32 samples just past, through the players
             players.setTransport (bpmBlock, ppqBlock, playBlock);
@@ -578,13 +582,17 @@ namespace cnc
             else { placeAll (s.fx, buf, true); placeAll (s.dir, dir, false); }
             #if CABAL_FX
             alignas (32) float live[8][kBlock] {}; placeInput (live, nch, flying && st.flight.input);      // past the stutter, the effects and the end of a gesture: only Main and the limiter are after it
+#if CABAL_BENCH
+            // on the bench the track goes INTO the effects (in Cabal FX it only joined after them)
+            for (int c = 0; c < 8; ++c) for (int k = 0; k < kBlock; ++k) { buf[c][k] += live[c][k]; live[c][k] = 0; }
+#endif
 #endif
             flights.endBlock();
             stutter.process (ch, nch, stut, nst, st, kBlock);
 
             // ---- effects: host values as the newest note's matrix has them
             hostMod = hostBlock;
-            if (s.newest >= 0 && voices[(size_t) s.newest].active) { const auto& m = voices[(size_t) s.newest].mod; for (int c = pFx; c < pEnvs; ++c) if (m.moved (c)) hostMod[(size_t) c] = m.value (c); if (m.moved (pMain)) hostMod[(size_t) pMain] = m.value (pMain); }
+            if (const auto* head = lead()) { const auto& m = head->mod; for (int c = pFx; c < pEnvs; ++c) if (m.moved (c)) hostMod[(size_t) c] = m.value (c); if (m.moved (pMain)) hostMod[(size_t) pMain] = m.value (pMain); }
             const float* kl[8]; const float* kr[8]; for (int l = 0; l < kLayers; ++l) { kl[l] = s.key[l].any ? s.key[l].l + kBlock : nullptr; kr[l] = s.key[l].any ? s.key[l].r + kBlock : nullptr; }
             for (int k = 0; k < 2; ++k) { fx.extra[k][0] = s.send[k].any ? s.send[k].l + kBlock : nullptr; fx.extra[k][1] = s.send[k].any ? s.send[k].r + kBlock : nullptr; }
             fx.process (ch, nch, kl, kr, st, hostMod.data(), bpm, ppq, kBlock);
@@ -631,7 +639,14 @@ namespace cnc
             const double took = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); cpu += ((float) (took * sr / kBlock) - cpu) * 0.01f;
         }
 
-        const Voice* lead() const { return s.newest >= 0 && voices[(size_t) s.newest].active ? &voices[(size_t) s.newest] : nullptr; }
+        const Voice* lead() const
+        {
+            if (s.newest >= 0 && voices[(size_t) s.newest].active) return &voices[(size_t) s.newest];
+#if CABAL_BENCH && CABAL_FX
+            for (const auto& v : voices) if (v.active && v.held) return &v;      // the bench's silent note: the modulators run between hits
+#endif
+            return nullptr;
+        }
         float val (int c) const { const auto* v = lead(); return v != nullptr && v->mod.moved (c) ? v->mod.value (c) : c < kNumParams ? hostBlock[(size_t) c] : s.st->get (c); }       // as the newest note's matrix has it
 
         // The gains of one point round the listener, equal power between the two speakers next to it. 7.1 here is 30, 90 and 145 degrees (the kit's own has the rears at 150), 5.1 is 30 and 110

@@ -114,7 +114,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.8.0 |
 | | | AshesFX | 0.8.0 |
-| | | Cabal | 1.26.3 |
+| | | Cabal | 1.26.4 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.3 |
 | | | Scour | 0.7.3 |
@@ -137,6 +137,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.6.0 | | |
 | | | Acolyte | 0.3.3 |
 | | | Deathwatch | 0.1.4 |
+| | | CabalBench (test tool) | 0.1.0 |
+| | | CabalBenchFX (test tool) | 0.1.0 |
 
 ## Acolyte
 
@@ -144,6 +146,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
+- **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.
+- **CabalBenchFX** (new, a test tool): the filters and effects on a track's audio.
+- **Cabal:** no change in sound or window. Its code now holds the switches the bench is built with.
 ### Tank 0.3.0 (2026-12-29): a pulled spring is heard
 - **Pull, and a spring dragged on the screen:** the springs twang when they are pulled and louder when they are let go, in all 26 presets. With nothing ringing in them they used to move in silence; only the presets that howl by themselves were heard. The further the pull, the louder; Pull Amount 0 stays silent.
 - Springs that already ring loudly only bend, as before. Your track, kicks, notes, plucks and the dragged-out takes sound the same (all 26 presets bit for bit, stereo and 7.1). New test `tests/t_pull.cpp`.
