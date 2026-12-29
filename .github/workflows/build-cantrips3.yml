@@ -24,10 +24,6 @@ on:
         description: 'Reach'
         type: boolean
         default: false
-      throng:
-        description: 'Throng'
-        type: boolean
-        default: false
       blinkstep:
         description: 'Blinkstep'
         type: boolean
@@ -91,14 +87,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Reach
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  throng:
-    if: ${{ inputs.throng }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Throng
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

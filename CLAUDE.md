@@ -72,7 +72,7 @@ Tune from my listening notes:
 - **Cataclysm** 3.0.0 (`docs/CATACLYSM.md`): the one dial by ear on real hits, voices and full mixes, and an old 2.x session opened in a DAW.
 - **Coven** 1.12.0 (`docs/COVEN.md`): Match and Glue on real layers, how fast the memory lets go; next: one Amount for the whole stack. Its PDF manual and picture still show 1.11.
 - **Puppeteer** 2.0.0 (`docs/PUPPETEER.md`): the new window, a duplicated track and a reopened project in a DAW; Masonry, Hollow and Pan71 moved by ear.
-- **Scour, Trim, Throng, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
+- **Scour, Trim, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings.
 
 Still to build or decide:
 - **The grimoire look** (`docs/design-system/grimoire-skin.md`): done; the Pillars stay 3D with its lettering. Covers and manuals show the new windows, except Cabal (its manual text is behind too); 20 more manuals still describe an older version (`docs/OPEN_ITEMS.md`, "Manuals behind").

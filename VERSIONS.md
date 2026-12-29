@@ -102,7 +102,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Fray | 1.16.0 |
 | | | Vault | 1.17.0 |
 | | | Thud | 1.17.0 |
-| | | Throng | 1.3.1 |
+| | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.1 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
@@ -144,6 +144,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Throng retired (2026-12-29)
+Moved to `retired/Throng`; out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 4. Last version 1.3.1. The REAPER script's Choir and crowd chain starts with Chantry 2's Choir now, and its Alien and monster voice chain no longer offers Throng.
+
 ### Gnomicide 1.16.0, Bonecrawl 1.19.0, DownmixCheck 1.16.4, Beastiary 1.37.2, Ouroboros 1.22.3, Grindstone 1.19.3 (2026-12-29): faults seen while filming the demo videos
 - **Gnomicide:** the Mood you pick works. It was set back to Mischief on every step, and to Fury on any track above about -30 dB. With Moods Change off the picked mood stays; with it on, it is the mood they come back to after a fright, a smash, a click or a long silence. A loud track alone no longer makes them furious. Ten of the 12 presets change (all but Angry Mob and Fury Practice, already in Fury), and most play quieter, because Fury is the loudest mood; the preset values are as they were. `tests/t_mood.cpp` (new): the five moods, Moods Change on and off, quiet and loud.
 - **Bonecrawl:** Battle Sounds is 10 dB lower at every setting (100 % was about 8 dB over a -19 dB track in a steady fight, now 2 dB under). Saved projects and the five presets that use it play the fight quieter; the track and the gear sound the same. The button reads CLEAR THE ROOM (it was cut off), health from 100 up is shown whole, and gold is shortened (23M) before it would touch it.

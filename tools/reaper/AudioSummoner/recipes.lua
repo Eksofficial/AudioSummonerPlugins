@@ -283,7 +283,6 @@ R[#R + 1] = { id = "fx_alien_voice", kind = "fx", name = "Alien and monster voic
   tags = { alien = 3, creature = 2.5, voice = 2, horror = 1, weird = 0 },
   slots = {
     S("Aether", { { "Pitch", -10, 5, "size" }, { "Formant", -8, 8, "weird" }, { "Mode", { "Voice", "Spectral" } }, { "Weight", 20, 70 }, { "Mix", 70, 100 } }),
-    S("Throng", { { "Group", 10, 45, "size" }, { "Style", { "Crowd", "Chant" } }, { "Variety", 40, 90, "weird" }, { "Spread", 40, 100 } }, { opt = true }),
     S("Nimbus", { { "Mode", { "Granular", "Spectral" } }, { "Size", 15, 60 }, { "Pitch", -12, 12, "weird" }, { "Density", 30, 80 }, { "Blend", 25, 60 } }),
     S("Fray", { { "Bands", "3 Bands" }, { "Low Mode", "Tube" }, { "Mid Mode", { "Fuzz", "Hard Diode", "Triode" } }, { "Mid Drive", 20, 60, "dirt" }, { "High Mode", { "Soft Clip", "Tape" } }, { "High Drive", 10, 40 }, { "Mix", 35, 80 } }),
     S("Vault", { { "Algorithm", { "Chamber", "Hall" } }, { "Size", 40, 85 }, { "Decay", 1.5, 5, "len" }, { "Mix", 12, 35, "wet" } }),
@@ -293,7 +292,6 @@ R[#R + 1] = { id = "fx_alien_voice", kind = "fx", name = "Alien and monster voic
 R[#R + 1] = { id = "fx_choir_crowd", kind = "fx", name = "Choir and crowd",
   tags = { choir = 3, voice = 2, epic = 1, ethereal = 1, space = 1 },
   slots = {
-    S("Throng", { { "Group", 55, 100, "size" }, { "Style", { "Choir", "Chant", "Crowd" } }, { "Variety", 30, 80 }, { "Harmony", { "Octaves", "Fifths", "Major", "Minor" } }, { "Harmony Amount", 20, 60 }, { "Spread", 55, 100 }, { "Room", 20, 60, "wet" }, { "Space", { "Chapel", "Hall", "Open Air" } } }),
     S("Chantry2", { { "Place 1", "Choir" }, { "Place 2", "Reverb" }, { "Place 3", "Empty" }, { "Place 4", "Empty" }, { "Choir Amount", 60, 95, "amt" }, { "Choir Voices", 6, 8 }, { "Reverb Amount", 20, 45, "wet" }, { "Reverb Length", 2, 6, "len" }, { "Scale", { "Major", "Minor", "Fifths" } } }),
     S("Vault", { { "Algorithm", "Hall" }, { "Size", 65, 100, "size" }, { "Decay", 3, 8, "len" }, { "Shimmer", 0, 40 }, { "Mix", 18, 42, "wet" } }),
     S("Warden", { { "De-esser Mode", 1 }, { "De-esser Threshold", -34, -22 }, { "Limiter", 1 }, { "Ceiling", -1.5 } }, { opt = true }),
