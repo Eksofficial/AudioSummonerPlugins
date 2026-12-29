@@ -63,8 +63,8 @@ namespace
     const char* const kAbout =
         "Tank is a spring reverb you can kick, stretch, overheat and break.\n\n"
         "Your track runs through one to six springs in a pan. A spring sends every frequency along at its own speed, so each echo comes back as a chirp. CHIRP sets how far they spread and which come first: to the right it falls, to the left it rises. A short hit through one Bridge Cable with Chirp to the right is the classic laser (try Blaster).\n\n"
-        "KICK shoves the pan: the springs crash and slap against it. So does a click on the pan, a MIDI note (its velocity is the force) and, with RATTLE, every loud hit on your track. A kick is the only sound Tank makes by itself.\n\n"
-        "STRETCH pulls the springs tight or lets them sag, and bends whatever is ringing. PULL holds them and lets go; or drag a spring on the screen. A click plucks it. The pitch wheel stretches them too.\n\n"
+        "KICK shoves the pan: the springs crash and slap against it. So does a click on the pan, a MIDI note (its velocity is the force) and, with RATTLE, every loud hit on your track. Without a kick, a pluck or a pull, silence in is silence out.\n\n"
+        "STRETCH pulls the springs tight or lets them sag, and bends whatever is ringing. PULL holds them and lets go with a twang; or drag a spring on the screen. A click plucks it. The pitch wheel stretches them too.\n\n"
         "HEAT drives them and feeds them back; from about 70 they howl, at the Howl Tone (under the gear). BREAK wears them out: they sag, then snap one by one and hang there buzzing. SNAP breaks the next one, REPAIR mends them all.\n\n"
         "For a game: drop a sound on the screen (or ARM under the gear) and drag out eight takes of it through the tank, or eight kicks alone.";
 }

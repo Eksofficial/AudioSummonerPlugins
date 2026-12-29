@@ -60,7 +60,7 @@ Tune from my listening notes:
 - **Glacier** 0.1.0 (`docs/GLACIER.md`): preset levels, the five built-in ices, Freeze and the Current by ear; name of its website page and price.
 - **Crema** 2.3.0 (`docs/CANTRIPS.md`): the 16 presets, Follow Level and Roast on real recordings.
 - **Biome** 1.7.0 (`docs/BIOME.md`): the cuts, fades, levels and distances on real recordings.
-- **Tank** 0.1.1 (`docs/TANK.md`): the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
+- **Tank** 0.3.0 (`docs/TANK.md`): the twang of a pull (level, and against the kick), the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
 - **Ono** 2.0.0 (`docs/CANTRIPS.md`): Your Voice on real grunts, Auto Voice's throat, the ten creatures and the 17 presets by ear; grunts of its own for Auto Voice (about 60, recorded by you).
 - **Forsaken** 0.4.0 (`docs/FORSAKEN.md`): Best spot and By itself on real recordings, the 0.4 s between two sounds; the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.
 - **Horizon** 1.7.0 (`docs/CANTRIPS.md`): the live fall on real tracks: how it starts and lands, the last echo's level over the returning track, Repeat While Falling on loops.
