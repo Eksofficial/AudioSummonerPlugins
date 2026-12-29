@@ -14,7 +14,7 @@ Four parameters appended (card IV): **Momentum**, **Combo Window**, **Fatigue**,
 ## Two modes (2.5.0)
 Castbound is Reaver's **Spell** mode; **Swing** is what Reaver was. The switch sits under the name.
 
-- `ReaverModes.h` joins the two: one parameter table (Swing's 34, Mode, Spell's 20 with ids `sp...`; never insert in front of these), 70 presets, help, and `rvm::Dsp`, which runs the engine that is on. `ReaverDsp.h` and `ReaverParams.h` are untouched because Cabal runs them. `SpellDsp.h` and `SpellParams.h` are Castbound's: until Castbound is retired, a fix in one goes in the other.
+- `ReaverModes.h` joins the two: one parameter table (Swing's 34, Mode, Spell's 20 with ids `sp...`; never insert in front of these), 70 presets, help, and `rvm::Dsp`, which runs the engine that is on. `ReaverDsp.h` and `ReaverParams.h` are untouched because Cabal runs them. `SpellDsp.h` and `SpellParams.h` are Castbound's: Castbound is retired (2026-12-28, `retired/Castbound`), so fixes go here only. Its source stays because `tests/t_modes.cpp` compares Spell with it: a wanted change to Spell's sound ends that comparison, not the change.
 - A switch crossfades over 20 ms. The incoming swing first runs unheard until its delay lines are full, and hits are ignored for 0.25 s, so a switch never sets off a swing or a cast.
 - Mode is a saved parameter but not automatable, and Puppeteer cannot move it (`kSideParam`).
 - Memory: one sound, Spell's, saved with the session in both modes. A session from before 2.5.0 opens in Swing and clears it.

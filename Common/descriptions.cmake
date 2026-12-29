@@ -12,7 +12,6 @@ set(SUMMONER_DESC_Hollow "Room reverb tail from geometry: coupled rooms, open do
 set(SUMMONER_DESC_Pan71 "7.1 panner by angle and distance, with orbit and fly-by motion")
 set(SUMMONER_DESC_Beastiary "One growl becomes a pack of creatures: size, snarl, breath, howl")
 set(SUMMONER_DESC_Siegecraft "A battle you walk through, built from your own sounds")
-set(SUMMONER_DESC_Castbound "One sound becomes a whole spell effect, rendered to drag out")
 set(SUMMONER_DESC_Loot "Any short sound becomes a game loot, coin or level-up jingle")
 set(SUMMONER_DESC_Lich "Undead and monster voice designer: ghoul, wraith, demon, dragon")
 set(SUMMONER_DESC_Bonecrawl "A tiny dungeon crawl where the gear you find is the effect")

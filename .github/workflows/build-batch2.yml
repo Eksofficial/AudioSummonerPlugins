@@ -7,10 +7,6 @@ name: Build Batch II
 on:
   workflow_dispatch:
     inputs:
-      castbound:
-        description: 'Castbound'
-        type: boolean
-        default: false
       loot:
         description: 'Loot'
         type: boolean
@@ -29,14 +25,6 @@ on:
         default: false
 
 jobs:
-  castbound:
-    if: ${{ inputs.castbound }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Castbound
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   loot:
     if: ${{ inputs.loot }}
     uses: ./.github/workflows/build-plugin.yml

@@ -40,10 +40,6 @@ on:
         description: '12. Bonecrawl'
         type: boolean
         default: false
-      castbound:
-        description: '15. Castbound'
-        type: boolean
-        default: false
       congregation:
         description: '18. Congregation'
         type: boolean
@@ -123,14 +119,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Bonecrawl
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  castbound:
-    if: ${{ inputs.castbound }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Castbound
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

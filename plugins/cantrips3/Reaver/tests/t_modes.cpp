@@ -1,5 +1,5 @@
-// Reaver's two modes: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Reaver/Source -I plugins/batch2/Castbound/Source plugins/cantrips3/Reaver/tests/t_modes.cpp
-// Part 1 to 5 as the only argument runs one part (they do not depend on each other). Needs Castbound's own source beside it, to compare with.
+// Reaver's two modes: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Reaver/Source -I retired/Castbound/Source plugins/cantrips3/Reaver/tests/t_modes.cpp
+// Part 1 to 5 as the only argument runs one part (they do not depend on each other). Needs the retired Castbound's source beside it, to compare with.
 #include "ReaverModes.h"
 #include "CastboundDsp.h"
 #include <chrono>

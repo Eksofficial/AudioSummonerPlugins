@@ -45,6 +45,8 @@ effect onto that exact hit (design: `retired/Gauntlet/REWORK_GAUNTLET_DESCENT.md
   mixes, Familiar skill, Dry/Wet, Output.
 
 ## Castbound - one sound becomes a whole spell
+(RETIRED 2026-12-28: it is Reaver's Spell mode since Reaver 2.5.0; moved to `retired/Castbound` (last 1.22.0), not built. What follows still describes Spell, see `docs/REAVER.md`.)
+
 Drop a sound on the map (or click the sound card), or press **ARM INPUT** and
 play something on the track: it is recorded as your sound and cast. Press
 **CAST**, then drag the scroll (**DRAG SPELL TO DAW**) onto a track: it is the
@@ -65,7 +67,6 @@ render refreshes by itself a moment after you change anything.
 - ARM INPUT records from the first sound after you arm it until you go quiet
   (up to 6 s). With Lock Randomness on, nothing is recorded.
 - **SAVE SOUND...** in the gear saves your sound as a WAV (1.22.0).
-- Since Reaver 2.5.0 all of this is also Reaver's Spell mode (`docs/REAVER.md`); Castbound stays until it is retired.
 
 ## Leviathan - one sound below the surface
 The input under water (depth darkens and muffles it, a pressure pump squeezes,

@@ -1,4 +1,4 @@
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch2/Castbound/Source plugins/batch2/Castbound/tests/t_cst.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Castbound/Source retired/Castbound/tests/t_cst.cpp
 // Every preset renders a voice-like input: finite, bounded, audible, repeatable.
 #include <cstdio>
 #include <cmath>

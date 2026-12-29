@@ -1,17 +1,17 @@
 {
  "name": "Reaver",
- "tagline": "Your own sound thrown past you: a melee swing designer that makes nothing of its own.",
+ "tagline": "Your own sound swung past you or cast as a spell: melee swings on a path you bend, and five-stage spells to drag out as a WAV.",
  "stats": [
   [
-   "5",
-   "swing types"
+   "2",
+   "modes: Swing and Spell"
   ],
   [
-   "3",
-   "triggers"
+   "10",
+   "weapons"
   ],
   [
-   "42",
+   "70",
    "presets"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Reaver with the Heavy Cleaver preset",
+ "caption": "Reaver in Swing mode with the Heavy Cleaver preset",
  "cover": {
   "motif": "impact",
   "seed": 72
@@ -28,18 +28,20 @@
   {
    "title": "What it is",
    "paras": [
-    "Reaver makes whooshes, swings and fly-bys out of a sound you already have: a scrape, cloth, a gust, a foley layer. It generates nothing. Your sound flies a path round your head, and the plugin gives it the Doppler bend, the pan, the weight and the edge of a real pass-by.",
-    "The circle is the arena seen from above. You are the mark in the middle, up is ahead. Drag the four nodes to bend the path."
+    "Reaver turns a sound you already have into a swing or a spell. A switch under the name picks the mode, and each mode keeps its own settings.",
+    "**Swing** makes whooshes, swings and fly-bys out of a scrape, cloth, a gust or a foley layer. Your sound flies a path round your head, with the Doppler bend, the pan, the weight and the edge of a real pass-by.",
+    "**Spell** builds a whole spell from one sound: a voice, a click, a hum, a breath. It has five stages: **Charge**, **Cast**, **Flight**, **Impact** and **Aura**. The **Element** (Arcane, Fire, Frost, Shadow, Storm or Holy) colours all of them. When it sounds right, drag the finished spell onto a track as a WAV."
    ]
   },
   {
    "title": "Getting started",
    "steps": [
-    "Put Reaver on a track with a scrape, cloth or noise.",
-    "Pick a preset such as **Heavy Cleaver**.",
-    "Drag the nodes on the circle to bend the path.",
-    "Choose a **Trigger**: Loop (swings over and over), On Hit (your sound starts a swing) or Scrub (hold it still).",
-    "Set **Suction** and **Gap** if a hit sound will land at the end of the swing."
+    "Put Reaver on a track with a scrape, cloth or noise. It opens in Swing.",
+    "Pick a preset such as **Heavy Cleaver**, then drag the four nodes on the circle to bend the path.",
+    "Choose a **Trigger**: Loop (swings over and over), On Hit (your sound starts a swing) or Manual (press **SWING NOW**).",
+    "For a spell, press **Spell** under the name, pick **Fireball** and press **CAST**.",
+    "Make the spell yours. Press **ARM INPUT** and play one sound on the track, or drop an audio file on the window.",
+    "Drag **DRAG SPELL TO DAW** onto a track. That is the finished spell as a WAV."
    ]
   },
   {
@@ -52,7 +54,18 @@
     "Suction and Gap"
    ],
    "paras": [
-    "The sound is split into lows, core and highs. Each is delayed by the distance (the true pitch bend), placed left or right with the time difference between your ears, and given its own level from the position and the speed. The last stretch before the end of the swing can swell (Suction) and leave a short hole (Gap) for a hit."
+    "**In Swing**, the sound is split into lows, core and highs. Each is delayed by the distance (the true pitch bend), placed left or right with the time difference between your ears, and given its own level from the position and the speed. The last stretch before the end of the swing can swell (Suction) and leave a short hole (Gap) for a hit.",
+    "**In Spell**, every layer is cut from your sound. Charge gathers grains of it round you, over a riser. Cast is your sound, whole. Flight is a trail that really travels, so the Doppler is true. Impact is your sound slowed and driven, with a body thump and a crack. Aura is a shimmer tail with the element's own texture."
+   ]
+  },
+  {
+   "title": "Spell mode",
+   "bullets": [
+    "Drag on the field to move the target. **Outgoing** casts at it, and **Incoming** makes the spell fly at you.",
+    "ARM INPUT waits for the first sound on the track and records until you go quiet, up to 6 s. With nothing loaded, a built-in spark is used.",
+    "**SAVE SOUND...** in the gear saves the sound you loaded or recorded as a WAV.",
+    "**RESEED** rolls new grains and flutter. Lock Randomness makes every cast the same.",
+    "The dragged WAV is the spell alone, without the dry input."
    ]
   },
   {
@@ -64,6 +77,11 @@
      "What it does"
     ],
     "rows": [
+     [
+      "Mode",
+      "Swing / Spell",
+      "The switch under the name. Swing throws your track past you, live. Spell builds a five-stage spell from one sound you load or record, to cast and drag out. Each mode keeps its own settings. The controls named Spell belong to Spell, the others to Swing."
+     ],
      [
       "Swing",
       "Cleaver / Rapier / Polearm / Flail / Riser / Hammer / Whip / Thrust / Whirl / Scythe",
@@ -223,6 +241,106 @@
       "Path",
       "Weapon / Custom",
       "Weapon: every swing follows its own path (a cleaver chops across you, a spear goes straight ahead, a whip snakes, a scythe reaps low). Custom: the four points you drag on the circle (dragging a point switches to Custom, starting from the weapon's own path)."
+     ],
+     [
+      "Spell Element",
+      "Arcane / Fire / Frost / Shadow / Storm / Holy",
+      "Colours every stage: Arcane, Fire, Frost, Shadow, Storm or Holy."
+     ],
+     [
+      "Spell Pitch",
+      "-24–12 st",
+      "Transposes your sound in every stage."
+     ],
+     [
+      "Spell Power",
+      "0–100 %",
+      "Drive, density and weight of the whole spell."
+     ],
+     [
+      "Spell Charge",
+      "0–100 %",
+      "Level of the gathering cloud and riser."
+     ],
+     [
+      "Spell Charge Time",
+      "0.1–4 s",
+      "How long the spell charges before it's cast."
+     ],
+     [
+      "Spell Cast",
+      "0–100 %",
+      "Level of your sound as it's released."
+     ],
+     [
+      "Spell Projectile",
+      "0–100 %",
+      "Level of the projectile trail."
+     ],
+     [
+      "Spell Flight Time",
+      "0.1–3 s",
+      "How long the spell flies before it lands."
+     ],
+     [
+      "Spell Impact",
+      "0–100 %",
+      "Level of the impact."
+     ],
+     [
+      "Spell Impact Size",
+      "0–100 %",
+      "Lower, longer and heavier impacts."
+     ],
+     [
+      "Spell Aura",
+      "0–100 %",
+      "Level of the shimmer tail and the element's lingering texture."
+     ],
+     [
+      "Spell Aura Time",
+      "0.3–10 s",
+      "How long the aura rings out."
+     ],
+     [
+      "Spell Direction",
+      "Outgoing / Incoming",
+      "Outgoing: you cast it. Incoming: it flies at you and hits."
+     ],
+     [
+      "Spell Target Distance",
+      "2–80 m",
+      "How far away the target is."
+     ],
+     [
+      "Spell Target Angle",
+      "-150–150 deg",
+      "Where the target is around you (0 = in front)."
+     ],
+     [
+      "Spell Curve",
+      "-100–100 %",
+      "How much the flight path bends."
+     ],
+     [
+      "Spell Trigger",
+      "Cast Button / Input Hits",
+      "Cast with the button only, or on every hit of the input."
+     ],
+     [
+      "Spell Dry Input",
+      "0–100 %",
+      "Level of the track's own sound."
+     ],
+     [
+      "Spell Level",
+      "-24–12 dB",
+      "Level of the spell."
+     ],
+     [
+      "Spell Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ]
     ]
    }
@@ -233,20 +351,25 @@
     "Set Mix to 100 % to hear only the swing: between swings it is silent.",
     "On Hit: Sensitivity says how loud a sound must get to start a swing, Holdoff stops one hit from counting twice.",
     "For a swing that ends on a hit sound on another track, use Suction and Gap and make the End node the hit.",
-    "Edge, Whip and Sweep follow the speed, so a fast swing sounds sharper than a slow one."
+    "Edge, Whip and Sweep follow the speed, so a fast swing sounds sharper than a slow one.",
+    "For a spell, start with the sound. A short, clean hit or a breath gives the clearest stages, and a long pad smears them.",
+    "For a quick zap, shorten Charge Time and Flight Time. For a ritual, lengthen Charge Time and Aura Time."
    ],
-   "note": "Reaver adds no delay to the track."
+   "note": "Both modes delay the track by 1.5 ms, from the limiter. The host is told and lines it up."
   },
   {
-   "title": "New in 2.3.0",
+   "title": "If you had Castbound",
    "bullets": [
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "Spell mode is Castbound, with the same sound and the same presets.",
+    "A Castbound key opens Reaver.",
+    "**Bring in Castbound presets** in Reaver's preset menu copies the ones you saved.",
+    "A project made with Castbound still opens Castbound, so keep it installed for those."
    ]
   },
   {
-   "title": "Presets and version 2.3.0",
+   "title": "Presets and version 2.6.0",
    "paras": [
-    "**42 presets** ship with Reaver 2.3.0."
+    "**70 presets** ship with Reaver 2.6.0: these 42 for Swing, and 28 for Spell. A preset turns its own mode on."
    ],
    "bullets": [
     "Heavy Cleaver",
@@ -288,18 +411,53 @@
     "Synced Whip 1/8",
     "Synced Hammer 1 Bar",
     "Synced Whirl 2 Bars",
-    "Offset Start"
+    "Offset Start",
+    "Touchy, Quick Swings",
+    "Heavy Hits Only"
+   ]
+  },
+  {
+   "title": "Spell presets",
+   "bullets": [
+    "Init Spell",
+    "Arcane Missile",
+    "Fireball",
+    "Incoming Fireball",
+    "Frost Lance",
+    "Shadow Bolt",
+    "Chain Lightning",
+    "Holy Smite",
+    "Healing Light",
+    "Meteor Strike",
+    "Blink",
+    "Curse of the Deep",
+    "Arcane Barrage",
+    "Flame Wave",
+    "Ice Prison",
+    "Blizzard",
+    "Soul Drain",
+    "Void Rift",
+    "Thunderclap",
+    "Storm Call",
+    "Radiant Beam",
+    "Divine Shield",
+    "Incoming Frost Nova",
+    "Incoming Shadow Curse",
+    "Quick Zap",
+    "Ember Spark",
+    "Summoning Circle",
+    "Wild Magic"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Reaver is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.3.0."
+    "Reaver is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.6.0."
    ]
   }
  ],
  "readme": {
-  "intro": "Reaver turns a sound you already have into a swing, a whoosh or a fly-by. It never makes a sound of its own.",
+  "intro": "Reaver turns a sound you already have into a swing, a whoosh or a fly-by, or builds a five-stage spell from it and drags it out as a WAV.",
   "install": [
    "Copy Reaver.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
@@ -308,13 +466,15 @@
   "quickstart": [
    "Pick a preset, for example Heavy Cleaver.",
    "Drag the four nodes on the circle to bend the path.",
-   "Choose Loop, On Hit or Scrub.",
-   "Use Suction and Gap for a clean landing on a hit."
+   "Choose Loop, On Hit or Manual. Use Suction and Gap for a clean landing on a hit.",
+   "For a spell, press Spell under the name, pick Fireball and press CAST.",
+   "Press ARM INPUT and play one sound to make the spell yours, then drag DRAG SPELL TO DAW onto a track."
   ],
   "notes": [
-   "At 100 % Mix you hear only the swing.",
-   "Reaver adds no delay.",
-   "It works on a live track and in a bounce."
+   "At 100 % Mix, Swing plays only the swing.",
+   "The delay is 1.5 ms, reported to the host.",
+   "Spell's sound is saved with the project.",
+   "A Castbound key opens Reaver."
   ]
  }
 }

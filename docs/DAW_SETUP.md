@@ -25,7 +25,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Apothecary | Mastering, Dynamics, Analyzer | Mix doctor for game, film and music buses: fixes, tone, glue, space, loudness target, mono to 7.1 |
 | Beastiary | Pitch Shift, Modulation | One growl becomes a pack of creatures: size, snarl, breath, howl |
 | Siegecraft | Spatial, Generator | A battle you walk through, built from your own sounds |
-| Castbound | Generator, Reverb | One sound becomes a whole spell effect, rendered to drag out |
 | Gauntlet | Modulation, Delay, Distortion | A chain of four playable effect rites |
 | Loot | Generator, Pitch Shift | Any short sound becomes a game loot, coin or level-up jingle |
 | Lich | Pitch Shift, Distortion | Undead and monster voice designer: ghoul, wraith, demon, dragon |

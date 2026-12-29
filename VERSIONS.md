@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.9.1 | Castbound | 1.22.0 |
+| Upmix71 | 2.9.1 | Castbound (retired) | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.2 | Loot | 3.2.0 |
 | Beastiary | 1.37.2 | Lich | 4.0.0 |
@@ -456,6 +456,9 @@ From listening notes: sounds started and stopped abruptly, repeated and felt out
 - Old sessions open and sound different (levels, times, cuts). Their beds keep their 8 s loop until the file is loaded again. A project with every tile full is up to about 49 MB at 48 kHz (29 before). Presets are as loud as before on average; one of them on one set of sounds may be up to 4 dB away, because loudness is now matched sound by sound (Jungle Dawn's Level is 2 dB up and Ruined Temple's 2.5 dB down to stay near).
 - **Kit, opt-in** (no other plugin changes): `MemPrep` and `readyForSwap()` (`SkProcessor.h`), `TileLoader` and a slot's flag (`SkRender.h`), `loadFn` and `partsFn` (`SkBank.h`, `SkFolderUI.h`).
 - Tests: `tests/t_biome.cpp`, `tests/t_biome_cuts.cpp` (made-up sounds). Not built as a VST3.
+
+### Castbound retired (2026-12-28)
+Moved to `retired/Castbound`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-batch2.yml` and Build Set 1. Last version 1.22.0. It is Reaver's Spell mode since Reaver 2.5.0, and Reaver's manual now covers both modes. Its licence product stays in `SkLicense.h` and `tools/keygen.py`, and its key opens Reaver.
 
 ### Reaver 2.5.0 (2026-12-28): Castbound is its second mode
 A **Swing | Spell** switch under the name. Swing is Reaver 2.4.3 and Spell is Castbound 1.22.0, both sample for sample (560 renders: every preset, stereo to 7.1, 44.1 to 96 kHz, with a sound of your own, tempo sync). Details in `docs/REAVER.md`.
