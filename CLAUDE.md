@@ -65,6 +65,7 @@ Tune from my listening notes:
 - **Forsaken** 0.4.0 (`docs/FORSAKEN.md`): Best spot and By itself on real recordings, the 0.4 s between two sounds; the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.
 - **Horizon** 1.7.0 (`docs/CANTRIPS.md`): the live fall on real tracks: how it starts and lands, the last echo's level over the returning track, Repeat While Falling on loops.
 - **Reaver** 2.6.0 (`docs/REAVER.md`): the two modes in a DAW, and its price now that it holds Castbound too (retired 2026-12-28). The gear pop-ups of the other kit plugins still open without `GearPopup` (`docs/KIT.md`).
+- **Reach** 2.0.0 (`docs/CANTRIPS.md`): The Core on real voices, the five new presets and their levels, the gap when you change machine. Release it together with Liturgy: MORE IN LITURGY opens the home page until Liturgy has its own.
 - **Loot** 3.2.0 (`docs/BATCH2_PLUGINS.md`): the eight melodies of each Kind by ear, with your own sounds loaded too.
 - **Farcall** 4.0.0 (`docs/CANTRIPS.md`): the angle in stereo, headphones and surround, how far the place leans, The Abyss without its storm.
 - **Gnomicide** 1.16.0 and **Bonecrawl** 1.19.0 (`docs/CANTRIPS.md`): preset levels, now that Mood works (up to 10 dB quieter) and Battle Sounds is 10 dB lower.
@@ -102,6 +103,7 @@ Known and left:
 - Cabal's Impact plays Testudo, Caltrop, Palisade, Springald and Deadfall (`Cabal/Source/ImpactEngine.h`): a change to their sound bumps `Cabal`.
 - Cabal also plays Forged's and Gurdy's models (`Cabal/Source/SpiritOrganic.h`): a change that alters their sound bumps `Cabal` too.
 - Cabal also runs Anvil, Vault, Warden's limiter, Crema (`CremaBands.h`), Hailstone's patterns (`retired/Hailstone`), Gnomicide's voice (`GnomicideVoice.h`), Reaver and the Springald and Deadfall machines: a change that alters their sound bumps `Cabal` too.
+- Reach plays Liturgy's engine (`rch::Machines` in `ReachDsp.h`): a change to Liturgy's sound bumps `Reach`.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in

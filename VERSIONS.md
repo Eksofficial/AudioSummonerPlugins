@@ -89,7 +89,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.8.1 |
 | | | Horizon | 1.7.1 |
-| | | Reach | 1.6.3 |
+| | | Reach | 2.0.0 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.2.0 |
 | | | Vane | 1.27.0 |
@@ -147,6 +147,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Tank 0.3.0 (2026-12-29): a pulled spring is heard
 - **Pull, and a spring dragged on the screen:** the springs twang when they are pulled and louder when they are let go, in all 26 presets. With nothing ringing in them they used to move in silence; only the presets that howl by themselves were heard. The further the pull, the louder; Pull Amount 0 stays silent.
 - Springs that already ring loudly only bend, as before. Your track, kicks, notes, plucks and the dragged-out takes sound the same (all 26 presets bit for bit, stereo and 7.1). New test `tests/t_pull.cpp`.
+
+### Reach 2.0.0 (2026-12-29): a second machine, from Liturgy
+- **Pixel or The Core** answers, on two buttons under the picture. Pixel is Reach as it was. The Core is Liturgy's opening preset, Ancient Core, played by Liturgy's own engine:
+  the Reach dial is its Awakening, Pitch picks the nearest note, Grit is its Crush, and Intone, Depth and Chamber take the place of Bands, Hold and Colours. Still free, no key.
+- **More in Liturgy** shows only while The Core is on, and opens the website.
+- Five new presets: Ancient Core (the same as in Liturgy, sample for sample), Half Awake, Deep Core, Far Chamber, Broken Core. DRAG THE STEPS exports the machine that is on.
+- **Old sessions and presets** open on Pixel and are bit-identical (all ten presets, two voices). The first new parameter, Machine, is saved but hidden from automation, because
+  the two machines have different latencies (Pixel 11 ms as before, The Core 34 ms); a change fades out and in.
+- The picture asked for ARM INPUT, a button this window does not have; it asks for a voice to be dropped now. Machine Level is called Pixel level in the gear.
+- A change to Liturgy's sound now bumps Reach too. Tests: `t_rch.cpp` (420 checks). The window was compiled with JUCE 8.0.6 and drawn on Linux in both looks; not built for a DAW.
 
 ### Tank 0.2.3, Blinkstep 0.8.3, Forsaken 0.4.1, Gradient 0.3.2, Scour 0.7.3, Trim 0.5.3, Acolyte 0.3.3, Aether 1.24.4, Conflagration 0.18.2, Loot 3.2.1, Congregation 1.18.3, Corruption 1.19.3, Grindstone 1.19.4, Ouroboros 1.22.4, Horizon 1.7.1, Reach 1.6.3, Caltrop 0.10.3, Deadfall 0.12.3, Deathwatch 0.1.4, Palisade 0.7.3, Springald 0.10.3, Testudo 0.10.3 (2026-12-29): the preset arrows stay in one place
 - The two arrows beside the preset name stand at the ends of the box (they moved with the length of the name), so one spot steps through every preset. All the room beside the name steps; the name opens the list, as before. The other Rites already drew them there.

@@ -780,6 +780,10 @@ return {
     { "Spark", 0, 100, 1, 50, 0, 0, {} },
     { "Machine Level", -12, 12, 0.1, 0, 0, 0, {} },
     { "Output", -24, 12, 0.1, 0, 0, 0, {} },
+    { "Machine", 0, 1, 1, 0, 0, 2, {"Pixel","The Core"} },
+    { "Intone", 0, 100, 1, 85, 0, 0, {} },
+    { "Depth", 0, 100, 1, 35, 0, 0, {} },
+    { "Chamber", 0, 100, 1, 30, 0, 0, {} },
   } },
   ["Reaver"] = { host = "Reaver - Foley", params = {
     { "Swing", 0, 9, 1, 0, 0, 2, {"Cleaver","Rapier","Polearm","Flail","Riser","Hammer","Whip","Thrust","Whirl","Scythe"} },
