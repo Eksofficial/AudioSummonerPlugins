@@ -6,7 +6,7 @@ using namespace rch;
 
 namespace
 {
-    const juce::Colour kPink (0xffe0709a), kPinkDark (0xff7a2f4d), kPurple (0xffa66cff), kPurpleDark (0xff3f2a73), kCream (0xfff3e9d8);
+    const juce::Colour kPink (0xffe0709a), kPinkDark (0xff7a2f4d), kPurple (0xffa66cff), kPurpleDark (0xff3f2a73), kCream (0xfff3e9d8), kGreen (0xff4fb3a0), kGreenDark (0xff1d4a45);
 
     void reachPalette()
     {
@@ -39,8 +39,10 @@ namespace
     const char* const kAbout =
         "Reach is a voice reaching for a machine.\n\n"
         "One dial, Reach, is the gap between them. At 0 you hear your voice as it is. At 100 a machine speaks in its place. In between the two reach for each other, and where the gap is smallest (around 50) a spark jumps, but only while the voice is speaking.\n\n"
-        "The machine hears the voice as a picture: a spectrogram cut into pixels, and it speaks the pixels back on a pitch of its own. Bands is how many bands it hears the voice in (fewer: bigger pixels in height). Frame Hold is how long it holds each picture (more: bigger pixels in time, the voice moves in steps). Colours is how many levels each pixel can be (few: flat and posterised). The scrolling blocks behind the hands are the picture the machine sees. Machine Pitch is the buzz it speaks on, whatever pitch your voice had. Grit lowers its own sample rate and bit depth.\n\n"
-        "Use it live on a track (it adds 512 samples, 10 ms, of latency, which your host compensates), or drop a line of voice on the disc and DRAG THE STEPS. DRAG THE STEPS gives you that line as your plain voice, at Reach 25, 50 and 75, as the machine, and as a sweep that starts as your voice and becomes the machine by the end of the line: for a character who turns. Reach also takes automation, so you can draw the change yourself.";
+        "Press Pixel or The Core to choose who answers.\n\n"
+        "Pixel hears the voice as a picture: a spectrogram cut into pixels, and it speaks the pixels back on a pitch of its own. Bands is how many bands it hears the voice in (fewer: bigger pixels in height). Frame Hold is how long it holds each picture (more: bigger pixels in time, the voice moves in steps). Colours is how many levels each pixel can be (few: flat and posterised). The scrolling blocks behind the hands are the picture the machine sees. Machine Pitch is the buzz it speaks on, whatever pitch your voice had. Grit lowers its own sample rate and bit depth.\n\n"
+        "The Core comes from Liturgy: it is that plugin's opening preset, Ancient Core, and it sounds the same there. It holds your own voice on the note nearest to Machine Pitch and on its fifth. Intone is how hard, Depth is your voice an octave down, Chamber is the room around it, and Grit is Liturgy's Crush.\n\n"
+        "Use it live on a track (Pixel adds 11 ms of latency, The Core 34 ms, and your host compensates for both), or drop a line of voice on the picture and DRAG THE STEPS. DRAG THE STEPS gives you that line as your plain voice, at Reach 25, 50 and 75, as the machine, and as a sweep that starts as your voice and becomes the machine by the end of the line: for a character who turns. Reach also takes automation, so you can draw the change yourself.";
 }
 
 juce::AudioProcessorEditor* ReachTraits::createEditor (sk::SkProcessorBase& p)
@@ -71,7 +73,9 @@ void ReachStage::update (float)
 void ReachStage::drawHand (juce::Graphics& g, float tipX, float tipY, int dir, bool robot, float glowAmt)
 {
     const float u = 5.0f;
-    const juce::Colour body = robot ? kPurple : kPink, shade = robot ? kPurpleDark : kPinkDark, light = robot ? juce::Colour (0xffd9c2ff) : juce::Colour (0xfff7b6cc);
+    const bool green = robot && core();
+    const juce::Colour body = green ? kGreen : (robot ? kPurple : kPink), shade = green ? kGreenDark : (robot ? kPurpleDark : kPinkDark),
+                       light = green ? juce::Colour (0xffb8efe2) : (robot ? juce::Colour (0xffd9c2ff) : juce::Colour (0xfff7b6cc));
     auto R = [&] (float x, float y, float w, float h, juce::Colour c)
     {
         const float x0 = dir > 0 ? tipX + x * u : tipX - (x + w) * u;
@@ -135,6 +139,56 @@ void ReachStage::drawSpark (juce::Graphics& g, juce::Point<float> at, float amt,
     }
 }
 
+void ReachStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
+{
+    if (const int i = machineAt (p); i >= 0) typed.setParamFromUi (pMachine, (float) i);
+}
+
+void ReachStage::stageMove (juce::Point<float> p)
+{
+    hot = machineAt (p);
+    setMouseCursor (hot >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+// who answers: a line on the chosen machine and the two buttons. They lie on the window itself, so they take its ink (on parchment the
+// screen's greys are too pale)
+void ReachStage::drawMachines (juce::Graphics& g)
+{
+    using namespace sk::rite;
+    const auto& W = sk::rite::pal();
+    const int chosen = core() ? mCore : mPixel;
+    static const char* const names[12] = { "C", "C sharp ", "D", "D sharp ", "E", "F", "F sharp ", "G", "G sharp ", "A", "A sharp ", "B" };
+    const int note = coreNote (param (pPitch));
+    g.setColour (W.dim); g.setFont (mono (8.5f));
+    g.drawFittedText (chosen == mCore
+                        ? "The Core holds you on " + juce::String (names[note % 12]) + juce::String (note / 12 - 1) + " and its fifth. It is the opening sound of Liturgy."
+                        : "Pixel hears you as " + juce::String (juce::roundToInt (param (pBands))) + " bands in " + juce::String (juce::roundToInt (param (pColours)))
+                          + " colours, " + juce::String (juce::roundToInt (param (pHold))) + (juce::roundToInt (param (pHold)) == 1 ? " frame" : " frames") + " wide, and speaks at " + juce::String (juce::roundToInt (param (pPitch))) + " Hz.",
+                      juce::Rectangle<int> (30, 236, 468, 24), juce::Justification::centredLeft, 1, 0.8f);
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto r = machineRect (i);
+        const bool on = i == chosen;
+        const auto c = i == mCore ? kGreen : kPurple;
+        g.setColour (c.withAlpha (on ? 0.26f : (hot == i ? 0.15f : 0.06f))); g.fillRoundedRectangle (r, 4.0f);
+        g.setColour (on ? c : W.line); g.drawRoundedRectangle (r, 4.0f, on ? 1.6f : 1.0f);
+        // each machine in pixels: three bands, a gear
+        const float x = r.getX() + 14.0f, y = std::round (r.getCentreY());
+        g.setColour (c.withAlpha (on ? 1.0f : 0.6f));
+        if (i == mPixel) { g.fillRect (x, y - 1.0f, 4.0f, 5.0f); g.fillRect (x + 5.0f, y - 6.0f, 4.0f, 10.0f); g.fillRect (x + 10.0f, y - 3.0f, 4.0f, 7.0f); }
+        else
+        {
+            juce::RectangleList<float> gear;
+            gear.add (x + 2.0f, y - 5.0f, 10.0f, 10.0f); gear.add (x + 5.0f, y - 8.0f, 4.0f, 16.0f); gear.add (x - 1.0f, y - 2.0f, 16.0f, 4.0f);
+            gear.subtract (juce::Rectangle<float> (x + 5.0f, y - 2.0f, 4.0f, 4.0f));
+            g.fillRectList (gear);
+        }
+        g.setColour (on ? W.ink : W.dim); g.setFont (cinzel (12.0f));
+        g.drawText (kMachines[i], r.withTrimmedLeft (40.0f), juce::Justification::centredLeft, false);
+        if (i == mCore) { g.setColour (W.dim); g.setFont (mono (8.0f)); g.drawText ("from Liturgy", r.withTrimmedRight (12.0f), juce::Justification::centredRight, false); }
+    }
+}
+
 void ReachStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
@@ -156,7 +210,7 @@ void ReachStage::draw (juce::Graphics& g)
             {
                 const float lv = haveView ? (float) view.pix[(size_t) (col * kRows + r)] / 255.0f : 0.0f;
                 if (lv < 0.03f) continue;
-                const auto colour = kPurpleDark.interpolatedWith (kPink, juce::jlimit (0.0f, 1.0f, lv * lv * 1.2f));
+                const auto colour = (core() ? kGreenDark : kPurpleDark).interpolatedWith (kPink, juce::jlimit (0.0f, 1.0f, lv * lv * 1.2f));
                 g.setColour (colour.withAlpha (0.08f + 0.55f * lv));
                 g.fillRect (plate.getX() + (float) c * cw + 0.5f, plate.getBottom() - (float) (r + 1) * ch + 0.5f, cw - 1.0f, ch - 1.0f);
             }
@@ -190,41 +244,12 @@ void ReachStage::draw (juce::Graphics& g)
     g.setFont (mono (8.5f)); g.setColour (P.dim);
     const int mach = juce::roundToInt (100.0f * reach), hum = 100 - mach;
     g.drawText ("HUMAN " + juce::String (hum) + " %   .   MACHINE " + juce::String (mach) + " %", juce::Rectangle<float> (plate.getRight() - 230.0f, plate.getY() + 7.0f, 220.0f, 10.0f), juce::Justification::centredRight, false);
-    juce::String state = haveView && view.playing ? "AUDITIONING" : (haveView && view.hasSound ? "READY" : "ARM INPUT OR DROP A VOICE");
+    juce::String state = haveView && view.playing ? "AUDITIONING" : (haveView && view.hasSound ? "READY" : "DROP A VOICE");
     if (haveView && view.recording) state = "RECORDING";
     else if (haveView && view.armed) state = "ARMED: SAY SOMETHING";
     g.drawText (state, juce::Rectangle<float> (plate.getX() + 10.0f, plate.getY() + 7.0f, 220.0f, 10.0f), juce::Justification::centredLeft, false);
 
-    // the lines under the picture lie on the window itself, so they take its ink (on parchment the screen's greys are too pale)
-   #ifdef SK_GRIMOIRE_KEEP
-    const auto below = sk::rite::pal().dim, spark = sk::gm::day() ? sk::rite::pal().ink : kCream;
-   #else
-    const auto below = P.dim, spark = kCream;
-   #endif
-    g.setColour (below);
-    g.setFont (mono (8.0f));
-    g.drawFittedText ("The machine sees this voice as " + juce::String (juce::roundToInt (param (pBands))) + " bands, " + juce::String (juce::roundToInt (param (pHold))) + " frames wide, in "
-                      + juce::String (juce::roundToInt (param (pColours))) + " colours. It speaks at " + juce::String (juce::roundToInt (param (pPitch))) + " Hz.",
-                      juce::Rectangle<int> (30, 236, 460, 26), juce::Justification::topLeft, 2);
-    g.setColour (P.line);
-    g.drawLine (30.0f, 316.0f, 498.0f, 316.0f, 0.8f);
-    // a small legend, in the pixels of the picture
-    {
-        g.setFont (mono (8.5f));
-        float x = 32.0f; const float y = 276.0f;
-        auto key = [&] (juce::Colour c, const juce::String& text, bool cross)
-        {
-            g.setColour (c);
-            if (cross) { g.fillRect (x - 1.0f, y + 4.0f, 9.0f, 3.0f); g.fillRect (x + 2.0f, y + 1.0f, 3.0f, 9.0f); }
-            else g.fillRect (x, y + 2.0f, 8.0f, 8.0f);
-            g.setColour (below); g.drawText (text, juce::Rectangle<float> (x + 14.0f, y, 110.0f, 12.0f), juce::Justification::centredLeft, false);
-            x += 14.0f + g.getCurrentFont().getStringWidthFloat (text) + 18.0f;
-        };
-        key (kPink, "THE VOICE", false); key (kPurple, "THE MACHINE", false); key (spark, "THE SPARK", true);
-        g.setColour (below.withAlpha (0.8f));
-        const float from = juce::jmax (250.0f, x + 4.0f);   // never into the last key's words
-        g.drawFittedText ("ONE BLOCK = ONE BAND FOR " + juce::String (juce::roundToInt (param (pHold))) + " FRAMES", juce::Rectangle<float> (from, y, 498.0f - from, 12.0f).toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
-    }
+    drawMachines (g);
     g.setColour (P.line);
     g.drawLine (30.0f, 316.0f, 498.0f, 316.0f, 0.8f);
 
@@ -273,14 +298,22 @@ ReachEditor::ReachEditor (ReachProcessor& p)
     sk::rite::dialsOnCard() = true;
     enableLightMode (reachPalette);   // the Light mode row, first in the settings
 
-    auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); };
+    auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); return n; };
     place (pReach,   "Reach",          46.0f, 372.0f);
     place (pPitch,   "Pitch",         118.0f, 372.0f);
-    place (pBands,   "Bands",         190.0f, 372.0f);
-    place (pHold,    "Hold",          262.0f, 372.0f);
-    place (pColours, "Colours",       334.0f, 372.0f);
+    pixelDials[0] = place (pBands,   "Bands",   190.0f, 372.0f);
+    pixelDials[1] = place (pHold,    "Hold",    262.0f, 372.0f);
+    pixelDials[2] = place (pColours, "Colours", 334.0f, 372.0f);
+    coreDials[0]  = place (pIntone,  "Intone",  190.0f, 372.0f);
+    coreDials[1]  = place (pDepth,   "Depth",   262.0f, 372.0f);
+    coreDials[2]  = place (pChamber, "Chamber", 334.0f, 372.0f);
     place (pGrit,    "Grit",          406.0f, 372.0f);
     place (pSpark,   "Spark",         478.0f, 372.0f);
+
+    claimMain (pMachine);
+    more = button ("MORE IN LITURGY", [] { brand::openSite(); });
+    more->setTooltip ("Opens audiosummoner.com. The Core comes from Liturgy, which also lets you choose the scale, the singer, the glitches and the room, and works in surround.");
+    showMachine();
 
     chip.readyText = "DRAG THE STEPS";
     chip.busyText = "BUILDING...";
@@ -298,14 +331,26 @@ ReachEditor::ReachEditor (ReachProcessor& p)
         msgTicks = 30;
     };
 
-    setting (pMachineLvl, "Machine level");
+    setting (pMachineLvl, "Pixel level");
     setting (pOutput, "Output");
     settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
     settingButton ("FORGET SOUND", [this] { sound.forget(); });
 }
 
+// the middle dials and the way to Liturgy follow the machine
+void ReachEditor::showMachine()
+{
+    const int m = typed.getParam (pMachine) > 0.5f ? mCore : mPixel;
+    if (m == shown) return;
+    shown = m;
+    for (int i = 0; i < 3; ++i) { pixelDials[i]->setVisible (m == mPixel); coreDials[i]->setVisible (m == mCore); }
+    more->setVisible (m == mCore);
+    repaint();
+}
+
 void ReachEditor::tick()
 {
+    showMachine();
     if (stage.haveView)
     {
         const auto& v = stage.view;
@@ -320,7 +365,7 @@ void ReachEditor::tick()
 void ReachEditor::footer (juce::String& left, juce::String& right)
 {
     left = "REACH " + juce::String (juce::roundToInt (typed.getParam (pReach))) + " %   .   SPARK " + juce::String (juce::roundToInt (typed.getParam (pSpark))) + " %";
-    right = "LATENCY 10 MS";
+    right = typed.getParam (pMachine) > 0.5f ? "LATENCY 34 MS" : "LATENCY 11 MS";
 }
 
 void ReachEditor::status (juce::String& s)
@@ -329,6 +374,6 @@ void ReachEditor::status (juce::String& s)
     const auto& v = stage.view;
     if (v.recording) { s = "Recording... (it stops when you stop speaking)"; return; }
     if (v.armed) { s = "Armed: say a line on the track"; return; }
-    if (! sound.hasSound()) { s = "Works live on the track. Drop a voice on the disc (or LOAD FILE in the gear) to export the steps"; return; }
+    if (! sound.hasSound()) { s = "Works live on the track. Drop a voice on the picture (or LOAD FILE in the gear) to export the steps"; return; }
     s = "Voice: " + sound.soundName() + "  (" + juce::String (sound.seconds(), 2) + " s)   .   " + (set.busy() ? "building the steps..." : "six takes ready");
 }

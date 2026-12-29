@@ -89,7 +89,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.8.1 |
 | | | Horizon | 1.7.0 |
-| | | Reach | 1.6.2 |
+| | | Reach | 2.0.0 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.2.0 |
 | | | Vane | 1.27.0 |
@@ -144,6 +144,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Reach 2.0.0 (2026-12-29): a second machine, from Liturgy
+- **Pixel or The Core** answers, on two buttons under the picture. Pixel is Reach as it was. The Core is Liturgy's opening preset, Ancient Core, played by Liturgy's own engine:
+  the Reach dial is its Awakening, Pitch picks the nearest note, Grit is its Crush, and Intone, Depth and Chamber take the place of Bands, Hold and Colours. Still free, no key.
+- **More in Liturgy** shows only while The Core is on, and opens the website.
+- Five new presets: Ancient Core (the same as in Liturgy, sample for sample), Half Awake, Deep Core, Far Chamber, Broken Core. DRAG THE STEPS exports the machine that is on.
+- **Old sessions and presets** open on Pixel and are bit-identical (all ten presets, two voices). The first new parameter, Machine, is saved but hidden from automation, because
+  the two machines have different latencies (Pixel 11 ms as before, The Core 34 ms); a change fades out and in.
+- The picture asked for ARM INPUT, a button this window does not have; it asks for a voice to be dropped now. Machine Level is called Pixel level in the gear.
+- A change to Liturgy's sound now bumps Reach too. Tests: `t_rch.cpp` (420 checks). The window was compiled with JUCE 8.0.6 and drawn on Linux in both looks; not built for a DAW.
+
 ### Throng retired (2026-12-29)
 Moved to `retired/Throng`; out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 4. Last version 1.3.1. The REAPER script's Choir and crowd chain starts with Chantry 2's Choir now, and its Alien and monster voice chain no longer offers Throng.
 
