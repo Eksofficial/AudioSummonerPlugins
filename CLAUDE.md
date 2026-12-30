@@ -62,7 +62,7 @@ Tune from my listening notes:
 - **Crema** 2.3.0 (`docs/CANTRIPS.md`): the 16 presets, Follow Level and Roast on real recordings.
 - **Biome** 1.7.0 (`docs/BIOME.md`): the cuts, fades, levels and distances on real recordings.
 - **Tank** 0.3.0 (`docs/TANK.md`): the twang of a pull (level, and against the kick), the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
-- **Ono** 2.0.0 (`docs/CANTRIPS.md`): Your Voice on real grunts, Auto Voice's throat, the ten creatures and the 17 presets by ear; grunts of its own for Auto Voice (about 60, recorded by you).
+- **Ono** 2.1.0 (`docs/CANTRIPS.md`): Talk on your own line and without one, the seven tongues, the Elf, Dwarf and Critter and the 16 Talk presets by ear; Your Voice on real grunts, Auto Voice's throat; grunts of its own for Auto Voice (about 60, recorded by you).
 - **Forsaken** 0.4.0 (`docs/FORSAKEN.md`): Best spot and By itself on real recordings, the 0.4 s between two sounds; the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.
 - **Horizon** 1.7.0 (`docs/CANTRIPS.md`): the live fall on real tracks: how it starts and lands, the last echo's level over the returning track, Repeat While Falling on loops.
 - **Reaver** 2.6.0 (`docs/REAVER.md`): the two modes in a DAW, and its price now that it holds Castbound too (retired 2026-12-28). The gear pop-ups of the other kit plugins still open without `GearPopup` (`docs/KIT.md`).
@@ -78,7 +78,7 @@ Tune from my listening notes:
 - **Scour, Trim, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings. Trim 0.6.0: how soon Auto Balance locks, and on what.
 
 Still to build or decide:
-- **The grimoire look** (`docs/design-system/grimoire-skin.md`): done; the Pillars stay 3D with its lettering. Covers and manuals show the new windows, except Cabal (its manual text is behind too); 20 more manuals still describe an older version (`docs/OPEN_ITEMS.md`, "Manuals behind").
+- **The grimoire look** (`docs/design-system/grimoire-skin.md`): done; the Pillars stay 3D with its lettering. Covers and manuals show the new windows, except Cabal (its manual text is behind too); 19 more manuals still describe an older version (`docs/OPEN_ITEMS.md`, "Manuals behind").
 - Cabal, later: borrow more from Pillars' own code (Anvil transients, Temper's split, Vault's reverb, Vane in surround, Fray's drives, Warden's limiter).
 - **The five drum machines' rework** (`docs/MACHINES_REWORK.md`): all four parts built; tune the songs, the dice's taste and their levels from my notes. Cabal: a similar workflow later.
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).

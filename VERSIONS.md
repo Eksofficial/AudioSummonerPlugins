@@ -42,9 +42,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.17.1 |
 | Legion | 3.8.0 | Corruption | 1.19.3 |
 | Inferno | 1.6.0 | Congregation | 1.18.3 |
-| Liturgy | 1.21.0 | Ono | 2.0.0 |
+| Liturgy | 1.21.0 | Ono | 2.1.0 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.19.4 |
-| | | Tongues | 1.17.1 |
+| | | Tongues (retired) | 1.17.1 |
 | | | Ouroboros | 1.22.4 |
 | | | Farcall | 4.1.0 |
 | | | Changeling (retired) | 1.17.1 |
@@ -95,7 +95,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vane | 1.27.0 |
 | | | Chantry 2 | 2.1.0 |
 | | | Chantry (retired) | 1.31.0 |
-| | | Chisel | 1.29.0 |
+| | | Chisel | 1.30.0 |
 | | | Nimbus | 1.26.0 |
 | | | Anvil | 1.22.0 |
 | | | Warden | 1.12.0 |
@@ -151,6 +151,25 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Weight, Bite, Punch, Dirt, Close, Space, each with a card of the first Sanctum behind it that you can swap (20, and two limiters), pushed far past the old ranges. The chosen card stands full size in the middle and its knobs work.
 - Same loudness, Changes, Limit, Listen, 43 presets. The window's frames, dials and keys are rendered in Blender like the cards.
 - Its own plugin id: projects with the first Sanctum keep it. `docs/SANCTUM2.md`.
+
+### Chisel 1.30.0 (2026-12-30): Look-ahead
+- **LOOK-AHEAD on the Comp tab** (new parameter `look`, the last one, off by default): the compressor hears the sound 3 ms before it plays, so it is already turning down when a hit lands. With 1, 3 and 4 bands, on every pair of channels. On real drums at a 1 ms attack the peaks come down about 7 dB further against the average level (measured, not a listening test).
+- It adds 3 ms of latency (4.5 ms in all), told to the host from the moment a session loads. A pair that is Off, Listen and Bypass stay in line. Switched while it plays, the sound dips for a moment instead of clicking. Puppeteer and RND leave it alone.
+- The order is one key now (EQ > COMP, click to change), to make room for it. The 3D plates are the same.
+- Off, the 59 presets are bit-identical to 1.29.0 (stereo and 7.1, 44.1 / 48 / 96 kHz). New test `tests/t_look.cpp` (20 checks). An old Reckoner branch (2026-12-14) had a look-ahead and a linear-phase EQ; the linear phase was measured and left out (44 ms or more, sound before each kick).
+
+### Ono 2.1.0 (2026-12-30): Talk, and Tongues moves in
+A seventh sound, **Talk**: the creature speaks a language that never was. The creature gives the body and the **tongue** gives the vowels and the consonants. Each creature has a tongue of its own, and any creature can speak any of the seven (Elvish, Dwarvish, Orcish, Goblin, Draconic, Spirit, Critter).
+- **Your Voice**: one line of your speech (ARM INPUT or a dropped file). Its syllables are shuffled, every one gets a new mouth, and the creature's throat, growl and pitch are laid over it. The line has its own place beside the grunts, so neither replaces the other.
+- **Auto Voice**: the simulated throat speaks a line it makes up. No recording needed.
+- **Retro**: the voice of Tongues, sample for sample.
+- **Lilt**, **Mumble** and **Chirp** stand where Pitch Spread, Length and Body are while Talk is chosen (three new parameters, and `tongue`, after the old ones).
+- Three new creatures for every sound: **Elf**, **Dwarf** and **Critter**. The old ten sound exactly as before, and automation written for them still lands on them.
+- 33 presets: the 17 as they were, then 16 for Talk. Tongues' own user presets come in from the preset menu and open in Retro. A Tongues licence key opens Ono.
+- Kit, all opt-in, no other plugin changes: `ImportsMore` (`SkProcessor.h`), `runeShows` (`SkRite.h`), Tongues' key in `sk::lic::unlocks` (`SkLicense.h`).
+
+### Tongues retired (2026-12-30)
+Moved to `retired/Tongues`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-cantrips2.yml` and Build Set 3. Last version 1.17.1. It is Ono's Talk since Ono 2.1.0. Its licence product stays in `SkLicense.h` and `tools/keygen.py`, and its key opens Ono.
 
 ### Deadfall 0.13.0, Caltrop 0.11.0, Springald 0.11.0, Testudo 0.11.0, Palisade 0.8.0 (2026-12-30): a preset brings its pattern
 - **Choosing a preset loads its pattern too**, in the window or from the DAW, with its key, scale, length and swing. It goes into the letter on show; the other three of A to D, Host and Play stay. While it plays it goes on at its place in the bar.

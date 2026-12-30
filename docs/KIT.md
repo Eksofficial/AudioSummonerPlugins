@@ -131,11 +131,11 @@ engine).
 - Kit, Hand frame (`frame = 2`): Gauntlet, Castbound, Lich (Leviathan retired), Portal (Batch II, book 2); Beastiary, Siegecraft (Batch I, book 1); Legion, Inferno (Batch III, book 3); Liturgy, Harbinger (Batch IV, book 4). (Frame 1, the plain Codex, is now unused.)
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
   Polymorph, Sir Longbody, Behemoth, Sieve, Sporedom.
-- Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Penrose, Changeling.
+- Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Ouroboros, Penrose, Changeling.
 - Kit, wide Hand with `processMulti` (every input channel a placed source): Atlas.
 - Kit, rites (Cantrips III, `SkRite.h`): Distance, Quarrel, Plate, Undercroft, Tumbler, Dwindling, Horizon, Reach.
 - Kit, wide Rite (`SkRiteWide.h`): Loot, Crema; on its `Window` base class: Farcall, Wayfarer, Bramble, Starchaser (eight slots of your recordings, `setMemorySlots` for a multi-file drop), Revenant. New ones derive from `Window`: place controls with `level`, `choice`, `dial`, `number`, `key` and `flip`, dim them in `follow()`, and call `finish()` last.
-- Memory (captured/loaded audio): Bramble, Castbound, Congregation, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
+- Memory (captured/loaded audio): Bramble, Castbound, Congregation, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO,
   Hearth, Loot, Siegecraft, Legion.
 - Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow (see `STANDALONES.md`).
 

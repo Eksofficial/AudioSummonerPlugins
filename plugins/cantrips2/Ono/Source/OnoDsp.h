@@ -10,12 +10,13 @@
 // Slot 0 holds up to eight grunts one after another, with silence between them (splitGrunts() finds them again, so an
 // older session's single sound is simply one grunt). Each ARM INPUT adds one and stays armed for the next until you
 // have been quiet for a while. In Retro (Ono 1) a new performance replaces the old one, as it always did.
+// The last slot (LINE) is the line you spoke for TALK: one recording, in a place of its own, so it and the grunts both stay.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
 #include "OnoParams.h"
-#include "OnoTake.h"
+#include "OnoTalk.h"
 #include <array>
 #include <cmath>
 
@@ -24,14 +25,14 @@ namespace ono
     class Dsp
     {
     public:
-        static constexpr int SLOTS = 1 + kMaxTakes;
+        static constexpr int SLOTS = 2 + kMaxTakes, LINE = 1 + kMaxTakes;
         static constexpr double kMaxSeconds = 10.0;
         static constexpr int kScope = 96;
 
         struct View
         {
-            float level = 0.0f, pos = 0.0f, seconds = 0.0f, recProgress = 0.0f;
-            bool playing = false, armed = false, recording = false, hasSource = false, more = false;   // more: still armed for another grunt
+            float level = 0.0f, pos = 0.0f, seconds = 0.0f, lineSeconds = 0.0f, recProgress = 0.0f;
+            bool playing = false, armed = false, recording = false, hasSource = false, hasLine = false, more = false;   // more: still armed for another grunt
             int playSlot = 0, captures = 0, memVersion = 0, grunts = 0;
             std::array<float, kScope> scope {};
         };
@@ -97,6 +98,7 @@ namespace ono
         {
             gainT = sk::dbToLin ((double) v[pOutput]);
             retro = v[pRetro] > 0.5f;
+            talking = (int) (v[pSound] + 0.5f) == kTalk;
             limiter.setCeiling (sk::dbToLin ((double) v[pCeiling]));
         }
 
@@ -143,6 +145,8 @@ namespace ono
             v.pos = (playing && len > 0) ? (float) playPos / (float) len : 0.0f;
             v.armed = capture.armed; v.recording = capture.recording;
             v.hasSource = mMeta.size() >= 3 && mMeta[0] >= 64.0f;
+            const float line = mMeta.size() >= (size_t) SLOTS * 3 ? mMeta[(size_t) LINE * 3] : 0.0f;
+            v.hasLine = line >= 64.0f; v.lineSeconds = (float) (line / sr);
             v.captures = captures; v.memVersion = memVersion;
             v.grunts = grunts; v.more = more > 0;
             v.recProgress = capture.progress();
@@ -159,10 +163,18 @@ namespace ono
             grunts = mMeta.size() >= 3 && mMeta[2] > 0.5f ? splitGrunts (mAudio.data(), std::min (cap, (int) mMeta[0]), sr, g) : 0;
         }
 
-        // The recording that just ended becomes the performance (Retro), or joins the grunts already there.
+        // The recording that just ended becomes the line (Talk) or the performance (Retro), or joins the grunts already there.
         void keepGrunt()
         {
             const int n = std::min ({ cap, (int) cBuf.size(), (int) cMeta[0] });
+            if (talking)
+            {
+                if (capture.armed) return;   // (a lone blip: the line is still to come)
+                std::copy (cBuf.begin(), cBuf.begin() + n, mAudio.begin() + (long) LINE * cap);
+                mMeta[(size_t) LINE * 3] = (float) n; mMeta[(size_t) LINE * 3 + 1] = cMeta[1]; mMeta[(size_t) LINE * 3 + 2] = 1.0f;
+                more = 0; ++captures; ++memVersion;
+                return;
+            }
             if (retro)
             {
                 std::copy (cBuf.begin(), cBuf.begin() + n, mAudio.begin());
@@ -202,13 +214,13 @@ namespace ono
 
         void startPlay (int slot)
         {
-            if (slot < 0 || slot >= SLOTS || mMeta.size() < (size_t) SLOTS * 3 || mMeta[(size_t) slot * 3] < 64.0f) return;
+            if (slot < 1 || slot > kMaxTakes || mMeta.size() < (size_t) SLOTS * 3 || mMeta[(size_t) slot * 3] < 64.0f) return;
             playSlot = slot; playPos = 0; playing = true;
         }
 
         double sr = 48000.0, dcC = 0.999, dcS = 0.0, gainS = 1.0, gainT = 1.0, outLvl = 0.0, scopeAcc = 0.0;
         int cap = 480000, ctl = 0, scopeLen = 576, scopeCount = 0, scopeHead = 0;
-        bool captureAllowed = true, playing = false, retro = false;
+        bool captureAllowed = true, playing = false, retro = false, talking = false;
         int more = 0, grunts = 0, captures = 0;
         std::vector<float> cBuf;
         std::array<float, 3> cMeta {};

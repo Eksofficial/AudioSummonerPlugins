@@ -62,6 +62,7 @@ namespace rkn
         pTrk0 = pMbBand0 + 4 * 5,                                                // 1.15.0: DYNAMIC nodes: node k is Static (stays where it is set) or Dynamic (follows the sound: frequency, gain and Q)
         pTrkRange = pTrk0 + kNodes, pTrkSpeed, pLearnFollow,                     // how far a dynamic node may move, how fast it follows, and whether LEARN sets the nodes it places to Dynamic
         pEqOn = pLearnFollow + 1,                                                // 1.29.0: the EQ's own switch (the nodes and the low and high cut)
+        pLook,                                                                   // 1.30.0: the compressor's look-ahead (3 ms; changes the latency)
         kNumParams
     };
 
@@ -204,6 +205,7 @@ namespace rkn
         sk::cont   ("trkspeed", "Chase Speed", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::toggle ("learnfollow", "Learn Makes Nodes Chase", false),
         sk::toggle ("eqon", "EQ", true),
+        sk::toggle ("look", "Look-ahead", false),
 };
 
     // a preset's old single threshold reaches every node
@@ -325,6 +327,7 @@ namespace rkn
             case pCompMix:    return "Dry to compressed: below 100 it is parallel compression.";
             case pMakeup:     return "Gain added after the compressor (on top of Auto Makeup when that is on).";
             case pAuto:       return "Adds back about half of what the compressor takes off on average (it follows the reduction over about a second). Nothing is added while the sound stays under the threshold.";
+            case pLook:       return "Lets the compressor hear the sound 3 ms before it plays, so it is already turning down when a hit lands. Use it with a short attack (under about 5 ms) to hold peaks; leave it off to let the start of a hit punch through. It delays the track by 3 ms: your DAW lines the other tracks up by itself. Better switched while nothing plays.";
             case pOrder:      return "Whether the EQ comes before the compressor or after it.";
             case pCompOn:     return "Switch the compressor off.";
             case pCarveMode:  return "Make room: this track dips where another track is loud, so that one is heard. Pick the track on the Make room tab; nothing has to be set on it. (Send and Receive are the old Carve letters: sessions and presets that use them still work.)";

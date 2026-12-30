@@ -8,7 +8,7 @@
 //   * the air column as 44 short tubes whose shape follows the mouth (areas, not formants, are what moves), with a
 //     nose, the small pockets beside the larynx, and noise that is born only while air is moving.
 // The tube always has the same number of sections, so a longer throat runs at a lower rate and is resampled at the end.
-// Offline only: OnoTake.h builds the takes from it. The voice of Ono 1 (Retro) is OnoVoice.h, which Tongues shares.
+// Offline only: OnoTake.h builds the takes from it. The voice of Ono 1 (Retro) is OnoVoice.h (its Talk is OnoTongues.h).
 
 #include "OnoVoice.h"
 #include <algorithm>
@@ -57,6 +57,9 @@ namespace ono::throat
         { 25.0,  92, 0.26, 0.60, 0.500, 0.6, 0.40, 0.15, 0.65, 0.70, 0.30, 0.66, 0.50 },   // Beast
         { 38.0,  62, 0.22, 0.55, 0.333, 0.5, 0.50, 0.00, 0.60, 1.00, 0.55, 0.55, 0.55 },   // Dragon
         { 22.0, 104, 0.28, 0.75, 0.333, 0.2, 0.30, 0.05, 0.90, 0.40, 0.30, 0.70, 0.60 },   // Gargoyle
+        { 16.0, 150, 0.06, 0.05, 0.500, 0.2, 0.35, 0.05, 0.35, 0.05, 0.00, 0.50, 0.80 },   // Elf
+        { 19.5,  98, 0.16, 0.30, 0.500, 0.5, 0.25, 0.05, 0.60, 0.65, 0.15, 0.50, 0.55 },   // Dwarf
+        { 10.0, 330, 0.05, 0.00, 0.500, 0.2, 0.15, 0.20, 0.50, 0.00, 0.00, 0.50, 0.90 },   // Critter
     };
 
     struct Knobs { double rough = 1.0, breath = 1.0, chest = 1.0; };

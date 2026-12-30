@@ -36,16 +36,21 @@ public:
     int load (const juce::StringArray& files, juce::String& error);   // how many were kept
     void removeGrunt (int i);
     int grunts() const { return gruntCount; }
+    bool talking() const { return juce::roundToInt (proc.getParam (ono::pSound)) == ono::kTalk; }
+    bool hasLine() const { return ownLine; }
+    const std::vector<float>& linePeaks() const { return linePk; }
     void forget();
     void browse (std::function<void (const juce::String&)> done);
     bool hasSound() const { return hasOwn; }
     double seconds() const { return secs; }
-    juce::String soundName() const;
+    juce::String soundName() const;               // of the grunts, or in Talk of the line
     void captured();                              // the engine recorded your performance from the input
     bool wantsPlay() { const bool b = pendingPlay; pendingPlay = false; return b; }
     juce::uint64 lastLookHash() const { return lookHash; }
 
 private:
+    // where a memory slot lies in the packed audio (0, 0 when it is empty)
+    static std::pair<size_t, size_t> slotOf (const std::vector<float>& audio, const std::vector<float>& meta, int slot);
     void refresh();
     void store (const std::vector<std::vector<float>>& all, double rate);
     juce::uint64 hash (juce::uint64& look) const;
@@ -55,11 +60,12 @@ private:
     OnoProcessor& proc;
     sk::render::Renderer renderer;
     std::unique_ptr<juce::FileChooser> chooser;
-    bool hasOwn = false, dirty = true, pendingPlay = false;
+    bool hasOwn = false, ownLine = false, dirty = true, pendingPlay = false;
     double secs = 0.0;
     int gruntCount = 0;
     int lastMem = -1, quiet = 0, renderCount = 0, batch = 0;
-    juce::uint64 lastHash = 0, lookHash = 0, srcStamp = 0;
+    juce::uint64 lastHash = 0, lookHash = 0, srcStamp = 0, lineStamp = 0;
+    std::vector<float> linePk;
     struct Session
     {
         juce::CriticalSection lock;
@@ -95,10 +101,11 @@ public:
 private:
     void update (float dt) override;
     void draw (juce::Graphics& g) override;
+    bool runeShows (juce::Point<float> p) const override;   // not over the tongue's name
     void stageDown (juce::Point<float> p, const juce::MouseEvent& e) override;
     void stageMove (juce::Point<float> p) override;
 
-    int hitTest (juce::Point<float> p) const;    // 0..9 creature, 100.. sound, 200.. take, 300.. source and Retro, 400 figure, 500.. grunt marks
+    int hitTest (juce::Point<float> p) const;    // 0..9 creature, 100.. sound, 200.. take, 300.. source and Retro, 400 figure, 500.. grunt marks, 600 601 the tongue arrows
     struct Ember { float x, y, vx, vy, life; };
     struct Hatch { float x, y, len, ph; };
     struct Rune { float a, r, len, ph; int kind; };
@@ -126,6 +133,8 @@ private:
     void status (juce::String& s) override;
     void setChoice (int param, int v);
 
+    std::array<sk::rite::Node*, ono::kNumParams> nodeMap {};
+    sk::rite::Node* nodeOf (int i) { return nodeMap[(size_t) i]; }
     OnoProcessor& typed;
     TakeSet set;
     OnoStage stage;

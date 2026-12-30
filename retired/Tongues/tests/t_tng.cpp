@@ -1,4 +1,4 @@
-// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips2/Tongues/Source plugins/cantrips2/Tongues/tests/t_tng.cpp
+// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Tongues/Source retired/Tongues/tests/t_tng.cpp
 #include <memory>
 #include <cstdio>
 #include <chrono>
@@ -38,7 +38,7 @@ int main()
         for (int cfg = 0; cfg < 3; ++cfg)
         {
             tng::Params p; p.language = lang; p.takes = cfg == 0 ? 6 : 8;
-            if (cfg == 1) { p.mumble = 100; p.lilt = 100; p.variety = 0; p.size = 100; p.breath = 100; }
+            if (cfg == 1) { p.mumble = 100; p.lilt = 100; p.variety = 0; p.size = 100; }
             if (cfg == 2) { p.mumble = 0; p.lilt = 0; p.variety = 100; p.size = 0; p.pitch = 12; p.rasp = 100; }
             std::vector<tng::Take> t1, t2;
             auto t0 = std::chrono::steady_clock::now();

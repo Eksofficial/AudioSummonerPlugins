@@ -48,10 +48,6 @@ on:
         description: '55. Slumber'
         type: boolean
         default: false
-      tongues:
-        description: '56. Tongues'
-        type: boolean
-        default: false
       upmix71:
         description: '58. Upmix71'
         type: boolean
@@ -151,14 +147,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Slumber
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  tongues:
-    if: ${{ inputs.tongues }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Tongues
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

@@ -3,15 +3,15 @@
  "tagline": "Creature voices for games: pick who speaks and what it does, and get a set of takes to drag into your project.",
  "stats": [
   [
-   "10",
+   "13",
    "creatures"
   ],
   [
-   "6",
+   "7",
    "sounds"
   ],
   [
-   "17",
+   "33",
    "presets"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "ONO with the Warchief preset, eight takes built from five recorded grunts",
+ "caption": "ONO with the Dwarf Foreman preset, eight takes built from one spoken line",
  "cover": {
   "motif": "beast",
   "seed": 62
@@ -28,9 +28,10 @@
   {
    "title": "What it is",
    "paras": [
-    "ONO makes creature voices: roars, grunts, snarls and breath, for games, films and sound design. You pick **who** is speaking from a ring of ten creatures, and **what it does** from six sounds. A moment later you have up to eight different takes. Click a take to hear it, then drag the whole set out of the plugin as WAV files.",
+    "ONO makes creature voices: roars, grunts, snarls, breath and talk, for games, films and sound design. You pick **who** is speaking from a ring of thirteen creatures, and **what it does** from seven sounds. A moment later you have up to eight different takes. Click a take to hear it, then drag the whole set out of the plugin as WAV files.",
     "It is a sound maker, not an effect. It does not process your track. The only sound it plays is the take you click.",
-    "The most real creatures come from **Your Voice**: grunt, shout or growl up to eight times, and every take is built from one of your own grunts, played through a longer throat, lowered and torn by a growl. With **Auto Voice** you need no recording: a simulated throat performs the sound. **Retro** is the voice of the first ONO, for low-poly and retro games."
+    "The most real creatures come from **Your Voice**: grunt, shout or growl up to eight times, and every take is built from one of your own grunts, played through a longer throat, lowered and torn by a growl. With **Auto Voice** you need no recording: a simulated throat performs the sound. **Retro** is the voice of the first ONO, for low-poly and retro games.",
+    "**Talk** makes the creature speak a language that never was. Say one line and it answers with your timing and melody but none of your words, or let it make up a line by itself."
    ]
   },
   {
@@ -42,7 +43,8 @@
     "Click a creature on the ring, then a sound under it. After a short pause the takes appear as eight small cards inside the circle, and the first one plays.",
     "Click a card to hear another take. Press **SUMMON** for a fresh batch of the same creature and sound.",
     "When you like the set, drag the **DRAG THE TAKES** chip at the bottom right into your DAW or game project. Each take arrives as a mono 24-bit WAV.",
-    "For the most real sound, press **ARM INPUT** and grunt up to eight times into the track, with a short pause between them. Stay quiet for a moment and the creature answers."
+    "For the most real sound, press **ARM INPUT** and grunt up to eight times into the track, with a short pause between them. Stay quiet for a moment and the creature answers.",
+    "To make it speak, choose **TALK**, press **ARM INPUT** and say a line of a few seconds. In Auto Voice it talks without one."
    ]
   },
   {
@@ -65,7 +67,7 @@
   {
    "title": "The controls",
    "paras": [
-    "**On the window:** the title and a preset chip (with a small sigil that is different for every preset) sit at the top, with a gear button for the settings drawer and a **?** help button. Under it are the source switch (top left), the circle with the ten creatures on its ring, six dials in the corners, the six sound buttons, a button row (SUMMON, ARM INPUT and the drag chip) and a status line. The footer shows the current preset and the output layout."
+    "**On the window:** the title and a preset chip (with a small sigil that is different for every preset) sit at the top, with a gear button for the settings drawer and a **?** help button. Under it are the source switch (top left), the circle with the thirteen creatures on its ring, six dials in the corners, the seven sound buttons, a button row (SUMMON, ARM INPUT and the drag chip) and a status line. The footer shows the current preset and the output layout."
    ],
    "table": {
     "cols": [
@@ -76,18 +78,18 @@
     "rows": [
      [
       "Creature",
-      "Undead / Troll / Goblin / Orc / Ogre / Demon / Wraith / Beast / Dragon / Gargoyle",
+      "Undead / Troll / Goblin / Orc / Ogre / Demon / Wraith / Beast / Dragon / Gargoyle / Elf / Dwarf / Critter",
       "Who is speaking: its throat size, pitch range, grit and breath."
      ],
      [
       "Sound",
-      "Spawn / Hit / Death / Attack Light / Attack Strong / Idle",
-      "What it does: Spawn, Hit, Death, Attack Light, Attack Strong or Idle. Each is a drawn gesture of pitch, loudness and effort."
+      "Spawn / Hit / Death / Attack Light / Attack Strong / Idle / Talk",
+      "What it does: Spawn, Hit, Death, Attack Light, Attack Strong or Idle, each a drawn gesture of pitch, loudness and effort. Talk: it speaks."
      ],
      [
       "Source",
       "Auto Voice / Your Performance",
-      "Auto Voice: the plugin performs the sound itself, with no recording. Your Voice (called Your Performance in your DAW): every take is built from one of your own grunts (ARM INPUT or drop files, up to eight)."
+      "Auto Voice: the plugin performs the sound itself, with no recording. Your Voice (called Your Performance in your DAW): every take is built from one of your own grunts (ARM INPUT or drop files, up to eight). For Talk: one line of your speech."
      ],
      [
       "Takes",
@@ -147,19 +149,53 @@
      [
       "Retro",
       "Off / On",
-      "The voice of the first ONO. Projects and presets from before version 2 open with it on, so they sound the same. In Retro a new recording replaces the old one."
+      "The voice of the first ONO. Projects and presets from before version 2 open with it on, so they sound the same. In Retro a new recording replaces the old one. For Talk it is the voice of TONGUES."
+     ],
+     [
+      "Tongue",
+      "Its Own / Elvish / Dwarvish / Orcish / Goblin / Draconic / Spirit / Critter",
+      "Talk: which language it speaks."
+     ],
+     [
+      "Lilt",
+      "0–100 %",
+      "Talk: how much of the melody is kept. 50% is as spoken, 0% is flat, 100% is sing-song."
+     ],
+     [
+      "Mumble",
+      "0–100 %",
+      "Talk: from crisp syllables to a slur."
+     ],
+     [
+      "Chirp",
+      "0–100 %",
+      "Talk: turns every syllable into a short blip on its own note."
      ]
     ]
    }
   },
   {
+   "title": "Talk",
+   "paras": [
+    "The creature gives the body: how long the throat is, how deep and how rough. The **tongue** gives the vowels and the consonants. Every creature has a tongue of its own, and the arrows in the bar under its name choose another: Elvish, Dwarvish, Orcish, Goblin, Draconic, Spirit or Critter. An orc can speak Elvish.",
+    "**Your Voice** takes one line of your speech, up to ten seconds, by ARM INPUT or a dropped file. ONO cuts it into syllables, shuffles them for each take and gives every syllable a new mouth, so the words are gone and the way you said them stays. The line is kept apart from your grunts, and you can have both. **Auto Voice** makes up a line and speaks it. **Retro** is the voice of our earlier plugin TONGUES, with a speaker for each language.",
+    "While Talk is chosen, **Lilt**, **Mumble** and **Chirp** stand where Pitch Spread, Length and Body are for the other sounds."
+   ],
+   "bullets": [
+    "Act the line. ONO keeps your timing, loudness and melody, so a bored reading gives a bored creature.",
+    "Turn **Chirp** up for the babble of characters in cosy games. Critter Chatter is a good start.",
+    "Turn **Mumble** up for a crowd or for voices behind a wall.",
+    "Presets saved in TONGUES can be brought in from the preset menu. They open in Retro and sound the same."
+   ]
+  },
+  {
    "title": "Presets and tips",
    "paras": [
-    "ONO has **17** presets: Cave Troll, Hill Troll Small, Bridge Troll, Goblin Scout, Goblin Mob, Grave Walker, Rotting Husk, Warchief, Ogre Slam, Pit Demon, Banshee Ghost, Dire Wolf, Elder Wyrm, Wyrmling, Stone Gargoyle, Quiet Lair and Death Throes. Each sets a creature, a sound and a few dials, and every dial it does not name goes back to its default (including Takes, back to 8). A preset never changes the Auto Voice / Your Voice switch, Retro or the Ceiling."
+    "ONO has **33** presets: Cave Troll, Hill Troll Small, Bridge Troll, Goblin Scout, Goblin Mob, Grave Walker, Rotting Husk, Warchief, Ogre Slam, Pit Demon, Banshee Ghost, Dire Wolf, Elder Wyrm, Wyrmling, Stone Gargoyle, Quiet Lair and Death Throes, then sixteen for Talk: Elven Courtier, Dwarf Foreman, Dwarf Tavern Song, Orc Warchief, Orc Grunt Chatter, Goblin Haggler, Goblin Gossip, Dragon Speech, Ghost Murmur, Voices in the Wall, Crowd Babble, Critter Chatter, Tiny Elder, Goblin Blips, Orc Barks and Monotone Cultist. Each sets a creature, a sound and a few dials, and every dial it does not name goes back to its default (including Takes, back to 8). A preset never changes the Auto Voice / Your Voice switch, Retro or the Ceiling."
    ],
    "bullets": [
     "Start from a preset that is close, then change **Size** first. It changes the character the most.",
-    "Make a whole sound set from one creature: use SUMMON on each of the six sounds and drag each set out in turn.",
+    "Make a whole sound set from one creature: use SUMMON on each of the six short sounds and drag each set out in turn.",
     "Use **Pitch Spread** and **Variation** for sets that repeat in a game: more of both gives takes that feel different on every hit.",
     "For your own voice, perform the sound type you want: short grunts for a Hit or Attack Light, long roars for Attack Strong. Give it several different ones, because eight takes from one grunt stay alike.",
     "Record close to the microphone in a quiet, dry room. A room or a noise in the recording becomes part of the creature.",
@@ -177,15 +213,15 @@
     "**Tail:** the plugin tells the host to expect 0.5 seconds of tail.",
     "**CPU:** the takes are rendered in the background, so the audio thread stays light. A big batch can take a few seconds to appear.",
     "**Files:** takes are written to your user data folder, Audio Summoner / Renders / ONO. While the plugin is open, only the newest few sets that never went to your DAW are kept. Dragged ones are kept.",
-    "**Saved with the project:** all settings, your grunts (ten seconds in all), the takes and the batch number.",
-    "**Automation:** the creature, sound, source, Size, Pitch, Pitch Spread, Length, Rasp, Breath, Body, Variation, Takes, Output, Ceiling and Retro are parameters your host can see.",
-    "**Licence:** one-time key, entered in the window (works offline)."
+    "**Saved with the project:** all settings, your grunts (ten seconds in all), your spoken line, the takes and the batch number.",
+    "**Automation:** the creature, sound, source, Size, Pitch, Pitch Spread, Length, Rasp, Breath, Body, Variation, Takes, Output, Ceiling, Retro, Tongue, Lilt, Mumble and Chirp are parameters your host can see.",
+    "**Licence:** one-time key, entered in the window (works offline). A TONGUES key opens ONO too."
    ]
   },
   {
-   "title": "Presets and version 2.0.0",
+   "title": "Presets and version 2.1.0",
    "paras": [
-    "**17 presets** ship with ONO 2.0.0."
+    "**33 presets** ship with ONO 2.1.0."
    ],
    "bullets": [
     "Cave Troll",
@@ -204,18 +240,34 @@
     "Wyrmling",
     "Stone Gargoyle",
     "Quiet Lair",
-    "Death Throes"
+    "Death Throes",
+    "Elven Courtier",
+    "Dwarf Foreman",
+    "Dwarf Tavern Song",
+    "Orc Warchief",
+    "Orc Grunt Chatter",
+    "Goblin Haggler",
+    "Goblin Gossip",
+    "Dragon Speech",
+    "Ghost Murmur",
+    "Voices in the Wall",
+    "Crowd Babble",
+    "Critter Chatter",
+    "Tiny Elder",
+    "Goblin Blips",
+    "Orc Barks",
+    "Monotone Cultist"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "ONO is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.0.0."
+    "ONO is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.1.0."
    ]
   }
  ],
  "readme": {
-  "intro": "ONO makes creature voices for games: pick one of ten creatures and one of six sounds, and get up to eight different takes to drag into your project as WAV files.",
+  "intro": "ONO makes creature voices for games: pick one of thirteen creatures and one of seven sounds, talking included, and get up to eight different takes to drag into your project as WAV files.",
   "install": [
    "Copy ONO.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
@@ -226,11 +278,12 @@
    "Click a card to hear a take. Press SUMMON for a fresh batch.",
    "Turn Size, Pitch, Rasp and Body to shape the voice.",
    "Drag the DRAG THE TAKES chip into your DAW or game project (mono 24-bit WAVs).",
-   "For the most real sound: press ARM INPUT and grunt up to eight times, or drop sound files on the circle. Each take is built from one of your grunts."
+   "For the most real sound: press ARM INPUT and grunt up to eight times, or drop sound files on the circle. Each take is built from one of your grunts.",
+   "To make it speak: choose TALK and say a line, or let Auto Voice make one up. The arrows under the creature's name change the language."
   ],
   "notes": [
-   "One-time key, works offline. 17 presets.",
-   "Your Voice builds every take from your own grunts; Auto Voice needs no recording; Retro is the voice of the first ONO.",
+   "One-time key, works offline. 33 presets. A TONGUES key opens ONO too.",
+   "Your Voice builds every take from your own grunts; Auto Voice needs no recording; Retro is the voice of the first ONO and of TONGUES.",
    "The track's sound is not passed through: you only hear the take you click.",
    "Takes are saved in your user data folder (Audio Summoner / Renders / ONO)."
   ]
