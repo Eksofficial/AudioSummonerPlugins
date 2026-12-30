@@ -291,7 +291,7 @@ namespace sgc
                 e.energy = 0.995 * e.energy + 0.005 * std::abs (s);
                 if (bin) objs[(size_t) (&e - &ev[0])].process (s, 1.0, bus.earL, bus.earR);   // straight to the ears
                 else bus.add (s, e.panNow);
-                rev  += s * e.send;
+                rev  += s * e.send * e.sendK;
             }
             // the ambience and the far battle give way (up to about 7 dB) while something in front is sounding, and come back
             {
@@ -403,6 +403,7 @@ namespace sgc
             // then an 8-point windowed-sinc read (the linear read left images 10 to 21 dB under a re-pitched tone)
             sk::Biquad aa1, aa2; double hb[8] = {}, aaRate = -1.0; int fIdx = 0;
             sk::Pan panNow;   // what is heard (glides toward pan)
+            double snapAt = 0.0, snap = 1.0, snapK = 1.0, sendK = 1.0;   // 2.16.0: metal in a battle is cut off short
             double floorC = 0.0;   // 2.16.0: the far battle's low-pass never closes below this, so its clashes still read as clashes
             double darkC = 0.0;   // 2.8.2: a low-pass this sound keeps wherever it is (Murmur: place() used to undo it as you moved)
             // 2.9.0: Haze makes up part of what it takes away: the same sound through the air WITHOUT Haze (refC) is followed
@@ -836,6 +837,7 @@ namespace sgc
                     const auto vy = rollVary (bSteel, sk::Vary::Strike, 4.0);
                     startSlot (*e, slot, 1.0, 0.25 + 1.2 * rng.uni(), &vy);
                     e->gain *= q.gainMul * (0.45 + 0.55 * rng.uni()) * (0.6 + 0.5 * iNow);
+                    snappy (*e, 0.022, 0.03 + 0.03 * rng.uni());
                     break;
                 }
                 case tHoof:
@@ -1084,6 +1086,17 @@ namespace sgc
             murmurLvl = murmurAmt * 0.45;   // Warband's Murmur: a low, steady bed under it all, whatever the fight is doing
         }
 
+        // metal in a battle: the blow, then gone. Held for holdS, then dying by 9 dB every tauS, and hardly sent to the reverb
+        // (a blade's long ring, yours or the starter kit's, would otherwise hang over everything)
+        void snappy (Ev& e, double holdS, double tauS)
+        {
+            e.snapAt = e.pos + holdS * sr * e.rate;
+            e.snapK = std::exp (-1.0 / (tauS * sr));
+            const double end = e.snapAt + 5.0 * tauS * sr * e.rate;
+            if (end < e.end) { e.end = end; e.fade = std::min (e.fade, (e.end - e.pos) * 0.25); }
+            e.sendK = 0.55;
+        }
+
         void lowCut (Ev& e, double hz) { e.hp.c = std::max (e.hp.c, sk::lpCoef (hz, sr)); }
 
         // 2.16.0 the far battle: one hit of yours, well beyond the regiments, anywhere across the enemy side
@@ -1114,6 +1127,7 @@ namespace sgc
             e->gain *= farAmt * kFarGain * (0.35 + 0.65 * rng.uni()) * (bank == bSiege ? 1.0 : 1.2);
             lowCut (*e, bank == bSiege ? 70.0 : 420.0);   // far off, but it leaves the lows to the drums and the siege
             e->send = 1.0;
+            if (bank == bSteel) snappy (*e, 0.018, 0.035);
         }
 
         // a grain of your crowd: overlapping slices of your Crowd sounds from where the fighting is
@@ -1297,7 +1311,8 @@ namespace sgc
                 const double fi = std::min (1.0, (e.pos - e.pos0 + 1.0) / e.fadeIn);
                 const double fo = std::min (1.0, (e.end - e.pos) / std::max (1.0, e.fade));
                 e.dgS += (e.dg - e.dgS) * 0.01;
-                s = x * e.gain * e.dgS * fi * fo;
+                if (e.snapK < 1.0 && e.pos > e.snapAt) e.snap *= e.snapK;
+                s = x * e.gain * e.dgS * fi * fo * e.snap;
                 double step = e.rate;
                 if (e.wobSt > 0.0) { e.wobPh += e.wobInc; step *= 1.0 + 0.0578 * e.wobSt * sk::sin01 (e.wobPh); }   // a slow pitch wobble
                 e.pos += step;

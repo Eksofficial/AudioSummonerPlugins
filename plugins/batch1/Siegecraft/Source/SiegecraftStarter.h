@@ -103,22 +103,22 @@ namespace sgc::starter
             if (kind == 3)   // a blade on a shield: a wooden body and an iron boss
             {
                 for (double f : { 118.0, 196.0, 311.0, 468.0, 702.0 }) b.mode (0.001, f * r.range (0.97, 1.03), 0.045 + 6.0 / f * r.range (0.6, 1.4), 0.28);
-                blade (b, r, 0.001, r.range (330.0, 420.0), 0.22, 0.55);
-                blade (b, r, 0.001, r.range (900.0, 1100.0), 0.3, 0.5);
+                blade (b, r, 0.001, r.range (330.0, 420.0), 0.05, 0.55);
+                blade (b, r, 0.001, r.range (900.0, 1100.0), 0.06, 0.5);
                 b.burst (r, 0.001, 0.03, 0.55, 0, 700.0, 0.8);
                 return;
             }
             const double f0 = kind == 0 ? r.range (380.0, 460.0) : (kind == 1 ? r.range (520.0, 620.0) : r.range (290.0, 350.0));
             b.burst (r, 0.001, 0.02, 1.4 * g, 2, r.range (800.0, 1100.0), 1.0);        // the weight behind it
-            blade (b, r, 0.001, f0, kind == 2 ? 0.22 : 0.3, g);
-            blade (b, r, 0.0015, f0 * r.range (1.18, 1.45), kind == 2 ? 0.16 : 0.22, 0.8 * g);
+            blade (b, r, 0.001, f0, kind == 2 ? 0.05 : 0.065, g);
+            blade (b, r, 0.0015, f0 * r.range (1.18, 1.45), kind == 2 ? 0.04 : 0.05, 0.8 * g);
             const double bounce = r.range (0.014, 0.034);                              // the blades meet again as they part
             b.burst (r, bounce, 0.0016, 0.7, 1, 2500.0, 0.7);
-            blade (b, r, bounce, f0 * r.range (0.99, 1.01), 0.25, 0.3);
+            blade (b, r, bounce, f0 * r.range (0.99, 1.01), 0.045, 0.3);
             if (kind == 1 || kind == 2)   // and slide: a rough scrape
             {
                 Flt band; double grain = 0.0, held = 0.0;
-                const double len = kind == 2 ? 0.28 : 0.16, from = r.range (2600.0, 3400.0), to = r.range (5200.0, 7000.0);
+                const double len = kind == 2 ? 0.11 : 0.07, from = r.range (2600.0, 3400.0), to = r.range (5200.0, 7000.0);
                 int n = 0;
                 b.add (bounce + 0.004, len, [&] (double t)
                 {
@@ -331,7 +331,7 @@ namespace sgc::starter
             for (int n = 0; n < count; ++n)
             {
                 const double at = 0.1 + (len - 0.6) * r.uni(), a = g * r.uni() * r.uni(), f = r.range (900.0, 4200.0);
-                b.mode (at, f, r.range (0.02, 0.12), a); b.mode (at, f * r.range (2.2, 2.9), r.range (0.01, 0.05), a * 0.6);
+                b.mode (at, f, r.range (0.008, 0.03), a); b.mode (at, f * r.range (2.2, 2.9), r.range (0.004, 0.015), a * 0.6);
                 b.burst (r, at, 0.002, a * 2.0, 2, f * 1.3, 1.5);
             }
         }
@@ -364,7 +364,7 @@ namespace sgc::starter
             }
             // k == 4: a camp: a low fire, a hammer on an anvil now and then, gear
             for (int n = 0; n < 420; ++n) b.burst (r, (len - 0.1) * r.uni(), 0.0005 + 0.002 * r.uni(), 0.3 * r.uni() * r.uni(), 2, r.range (1200.0, 7000.0), 1.5);
-            for (double t = 0.6; t < len - 0.8; t += r.range (0.9, 2.2)) { blade (b, r, t, r.range (610.0, 640.0), 0.35, 0.3); b.burst (r, t, 0.002, 0.4, 1, 1500.0, 0.7); }
+            for (double t = 0.6; t < len - 0.8; t += r.range (0.9, 2.2)) { blade (b, r, t, r.range (610.0, 640.0), 0.07, 0.3); b.burst (r, t, 0.002, 0.4, 1, 1500.0, 0.7); }
             clinks (b, r, 60, 0.16);
             wind (b, r, 0.35);
         }
@@ -398,7 +398,7 @@ namespace sgc::starter
                 if (cancelled()) return false;
                 const int s = kBankFirst[bk] + k;
                 sk::Rng r; r.seed (20261230u + (unsigned) s * 977u);
-                static const double seconds[kBanks] = { 1.6, 1.4, 0.7, 0.28, 3.2, 1.8, 3.6, 7.8 };
+                static const double seconds[kBanks] = { 0.55, 1.4, 0.7, 0.28, 3.2, 1.8, 3.6, 7.8 };
                 make::Buf b (sr, bk == bHorn && k == 1 ? 2.8 : seconds[bk]);
                 switch (bk)
                 {
