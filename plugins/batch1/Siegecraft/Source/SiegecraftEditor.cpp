@@ -273,6 +273,7 @@ void SiegeMap::paint (juce::Graphics& g)
     const float youR = expanded ? 34.0f : 27.0f;
     occ.push_back (juce::Rectangle<float> (you.x - youR, you.y - youR, youR * 2.0f, youR * 2.0f));
     occ.push_back (stripRect().expanded (3.0f));
+    if (! expanded) occ.push_back ({ 202.0f, 8.0f, 114.0f, 46.0f });   // the drum, horn and roar meters
     if (expanded) occ.push_back ({ (float) getWidth() * 0.5f - 200.0f, 0.0f, 400.0f, 29.0f });   // the legend row
     else if (hover) occ.push_back ({ 236.0f, 0.0f, 388.0f, 22.0f });                            // the drag hint
     occ.push_back ({ 0.0f, 0.0f, 200.0f, b.getHeight() });      // the left column
@@ -557,7 +558,7 @@ void SiegeMap::paint (juce::Graphics& g)
         if (expanded) g.drawFittedText ("Drag a regiment, or YOU along the dotted route. Double-click resets.", juce::Rectangle<int> (18, 148, 172, 28), juce::Justification::topLeft, 2, 0.9f);
     }
 
-    // right column (under the Route list): the drums, the horns and the roar
+    // the route's caption, and the drums, the horns and the roar (on the small map: top left, clear of Inside Walls and Follow Timeline)
     {
         // 2.14.0: the route only matters once you walk it (Journey or Walk Time): until then its caption says so
         const bool idleRoute = param (pWalk) < 0.5f && param (pJourney) < 0.5f;
@@ -574,14 +575,15 @@ void SiegeMap::paint (juce::Graphics& g)
             const char* const labels[3] = { "DRUMS", "HORNS", "ROAR" };
             const float vals[3] = { view.drum, view.horn, view.roar };
             g.setFont (skc::sans (8.5f, true));
+            const float left = expanded ? 680.0f : 204.0f, top = expanded ? 114.0f : 10.0f, wide = expanded ? 114.0f : 62.0f;
             for (int k = 0; k < 3; ++k)
             {
-                const float y = 114.0f + 15.0f * (float) k;
+                const float y = top + 15.0f * (float) k;
                 const float v = juce::jlimit (0.0f, 1.0f, vals[k]);
                 const auto c = k == 0 ? skc::rust : (k == 1 ? skc::brass : skc::text);
                 g.setColour (c.withAlpha (0.4f + 0.6f * v));
-                g.drawText (labels[k], juce::Rectangle<float> (680.0f, y, 46.0f, 12.0f), juce::Justification::centredLeft, false);   // (2.9.0: also on the small map)
-                const juce::Rectangle<float> bar (728.0f, y + 3.0f, 114.0f, 5.0f);
+                g.drawText (labels[k], juce::Rectangle<float> (left, y, 46.0f, 12.0f), juce::Justification::centredLeft, false);   // (2.9.0: also on the small map)
+                const juce::Rectangle<float> bar (left + 48.0f, y + 3.0f, wide, 5.0f);
                 g.setColour (skc::border);
                 g.fillRect (bar);
                 g.setColour (c.withAlpha (0.9f));

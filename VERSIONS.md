@@ -153,6 +153,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Siegecraft 2.17.0 (2026-12-30): RENDER and Dry follow the track
 - RENDER 60 S writes what the track plays: stereo, binaural with Headphones on, 5.1 or 7.1 (WAV speaker order, LFE Send included). It wrote stereo only and ignored Headphones. Quad and 5.0 tracks render as 5.1. (Kit: new, opt-in `sk::render::renderBed` and `writeSpeakerWav`; other plugins' renders are unchanged.)
+- Fixed: on the small map the DRUMS, HORNS and ROAR meters were drawn under Inside Walls and Follow Timeline (2.16.0). They sit at the top left of the map now.
 - Dry on a surround track keeps each channel on its own speaker (it was folded to the front pair). Stereo and binaural sound as before. Build From Input listens to the same fold as before.
 
 ### Siegecraft 2.16.0, Biome 1.8.0 (2026-12-30): a tile starts on the sound, and the window stops lagging
