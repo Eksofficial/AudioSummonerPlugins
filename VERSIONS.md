@@ -137,8 +137,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.6.0 | | |
 | | | Acolyte | 0.3.3 |
 | | | Deathwatch | 0.1.4 |
-| | | CabalBench (test tool) | 0.1.1 |
-| | | CabalBenchFX (test tool) | 0.1.1 |
+| | | CabalBench (test tool) | 0.2.0 |
+| | | CabalBenchFX (test tool) | 0.2.0 |
 
 ## Acolyte
 
@@ -156,6 +156,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The LEVELS bars moved from MAIN to the GAME page.
 - Kit, opt-in: a console's own preset headings come first in its menu and start a column of their own (`SkPresetMenu.h`), and a dial can stay out of RND (`Dial::rnd`). No other plugin uses either.
 - Synthetic tests and CC0 recordings: at most 2.5 % of a core, 44.1 to 192 kHz, 1 to 8 speakers, no click when a dial moves (`tests/t_size.cpp`, 28 checks; `t_graph`). They cannot say how it sounds on your material.
+
+### CabalBench 0.2.0, CabalBenchFX 0.2.0 (2026-12-30): compact windows
+- One narrow column, about a Rite's size: Source, Filter or Effect one at a time, and one modulator panel with Env 1, Env 2, LFO 1 and LFO 2 as tabs. Sound unchanged.
 
 ### Thud 1.17.1 (2026-12-30): a steady graph
 - **The Next Thump graph no longer runs away.** While a dot was held, every mouse move scaled the setting by the engine's own picture of the thump, which is a block or more old (and stands still when the host is stopped): several moves in one block multiplied, so Length leapt to 1000 ms and back to 20, and Pitch and Drop did the same. A drag now starts from the settings at the press and adds the pointer's travel (`ThudGraph.h`, plain C++). Pressing a dot changes nothing; out and back returns to the start.

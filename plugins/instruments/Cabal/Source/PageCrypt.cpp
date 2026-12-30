@@ -319,7 +319,9 @@ namespace cnc::ui
         else { const float step = juce::jmin (90.0f, 548.0f / (float) juce::jmax (1, (int) dials.size())); for (size_t i = 0; i < dials.size(); ++i) { auto* k = dials[i]; k->rad = 22; k->setBounds (R (280 + step * ((float) i - 0.5f * (float) (dials.size() - 1)) - 38, 316, 76, 90).toNearestInt()); } }
         laterControls (p, f, from, row, tall);
 #if CABAL_BENCH
-        return;      // one effect at a time: no routing, no chain
+        // one effect at a time: no routing and no chain, so what stood under them moves up into their place
+        for (auto& c : p.kids) if (c->getY() >= 300) c->setTopLeftPosition (c->getX(), c->getY() - 112);
+        return;
 #endif
         p.add<PopTab> (R (158, 191, 112, 27), "EFFECT", [] { return ! cryptRouting; }, [&h] { cryptRouting = false; h.remake(); }); p.add<PopTab> (R (290, 191, 112, 27), "ROUTING", [] { return cryptRouting; }, [&h] { cryptRouting = true; h.remake(); });
         p.add<FxPads> (R (5, 222, 550, 86));
