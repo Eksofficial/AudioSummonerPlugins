@@ -1201,7 +1201,7 @@ void ChiselConsole::buildTabs()
             if (i == 1 || i == 2 || i == 3 || i == 6) d->greyOn = [this] { return typed.getParam (pMbMode) > 0.5f; };      // with 3 or 4 bands each band has its own
         }
     }
-    toggleKey (pAuto, "AUTO MAKEUP", { 668, Y, 100, 26 }, 8.5f); choiceKeys (pOrder, { "EQ FIRST", "COMP FIRST" }, { 668, Y + 30, 100, 26 }, 0, 30, 8.5f);
+    toggleKey (pAuto, "AUTO MAKEUP", { 668, Y, 100, 26 }, 8.5f); cycleKey (pOrder, { 668, Y + 30, 100, 26 })->font = 8.5f; toggleKey (pLook, "LOOK-AHEAD", { 668, Y + 60, 100, 26 }, 8.5f);
     choiceKeys (pMbMode, { "1 BAND", "3 BANDS", "4 BANDS" }, { 774, Y, 96, 26 }, 0, 30, 8.5f);
     key ("OPEN THE BANDS", { 774, Y + 92, 96, 22 }, 7.5f, [] { return false; }, [this] { setPage (pgBands); }, "The BANDS page: each band's own threshold, ratio, attack, release and gain.")->enabledIf = [this] { return typed.getParam (pMbMode) > 0.5f; };
     key ("DETECTOR: RESET", { 668, Y + 92, 100, 22 }, 7.5f, [this] { return typed.getParam (pListen) > 0.5f; }, [this] { typed.setParamFromUi (pListen, 0.0f); typed.setParamFromUi (pDetMode, 0.0f); typed.setParamFromUi (pTilt, 0.0f); },

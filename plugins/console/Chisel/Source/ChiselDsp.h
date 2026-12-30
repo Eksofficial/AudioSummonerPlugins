@@ -14,7 +14,9 @@
 //                 (followed over about a second), so a sound under the threshold is left as it is.
 //   Carve:        Send writes this instance's eight band levels to a channel (ChiselLink.h); Receive reads the channel and, in each band, turns this
 //                 sound down by Depth x 12 dB x clamp ((theirs - ours + 6) / 18).
-// Latency is the limiter's (1.5 ms).
+//   Look-ahead:   the sound waits 3 ms in front of the compressor while the detector hears it at once, so the gain is already on its way down when a hit
+//                 lands. Every pair waits, also one that is Off and also with the compressor off, so the latency only depends on the switch.
+// Latency is the limiter's (1.5 ms), and 3 ms more with Look-ahead on.
 
 #include "SkDsp.h"
 #include "SkMeter.h"
@@ -229,6 +231,9 @@ namespace rkn
             if (std::abs (g) < 0.01) return {};
             return ty == tLowShelf ? lowShelf (sr, f, g, q) : (ty == tHighShelf ? highShelf (sr, f, g, q) : peaking (sr, f, g, q));
         }
+        // Look-ahead (1.30.0): how long the sound waits, in samples, and the latency the plugin has with these parameters
+        static int lookSamples (double rate) { return (int) std::lround (0.003 * rate); }
+        static int latencyFor (const float* v, double rate) { sk::Limiter l; l.prepare (rate, 1.5, 80.0, true); return l.latency() + (v[pLook] > 0.5f ? lookSamples (rate) : 0); }
         static double compGr (double inDb, double thr, double ratio, double knee)
         {
             const double over = inDb - thr, slope = 1.0 - 1.0 / std::max (1.0, ratio);
@@ -238,7 +243,7 @@ namespace rkn
 
         void prepare (double sampleRate)
         {
-            sr = sampleRate; mb.prepare (sr);
+            sr = sampleRate; mb.prepare (sr); laMax = lookSamples (sr); laN = 0; mb.setDelay (0); la.init (laMax); laDet.init (laMax); laIn.init (laMax);
             for (int b = 0; b < kBands; ++b) for (int c = 0; c < 2; ++c) { an[(size_t) c][(size_t) b].c = bandpass (sr, bandHz (b), 4.2); an[(size_t) c][(size_t) b].reset(); pw[(size_t) c][(size_t) b] = 0.0; }
             for (int k = 0; k < kNodes; ++k) { det[(size_t) k].c = bandpass (sr, 1000.0, 1.0); det[(size_t) k].reset(); }
             for (int h = 0; h < kHelpers; ++h) { hDet[(size_t) h].c = bandpass (sr, 1000.0, 2.0); hDet[(size_t) h].reset(); }
@@ -265,6 +270,7 @@ namespace rkn
             for (auto& b : hDet) b.reset(); for (auto& c : hq) for (auto& b : c) b.reset();
             for (int h = 0; h < kHelpers; ++h) { hPw[h] = 0.0; hMean[h] = -120.0; hGain[h] = 0.0; hRaw[h] = 0.0; hAct[h] = false; } bPw = 0.0; aMean = -120.0; aMeanSeed = true;
             for (auto& l : lim) l.reset();
+            la.reset(); laDet.reset(); laIn.reset();
             meter.reset(); specIn.reset(); specOut.reset(); specLearn.reset();
             grS = 0.0; grPrev = 0.0; pkEnv = 0.0; pkHold = 0; grMean = 0.0; mb.reset(); tick = 0; for (auto& v : nodeEnv) v = 0.0; for (auto& v : nodeOff) v = 0.0; for (auto& v : cutNow) v = 0.0; for (auto& v : cutWant) v = 0.0;
             inPk = outPk = 0.0;
@@ -280,8 +286,8 @@ namespace rkn
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
         void setTransport (double, double, bool) {}
-        int getLatencySamples() const { return lim[0].latency(); }
-        int maxLatencySamples() const { return getLatencySamples(); }
+        int getLatencySamples() const { return lim[0].latency() + laN; }
+        int maxLatencySamples() const { return lim[0].latency() + laMax; }
 
         void setParams (const float* v)
         {
@@ -289,6 +295,7 @@ namespace rkn
             std::memcpy (last, v, sizeof last); cached = true;
             // a switch that swaps the signal path (a node's type, what the EQ works on, the order, the number of bands) waits for the bottom of a short dip, with everything set with it
             waiting = gSnap && pathDiffers (v);
+            if (waiting && (v[pLook] > 0.5f) != (raw[pLook] > 0.5f)) lookDip = true;                // (it moves a pair that is Off too, so that one dips as well)
             if (waiting) { dipState = 1; return; }
             if (dipState == 1 && eqOvWant == eqOv) dipState = 3;                                   // changed back before the bottom
             apply (v);
@@ -298,7 +305,7 @@ namespace rkn
         bool pathDiffers (const float* v) const
         {
             auto ch = [] (float a) { return (int) (a + 0.5f); };
-            if (ch (v[pEqMode]) != ch (raw[pEqMode])) return true;
+            if (ch (v[pEqMode]) != ch (raw[pEqMode]) || ch (v[pLook]) != ch (raw[pLook])) return true;
             const bool comp = v[pCompOn] > 0.5f && raw[pCompOn] > 0.5f;
             if (comp && (ch (v[pOrder]) != ch (raw[pOrder]) || ch (v[pMbMode]) != ch (raw[pMbMode]))) return true;
             for (int k = 0; k < kNodes; ++k)
@@ -317,7 +324,7 @@ namespace rkn
             if (v != raw) std::memcpy (raw, v, sizeof raw);
             dirty = true; moving = true;
             thresh = v[pCompThresh]; ratio = v[pRatio]; knee = v[pKnee]; character = v[pCharacter] * 0.01; compMix = v[pCompMix] * 0.01; compOn = v[pCompOn] > 0.5f;
-            eqOn = v[pEqOn] > 0.5f;
+            eqOn = v[pEqOn] > 0.5f; laN = v[pLook] > 0.5f ? laMax : 0; mb.setDelay (laN);
             makeupDb = v[pMakeup]; autoOn = v[pAuto] > 0.5f; order = v[pOrder] > 0.5f ? 1 : 0; eqMode = std::clamp ((int) (v[pEqMode] + 0.5f), 0, 2);
             carveMode = std::clamp ((int) (v[pCarveMode] + 0.5f), 0, 2); carveSlot = std::clamp ((int) (v[pCarveSlot] + 0.5f), 0, 7); carveDepth = v[pCarveDepth] * 0.01;
             outG = sk::dbToLin (v[pOutput]);
@@ -427,7 +434,8 @@ namespace rkn
             if (thruW != (thru ? 1.0 : 0.0)) { step (thruW, thru); if (thruW >= 1.0) ceil(); }
             outS += (outG * pairTrim - outS) * smK; cmS += (compMix - cmS) * smK; mkS += (autoDb + makeupDb - mkS) * smK;   // 1.20.0: Output, Trim, Mix and Makeup glide
             galePw += (0.5 * (inL * inL + inR * inR) - galePw) * (1.0 / (0.3 * sr));
-            double x[2] = { inL, inR };
+            double x[2] = { inL, inR }, thruX[2] = { inL, inR };
+            laIn.push (inL, inR); if (laN > 0) { thruX[0] = laIn.get (0, laN); thruX[1] = laIn.get (1, laN); }
             inPk = std::max (inPk * pkFall, std::max (std::abs (inL), std::abs (inR)));
             // the analyser, and the node detectors, hear the input
             const double mi = 0.5 * (inL + inR);
@@ -436,14 +444,16 @@ namespace rkn
             if (order == 0) { eqStage (x, mi); compStage (x); }
             else { compStage (x); eqStage (x, mi); }
             carveStage (x);
-            if (listenW >= 1.0) { x[0] = detL; x[1] = detR; }
-            else if (listenW > 0.0) { x[0] += (detL - x[0]) * listenW; x[1] += (detR - x[1]) * listenW; }
-            if (thruW >= 1.0) { x[0] = inL; x[1] = inR; }           // Off: no Output or Trim either
+            laDet.push (detL, detR);
+            const double lsL = laN > 0 ? laDet.get (0, laN) : detL, lsR = laN > 0 ? laDet.get (1, laN) : detR;      // Listen stays in time with the other tracks
+            if (listenW >= 1.0) { x[0] = lsL; x[1] = lsR; }
+            else if (listenW > 0.0) { x[0] += (lsL - x[0]) * listenW; x[1] += (lsR - x[1]) * listenW; }
+            if (thruW >= 1.0) { const double g = lookDip ? dipG * dipG * (3.0 - 2.0 * dipG) : 1.0; x[0] = thruX[0] * g; x[1] = thruX[1] * g; }   // Off: no Output or Trim either
             else
             {
                 const double g = dipState == 0 ? outS : outS * dipG * dipG * (3.0 - 2.0 * dipG);
                 for (int c = 0; c < 2; ++c) x[c] *= g;
-                if (thruW > 0.0) { x[0] += (inL - x[0]) * thruW; x[1] += (inR - x[1]) * thruW; }
+                if (thruW > 0.0) { x[0] += (thruX[0] - x[0]) * thruW; x[1] += (thruX[1] - x[1]) * thruW; }
             }
             lim[0].process (x[0], x[1], x[0], x[1]);
             if (! std::isfinite (x[0]) || ! std::isfinite (x[1])) { x[0] = x[1] = 0.0; reset(); }
@@ -463,7 +473,7 @@ namespace rkn
                 if (dipG <= 0.0) { dipG = 0.0; dipState = 2; dipN = dipHold; eqOv = eqOvWant; if (waiting) { waiting = false; apply (last); } snapped = false; }
             }
             else if (dipState == 2) { if (--dipN <= 0) dipState = 3; }
-            else { dipG += dipUp; if (dipG >= 1.0) { dipG = 1.0; dipState = 0; } }
+            else { dipG += dipUp; if (dipG >= 1.0) { dipG = 1.0; dipState = 0; lookDip = false; } }
         }
         // the EQ's settings glide over about 10 ms (frequency and Q by ratio), so automation does not step from block to block; settled, they are the dials' values exactly
         void glide()
@@ -750,9 +760,11 @@ namespace rkn
 
         inline void compStage (double* x)
         {
-            if (compW <= 0.0) { if (listenW > 0.0) detector (x); return; }          // (Listen works with the compressor off too: it played a frozen value)
+            const double now[2] = { x[0], x[1] };                                  // Look-ahead: the detector hears this, the gain goes on what came in 3 ms ago
+            la.push (x[0], x[1]); if (laN > 0) { x[0] = la.get (0, laN); x[1] = la.get (1, laN); }
+            if (compW <= 0.0) { if (listenW > 0.0) detector (now); return; }          // (Listen works with the compressor off too: it played a frozen value)
             const double dx[2] = { x[0], x[1] };
-            compBody (x);
+            compBody (x, now);
             if (compW < 1.0) for (int c = 0; c < 2; ++c) x[c] = dx[c] + (x[c] - dx[c]) * compW;
         }
         // what the compressor listens to: the high-pass and the tilt
@@ -762,21 +774,21 @@ namespace rkn
             if (std::abs (tilt) > 0.05) { tLo[0] = tiltK * tLo[0] + (1.0 - tiltK) * dl; tLo[1] = tiltK * tLo[1] + (1.0 - tiltK) * dr; dl = tLo[0] * tiltLo + (dl - tLo[0]) * tiltHi; dr = tLo[1] * tiltLo + (dr - tLo[1]) * tiltHi; }
             detL = dl; detR = dr;
         }
-        inline void compBody (double* x)
+        inline void compBody (double* x, const double* now)
         {
             if (mbN > 0)
             {
-                detL = x[0]; detR = x[1];                                            // each band hears itself (no high-pass, no tilt): Listen plays the sound that goes in
+                detL = now[0]; detR = now[1];                                        // each band hears itself (no high-pass, no tilt): Listen plays the sound that goes in
                 double w[2];
                 const double own = mb.maxGr(), extra = std::pow (10.0, -std::max (0.0, extGr - own) / 20.0);   // the pair link: down to the linked reduction
-                mb.process (x, w, cmS, std::pow (10.0, mkS / 20.0), extra);                                     // Comp Mix band by band
+                mb.process (now, w, cmS, std::pow (10.0, mkS / 20.0), extra);                                     // Comp Mix band by band
                 grS = mb.maxGr(); grPrev = grS;
                 grMean += (mb.meanGr() + std::max (0.0, extGr - own) - grMean) * mkK;
                 x[0] = w[0]; x[1] = w[1];
                 return;
             }
             const double dryL = x[0], dryR = x[1];
-            detector (x);
+            detector (now);
             const double dl = detL, dr = detR;
             double lvIn;
             if (detRms) { const double pw = std::max (dl * dl, dr * dr); rmsPw += (pw - rmsPw) * k002; lvIn = 10.0 * std::log10 (std::max (1.0e-12, rmsPw)) + 3.01; }
@@ -823,6 +835,16 @@ namespace rkn
         bool cached = false, snapped = false, dirty = true, compOn = true, autoOn = true, linkOn = false;
         double thresh = -18.0, ratio = 2.0, knee = 6.0, character = 0.3, compMix = 1.0, makeupDb = 0.0, autoDb = 0.0, carveDepth = 0.5, outG = 1.0;
         MbComp mb; int mbN = 0;
+        // Look-ahead: the last few milliseconds of a pair (what goes into the compressor, what its detector hears for Listen, and what came in, for a pair that is Off)
+        struct Late
+        {
+            std::vector<double> b[2]; int w = 0, n = 1;
+            void init (int most) { n = most + 1; for (auto& c : b) c.assign ((size_t) n, 0.0); w = 0; }
+            void reset() { for (auto& c : b) std::fill (c.begin(), c.end(), 0.0); w = 0; }
+            inline void push (double l, double r) { b[0][(size_t) w] = l; b[1][(size_t) w] = r; if (++w >= n) w = 0; }
+            inline double get (int c, int d) const { int i = w - 1 - d; if (i < 0) i += n; return b[c][(size_t) i]; }   // d samples ago (0 = the one just pushed)
+        };
+        Late la, laDet, laIn; int laN = 0, laMax = 0; bool lookDip = false;
         double atkC = 0.99, relC = 0.999, grS = 0.0, grPrev = 0.0, inPk = 0.0, outPk = 0.0;
         double slopeU = 0.5, pkEnv = 0.0, pkRel = 0.996, grMean = 0.0, mkK = 2.0e-5, ceilLin = 0.89; int pkHold = 0, holdN = 624;
         int order = 0, eqMode = 0, carveMode = 0, carveSlot = 0, carveTick = 0; unsigned tick = 0;
@@ -870,7 +892,7 @@ namespace rkn
         void command (int) {}
         void setTransport (double bpm, double ppq, bool playing) { tBpm = bpm > 1.0 ? bpm : 120.0; tPpq = ppq; tPlaying = playing; }
         int getLatencySamples() const { return eng[0].getLatencySamples(); }
-        int maxLatencySamples() const { return getLatencySamples(); }
+        int maxLatencySamples() const { return eng[0].maxLatencySamples(); }       // (what the kit makes room for: Look-ahead may be switched on later)
 
         void setParams (const float* v)
         {

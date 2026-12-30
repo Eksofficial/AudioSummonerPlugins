@@ -95,7 +95,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vane | 1.27.0 |
 | | | Chantry 2 | 2.1.0 |
 | | | Chantry (retired) | 1.31.0 |
-| | | Chisel | 1.29.0 |
+| | | Chisel | 1.30.0 |
 | | | Nimbus | 1.26.0 |
 | | | Anvil | 1.22.0 |
 | | | Warden | 1.12.0 |
@@ -146,6 +146,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Chisel 1.30.0 (2026-12-30): Look-ahead
+- **LOOK-AHEAD on the Comp tab** (new parameter `look`, the last one, off by default): the compressor hears the sound 3 ms before it plays, so it is already turning down when a hit lands. With 1, 3 and 4 bands, on every pair of channels. On real drums at a 1 ms attack the peaks come down about 7 dB further against the average level (measured, not a listening test).
+- It adds 3 ms of latency (4.5 ms in all), told to the host from the moment a session loads. A pair that is Off, Listen and Bypass stay in line. Switched while it plays, the sound dips for a moment instead of clicking. Puppeteer and RND leave it alone.
+- The order is one key now (EQ > COMP, click to change), to make room for it. The 3D plates are the same.
+- Off, the 59 presets are bit-identical to 1.29.0 (stereo and 7.1, 44.1 / 48 / 96 kHz). New test `tests/t_look.cpp` (20 checks). An old Reckoner branch (2026-12-14) had a look-ahead and a linear-phase EQ; the linear phase was measured and left out (44 ms or more, sound before each kick).
+
 ### Ono 2.1.0 (2026-12-30): Talk, and Tongues moves in
 A seventh sound, **Talk**: the creature speaks a language that never was. The creature gives the body and the **tongue** gives the vowels and the consonants. Each creature has a tongue of its own, and any creature can speak any of the seven (Elvish, Dwarvish, Orcish, Goblin, Draconic, Spirit, Critter).
 - **Your Voice**: one line of your speech (ARM INPUT or a dropped file). Its syllables are shuffled, every one gets a new mouth, and the creature's throat, growl and pitch are laid over it. The line has its own place beside the grunts, so neither replaces the other.
