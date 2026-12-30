@@ -137,8 +137,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.6.0 | | |
 | | | Acolyte | 0.3.3 |
 | | | Deathwatch | 0.1.4 |
-| | | CabalBench (test tool) | 0.1.0 |
-| | | CabalBenchFX (test tool) | 0.1.0 |
+| | | CabalBench (test tool) | 0.2.0 |
+| | | CabalBenchFX (test tool) | 0.2.0 |
 
 ## Acolyte
 
@@ -146,6 +146,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### CabalBench 0.2.0, CabalBenchFX 0.2.0 (2026-12-30): compact windows
+- One narrow column, about a Rite's size: Source, Filter or Effect one at a time, and one modulator panel with Env 1, Env 2, LFO 1 and LFO 2 as tabs. Sound unchanged.
+
 ### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
 - **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.
 - **CabalBenchFX** (new, a test tool): the filters and effects on a track's audio.
