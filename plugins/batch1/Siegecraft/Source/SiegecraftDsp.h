@@ -1311,7 +1311,7 @@ namespace sgc
             const bool knock = q.kind == 2;
             startSlot (e, slot, q.rateMul, knock ? 0.16 : 3.0);
             if (knock) e.tl.c = sk::lpCoef (1800.0, sr);
-            e.gain *= q.gainMul * (knock ? 1.0 : kDoorGain);
+            e.gain *= q.gainMul * (knock ? 0.5 : kDoorGain);
         }
 
         // a grain of your crowd: overlapping slices of your Crowd sounds from where the fighting is
