@@ -2,7 +2,7 @@
 // factory pads (stereo, 48 kHz, velocity 100, note held 2.5 s, 6 s each). Prints per preset: mean and worst loudness
 // (K-weighted momentary max, LUFS), worst true peak (dBTP), the low-end (< 120 Hz) share, silent pads, and the closest
 // preset pairs. Synthetic measurement only, nothing is heard.
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Carrion/Source plugins/instruments/Carrion/tests/preset_audit.cpp -o preset_audit && ./preset_audit
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Carrion/Source retired/Carrion/tests/preset_audit.cpp -o preset_audit && ./preset_audit
 #include "CarrionDsp.h"
 #include <cstdio>
 #include <cstring>

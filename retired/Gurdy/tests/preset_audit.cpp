@@ -1,7 +1,7 @@
 // Gurdy preset audit (offline, synthetic): every factory preset on Free run for 24 s with its patterns loaded.
 // Reports per preset: mean rms, loudest 0.5 s, sample peak, share of silent half-seconds, NaN; spread.
 // (Near-duplicates are checked on the saved pattern text: GurdyDsp saveExtra() of every preset differs.)
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Gurdy/Source plugins/instruments/Gurdy/tests/preset_audit.cpp -o /tmp/gurdy_presets
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Gurdy/Source retired/Gurdy/tests/preset_audit.cpp -o /tmp/gurdy_presets
 #include "GurdyDsp.h"
 #include <cstdio>
 #include <cstdlib>

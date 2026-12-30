@@ -132,7 +132,7 @@ namespace ash
         sk::choice ("imgnotes",   "Image Notes",       kNotesChoices, inPages),
     };
 
-    // Ashes FX (plugins/instruments/AshesFX): the same table, opened as an effect: Afterimage on, notes tuning it.
+    // Ashes FX (retired/AshesFX): the same table, opened as an effect: Afterimage on, notes tuning it.
     inline const sk::ParamInfo* fxParams()
     {
         static const std::array<sk::ParamInfo, kNumParams> t = []

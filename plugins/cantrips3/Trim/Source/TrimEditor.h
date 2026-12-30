@@ -19,6 +19,7 @@ public:
 private:
     void meters (juce::Graphics& g, juce::Rectangle<float> r, bool out);
     void gonio (juce::Graphics& g, juce::Rectangle<float> r);
+    void balance (juce::Graphics& g, juce::Rectangle<float> r);
     TrimProcessor& typed;
 };
 

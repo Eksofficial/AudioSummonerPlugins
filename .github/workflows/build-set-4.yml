@@ -72,10 +72,6 @@ on:
         description: '84. Sanctum'
         type: boolean
         default: false
-      gurdy:
-        description: '85. Gurdy'
-        type: boolean
-        default: false
       forged:
         description: '86. Forged'
         type: boolean
@@ -227,13 +223,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Sanctum
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-  gurdy:
-    if: ${{ inputs.gurdy }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Gurdy
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
   forged:

@@ -1,7 +1,7 @@
 // Pestilence preset audit (plain C++): renders every factory preset through the Dsp (stereo, 48 kHz, Run Always, 8 s by default, 3 seeds; ./preset_audit <seconds> <seeds>)
 // and prints loudness (K-weighted momentary max and integrated, LUFS), peak, silence, a band-energy fingerprint and the
 // closest pairs. Synthetic measurement only, nothing is heard.
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Pestilence/Source plugins/instruments/Pestilence/tests/preset_audit.cpp -o preset_audit && ./preset_audit
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Pestilence/Source retired/Pestilence/tests/preset_audit.cpp -o preset_audit && ./preset_audit
 #include "PestilenceDsp.h"
 #include <cstdio>
 #include <cstring>

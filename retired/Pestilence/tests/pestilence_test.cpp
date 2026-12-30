@@ -1,5 +1,5 @@
 // Pestilence offline test (plain C++, no JUCE):
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Pestilence/Source plugins/instruments/Pestilence/tests/pestilence_test.cpp -o pestilence_test
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Pestilence/Source retired/Pestilence/tests/pestilence_test.cpp -o pestilence_test
 //   ./pestilence_test        (or: ./pestilence_test quick, 48 kHz only)
 // Checks, through the same Dsp the plugin runs:
 //  - every kind with every behaviour, and every preset, at 44.1, 48 and 96 kHz: finite, no DC, peaks under 1, not silent

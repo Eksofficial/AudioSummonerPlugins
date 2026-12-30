@@ -341,31 +341,35 @@ public:
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
         const bool grim = grimoire::on();
         const juce::Colour acc = grim ? grimoire::col::ember : fab::blue;
+        const float corner = cutEnds ? 3.0f : b.getHeight() * 0.5f, selCorner = cutEnds ? 2.0f : (b.getHeight() - 3.0f) * 0.5f;
         g.setColour (fab::pillOff);
-        grimoire::fillBox (g, b, b.getHeight() * 0.5f);
+        grimoire::fillBox (g, b, corner);
         g.setColour (fab::border);
-        grimoire::drawBox (g, b, b.getHeight() * 0.5f, 1.0f);
+        grimoire::drawBox (g, b, corner, 1.0f);
 
-        const auto part = b.getWidth() / (float) count;
         slide.to ((float) index);   // choice slide (SkAnim.h)
-        const juce::Rectangle<float> sel (b.getX() + part * juce::jlimit (0.0f, (float) (count - 1), slide.get()), b.getY(), part, b.getHeight());
+        const float at = juce::jlimit (0.0f, (float) (count - 1), slide.get());
+        const int from = (int) at, next = juce::jmin (count - 1, from + 1);
+        const auto pa = partBounds (from), pb = partBounds (next);
+        const float k = at - (float) from;
+        const juce::Rectangle<float> sel (pa.getX() + (pb.getX() - pa.getX()) * k, b.getY(), pa.getWidth() + (pb.getWidth() - pa.getWidth()) * k, b.getHeight());
         g.setColour (acc.withAlpha (0.30f));
-        grimoire::fillBox (g, sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f);
+        grimoire::fillBox (g, sel.reduced (1.5f), selCorner);
         g.setColour (acc);
-        grimoire::drawBox (g, sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f, 1.0f);
+        grimoire::drawBox (g, sel.reduced (1.5f), selCorner, 1.0f);
 
         g.setFont (fab::caps (9.0f));
         for (int i = 0; i < count; ++i)
         {
             g.setColour (i == index ? fab::text : fab::dim);
-            fab::fitText (g, names[i], juce::Rectangle<float> (b.getX() + part * (float) i, b.getY(), part, b.getHeight()),
-                        juce::Justification::centred);
+            fab::fitText (g, names[i], partBounds (i), juce::Justification::centred);
         }
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        const int i = juce::jlimit (0, count - 1, (int) (e.position.x / (float) getWidth() * (float) count));
+        int i = 0;
+        while (i < count - 1 && e.position.x >= partBounds (i).getRight()) ++i;
         if (i != index)
         {
             attach.setValueAsCompleteGesture ((float) i);
@@ -374,7 +378,25 @@ public:
         }
     }
 
+    // opt-in: each name gets a part as wide as it needs (equal room round every name) instead of equal parts;
+    // cut: the cut corners of the buttons beside it instead of round ends
+    void setFitNames (bool cut) { fitNames = true; cutEnds = cut; repaint(); }
+
 private:
+    juce::Rectangle<float> partBounds (int i) const
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const float part = b.getWidth() / (float) count;
+        if (! fitNames) return { b.getX() + part * (float) i, b.getY(), part, b.getHeight() };
+        const auto font = fab::caps (9.0f);
+        float w[3] = {}, sum = 0.0f, x = b.getX();
+        for (int n = 0; n < count; ++n) sum += (w[n] = juce::GlyphArrangement::getStringWidth (font, names[n]));
+        const float room = (b.getWidth() - sum) / (float) count;
+        for (int n = 0; n < i; ++n) x += w[n] + room;
+        return { x, b.getY(), w[i] + room, b.getHeight() };
+    }
+
+    bool fitNames = false, cutEnds = false;
     juce::String names[3];
     int count = 2;
     int index = 0;

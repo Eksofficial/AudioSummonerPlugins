@@ -1,5 +1,5 @@
 // Cabal, Flight: the nine materials (Source/CabalMaterials.h) on a fly-by. All play, nothing breaks, all are as loud as each other and none is like another. Under a minute.
-// g++ -std=c++17 -O2 -pthread -I Common/Source/SummonerKit -I .../Cabal/Source -I .../Ashes/Source -I .../Gurdy/Source -I .../Forged/Source .../tests/materials_test.cpp
+// g++ -std=c++17 -O2 -pthread -I Common/Source/SummonerKit -I .../Cabal/Source -I retired/Ashes/Source -I retired/Gurdy/Source -I .../Forged/Source .../tests/materials_test.cpp
 // With a folder as its argument it writes the nine as WAV files there.
 #include "rig.h"
 #include "../Source/CabalVary.h"
