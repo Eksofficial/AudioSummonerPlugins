@@ -1,6 +1,7 @@
 #pragma once
 
-// Slumber DSP (plain C++, no JUCE): an ambience bed from any sound.
+// Slumber DSP (plain C++, no JUCE): an ambience bed from any sound. Since 1.0.0 SlumberDream.h sits on top: dreams, a memory that fills the
+// Loop by itself, accidents, and a level kept near the input's. The hidden Old Sound switch leaves all of that out (0.20.0, sample for sample).
 //
 //   In + Drone -> Loop (before) -> Filter -> Resonator -> Loop (after) -> Echo (Tape / BBD / Digital) -> Fog -> Mix
 //
@@ -16,6 +17,7 @@
 #include "SkSpatial.h"
 #include "SlumberParams.h"
 #include "WhorlDsp.h"
+#include "SlumberDream.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -76,6 +78,7 @@ namespace slm
             float droneHz = 0.0f, cutoffHz = 0.0f;
             float freeze = 0.0f;                        // 0..1, smoothed
             bool recording = false, hasLoop = false;
+            int accident = -1; float accPos = 0.0f;     // what is happening by itself now, and how far through
         };
 
         void prepare (double sampleRate)
@@ -83,6 +86,7 @@ namespace slm
             sr = sampleRate;
             loopCap = (int) (kLoopSeconds * sr);
             for (auto& b : loopBuf) b.assign ((size_t) loopCap + 2, 0.0f);
+            sleeper.prepare (sr);
             for (auto& r : echo) r.init ((int) (2.6 * sr));
             for (auto& r : comb) r.init ((int) (sr / 30.0) + 8);
             for (auto& r : resRing) r.init ((int) (sr / 25.0) + 16);
@@ -97,7 +101,7 @@ namespace slm
             wobSlew.c = sk::lpCoef (300.0, sr);
             dRnd.set (sr, 1.0);
             prm.fill (0.0f);
-            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
+            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = oldDefault (i);   // (not the table's defaults: an old session starts from exactly the state it always did)
             rng.seed (0x51u);
             derive();
             snapSmoothers();
@@ -122,6 +126,7 @@ namespace slm
             hp1 = {}; hp1.c = sk::lpCoef (30.0, sr);
             sawLp.fill (sk::Lp1 {}); for (auto& t : sawLp) t.c = sk::lpCoef (3500.0, sr);
             droneSine = droneP1 = droneP2 = 0.0;
+            sleeper.reset(); fresh = true; dipping = false; dipG = 1.0;
             loopLen = 0; recPos = 0; recording = false; hasLoop = false; loopPhase = 0.0; recWasOn = false;
             outPrev = { 0.0, 0.0 };
             lfoPh = lfoPh2 = 0.0; shHeld = 0.0; wobV = 0.0; envIn.v = 0.0; followEnv = 0.0; followGain = 1.0;
@@ -137,10 +142,25 @@ namespace slm
         int getLatencySamples() const { return 0; }
         int maxLatencySamples() const { return 0; }
 
+        void setPlayhead (long long pos, bool valid) { sleeper.setPlayhead (pos, valid); }
+        // Another dream is another set of hidden controls at once: the sound dips for a moment (12 ms down, 25 ms for the filters to settle, 25 ms up) and changes in the dip.
         void setParams (const float* v)
         {
-            if (std::memcmp (prm.data(), v, sizeof (float) * (size_t) kNumParams) == 0) return;
-            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
+            if (! fresh && v[pClassic] <= 0.5f && ! classic && v[pDream] != rawPrm[(size_t) pDream])
+            {
+                std::copy (v, v + kNumParams, nextPrm.begin()); dipping = true; return;
+            }
+            fresh = dipping = false;
+            take (v);
+        }
+        void take (const float* v)
+        {
+            if (std::memcmp (rawPrm.data(), v, sizeof (float) * (size_t) kNumParams) == 0) return;
+            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = rawPrm[(size_t) i] = v[i];
+            classic = v[pClassic] > 0.5f;
+            if (! classic) { dreamt (prm); prm[pFollow] = 100.0f; prm[pLoopRec] = 0.0f; prm[pLoopSrc] = 0.0f; }
+            sleeper.set (classic ? 0.0 : v[pRestless] * 0.01, (int) std::lround (v[pDream]), classic ? 0.0 : prm[pLoop] * 0.01, prm[pSpeed]);
+            if (! classic) prm[pLoop] = 0.0f;
             derive();
             syncWhorl();
         }
@@ -159,6 +179,7 @@ namespace slm
             v.droneHz = (float) droneHz; v.cutoffHz = (float) cutoffNow;
             v.freeze = (float) sFreeze.v;
             v.recording = recording; v.hasLoop = hasLoop;
+            v.accident = sleeper.kind; v.accPos = (float) sleeper.pos();
         }
 
         //======================================================================
@@ -167,13 +188,16 @@ namespace slm
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
             const double dryL = inL, dryR = inR;
+            if (dipping) { dipG -= 1.0 / (0.012 * sr); if (dipG <= 0.0) { dipG = -1.0; dipping = false; take (nextPrm.data()); } }
+            else if (dipG < 1.0) dipG = std::min (1.0, dipG + 1.0 / (0.025 * sr));
+            const Sleeper::Out acc = sleeper.next (inL, inR, classic);
 
             // smoothed controls
-            const double drone = sDrone.next (droneT), loopLvl = sLoop.next (loopT), echoWet = sEcho.next (echoT);
+            const double drone = sDrone.next (droneT), loopLvl = sLoop.next (loopT), echoWet = std::max (sEcho.next (echoT), acc.echo);
             const double fogLvl = sFog.next (fogT), mix = sMix.next (mixT), og = sOut.next (outT);
-            const double resMix = sResMix.next (resMixT), frz = sFreeze.next (freezeT), speed = sSpeed.next (speedT);
+            const double resMix = sResMix.next (std::max (resMixT, acc.ring)), frz = sFreeze.next (std::max (freezeT, acc.hold)), speed = sSpeed.next (speedT);
             const double noiseAmt = sNoise.next (noiseT), driveAmt = sDrive.next (driveT);
-            const double semis = sPitch.next (pitchT), toneS = sTone.next (toneT), resoS = sReso.next (resoT);
+            const double semis = sPitch.next (pitchT + acc.semis), toneS = sTone.next (toneT), resoS = sReso.next (resoT);
             const double wobD = sWobDepth.next (wobDepthT);
             // the drone's level follows the input's: a peak follower (0.7.1: about 60 ms up, 0.5 s down), mapped -60 dBFS to 0 and -20 dBFS to 1
             {
@@ -241,8 +265,8 @@ namespace slm
             }
 
             // ---- sources, loop before ----
-            double xl = inL + dl + (loopPost ? 0.0 : loopL);
-            double xr = inR + dr + (loopPost ? 0.0 : loopR);
+            double xl = inL * acc.duck + acc.l + dl + (loopPost ? 0.0 : loopL);
+            double xr = inR * acc.duck + acc.r + dr + (loopPost ? 0.0 : loopR);
 
             // ---- filter ----
             double fl, fr;
@@ -277,7 +301,7 @@ namespace slm
             const double envV = envIn.process (0.5 * (dryL + dryR));
             const double lfo = wobbleValue (envV);
             const double slewC = model == mTape ? slewTape : (model == mBbd ? slewBbd : slewDig);
-            const double tTarget = prm[pTime] * 0.001 * sr * (1.0 + dC * 0.02);
+            const double tTarget = prm[pTime] * 0.001 * sr * (1.0 + dC * 0.02) * acc.time;
             tNow = slewC * tNow + (1.0 - slewC) * tTarget;
             const double wob = lfo * wobD * wobScale * sr * 0.008 * (0.35 + 0.65 * std::min (1.0, tNow / (0.2 * sr)));
             const double factorR = spread == sPong ? 1.0 : (spread == sDual ? 0.75 : 1.19);
@@ -326,6 +350,7 @@ namespace slm
                 if (! std::isfinite (yl)) yl = 0.0;
                 if (! std::isfinite (yr)) yr = 0.0;
             }
+            if (! classic) { const double lg = sleeper.level (dryL, dryR, yl, yr); yl = softClip (yl * lg) * std::max (0.0, dipG); yr = softClip (yr * lg) * std::max (0.0, dipG); }
             outPrev = { yl, yr };
             out[0] = yl; out[1] = yr;
             for (int k = 2; k < 8; ++k) out[k] = 0.0;
@@ -415,7 +440,7 @@ namespace slm
         void derive()
         {
             const auto P = [this] (int i) { return (double) prm[(size_t) i]; };
-            droneT = P (pDrone) * 0.01; pitchT = P (pPitch); loopT = P (pLoop) * 0.01; speedT = P (pSpeed);
+            droneT = P (pDrone) * 0.01; pitchT = P (pPitch) + (classic ? 0.0 : P (pKey)); loopT = P (pLoop) * 0.01; speedT = P (pSpeed);
             toneT = P (pTone) * 0.01;
             const double e = P (pEcho) * 0.01;
             echoT = std::min (1.0, e * 2.5);
@@ -482,7 +507,11 @@ namespace slm
         }
 
         double sr = 48000.0;
-        std::array<float, kNumParams> prm {};
+        std::array<float, kNumParams> prm {}, rawPrm {};
+        std::array<float, kNumParams> nextPrm {};
+        bool classic = false, fresh = true, dipping = false;
+        double dipG = 1.0;
+        Sleeper sleeper;
         sk::Rng rng;
 
         // smoothed controls and targets
