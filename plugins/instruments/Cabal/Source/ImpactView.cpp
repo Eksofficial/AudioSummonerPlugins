@@ -37,7 +37,7 @@ namespace cnc::ui
                     { "How fast the loop runs", "Bigger is lower", "How hard it is working", "How unsteady it is", "How many small things fall on top", "How far every other beat is pushed late" },
                     { "How strong the spell is", "Clean tone or broken", "How long it gathers before it goes", "How much glitter it throws", "How dark it sounds", "How long it hangs after" },
                     { "How far away the walls are", "How much goes on", "How hard the weather blows", "How much moves close by", "How uneasy it feels", "How long before it comes round" } };
-                static const char* const extra[4] = { "Trailer size: a crack, a blast and a long tail under the sound", "A low note that swells in under it, with no kick", "Squashes it up and down so every detail is loud", "Left of the middle takes the highs away, right takes the lows away" };
+                static const char* const extra[4] = { "A long, dark tail that comes up behind the sound. It adds no hit of its own", "A low note that swells in under it, with no kick", "Squashes it up and down so every detail is loud", "Left of the middle takes the highs away, right takes the lows away" };
                 for (int k = 0; k < kBigShown; ++k) if (at.getDistanceFrom (bigAt (k)) < 46) return k < im::kBig ? help[cfg.instrument][k] : extra[k - im::kBig];
                 for (int q = 0; q < im::kParts; ++q)
                 {
@@ -56,7 +56,7 @@ namespace cnc::ui
                 if (toKey.contains (at)) return "Put this sound on an empty layer of the Workshop, to build on it";
                 if (dragKey.contains (at)) return "Drag the sound from here into your project";
                 if (exportKey.contains (at)) return "Save the sound as a WAV file";
-                if (diceKey.contains (at)) return "Pick sources and settings at random";
+                if (diceKey.contains (at)) return "Every knob somewhere new. The sources, the effects and the preset stay";
                 if (saveKey.contains (at)) return "Keep this as your own preset";
                 if (wsKey.contains (at)) return "The full synth, to design sounds from the ground up";
                 if (screen.contains (at)) return "Click to play. Drag the round handle to shape the sound";
@@ -564,17 +564,9 @@ namespace cnc::ui
                     if (e.writeTo (to.withFileExtension ("xml"))) { safe->rig.setName (to.getFileNameWithoutExtension()); safe->say ("Saved."); } else safe->say ("It could not be saved there.");
                 });
             }
-            void dice()      // another sound: any source on any card, sometimes an effect, around a preset
+            void dice()      // every knob somewhere new; the preset, the sources and the effects stay (impact::surprise)
             {
-                auto& rnd = juce::Random::getSystemRandom(); cfg.load (rnd.nextInt (count())); rig.setName ({});
-                for (int q = 0; q < im::kParts; ++q)
-                {
-                    auto& s = cfg.part[(size_t) q]; s.knob = 0.3f + 0.4f * rnd.nextFloat();
-                    if (rnd.nextFloat() < 0.6f) { const int group = rnd.nextInt (im::kEngineSources + im::kMachines); s.source = { group, rnd.nextInt (im::itemsIn (group)) }; }
-                    if (rnd.nextFloat() < 0.25f) { s.fx = rnd.nextInt (im::kEffects); s.fxPreset = rnd.nextInt (modules::kEach); s.fxAmount = 0.3f + 0.5f * rnd.nextFloat(); }
-                }
-                for (int k = 0; k < im::kBig; ++k) cfg.big[(size_t) k] = 0.3f + 0.4f * rnd.nextFloat();
-                apply();
+                im::surprise (cfg, (std::uint32_t) juce::Random::getSystemRandom().nextInt()); note.clear(); apply();
             }
             Str fileName() const { return juce::File::createLegalFileName (rig.name()).replaceCharacter (' ', '_'); }
             void dragOut()

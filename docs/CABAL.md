@@ -27,6 +27,8 @@ Machine (start, run, stop) and World loop while a key is held; the others play o
 - `ImpactRig.h`: the settings (one set per instrument), the render thread, the playback voices and loops, the state (`<IMPACT>`
   in the project), files.
 - `ImpactView.cpp`: the window; its drawing began as `mockups/cabal/panels.mjs`.
+- **Epic** (1.27.0) is a long, dark tail and nothing else; the crack and the blast of noise it struck at the hit are gone (owner, 2026-12-29). **Surprise me** (`impact::surprise`) puts every knob and the
+  picture's handle somewhere new and leaves the preset, the sources, the effects, the phrase, mute, solo and the distance. Tests: `impact_test epic`, `impact_test surprise [0..5]`.
 - A change to Testudo, Caltrop, Palisade, Springald or Deadfall that alters their sound bumps Cabal too.
 
 ## Files and who owns them
@@ -312,6 +314,10 @@ Not built any more: `retired/CabalFX/plugin.cmake` built the same source with `C
 
 ## MAIN since 1.19.0 (the One Screen layout again)
 Top to bottom: the toolbar (with buttons for Ties, Crypt, Forces and Rites); one timeline with all eight layers on a shared baseline and their tiles under it; Epic, Bass, the middle panel, Effects and Macros side by side; Takes and Deliver. The middle panel is the chosen layer (Dials, Toy or Inside) or, after a click on an effect, that effect ("< Layer" goes back). The only drawer left is Modulators. This replaces the lanes and the row of cards described below; `docs/cabal/window-build/cue.h` still has old click points for its menu, export and focus walks (the `layout` walk is current).
+
+**An opened layer (1.27.0, owner: "everything should already be there").** `Main::layerPop` (`desk.drawer` 9) is one page as wide as the window: engine pictures, choices and all twelve dials; envelope, voices, sub, keys; both
+filters and their routing; level, sends; the modulators to drag. It has no tabs and no second page (the old drawer 10, "every setting", is gone). The engine's own parts are `layerSound`, `layerEnvelope`, `layerFilter`,
+`layerRouting` in `PageSpirits.cpp`; a new option or dial of an engine goes in `options()` / the dial table there and shows up by itself. The `opened` walk of `cue.h` checks that nothing of the old tabs is missing. The tabbed panels are only used by Cabal Bench.
 
 ## The window since 1.6.0 (the owner's mockups; this replaces the layout notes above where they differ)
 - The header: preset field, the seven page tabs in one tray, Play, OTT, Main, loudness and CPU, gear. The gear menu is short (the pop-ups, Save, Capture, Render, Surround, Variations, Settings, Help); A/B, Loop, Hear changes, Taller, theme, animations, links and window size are in the Settings sheet (`Window::settings`), and MAIN's timeline toolbar has the common ones as buttons. The other pages are drawn a little smaller under the header (`Window::place`).

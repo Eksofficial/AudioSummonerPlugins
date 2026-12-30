@@ -1,5 +1,5 @@
 // The front's engine, no JUCE: every preset of the six instruments at its own settings and at the ends of every big control, every source
-// and every effect, for NaN, level, repeatability and time.      impact_test [instrument 0..5 | sources | fx] [folder for wav files]
+// and every effect, for NaN, level, repeatability and time.      impact_test [instrument 0..5 | sources | fx | epic | surprise [instrument]] [folder for wav files]
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -55,9 +55,44 @@ static void pathChecks (Maker& m)
     }
 }
 static float floorOf (int i) { return i == iWorld ? -40.0f : -30.0f; }
+// Epic is a tail and nothing else: what the sound opens with is as strong with it as without, and what comes later is louder
+static void epicChecks (Maker& m)
+{
+    const auto part = [] (const Hit& h, double from, double to) { double p = 0; const int a = (int) (from * h.sr) * 2, b = std::min ((int) h.audio.size(), (int) (to * h.sr) * 2); for (int i = a; i < b; ++i) p += (double) h.audio[(size_t) i] * h.audio[(size_t) i]; return 10 * std::log10 (p / std::max (1, b - a) + 1e-12); };
+    for (int in : { (int) iImpact, (int) iMachine }) for (int pr = 0; pr < 4; ++pr)
+    {
+        Settings s (in); s.load (pr); s.bass = s.ott = 0; s.epic = 0; const auto dry = m.make (s, 48000); s.epic = 1; const auto big = m.make (s, 48000);
+        const double open = part (*big, 0, 0.02) - part (*dry, 0, 0.02), late = part (*big, 1, 2) - part (*dry, 1, 2);
+        std::printf ("Epic on %-7s %-14s the first 20 ms %+.1f dB, from 1 to 2 s %+.1f dB\n", kDef[in].name, presets (in)[(size_t) pr].name, open, late);
+        check (open < 4.0, "Epic adds no hit", open);      // (the blast it had until 1.26 made a loop open 50 dB louder)
+         check (late > 1.0, "Epic adds a tail", late);
+    }
+}
+// Surprise me: every knob moves, nothing chosen by name does, a seed repeats, and every one of them can be heard
+static void surpriseChecks (Maker& m, int in)
+{
+    float quiet = 99, loud = -99; int silent = 0; const int each = in == iWorld ? 4 : 10;
+    for (int pr = 0; pr < (int) presets (in).size(); pr += 3) for (int k = 0; k < each; ++k)
+    {
+        Settings was (in); was.load (pr); was.part[1].mute = pr == 3; Settings s = was; const auto seed = (std::uint32_t) (1000 * pr + 37 * k + 1); surprise (s, seed); Settings again = was; surprise (again, seed);
+        bool kept = s.preset == was.preset && s.phrase == was.phrase && s.distance == was.distance, moved = s.mark != was.mark && s.bend != was.bend && s.cut != was.cut, same = s.big == again.big && s.cut == again.cut; int still = 0;
+        for (int i = 0; i < kBig; ++i) still += s.big[(size_t) i] == was.big[(size_t) i];
+        for (int q = 0; q < kParts; ++q)
+        {
+            const auto &a = s.part[(size_t) q], &b = was.part[(size_t) q]; kept = kept && a.source.group == b.source.group && a.source.item == b.source.item && a.fx == b.fx && a.fxPreset == b.fxPreset && a.mute == b.mute && a.solo == b.solo;
+            still += (a.knob == b.knob) + (a.level == b.level) + (a.fx >= 0 && a.fxAmount == b.fxAmount); same = same && a.knob == again.part[(size_t) q].knob && a.level == again.part[(size_t) q].level;
+        }
+        check (kept, "Surprise me leaves the preset, sources and effects", seed); check (moved && still == 0, "Surprise me moves every knob", still); check (same, "a seed repeats", seed);
+        const auto h = m.make (s, 48000); check (fine (*h), "Surprise me stays in range", seed); if (h->loudDb < floorOf (in)) { ++silent; std::printf ("quiet: %s seed %u %.1f dB, Filter %.2f\n", presets (in)[(size_t) pr].name, seed, h->loudDb, s.cut); }
+        quiet = std::min (quiet, h->loudDb); loud = std::max (loud, h->loudDb);
+    }
+    std::printf ("Surprise me on %-9s loudest %.1f to %.1f dB, %d too quiet\n", kDef[in].name, quiet, loud, silent); check (silent == 0, "Surprise me can be heard", silent);
+}
 int main (int argc, char** argv)
 {
     const std::string what = argc > 1 ? argv[1] : "0"; Maker m;
+    if (what == "epic") { epicChecks (m); std::printf ("%d failed\n", fails); return fails != 0; }
+    if (what == "surprise") { for (int in = 0; in < kInstruments; ++in) if (argc < 3 || in == std::atoi (argv[2])) surpriseChecks (m, in); std::printf ("%d failed\n", fails); return fails != 0; }
     if (what == "sources")
     {
         int n = 0;

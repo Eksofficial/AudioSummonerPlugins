@@ -324,7 +324,7 @@ default:                                                                   // to
             case eRelic: { int n = 0; if (on) for (int i = 0; i < v.na; ++i) n += v.a[(size_t) i] > 0.01f; name_ (g, r, own ? "Partials, over 72 dB" : "Partials, now in front", on ? Str (n) + " sound" : Str (h.p.soundName (l)), h, l); if (own) for (int o = 0; o < 8; ++o) text (g, "x" + Str (o == 0 ? "0.5" : Str (1 << (o - 1))), R (r.getX() + 8 + (W - 16) * (float) o / 8 - 2, bottom - 16, 40, 12), mono (9.5f), quiet); break; }
             case eCodex: if (! own) { name_ (g, r.withWidth (W * 0.65f), "Wavetable", "frame " + Str (on ? v.pos : warp (D (0), 0, 127, 0), 1), h, l); name_ (g, r.withTrimmedLeft (W * 0.65f), "One cycle", {}, h, l); } else name_ (g, r, "One cycle, after the warp", {}, h, l); break;
             case eDust: { const double sec = secondsOf (h, l); if (! own) { name_ (g, r, "Grains", sec > 0 ? (on ? Str (v.np) + " at " : Str()) + Str ((on ? (double) v.pos : (double) D (0)) * sec, 2) + " of " + Str (sec, 2) + " s" : on ? Str (v.np) + (v.np == 1 ? " grain" : " grains") : Str(), h, l); const Slab b { r }; const P2 a = b.at (1, 1, -10), z = b.at (1, 0, -10); text (g, "left", R (a.x + 5, a.y - 7, 40, 14), plex (10.5f), quiet); text (g, "right", R (z.x + 5, z.y - 7, 40, 14), plex (10.5f), quiet); break; } name_ (g, r, "Grains: along the sound, up the pitch", "+24 st", h, l); text (g, "-24 st", r.reduced (10, 5), mono (9.5f), quiet, Just::bottomRight); break; }
-            case eIron: if (own) { const int b = h.geti (layerS (l, sOpt)); const auto bd = bodyOf (b, r)[0].getBounds(); for (int m = 0; m < 2; ++m) { const P2 c = bodySpot (q, b, m, bd); g.setColour (m ? col (T().inset) : ink); g.fillEllipse (R (8, 8).withCentre (c)); g.setColour (ink); g.drawEllipse (R (8, 8).withCentre (c), 1.3f); text (g, m ? "mic" : "hit", R (c.x + 8, c.y - 8, 40, 16), plex (11), col (Scr().text2)); } } else axisHz (g, r, 40, 16000); name_ (g, r, own ? "Body, seen from above" : "Modes: level, and the ring that is left", on ? Str (v.np) + " ring" : Str(), h, l); break;
+            case eIron: if (own) { const int b = h.geti (layerS (l, sOpt)); const auto bd = bodyOf (b, r)[0].getBounds(); for (int m = 0; m < 2; ++m) { const P2 c = bodySpot (q, b, m, bd); g.setColour (m ? col (T().inset) : ink); g.fillEllipse (R (8, 8).withCentre (c)); g.setColour (ink); g.drawEllipse (R (8, 8).withCentre (c), 1.3f); text (g, m ? "mic" : "hit", R (c.x + 8, c.y - 8, 40, 16), plex (11), col (Scr().text2)); } } else axisHz (g, r, 40, 16000); name_ (g, r, own ? "Body, seen from above" : r.getWidth() < 300 ? "Modes and their ring" : "Modes: level, and the ring that is left", on ? Str (v.np) + " ring" : Str(), h, l); break;
             case eStrings: text (g, h.mode (l) ? "bow" : "pluck", R (r.getX() + 26 + (W - 52) * warp (D (0), 0, 50, 0) * 0.01f - 20, bottom - 18, 40, 12), plex (11), col (Scr().text2), Just::centred); text (g, "pickup", R (r.getX() + 26 + (W - 52) * warp (D (4), 0, 50, 0) * 0.01f - 20, r.getY() + 24, 40, 12), plex (11), col (Scr().text2), Just::centred); name_ (g, r, own ? "The string, and how far it swings" : "One string, bridge to nut", Str (h.mode (l) ? "bow " : "pluck ") + Str (juce::roundToInt (warp (D (0), 0, 50, 0))) + " %", h, l); break;
             case eBreath:
             {
@@ -332,7 +332,7 @@ default:                                                                   // to
                 if (kind != 1) for (int i = 0; i < 7; ++i) { const float o = juce::jlimit (0.0f, 1.0f, warp (D (5), 0, 7, 0) - (float) (6 - i)), x = 0.42f + 0.075f * (float) i; const P2 c (b.getX() + b.getWidth() * x, mid - boreAt (q, x) - 7); g.setColour (col (T().inset)); g.fillEllipse (R (9, 9).withCentre (c)); g.setColour (ink); g.drawEllipse (R (9, 9).withCentre (c), 1.2f); if (o < 1) { g.setColour (ink.withAlpha (1 - o)); g.fillEllipse (R (6, 6).withCentre (c)); } }
                 { static const char* const kd[] = { "reed", "lips", "flute" }; name_ (g, r, "Air in the bore", kd[juce::jlimit (0, 2, kind)], h, l); } break;
             }
-            case eChoir: if (own) { text (g, "-60 ct", r.reduced (10, 5), mono (9.5f), quiet, Just::bottomLeft); text (g, "+60 ct", r.reduced (10, 5), mono (9.5f), quiet, Just::bottomRight); name_ (g, r, "Singers: across the pitch, down how late they come", {}, h, l); } else { static const char* const vow[] = { "I", "E", "A", "O", "U" }; const auto box = r.withTrimmedRight (150); name_ (g, r.withTrimmedLeft (box.getWidth()), "Harmonics", {}, h, l); axisHz (g, box, 80, 5000); name_ (g, box, "The mouth's own resonances", Str (vow[juce::jlimit (0, 4, h.geti (layerS (l, sOpt + 1)))]) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + vow[juce::jlimit (0, 4, h.geti (layerS (l, sOpt + 2)))], h, l); } break;
+            case eChoir: if (own) { text (g, "-60 ct", r.reduced (10, 5), mono (9.5f), quiet, Just::bottomLeft); text (g, "+60 ct", r.reduced (10, 5), mono (9.5f), quiet, Just::bottomRight); name_ (g, r, "Singers: across the pitch, down how late they come", {}, h, l); } else { static const char* const vow[] = { "I", "E", "A", "O", "U" }; const auto box = r.withTrimmedRight (150); name_ (g, r.withTrimmedLeft (box.getWidth()), "Harmonics", {}, h, l); axisHz (g, box, 80, 5000); name_ (g, box, box.getWidth() < 160 ? "Mouth" : "The mouth's own resonances", Str (vow[juce::jlimit (0, 4, h.geti (layerS (l, sOpt + 1)))]) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + vow[juce::jlimit (0, 4, h.geti (layerS (l, sOpt + 2)))], h, l); } break;
             case eFlame:
             {
                 if (own) { const float w = W / 4; for (int o = 0; o < 4; ++o) { const R z = R (r.getX() + w * (float) o, r.getY(), w, H).reduced (12, 6); text (g, Str (o + 1), z, plex (12, 2), ink, Just::topLeft); text (g, "x " + Str (warp (D (6 + o), 0.25f, 32, 2), 2), z, plex (11), col (Scr().text2), Just::topRight); text (g, h.st().opEnv[(size_t) l][(size_t) o].n > 1 ? "own envelope" : "always full", z, mono (9.5f), quiet, Just::bottomLeft); } break; }
@@ -558,7 +558,7 @@ default:                                                                   // to
         auto& c = p.add<CurveBox> (where, 16, [&h, n] { return widen (h.st().layerCurve[n]); }, [&h, n] (const CurveBox::C& x) { h.edit ([&] (State& s) { narrow (x, s.layerCurve[n]); }); }, own_ (h, l));
         c.centre = true; c.top = kHead + 1; c.saysCol = col (Scr().text2); c.drawn = [&h, n] { return h.st().layerCurve[n].n > 0; }; c.clear = [&h, n] { h.edit ([n] (State& s) { s.layerCurve[n].n = 0; }); };
         c.first = [] { CurveBox::C o; o.n = 2; o.p[0] = { 0, 0.5f, 0 }; o.p[1] = { 1, 0.5f, 0 }; return o; }; c.path = [] (R q) { juce::Path z; z.startNewSubPath (q.getX(), q.getCentreY()); z.lineTo (q.getRight(), q.getCentreY()); return z; }; c.shape = relicShape;
-        c.name = [&h, l] { static const char* const to[] = { "level", "pan", "tune", "decay" }; return Str ("Your curve: each partial's ") + to[juce::jlimit (0, 3, h.geti (layerS (l, sOpt + 4)))]; };
+        c.name = [&h, l, tight = where.getWidth() < 300] { static const char* const to[] = { "level", "pan", "tune", "decay" }; return Str (tight ? "Partials' " : "Your curve: each partial's ") + to[juce::jlimit (0, 3, h.geti (layerS (l, sOpt + 4)))]; };
         c.says = [&h, l, n] { static const char* const means[] = { "up +12 dB, down to silent", "up right, down left", "3 semitones up or down", "below the middle fades" }; return h.st().layerCurve[n].n > 0 ? Str (means[juce::jlimit (0, 3, h.geti (layerS (l, sOpt + 4)))]) : Str ("double-click to draw"); };
         c.behind = [] (G& g, R q) { for (int o = 0; o <= 8; ++o) { const float x = q.getX() + q.getWidth() * (float) o / 9.0f; g.setColour (col (Scr().line2, 0.5f)); g.fillRect (R (x, q.getY(), 0.6f, q.getHeight())); text (g, "x" + Str (1 << o), R (x + 3, q.getBottom() - 13, 34, 12), mono (9.0f), col (Scr().muted)); } };
         c.tip = "Across: the partials, by how far above the note they are. The middle changes nothing. Double-click adds or removes a point, drag a line to bend it.";
@@ -568,13 +568,13 @@ default:                                                                   // to
         Curve<8> e; narrow (c, e); if (e.n >= 3 && x > e.p[(size_t) e.n - 2].x) { const float up = SpiritFlame::envSeconds (e.p[(size_t) e.n - 2].x); return SpiritFlame::envLevel (e, SpiritFlame::envSeconds (x), up, e.p[(size_t) e.n - 2].y); }
         return SpiritFlame::envLevel (e, SpiritFlame::envSeconds (x), -1.0f, 0.0f);
     }
-    static void flameEnvelopes (Panel& p, R where, int l)
+    static void flameEnvelopes (Panel& p, R where, int l, bool square = false)      // square: two by two
     {
-        Host& h = p.h; const size_t n = (size_t) l; const float w = where.getWidth() / 4;
+        Host& h = p.h; const size_t n = (size_t) l; const float w = where.getWidth() / (square ? 2.0f : 4.0f), t = square ? (where.getHeight() + 4) / 2 : where.getHeight();
         for (int o = 0; o < 4; ++o)
         {
             const size_t q = (size_t) o;
-            auto& c = p.add<CurveBox> (R (where.getX() + w * (float) o, where.getY(), w - (o < 3 ? 4.0f : 0.0f), where.getHeight()), 8, [&h, n, q] { return widen (h.st().opEnv[n][q]); }, [&h, n, q] (const CurveBox::C& x) { h.edit ([&] (State& s) { narrow (x, s.opEnv[n][q]); }); }, own_ (h, l));
+            auto& c = p.add<CurveBox> (square ? R (where.getX() + w * (float) (o % 2), where.getY() + t * (float) (o / 2), w - (o % 2 ? 0.0f : 4.0f), t - 4) : R (where.getX() + w * (float) o, where.getY(), w - (o < 3 ? 4.0f : 0.0f), t), 8, [&h, n, q] { return widen (h.st().opEnv[n][q]); }, [&h, n, q] (const CurveBox::C& x) { h.edit ([&] (State& s) { narrow (x, s.opEnv[n][q]); }); }, own_ (h, l));
             c.top = kHead + 1; c.saysCol = col (Scr().text2); c.freeEnd = true; c.head = "Op " + Str (o + 1); c.drawn = [&h, n, q] { return h.st().opEnv[n][q].n > 0; }; c.clearName = "Back to always full"; c.clear = [&h, n, q] { h.edit ([n, q] (State& s) { s.opEnv[n][q].n = 0; }); };
             c.first = [] { CurveBox::C e; e.n = 4; e.p[0] = { 0, 0, 0 }; e.p[1] = { 0.12f, 1, 0 }; e.p[2] = { 0.5f, 0.6f, 0 }; e.p[3] = { 0.64f, 0, 0 }; return e; }; c.path = [] (R z) { juce::Path t; t.startNewSubPath (z.getX(), z.getY()); t.lineTo (z.getRight(), z.getY()); return t; };
             c.shape = [] (const CurveBox::C& e, R z) { juce::Path t; const float from = e.p[0].x, to = e.p[(size_t) juce::jmax (0, e.n - 1)].x; for (int i = 0; i <= 120; ++i) { const float x = from + (to - from) * (float) i / 120.0f; const P2 at (z.getX() + x * z.getWidth(), z.getBottom() - juce::jlimit (0.0f, 1.0f, flameAt (e, x)) * z.getHeight()); if (i == 0) t.startNewSubPath (at); else t.lineTo (at); } return t; };
@@ -821,6 +821,50 @@ default:                                                                   // to
         const Col a = col (T().text2); auto* H = &h;
         auto u = std::make_unique<Panel> (h, std::vector<Panel::Tab> { { "Filter 1", a, 0, [H] { return H->on (filterS (0, gOn)); } }, { "Filter 2", a, 0, [H] { return H->on (filterS (1, gOn)); } }, { "Routing", a } }, filters);
         auto* p = u.get(); p->pad = 12; p->trayY = 12; p->trayH = 26; p->cur = filterTab; p->onTab = [] (int t) { filterTab = t; }; return u;
+    }
+    // ---- a layer opened on Main (PageMain.cpp, layerPop): the parts of it that are the engine's own. No tabs: all of them stand there at once
+    // its pictures on top, what is drawn by hand beside them, and under them every choice it has
+    void layerSound (Panel& p, int l)
+    {
+        Host& h = p.h; const int e = h.engineOf (l); if (e >= kEngines) return; const float W = (float) p.getWidth(), H = (float) p.getHeight();
+        struct Row { size_t from, to; float at; }; std::vector<Row> rows; float used = 0;
+        for (const bool own : { false, true })
+        {
+            const size_t first = p.kids.size(); options (p, l, e, own); if (p.kids.size() == first) continue; int low = 0; for (size_t i = first; i < p.kids.size(); ++i) low = juce::jmax (low, p.kids[i]->getY() - 35);
+            rows.push_back ({ first, p.kids.size(), used }); used += 26.0f + (low > 10 ? kRow2 : 0.0f);
+        }
+        for (const auto& r : rows) for (size_t i = r.from; i < r.to; ++i) p.kids[i]->setBounds (p.kids[i]->getBounds().translated (-214, juce::roundToInt (H - used + r.at) - 35 + 3).withHeight (22));
+        const R all (0, 0, W, H - used - 3), side = all.withTrimmedLeft (std::round (W * 0.42f) + 6);
+        auto picture = [&] (R where) { auto stage = std::make_shared<Stage>(); stage->L.owner (&h); auto& pic = p.display (where, [&h, l, stage] (G& g, R r) { drawSpirit (g, r, h, l, false, *stage); }); pic.lit = true; pic.liveWhen = [&h, l, stage] { return stage->wakes (h, l); }; if (CabalProcessor::takesSound (e)) soundHands (p, l, e, false); };
+        if (e == eCodex && h.geti (layerS (l, sOpt)) == SpiritCodex::kDrawn) { drawnEditor (p, all, l); return; }
+        p.add<BigToy> (all.withRight (side.getX() - 6), l).corner = true;
+        if (e == eFlame) flameEnvelopes (p, side, l, true);
+        else if (e == eRelic) { const float up = std::round (side.getHeight() * 0.48f); picture (side.withHeight (up)); relicCurve (p, side.withTrimmedTop (up + 4), l); }
+        else picture (side);
+    }
+    void layerEnvelope (Panel& p, int l) { envBox (p, p.getLocalBounds().toFloat(), 0, own_ (p.h, l)).name = [] { return Str ("How this layer opens and closes"); }; }
+    // what one of the twelve dials is called: the bodies of the Idol have words of their own
+    Str layerDialName (Host& h, int l, int d) { const int e = h.engineOf (l), bd = e == eIdol ? idolBody (h, l) : 0; return bd > 0 ? Str (body::dialName (bd, d)) : Str (dialInfo (e, d, h.mode (l)).name); }
+    Str layerDialTip (Host& h, int l, int d) { const int bd = h.engineOf (l) == eIdol ? idolBody (h, l) : 0; return bd > 0 ? Str (body::dialTip (bd, d)) : Str(); }
+    // a filter's kind and its lamp (its curve is mainFilterView)
+    void layerFilter (Panel& p, int f)
+    {
+        Host& h = p.h; const float W = (float) p.getWidth();
+        auto& t = p.menu (R (0, 0, W - 24, 22), filterNames(), [&h, f] { return h.geti (filterS (f, gType)); }, [&h, f] (int v) { h.edit ([&] (State& s) { s.set (filterS (f, gType), (float) v); s.set (filterS (f, gOn), 1); }); const auto i = flt::ownInfo (v); h.change (filterP (f, fOwn), Str (i.name) == "Size" ? 50.0f : Str (i.name) == "Direction" ? 100.0f : 0.0f); }); t.heads = filterHeads(); t.tip = "What kind of filter it is.";
+        p.lamp (W - 9, 11, filterS (f, gOn), col (T().value)).tip = "On: this filter is in the path, for every layer sent to it.";
+    }
+    Str filterDialName (Host& h, int f, int which) { const int t = h.geti (filterS (f, gType)); return which == fOwn ? Str (flt::ownInfo (t).name) : which == fCutoff ? Str (shifts (t) ? "Shift" : "Cutoff") : Str(); }
+    std::function<Str (float)> filterDialWords (Host& h, int f, int which)
+    {
+        const int t = h.geti (filterS (f, gType)); auto* H = &h;
+        if (which == fOwn) return [own = flt::ownInfo (t)] (float v) { return show (own.lo + (own.hi - own.lo) * v * 0.01f, own.unit, own.decimals, own.lo < 0); };
+        if (which == fCutoff && shifts (t)) return [H, f] (float) { const float z = shiftHz (*H, f); return z < 10 ? Str (z, 2) + " Hz" : show (z, "Hz", 0, false); };
+        return {};
+    }
+    void layerRouting (Panel& p)      // how the two filters follow each other
+    {
+        Host& h = p.h; const float W = (float) p.getWidth();
+        p.seg (R (0, 0, W, 22), list (names::routing), [&h] { return h.geti (glob (uRouting)); }, [&h] (int v) { h.edit ([v] (State& s) { s.set (glob (uRouting), (float) v); for (int l = 0; l < kLayers; ++l) { const bool a = s.get (layerS (l, sToF1)) > 0.5f; if (a) s.set (layerS (l, sToF2), v > 0 ? 1.0f : 0.0f); } }); }).tip = "How the two filters follow each other.";
     }
     static std::vector<Panel::Tab> modTabs (Host& h, int which)
     {

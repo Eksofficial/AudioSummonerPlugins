@@ -114,7 +114,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.8.0 |
 | | | AshesFX | 0.8.0 |
-| | | Cabal | 1.26.4 |
+| | | Cabal | 1.27.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.3 |
 | | | Scour | 0.7.3 |
@@ -146,6 +146,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Cabal 1.27.0 (2026-12-30): Surprise me turns the knobs, Epic is only a tail, Open is one page
+- **Surprise me** (Instruments) puts every knob somewhere new: the six big ones, Epic, Bass, OTT, Filter, each card's own knob, Level and Effect, and the handle in the picture. The preset, the sources, the effects, mute, solo and Distance stay. It used to load a random preset and swap sources.
+- **Epic** (Instruments) no longer strikes a crack and a blast of noise at the hit; it only adds the long, dark tail behind the sound. Changed sound: every Instruments preset and saved project with Epic up loses that added hit (Epic at 0 and World are the same as before). The Workshop's Epic never had one and is unchanged.
+- **Open** on a layer (Workshop) shows all of it on one page: engine, envelope, voices, sub, keys, both filters, routing, sends and the modulators. The second page, "Every setting", is gone. The menu on the timeline and Ties lead to the same page. Idol's bodies now have their own dial names there.
 ### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
 - **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.
 - **CabalBenchFX** (new, a test tool): the filters and effects on a track's audio.
