@@ -5,7 +5,7 @@ file(GLOB _bench_src CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../Cabal/Source
 summoner_add_instrument(CabalBench CbBn "Instrument|Synth" ${_bench_src})
 target_compile_definitions(CabalBench PUBLIC CABAL_BENCH=1 CNC_IMPACT_AT_START=0)
 target_include_directories(CabalBench PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../Cabal/Source)
-target_include_directories(CabalBench PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../Ashes/Source ${CMAKE_CURRENT_LIST_DIR}/../Gurdy/Source ${CMAKE_CURRENT_LIST_DIR}/../Forged/Source
+target_include_directories(CabalBench PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Ashes/Source ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Gurdy/Source ${CMAKE_CURRENT_LIST_DIR}/../Forged/Source
     # the Delay's Stones characters are Hailstone's patterns (FxTime.h)
     ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Hailstone/Source
     # Impact plays these instruments' engines (ImpactEngine.h)

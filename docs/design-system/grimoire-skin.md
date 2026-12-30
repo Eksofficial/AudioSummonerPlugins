@@ -39,7 +39,7 @@ card pictures, and the footer's right text stopping short of the format key. It 
 would change the plugins above; new windows take the `_cards`, `_rite` and `_window` forms.
 Anything on the plate must draw with `skc::screenText` and its kind, or inside `beginClip` / `endClip` (both: a missing `endClip` draws the light mode key inside the plate).
 
-On `_cards`: Exorcist, Coven, Colosseum, Glacier, Gurdy, Herald, Liturgy, Slumber, Puppeteer, Reaver, Ashes, AshesFX, Carrion, Forged, Pestilence.
+On `_cards`: Exorcist, Coven, Colosseum, Glacier, Herald, Liturgy, Puppeteer, Reaver, Forged.
 On `_rite`: Crema, Ono, Tongues, Revenant, Starchaser, Wayfarer, Farcall, and Sanctum's frame (with `SK_NO_LIGHT`: it has no Light mode).
 On `_window`: Atlas, Hollow, Masonry, Pan71, Scribe, Apothecary.
 
@@ -58,7 +58,7 @@ Three more opt-ins put the grimoire shapes and lettering on windows that already
 Light is the parchment.
 - `summoner_grimoire_keep(<Name>)`: the vector Rites. On it: Aether, Corruption, Grindstone, Ouroboros, Loot, Horizon, Congregation, Reach.
   Later ones use `summoner_grimoire_rite` (keep and `SK_GRIMOIRE_R2`: cut choice tiles, `grimoire::fillBox` cut). `cardOrPal()` is for the dark disc only: anything outside it stands on paper in Light and takes `pal()`.
-- `summoner_grimoire_cantrip(<Name>)`: the pixel cantrips; the scene stays pixel art. On it: Gnomicide, Mimic, Bonecrawl, GoblinGate, SirLongbody, Leyline, Sieve.
+- `summoner_grimoire_cantrip(<Name>)`: the pixel cantrips; the scene stays pixel art. On it: Gnomicide, Mimic, Bonecrawl, GoblinGate, SirLongbody, Leyline, Sieve, Slumber.
 - `summoner_grimoire_stand(<Name>)`: the standalones; draw boxes with `grimoire::fillBox` and `drawBox` so their corners are cut.
   Later ones use `summoner_grimoire_window` (an empty meter is a pale track in Light).
   On it: Warband, Matterize, QuickSolo71, Upmix71, DownmixCheck.

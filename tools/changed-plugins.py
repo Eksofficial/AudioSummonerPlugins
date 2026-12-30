@@ -64,10 +64,9 @@ for f in files:
         out(plugins)
     m = re.match(r"plugins/[^/]+/([^/]+)/", f)
     if m and m.group(1) in plugins: hit.add(m.group(1))
-    if f.startswith("plugins/instruments/Ashes/"): hit |= {"AshesFX"} & set(plugins)   # one source, two plugins
-    if f.startswith(tuple("plugins/%s/Source/" % d for d in ("instruments/Forged", "instruments/Gurdy", "instruments/Testudo", "instruments/Caltrop", "instruments/Palisade", "instruments/Springald", "instruments/Deadfall",
+    if f.startswith(tuple("plugins/%s/Source/" % d for d in ("instruments/Forged", "instruments/Testudo", "instruments/Caltrop", "instruments/Palisade", "instruments/Springald", "instruments/Deadfall",
                                                                "cantrips/Gnomicide", "cantrips3/Reaver", "cantrips/Crema", "console/Anvil", "console2/Vault", "console2/Warden"))): hit |= {"Cabal"} & set(plugins)   # Cabal plays their code
     if f.startswith("retired/"): hit |= {"Farcall"} & set(plugins)
-    if f.startswith("retired/Hailstone/"): hit |= {"Cabal"} & set(plugins)
+    if f.startswith(("retired/Hailstone/", "retired/Ashes/Source/", "retired/Gurdy/Source/")): hit |= {"Cabal", "CabalBench", "CabalBenchFX"} & set(plugins)
     if f.startswith("retired/Canopy/"): hit |= {"Upmix71", "Conflagration"} & set(plugins)
 out([p for p in plugins if p in hit])

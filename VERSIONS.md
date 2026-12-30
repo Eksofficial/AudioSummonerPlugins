@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.9.1 | Castbound (retired) | 1.22.0 |
+| Upmix71 | 2.9.2 | Castbound (retired) | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.2 | Loot | 3.2.1 |
 | Beastiary | 1.37.2 | Lich | 4.0.0 |
@@ -63,7 +63,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aether | 1.24.4 |
 | | | Reaver | 2.6.0 |
 | | | Revenant | 2.9.0 |
-| | | Slumber | 0.20.0 |
+| | | Slumber | 1.0.0 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.11.0 |
 | | | Hallmark (retired) | 1.7.3 |
@@ -101,23 +101,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.12.0 |
 | | | Fray | 1.16.0 |
 | | | Vault | 1.17.0 |
-| | | Thud | 1.17.0 |
+| | | Thud | 1.17.1 |
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.2 |
 | | | Sanctum | 0.16.0 |
-| | | Gurdy | 0.8.0 |
+| | | Gurdy (retired) | 0.8.0 |
 | | | Forged | 0.8.0 |
-| | | Pestilence | 0.8.0 |
-| | | Carrion | 0.9.0 |
+| | | Pestilence (retired) | 0.8.0 |
+| | | Carrion (retired) | 0.9.0 |
 | | | Blinkstep | 0.8.3 |
 | | | Crema | 2.3.2 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.8.0 |
-| | | AshesFX | 0.8.0 |
-| | | Cabal | 1.26.4 |
+| | | Ashes (retired) | 0.8.0 |
+| | | AshesFX (retired) | 0.8.0 |
+| | | Cabal | 1.26.5 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.5.3 |
-| | | Scour | 0.7.3 |
+| | | Trim | 0.6.0 |
+| | | Scour | 0.8.0 |
 | | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.3.2 |
 | | | Tank | 0.3.0 |
@@ -130,7 +130,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.16.4 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
-| Masonry | 1.29.0 | | |
+| Masonry | 1.29.1 | | |
 | Hollow | 1.28.0 | | |
 | Pan71 | 1.15.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
@@ -148,6 +148,47 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ## Changelog
 ### CabalBench 0.2.0, CabalBenchFX 0.2.0 (2026-12-30): compact windows
 - One narrow column, about a Rite's size: Source, Filter or Effect one at a time, and one modulator panel with Env 1, Env 2, LFO 1 and LFO 2 as tabs. Sound unchanged.
+
+### Thud 1.17.1 (2026-12-30): a steady graph
+- **The Next Thump graph no longer runs away.** While a dot was held, every mouse move scaled the setting by the engine's own picture of the thump, which is a block or more old (and stands still when the host is stopped): several moves in one block multiplied, so Length leapt to 1000 ms and back to 20, and Pitch and Drop did the same. A drag now starts from the settings at the press and adds the pointer's travel (`ThudGraph.h`, plain C++). Pressing a dot changes nothing; out and back returns to the start.
+- **The axes stand still.** Time is one fixed log scale with labels (20 ms to 2 s) instead of a scale that followed Length, so a dot stays where you let go. Length's dot is where the thump has died away. Pitch has a lane of its own on a log scale (about 5 octaves; it was 30 pixels for 180 Hz). Shift-drag is fine.
+- The values are on the title's line, clear of the dots and the curve, and no help card opens over a dot. NOTE and the graph follow the dials with the host stopped.
+- The detector's lines (Sensitivity, Gate, Whoosh Floor and Top) move from where they were at the press too; the Weight graphs' rings sit on their curves (they were 14 pixels above).
+- The sound is unchanged: every preset renders bit for bit the same as 1.17.0. New test `tests/t_graph.cpp`.
+
+### Slumber 1.0.0 (2026-12-30): a cantrip that dreams
+- **It moved to the cantrips:** a small pixel window with a sleeping beast and three bars, Mix, Restless and Key. The presets set everything else.
+- **Roll Over** gives another dream of the preset. Dreams are numbered from 1 to 999, and the same number is always the same sound. **Go Back** returns to the dream before, **Keep** saves it with your presets, and a click on the beast holds the sound.
+- **Accidents** happen by themselves: backwards, half speed, twice as fast, stuck, a tape slip, a hum. The same place in the song always has the same one; Restless sets how often.
+- **The drone always follows your sound**, and the loop fills itself (seven of the old presets waited for a loop that had to be recorded first).
+- **16 presets** in place of 25: thirteen of the old ones and the Shimmer Bed, reworked, and two new, Moth Fog and Slow Machine.
+- **Projects and presets from 0.20 open with their old sound.** Their dials are out of the window, but automation and Puppeteer still reach them. Choosing a preset switches to the new sound.
+- Still keyed. `Conjurer` (REAPER) now sets Dream and Restless in its Slumber recipes.
+
+### Ashes, Ashes FX, Carrion, Gurdy and Pestilence retired; Cabal 1.26.5, CabalBench 0.1.1, CabalBenchFX 0.1.1 (2026-12-29)
+- Moved to `retired/`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-instruments.yml` and Build Sets 4 and 5. Last versions: Ashes 0.8.0, Ashes FX 0.8.0, Carrion 0.9.0, Gurdy 0.8.0, Pestilence 0.8.0.
+- **Cabal and its two benches** read Ashes' FFT (`AshesAnalysis.h`) and Gurdy's Hurdy-gurdy, Shawm and Old lute (`GurdyEngine.h`) from `retired/` now: only the paths changed, they sound the same.
+- The REAPER script's Creature growl, Swarm and Medieval tavern chains start with ReaSynth, since Carrion, Pestilence and Gurdy were their sources; checked by its offline test, not by ear.
+
+### Trim 0.6.0 (2026-12-30): Auto Balance settles sooner and says when it is locked
+- **Faster:** on steady sound the sides are within 1 dB in about 0.4 s (it was 1.2 s). It takes the middle of the differences it has heard (`TrimBalance.h`), so a loud hit on one side no longer pulls it, and it ignores the pauses between words.
+- **It locks:** after about 1 to 2 s of steady sound, 2 to 6 s on a wide piece, it is sure and stops at that amount; before, it kept following for ever. The lock lasts through stop and play and is saved with the session (what it had learned, Hold included, was lost each time the host prepared the plugin). Sides that keep moving never lock.
+- **The sign:** under the goniometer a bar fills while it listens and turns into a solid plate with a padlock and the amount. It also says when it waits for sound, or only one side has any.
+- **Listen again** in the Auto menu starts afresh, and so does switching Auto Balance off and on. **Hold Balance** now locks at once with what it has heard; with nothing heard yet it listens first.
+- **Old sessions:** the same parameters and presets. A session with Auto Balance on listens at the first play and then locks. A track with several recordings that lean differently needs Listen again for each, or a Trim on each clip.
+- Measured on 41 mixes from earlier review rounds with the left raised 6 dB (`tests/t_trim.cpp` has the synthetic cases, 188 checks): on ordinary material the locked amount was within about 1 dB of the whole file's difference. Sounds that pan across, and short sparse sounds that each land elsewhere, lock late, wrongly or never. No listening test.
+
+### Upmix71 2.9.2, Masonry 1.29.1 (2026-12-30): the mode switch fits its names
+- **Upmix71:** the top row of the sound field is on one line, with room between its parts. Each name in the mode switch has the width it needs, so AMBIENCE BED stays inside its button; the switch and SOURCE have the cut corners of the On / Off buttons; HEADPHONE PREVIEW sits at the right edge. CLEAR SOLO moved down beside the line about soloing, and can be read in Light. The sound is the same.
+- **Masonry:** SLAPBACK no longer nearly touches its pill. The sound is the same.
+
+### Scour 0.8.0 (2026-12-29): drag the order, Delta, Learn only where it learns
+- **Drag a module along the chain** to run it earlier or later; the Order cell is gone. Any order of the nine works. The usual orders keep their 67 ms; one that pulls apart modules which share a stage adds latency (at most 184 ms at 48 kHz), which the screen shows while you drag. A click still picks a module. Reset order is in the gear.
+- **Keep is now Delta** everywhere, in the host's parameter list too (the ids are the same).
+- **Learn** shows on Noise only; on Hum the same key is Learn Hum, which was only in the Mains menu (it is still there). Bypass moved to the cell under Delta.
+- The chain now shows De-bleed second, where it has always run. The latency in the footer is a whole number.
+- Fixed: changing the Order again while the last change was still settling could leave Scour silent.
+- Old projects, presets and automated Orders sound the same: 256 renders and 40 saved projects bit for bit. The setting `order` grew a ninth choice (Your own) without moving the first eight; the dragged order is `chain`. Tests: `t_order` (new), `t_scour`.
 
 ### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
 - **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.

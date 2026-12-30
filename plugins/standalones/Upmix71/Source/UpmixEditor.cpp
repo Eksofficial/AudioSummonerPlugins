@@ -7,6 +7,7 @@ namespace
 
     // Display and strip rectangles
     const juce::Rectangle<float> displayRect (14.0f, 50.0f, 832.0f, 256.0f);
+    const juce::Rectangle<int> fieldRow (30, 58, 800, 22);   // the display's top row: everything in it has this height and this middle line
     const juce::Rectangle<float> stripRect   (14.0f, 318.0f, 832.0f, 162.0f);
 
     // Room geometry inside the display
@@ -144,6 +145,8 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
         addChildComponent (*k);
         k->setScale (0.8f);
     }
+    modeSwitch.setFitNames (true);
+    for (auto* s : { &sMono, &sPreview }) s->setPill (64.0f, (float) fieldRow.getHeight(), 9.0f);
     addAndMakeVisible (modeSwitch);
     addAndMakeVisible (sourceButton);
     sourceButton.setTooltip (proc.paramHelp ("source"));
@@ -328,8 +331,10 @@ void Upmix71AudioProcessorEditor::resized()
         }
     }
 
-    modeSwitch.setBounds ((int) displayRect.getX() + 110, (int) displayRect.getY() + 8, 276, 22);
-    sourceButton.setBounds ((int) displayRect.getX() + 392, (int) displayRect.getY() + 8, 112, 22);
+    // SOUND FIELD | mode | source ... headphone preview (its right edge over the limiter's)
+    modeSwitch.setBounds (fieldRow.withX (130).withWidth (290));
+    sourceButton.setBounds (fieldRow.withX (440).withWidth (116));
+    sPreview.setBounds (fieldRow.withTrimmedLeft (fieldRow.getWidth() - 208));
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
     styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
@@ -337,14 +342,13 @@ void Upmix71AudioProcessorEditor::resized()
     helpButton.setBounds (408, 8, 24, 24);
     undoButton.setBounds (438, 7, 28, 26);
     redoButton.setBounds (470, 7, 28, 26);
-    sPreview.setBounds ((int) displayRect.getRight() - 118 - 8 - 200, (int) displayRect.getY() + 10, 200, 24);
     licenseButton.setBounds (14, kH - 30, 190, 22);
     storeLink.setBounds (kW - 14 - 240, kH - 30, 240, 22);
 }
 
 juce::Rectangle<float> Upmix71AudioProcessorEditor::clearSoloBounds() const
 {
-    return { displayRect.getRight() - 118.0f, displayRect.getY() + 10.0f, 104.0f, 24.0f };
+    return { 372.0f, displayRect.getBottom() - 26.0f, 104.0f, 20.0f };   // beside the line about soloing
 }
 
 int Upmix71AudioProcessorEditor::speakerAt (juce::Point<float> p) const
@@ -560,8 +564,7 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
     // Display captions
     g.setColour (fab::dim);
     g.setFont (fab::caps (9.0f));
-    fab::fitText (g, "SOUND FIELD", juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getY() + 8.0f, 200.0f, 16.0f),
-                juce::Justification::centredLeft);
+    fab::fitText (g, "SOUND FIELD", fieldRow.withWidth (96).toFloat(), juce::Justification::centredLeft);
 
     g.setFont (fab::sans (9.0f));
     if (grimoire::on()) g.setFont (grimoire::italic (14.0f));
@@ -607,8 +610,8 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
     if (proc.anySoloActive())
     {
         const auto r = clearSoloBounds();
-        g.setColour (fab::solo);
-        grimoire::drawBox (g, r.reduced (0.5f), 12.0f, 1.0f);
+        g.setColour (grimoire::lightOn() ? grimoire::col::ember : fab::solo);   // (the pale solo gold cannot be read on parchment)
+        grimoire::drawBox (g, r.reduced (0.5f), 2.0f, 1.0f);
         g.setFont (fab::caps (9.0f));
         fab::fitText (g, "CLEAR SOLO", r, juce::Justification::centred);
     }
