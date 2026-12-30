@@ -44,6 +44,7 @@ One line each, two at most; detail goes in `docs/OPEN_ITEMS.md` (search it by pl
 Tune from my listening notes:
 - **Rooms** (Masonry, Hollow, Atlas): Masonry 1.28.0's quieter Room (10 dB), materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
 - **Pillars** (Anvil, Nimbus, Prism, Chisel, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
+- **Thud** 1.18.0 (`docs/THUD.md`): Size and its layers on real impacts and whooshes, the 20 new presets and their levels, Wind-up in a DAW.
 - **Chantry 2** 2.0.0 (`docs/CHANTRY2.md`): the ten effects, the 33 presets and their levels, the Moves and the dice by ear; its PDF manual and cover. It replaced Chantry and Conflux.
 - **Instruments** (Caltrop, Deadfall, Forged, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows.
 - **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald, Testudo and Palisade play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.

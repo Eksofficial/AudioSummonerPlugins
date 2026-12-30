@@ -101,7 +101,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.12.0 |
 | | | Fray | 1.16.0 |
 | | | Vault | 1.17.0 |
-| | | Thud | 1.17.1 |
+| | | Thud | 1.18.0 |
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.2 |
 | | | Sanctum | 0.16.0 |
@@ -146,6 +146,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Thud 1.18.0 (2026-12-30): Size, for huge impacts and moving air
+- **Size** (MAIN, the big dial): from a kick to something colossal. At 0 Thud is exactly the Thud you had (the 76 older presets render bit for bit the same), and it is 0 in every old session.
+- **Six layers, each with its own tab and colour.** Thump is what Thud always made. Slow is your own hit again at a fraction of its speed. Rumble is uneven ground noise that rolls on for up to 8 s (Tail). Shocks are the hit again and again, slower and duller by chance, thinning out. Wind is torn air that brightens and grows as a whoosh speeds up, and Push the shove of air under it. Ring lets the thump's note hang on; Held Note turns the whoosh's old steady tone down.
+- **Wind-up** (0 to 1000 ms): in Impact and Whoosh + Impact, wind rises into each hit before it lands. It delays the track by that long and reports it to the host. RND leaves it alone.
+- **Big Over**: hits quieter than this stay a plain thump, so footsteps between two slams do not grow tails.
+- **The picture** on MAIN shows the next hit or whoosh with every layer in its own colour. Drag a layer for its level, or a dot for Wind-up, Attack, Length, Tail, Pitch, Drop, Fall and the wind's Low and High. A line runs along it while a hit plays. FIRE plays the last hit it heard, big layers included.
+- **20 presets**: Huge Impacts (Cliff Falls to Trailer Slam) and Whooshes (Giant Swing to Breath of Something Large), first in the preset menu under their own headings.
+- The LEVELS bars moved from MAIN to the GAME page.
+- Kit, opt-in: a console's own preset headings come first in its menu and start a column of their own (`SkPresetMenu.h`), and a dial can stay out of RND (`Dial::rnd`). No other plugin uses either.
+- Synthetic tests and CC0 recordings: at most 2.5 % of a core, 44.1 to 192 kHz, 1 to 8 speakers, no click when a dial moves (`tests/t_size.cpp`, 28 checks; `t_graph`). They cannot say how it sounds on your material.
+
 ### Thud 1.17.1 (2026-12-30): a steady graph
 - **The Next Thump graph no longer runs away.** While a dot was held, every mouse move scaled the setting by the engine's own picture of the thump, which is a block or more old (and stands still when the host is stopped): several moves in one block multiplied, so Length leapt to 1000 ms and back to 20, and Pitch and Drop did the same. A drag now starts from the settings at the press and adds the pointer's travel (`ThudGraph.h`, plain C++). Pressing a dot changes nothing; out and back returns to the start.
 - **The axes stand still.** Time is one fixed log scale with labels (20 ms to 2 s) instead of a scale that followed Length, so a dot stays where you let go. Length's dot is where the thump has died away. Pitch has a lane of its own on a log scale (about 5 octaves; it was 30 pixels for 180 Hz). Shift-drag is fine.

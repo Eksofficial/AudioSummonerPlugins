@@ -8,7 +8,10 @@ summoner_add_plugin(Thud Thud "Fx|Distortion"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ThudProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ThudProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ThudEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ThudPicture.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ThudEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ThudGraph.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ThudSize.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ThudDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ThudParams.h
 )
