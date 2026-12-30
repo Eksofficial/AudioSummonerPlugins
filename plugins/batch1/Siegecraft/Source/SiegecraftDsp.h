@@ -43,7 +43,7 @@ namespace sgc
     {
     public:
         static constexpr int SLOTS = kSlots, MAXE = 128, MAXQ = 256, NWASH = 5, NFLASH = 8;
-        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tDrum = 9, tHorn = 10, tFar = 11 };
+        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tDrum = 9, tHorn = 10, tFar = 11, tRumble = 12, tLead = 13, kTypes = 14 };
 
         struct EventView { float x = 0, y = 0, energy = 0; int type = -1; };
         struct FlashView { float x = 0, y = 0, age = 99.0f; };
@@ -119,7 +119,7 @@ namespace sgc
         {
             reverb.reset();
             echoRing.clear(); echoLp1.s = echoLp2.s = 0.0;
-            preRing.clear(); scatRing.clear(); fgEnv = bedEnv = 0.0; duckG = 1.0; farT = 0.0; clockS = 0; lastHit.fill (-1000000);
+            preRing.clear(); scatRing.clear(); fgEnv = bedEnv = 0.0; duckG = 1.0; farT = 0.0; rumbleT = 0.0; clockS = 0; lastHit.fill (-1000000);
             limiter.reset();
             for (auto& e : ev) e.on = false;
             audition.on = false;
@@ -284,7 +284,7 @@ namespace sgc
                 double s = 0.0;
                 if (e.type == tArrow || e.type == tShell) s = renderPath (e);
                 else s = renderSlot (e);
-                if (e.type == tWash || e.type == tFar) { bed += std::abs (s); s *= duckG; }
+                if (e.type == tWash || e.type == tFar || e.type == tRumble) { bed += std::abs (s); s *= duckG; }
                 else front += std::abs (s);
                 all += s;
                 sk::approach (e.panNow, e.pan, 0.004, bus.n);   // moving sounds glide, they never jump
@@ -380,7 +380,9 @@ namespace sgc
     private:
         static constexpr int kCtl = 32;
         static constexpr double kMakeup = 2.3, kAuditionGain = 2.6;   // 2.16.0: the battle leaves the limiter more room (it was 2.6)
-        static constexpr double kDuck = 0.55, kFarGain = 2.0, kScatter = 0.38;   // (heard about 15 dB under the sounds themselves)
+        static constexpr double kDuck = 0.55, kFarGain = 2.0, kScatter = 0.38, kRumbleGain = 1.8;
+        // 2.16.0: how many of each may sound at once (a new one takes the oldest one's place), so no layer piles into mush
+        static constexpr int kMost[kTypes] = { 5, 14, 6, 3, 4, 10, 3, 1, 1, 8, 4, 14, 5, 3 };   // (heard about 15 dB under the sounds themselves)
         static constexpr int kScat = 12;
 
         struct Ev
@@ -475,6 +477,8 @@ namespace sgc
             {
                 farT -= dt;
                 if (farT <= 0.0) { spawnFar(); farT = (0.4 + 1.2 * rng.uni()) / (3.0 + 11.0 * iNow); }
+                rumbleT -= dt;
+                if (rumbleT <= 0.0) { spawnRumble(); rumbleT = (0.6 + 0.8 * rng.uni()) / (2.0 + 6.0 * iNow); }
             }
 
             // keep the distant wash going (2.9.0: four pieces overlapping, each new one at least 0.15 s after the last, so they never start together)
@@ -605,6 +609,9 @@ namespace sgc
             frontPoint (x, y, true);
             const int n = 1 + rng.below (1 + (int) (3.0 * iNow + 0.5));
             double t = 0.0;
+            if (n > 1 && rng.chance (0.3)) { enqueue (tLead, 0.0, x, y); t = 0.11; }   // the swing before the blow
+            if (rng.chance (0.18))   // and someone goes down after it
+                enqueue (tImpact, t + 0.22 + 0.3 * rng.uni(), x + rng.bip() * 2.0, y + rng.bip() * 2.0, 1.0, 0.3);
             for (int k = 0; k < n; ++k)
             {
                 enqueue (tSteel, t, x + rng.bip() * 1.5, y + rng.bip() * 1.5, 1.0, k == 0 ? 1.0 : 0.6 + 0.4 * rng.uni());
@@ -705,8 +712,22 @@ namespace sgc
                 if (best == nullptr || e.energy < best->energy) best = &e;
             }
             if (best == nullptr) best = oldest;
-            if (best == nullptr) return;
-            Ev& e = *best;
+            if (best != nullptr) release (*best);
+        }
+        // the oldest of a kind gives its place to a new one when that layer is full
+        void makeRoom (int type)
+        {
+            Ev* oldest = nullptr; int n = 0;
+            for (auto& e : ev)
+            {
+                if (! e.on || e.releasing || e.type != type) continue;
+                ++n;
+                if (e.wait <= 0 && (oldest == nullptr || e.age > oldest->age)) oldest = &e;
+            }
+            if (n >= kMost[type] && oldest != nullptr) release (*oldest);
+        }
+        void release (Ev& e)
+        {
             e.releasing = true;
             if (e.pos < e.end)
             {
@@ -806,7 +827,7 @@ namespace sgc
             {
                 case tSteel: return bSteel;   case tArrow: case tShell: return bFlight;   case tImpact: return bImpact;
                 case tBlast: return bSiege;   case tWash: return bCrowd;   case tHoof: return bHoof;
-                case tDrum: return bDrum;     default: return bHorn;
+                case tDrum: return bDrum;     case tLead: return bFlight;   case tRumble: return bHoof;   default: return bHorn;
             }
         }
 
@@ -819,6 +840,8 @@ namespace sgc
             // two clashes, or two impacts, never start within 30 ms of each other (they smear into one dull hit)
             const bool sharp = q.type == tSteel || q.type == tImpact;
             if (sharp && clockS - lastHit[(size_t) bankOfType (q.type)] < (long long) (0.03 * sr)) return false;
+            if (q.type == tLead) { spawnLead (q); return true; }
+            makeRoom (q.type);
             Ev* e = freeEvent();
             if (e == nullptr) return false;
             const int slot = pickFrom (bankOfType (q.type));
@@ -1109,9 +1132,10 @@ namespace sgc
                 if (bankHas (b)) { bank = b; break; }
             if (bank < 0) return;
             // it only takes a voice nobody in front needs
-            Ev* e = nullptr; int free = 0, far = 0;
-            for (auto& x : ev) { if (! x.on) { ++free; if (e == nullptr) e = &x; } else if (x.type == tFar) ++far; }
-            if (e == nullptr || free < 24 || far >= 28) return;
+            makeRoom (tFar);
+            Ev* e = nullptr; int free = 0;
+            for (auto& x : ev) if (! x.on) { ++free; if (e == nullptr) e = &x; }
+            if (e == nullptr || free < 24) return;
             const int slot = pickFrom (bank);
             *e = Ev {};
             e->on = true;
@@ -1128,6 +1152,57 @@ namespace sgc
             lowCut (*e, bank == bSiege ? 70.0 : 420.0);   // far off, but it leaves the lows to the drums and the siege
             e->send = 1.0;
             if (bank == bSteel) snappy (*e, 0.018, 0.035);
+        }
+
+        // the swing before a blow: the air of one of your Flight sounds, taken from just before its loudest moment
+        void spawnLead (const Pending& q)
+        {
+            if (! bankHas (bFlight)) return;
+            makeRoom (tLead);
+            Ev* e = freeEvent();
+            if (e == nullptr) return;
+            const int slot = pickFrom (bFlight);
+            *e = Ev {};
+            e->on = true;
+            e->type = tLead;
+            place (*e, q.x, q.y);
+            startSlot (*e, slot, 1.25 + 0.3 * rng.uni(), 1.0);
+            const int len = std::min (cap, (int) meta (slot, 0));
+            const float* a = mAudio.data() + (size_t) slot * (size_t) cap;
+            int top = 0;
+            for (int i = 0; i < len; i += 64) if (std::abs (a[i]) > std::abs (a[top])) top = i;
+            const double from = (double) slot * cap + std::max (0.0, top - 0.13 * sr * e->rate);
+            e->pos = e->pos0 = std::max (e->pos, from);
+            e->end = std::min (e->end, e->pos + 0.19 * sr * e->rate);
+            e->fadeIn = std::max (1.0, 0.09 * sr * e->rate);
+            e->fade = std::max (1.0, 0.05 * sr * e->rate);
+            e->fIdx = (int) e->pos - 8;
+            e->gain *= 0.2 + 0.1 * rng.uni();
+            lowCut (*e, 500.0);
+        }
+
+        // the ground under the battle: your hooves and impacts slowed to half, only their lows, a steady tread
+        void spawnRumble()
+        {
+            const int bank = bankHas (bHoof) && (rng.chance (0.65) || ! bankHas (bImpact)) ? bHoof : (bankHas (bImpact) ? bImpact : -1);
+            if (bank < 0) return;
+            makeRoom (tRumble);
+            Ev* e = nullptr; int free = 0;
+            for (auto& x : ev) if (! x.on) { ++free; if (e == nullptr) e = &x; }
+            if (e == nullptr || free < 24) return;
+            const int slot = pickFrom (bank);
+            *e = Ev {};
+            e->on = true;
+            e->type = tRumble;
+            const double r = 25.0 + 30.0 * rng.uni(), th = meanBear + rng.bip() * 1.6;
+            e->darkC = 0.0;
+            place (*e, lx + r * std::sin (th), ly + r * std::cos (th));
+            startSlot (*e, slot, 0.45 + 0.15 * rng.uni(), 0.45);
+            e->fadeIn = std::max (e->fadeIn, 0.012 * sr * e->rate);
+            e->fade = std::max (e->fade, (e->end - e->pos) * 0.6);
+            e->tl.c = sk::lpCoef (170.0, sr);
+            e->gain *= farAmt * kRumbleGain * (0.5 + 0.5 * rng.uni()) * std::min (1.0, 0.3 + iNow);
+            e->sendK = 0.2;
         }
 
         // a grain of your crowd: overlapping slices of your Crowd sounds from where the fighting is
@@ -1168,6 +1243,7 @@ namespace sgc
         bool spawnArrow (const Pending& q)
         {
             if (! bankHas (bFlight)) return true;
+            makeRoom (tArrow);
             Ev* e = freeEvent();
             if (e == nullptr) return false;
             const int slot = pickFrom (bFlight);
@@ -1387,6 +1463,7 @@ namespace sgc
         double envK = 0.0005;
         sk::Ring preRing, scatRing;
         std::array<double, kScat> scatDly {}, scatL {}, scatR {};
+        double rumbleT = 0.0;
         double farAmt = 0.4, farT = 0.0, duckUp = 0.005, duckDown = 0.0001, bedK = 0.00004, fgEnv = 0.0, bedEnv = 0.0, duckG = 1.0;
         long long clockS = 0;
         std::array<long long, kBanks> lastHit {};

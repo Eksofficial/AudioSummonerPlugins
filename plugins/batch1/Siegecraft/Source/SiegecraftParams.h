@@ -186,7 +186,7 @@ namespace sgc
             case pWaveLen: return "How long one wave of the battle takes, from muster to lull (Battle Flow: Waves).";
             case pMurmur: return "A low, dark, steady bed of your Ambience sounds under everything, whatever the fight is doing (Warband's Murmur): far-off wind, a field, a camp. It is there when the Army Roar is off, so a quiet scene is never empty. 0 = none.";
             case pEcho: return "The echo of a far army: everything that is going on comes back dark and late (a third of a second, then a little over half a second) from the hills and the walls, and it rises with the distance. 0 = none.";
-            case pFar: return "A battle beyond the battle: your own steel, impacts, hooves and siege, far behind the regiments, dark and wet and spread wide. It thickens with Fury and gives way under the hits in front. 0 = none.";
+            case pFar: return "A battle beyond the battle: your own steel, impacts, hooves and siege, far behind the regiments, dark and wet and spread wide. It thickens with Fury and gives way under the hits in front, over a low tread of feet and hooves. 0 = none.";
             case pHaze: return "How far away everything sounds. The far sounds lose their top end and sit back until they are mostly low end; the close ones are spared most of it. Low is a clear, close battle; high is a battle heard across a valley.";
             case pRoar: return "The swell of the whole field: overlapping slices of your Ambience sounds from where the fighting is. It rises with Fury and bursts at the clash.";
             case pDrums: return "War drums, from your Drums sounds: the enemy's drummers by their lines, yours behind you at the muster. They beat faster and harder as Fury rises, and stop in the lull.";

@@ -339,6 +339,8 @@ void SiegeMap::paint (juce::Graphics& g)
             const float fl = flare[(size_t) i];
             switch (e.type)
             {
+                case Dsp::tRumble:   // the tread underneath and the swing before a blow are heard, not drawn
+                case Dsp::tLead: break;
                 case Dsp::tSteel:
                 {
                     glow (g, p, 4.0f + 7.0f * fl, skc::spark, 0.1f + 0.3f * fl);
@@ -1300,7 +1302,7 @@ void SiegecraftEditor::footer (juce::StringArray& labels, juce::StringArray& val
     juce::String phase;
     if (haveV)
     {
-        for (auto& e : v.ev) if (e.type >= 0 && e.type != Dsp::tWash && e.type != Dsp::tFar) ++n;
+        for (auto& e : v.ev) if (e.type >= 0 && e.type != Dsp::tWash && e.type != Dsp::tFar && e.type != Dsp::tRumble && e.type != Dsp::tLead) ++n;
         if (v.flow == 1) phase = juce::String (kPhaseNames[juce::jlimit (0, 4, v.phase)]) + ": ";
     }
     rightLabel = "IN THE FRAY";
