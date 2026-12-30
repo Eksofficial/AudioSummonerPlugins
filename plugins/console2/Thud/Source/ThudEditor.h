@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ThudProcessor.h"
+#include "ThudGraph.h"
 #include "SkGameKit.h"
 #include <deque>
 #include <functional>
@@ -20,7 +21,9 @@ struct Grab : sk::game::Touch
 {
     int kind = 0, handle = -1, hover = -1;       // handle: held; hover: under the pointer
     bool inside = false, dragging = false;
-    float y0 = 0.0f, v0 = 0.0f, span0 = 1.0f;    // where a Shift-drag on the Weight graphs started
+    float y0 = 0.0f, v0 = 0.0f, span0 = 1.0f;    // where a Shift-drag on the Weight graphs started (v0 also: the scope line's value at the press)
+    juce::Point<float> last, travel;             // the next thump and the scope: the pointer's travel since the press (Shift: an eighth of it)
+    thd::graph::Set at;                          // the settings at the press
     std::function<void (juce::Point<float>)> onMove;
     juce::Component* under = nullptr;
     void repaintUnder() { if (under != nullptr) under->repaint(); }
@@ -28,6 +31,7 @@ struct Grab : sk::game::Touch
     void mouseMove (const juce::MouseEvent& e) override { inside = true; if (onMove) onMove (e.position); }
     void mouseExit (const juce::MouseEvent&) override { inside = false; hover = -1; repaintUnder(); }
     void mouseDrag (const juce::MouseEvent& e) override { Touch::mouseDrag (e); }
+    juce::String getTooltip() override { return dragging || (kind == 1 && hover >= 0) ? juce::String() : Touch::getTooltip(); }   // no help card over a dot: the graph says what it is
 };
 
 class ThudConsole : public sk::con::Console
@@ -40,7 +44,7 @@ public:
 
 private:
     void drawScope (juce::Graphics& g, juce::Rectangle<float> r, bool big);
-    void drawPreview (juce::Graphics& g, juce::Rectangle<float> r, bool big);
+    void drawPreview (juce::Graphics& g, juce::Rectangle<float> r, const Grab* gr);
     void drawBlend (juce::Graphics& g, juce::Rectangle<float> r);
     void drawPad (juce::Graphics& g, juce::Rectangle<float> r);
     void drawWeight (juce::Graphics& g, juce::Rectangle<float> r);
@@ -49,12 +53,17 @@ private:
 
     // dragging the graphs
     enum { kScope, kPreview, kWeight, kPad, kCombo };
-    struct PGeom
+    struct PGeom                                    // the next thump: the wave above, its pitch below, one fixed time axis (ThudGraph.h)
     {
-        juce::Rectangle<float> a; float f0 = 55.0f, len = 0.22f, drop = 7.0f, att = 0.001f, span = 0.3f, mid = 0.0f, amp = 0.0f;
-        float xOf (float t) const; float tOf (float x) const; float yOfF (float f) const; float fOfY (float y) const; juce::Point<float> handle (int h) const;
+        juce::Rectangle<float> a, wave, lane; thd::graph::Thump q;
+        float xOf (double t) const { return a.getX() + a.getWidth() * (float) thd::graph::xOf (t); }
+        float yOfF (double f) const { return lane.getBottom() - lane.getHeight() * (float) thd::graph::yOf (f); }
+        juce::Point<float> handle (int h) const;
     };
-    PGeom pgeom (juce::Rectangle<float> r, bool big) const;
+    PGeom pgeom (juce::Rectangle<float> r) const;
+    thd::graph::Set liveSet() const;                // the settings now, with what Puppeteer adds
+    float live (int idx) const;
+    void gsetLive (int idx, float v);
     juce::Rectangle<float> weightCol (juce::Rectangle<float> r, int k) const;
     juce::Rectangle<float> scopeArea (juce::Rectangle<float> r) const;
     bool scopeLine (juce::Rectangle<float> a, int h, float& y) const;
@@ -71,7 +80,6 @@ private:
     void attach (juce::Component& parent, sk::con::Screen* s, int kind, bool onPage, const juce::String& tip);
     std::vector<std::unique_ptr<Grab>> grabs;
     std::set<int> openG;
-    float spanLock = 0.0f;
 
     struct Sample { float fast, slow, thr; bool hit; float thump, swell; };
     struct Ring { float t0, strength; };

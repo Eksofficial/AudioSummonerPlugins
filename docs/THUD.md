@@ -1,5 +1,7 @@
 # Thud (1.8.0: a bass impact and whoosh designer)
 
+**1.17.1 (2026-12-30)**: the graph's axes are fixed and its mouse arithmetic is in `ThudGraph.h` (never read the engine's view while dragging: it is a block old). A longer Length or Attack needs a larger `kLongest` there (`tests/t_graph.cpp` checks it).
+
 **1.8.0 (2026-12-12)** gives Thud Prism's path pad window (900 x 624): a glass screen with three cells down each side (MAIN: Listen, Auto Sens, Velocity |
 Shape, Key, Note; SOUND: Route, Phase Align, LFE Send | Shape, Humanize, Seed), the graphs in the middle (MAIN: the detector and the next thump, with the mode
 and fire keys on the glass; SOUND: the Weight graphs and the next thump; GAME: the combo and the hits), a row of cards under it (TRIGGER, TONE AND MOVEMENT,

@@ -101,7 +101,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.12.0 |
 | | | Fray | 1.16.0 |
 | | | Vault | 1.17.0 |
-| | | Thud | 1.17.0 |
+| | | Thud | 1.17.1 |
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.1 |
 | | | Sanctum | 0.16.0 |
@@ -144,6 +144,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Thud 1.17.1 (2026-12-30): a steady graph
+- **The Next Thump graph no longer runs away.** While a dot was held, every mouse move scaled the setting by the engine's own picture of the thump, which is a block or more old (and stands still when the host is stopped): several moves in one block multiplied, so Length leapt to 1000 ms and back to 20, and Pitch and Drop did the same. A drag now starts from the settings at the press and adds the pointer's travel (`ThudGraph.h`, plain C++). Pressing a dot changes nothing; out and back returns to the start.
+- **The axes stand still.** Time is one fixed log scale with labels (20 ms to 2 s) instead of a scale that followed Length, so a dot stays where you let go. Length's dot is where the thump has died away. Pitch has a lane of its own on a log scale (about 5 octaves; it was 30 pixels for 180 Hz). Shift-drag is fine.
+- The values are on the title's line, clear of the dots and the curve, and no help card opens over a dot. NOTE and the graph follow the dials with the host stopped.
+- The detector's lines (Sensitivity, Gate, Whoosh Floor and Top) move from where they were at the press too; the Weight graphs' rings sit on their curves (they were 14 pixels above).
+- The sound is unchanged: every preset renders bit for bit the same as 1.17.0. New test `tests/t_graph.cpp`.
+
 ### Throng retired (2026-12-29)
 Moved to `retired/Throng`; out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 4. Last version 1.3.1. The REAPER script's Choir and crowd chain starts with Chantry 2's Choir now, and its Alien and monster voice chain no longer offers Throng.
 
