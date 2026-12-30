@@ -16,16 +16,6 @@ namespace
     const char* const kModShort[kModules] = { "Noise", "Room", "Click", "Ess", "Hum", "Clip", "Pop", "Wind", "Bleed" };
     float bandHz (int b) { return 30.0f * std::pow (20000.0f / 30.0f, ((float) b + 0.5f) / (float) Dsp::kBands); }
 
-    // the chain in the order it runs (the time stage first or last, clicks before or after hum, the spectral three in turn)
-    std::array<int, kModules> chainOf (int order)
-    {
-        const auto& o = kOrders[juce::jlimit (0, 7, order)];
-        const int t0 = o.clicksFirst ? mClick : mHum, t1 = o.clicksFirst ? mHum : mClick;
-        // the pre-stage (De-clip, De-plosive, Wind) always runs first
-        if (o.timeFirst) return { mClip, mPlosive, mWind, mBleed, t0, t1, o.spec[0], o.spec[1], o.spec[2] };
-        return { mClip, mPlosive, mWind, mBleed, o.spec[0], o.spec[1], o.spec[2], t0, t1 };
-    }
-
     void scourMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)   // the mark: a brush stroke over a line
     {
         g.setColour (c);
@@ -37,13 +27,14 @@ namespace
     }
 
     const char* const kAbout =
-        "Scour is restoration you can push past the edge: Denoise, De-reverb, De-click, De-ess and Crackle & Hum share one engine; De-clip, De-plosive, Wind and De-bleed run first, in the time domain.\n\n"
-        "Pick a module with the switch (or click its node in the chain). The cells and knobs follow it: On, Keep (hear only what it removes), "
+        "Scour is restoration you can push past the edge: Denoise, De-reverb, De-click, De-ess, Crackle & Hum, De-clip, De-plosive, Wind and De-bleed.\n\n"
+        "Pick a module with the switch (or click its node in the chain). The cells and knobs follow it: On, Delta (hear only what it removes), Bypass, "
         "its own settings, Ghost (lay the removed part back under the sound) and Remove, which goes past 100 % for the extreme.\n\n"
-        "Order runs the modules in another order; Ghost Out sends every Ghost to channels 3 and 4 instead of the mix. Learn: press it, play "
+        "The modules run from left to right, as the chain at the top shows: drag one to run it earlier or later. Any order works; one that pulls apart modules which share a stage "
+        "adds latency, and the screen says how much while you drag. Ghost Out sends every Ghost to channels 3 and 4 instead of the mix. Learn (on Noise): press it, play "
         "a stretch of noise alone, press it again. Or drop a sound on the window and its spectrum becomes the print.\n\n"
-        "Morph (at the foot) slides from the original (0) through the scoured sound (50) to only what was removed (100). Bypass switches the picked module off without losing its settings. Latency is about 67 ms at 48 kHz.\n\n"
-        "De-bleed takes one microphone's leak out of the other (a pair needs it; keep Bleed Limit low if one voice sits in both). Learn Hum (the Mains menu on Crackle & Hum): play the hum alone for a few seconds, stop, and the notches use its exact pitch. "
+        "Morph (at the foot) slides from the original (0) through the scoured sound (50) to only what was removed (100). Bypass switches the picked module off without losing its settings. Latency is about 67 ms at 48 kHz in the usual order (at most 184 ms).\n\n"
+        "De-bleed takes one microphone's leak out of the other (a pair needs it; keep Bleed Limit low if one voice sits in both). Learn Hum (on Crackle & Hum): press it, play the hum alone for a few seconds, press it again, and the notches use its exact pitch. "
         "The chips on the screen show WHAT CHANGED (everything removed, the last 10 seconds) and switch to A, the original at the scoured sound's loudness, so you compare sound and not volume.";
 }
 
@@ -62,14 +53,45 @@ juce::Point<float> ScourStage::nodeAt (int slot) const
     return { x0 + (x1 - x0) * (float) slot / (float) (kModules - 1), 24.0f + (slot % 2 == 0 ? 4.0f : -4.0f) };
 }
 
-// the chain: a node per module in the order they run, lit when on, ringed when picked
+Chain ScourStage::chainNow() const { return chainOf ((int) std::lround (typed.getParam (pOrder)), (int) std::lround (typed.getParam (pChain))); }
+
+Chain ScourStage::chainShown() const
+{
+    auto c = chainNow();
+    if (dragged < 0) return c;
+    Chain out {}; int k = 0;
+    for (int m : c) if (m != dragged) { if (k == dropSlot) ++k; out[(size_t) k++] = m; }
+    out[(size_t) dropSlot] = dragged;
+    return out;
+}
+
+int ScourStage::slotUnder (juce::Point<float> p) const
+{
+    for (int i = 0; i < kModules; ++i) { const auto c = nodeAt (i); if (std::abs (p.x - c.x) < 15.0f && p.y > c.y - 16.0f && p.y < c.y + 30.0f) return i; }
+    return -1;
+}
+
+void ScourStage::glide()
+{
+    const auto ch = chainShown();
+    for (int i = 0; i < kModules; ++i)
+    {
+        const int m = ch[(size_t) i];
+        const auto to = m == dragged ? dragAt : nodeAt (i);
+        at[m] = ! placed || m == dragged || at[m].getDistanceFrom (to) < 0.3f ? to : at[m] + (to - at[m]) * 0.45f;
+    }
+    placed = true;
+}
+
+// the chain: a node per module in the order they run, lit when on, ringed when picked; the one you drag follows the pointer and the others make room
 void ScourStage::chain (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const auto& P = sk::rite::screenOrPal();
-    const auto ch = chainOf ((int) std::lround (typed.getParam (pOrder)));
+    if (! placed) glide();
+    const auto ch = chainShown();
     juce::Path line;
     line.startNewSubPath (r.getX() + 6.0f, nodeAt (0).y);
-    for (int i = 0; i < kModules; ++i) line.lineTo (nodeAt (i));
+    for (int i = 0; i < kModules; ++i) line.lineTo (ch[(size_t) i] == dragged ? nodeAt (i) : at[ch[(size_t) i]]);
     line.lineTo (r.getRight() - 6.0f, nodeAt (kModules - 1).y);
     g.setColour (P.line.brighter (0.15f));
     g.strokePath (line, juce::PathStrokeType (1.4f));
@@ -77,23 +99,38 @@ void ScourStage::chain (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (P.dim);
     g.drawText ("IN", juce::Rectangle<float> (r.getX() + 2.0f, nodeAt (0).y + 6.0f, 20.0f, 9.0f), juce::Justification::centredLeft, false);
     g.drawText ("OUT", juce::Rectangle<float> (r.getRight() - 22.0f, nodeAt (kModules - 1).y + 6.0f, 20.0f, 9.0f), juce::Justification::centredRight, false);
-    for (int i = 0; i < kModules; ++i)
+    const float R = 12.0f;
+    if (dragged >= 0)   // the place it would land
     {
-        const int m = ch[(size_t) i];
-        const auto c = nodeAt (i);
+        const auto c = nodeAt (dropSlot);
+        juce::Path spot; const float q = R + 2.5f;
+       #ifdef SK_GRIMOIRE
+        spot = sk::gm::diamondPath (c, q);
+       #else
+        spot.addEllipse (c.x - q, c.y - q, q * 2.0f, q * 2.0f);
+       #endif
+        g.setColour (P.bg); g.fillPath (spot);
+        juce::Path dashed; const float dash[2] = { 3.0f, 3.0f };
+        juce::PathStrokeType (1.2f).createDashedStroke (dashed, spot, dash, 2);
+        g.setColour (kModCol[dragged]); g.fillPath (dashed);
+    }
+    for (int k = 0; k <= kModules; ++k)
+    {
+        const int m = k < kModules ? ch[(size_t) k] : dragged;   // (the dragged one last, over the others)
+        if (m < 0 || (k < kModules && m == dragged)) continue;
+        const auto c = at[m];
         const bool byp = typed.getParam (modBypass (m)) > 0.5f, on = typed.getParam (modOn (m)) > 0.5f && ! byp, kept = on && typed.getParam (modKeep (m)) > 0.5f, picked = m == selected;
         const auto col = kModCol[m];
-        const float R = 12.0f;
         if (on) sk::rite2::glow (g, c, 22.0f, col, 0.35f);
        #ifdef SK_GRIMOIRE
         {
             const auto shape = sk::gm::diamondPath (c, R + 2.5f);
             g.setColour (on ? col.withAlpha (0.26f).overlaidWith (juce::Colour (sk::gm::screenTheme().panel)) : juce::Colour (sk::gm::screenTheme().card)); g.fillPath (shape);
-            g.setColour (on ? col : P.line.brighter (0.25f)); g.strokePath (shape, juce::PathStrokeType (on ? 1.5f : 1.0f));
+            g.setColour (on || m == dragged ? col : P.line.brighter (0.25f)); g.strokePath (shape, juce::PathStrokeType (on ? 1.5f : 1.0f));
             if (picked) { g.setColour (P.ink); g.strokePath (sk::gm::diamondPath (c, R + 6.0f), juce::PathStrokeType (1.0f)); }
             sk::gm::diamond (g, c, 4.2f, on ? col : P.dim);
-            g.setColour (picked ? P.ink : P.dim); g.setFont (sk::gm::book (9.5f));
-            g.drawText (juce::String (byp ? "Bypass" : (kept ? "Keep" : kModShort[m])), juce::Rectangle<float> (c.x - 24.0f, c.y + R + 5.0f, 48.0f, 12.0f), juce::Justification::centred, false);
+            g.setColour (picked || m == dragged ? P.ink : P.dim); g.setFont (sk::gm::book (9.5f));
+            g.drawText (juce::String (byp ? "Bypass" : (kept ? "Delta" : kModShort[m])), juce::Rectangle<float> (c.x - 24.0f, c.y + R + 5.0f, 48.0f, 12.0f), juce::Justification::centred, false);
             continue;
         }
        #endif
@@ -105,7 +142,7 @@ void ScourStage::chain (juce::Graphics& g, juce::Rectangle<float> r)
         sk::rite2::drawIcon (g, kModIcon[m], { c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f }, on ? col : P.dim, 1.3f);
         g.setColour (picked ? P.ink : P.dim);
         g.setFont (mono (7.0f));
-        g.drawText (juce::String (byp ? "BYPASS" : (kept ? "KEEP" : kModShort[m])).toUpperCase(), juce::Rectangle<float> (c.x - 24.0f, c.y + R + 6.0f, 48.0f, 9.0f), juce::Justification::centred, false);
+        g.drawText (juce::String (byp ? "BYPASS" : (kept ? "DELTA" : kModShort[m])).toUpperCase(), juce::Rectangle<float> (c.x - 24.0f, c.y + R + 6.0f, 48.0f, 9.0f), juce::Justification::centred, false);
     }
 }
 
@@ -146,10 +183,41 @@ void ScourStage::mouseDown (const juce::MouseEvent& e)
         if (chipRect (0, sp).contains (e.position)) { viewMode = 1 - viewMode; repaint(); return; }
         if (chipRect (1, sp).contains (e.position)) { typed.setParamFromUi (pAB, haveView && view.abOn ? 0.0f : 1.0f); return; }
     }
-    const auto ch = chainOf ((int) std::lround (typed.getParam (pOrder)));
-    for (int i = 0; i < kModules; ++i)
-        if (e.position.getDistanceFrom (nodeAt (i)) < 15.0f) { if (onPick) onPick (ch[(size_t) i]); return; }
+    const int s = slotUnder (e.position);
+    pressed = s >= 0 && e.mods.isLeftButtonDown() ? chainNow()[(size_t) s] : -1;
 }
+
+// a node pressed and let go is picked; pulled more than a few pixels it is dragged, and lands in the place nearest the pointer
+void ScourStage::mouseDrag (const juce::MouseEvent& e)
+{
+    if (pressed < 0) return;
+    if (dragged < 0 && e.getDistanceFromDragStart() < 5) return;
+    dragged = pressed;
+    const float x0 = nodeAt (0).x, x1 = nodeAt (kModules - 1).x;
+    dragAt = { juce::jlimit (x0, x1, e.position.x), juce::jlimit (18.0f, 34.0f, e.position.y) };
+    dropSlot = juce::jlimit (0, kModules - 1, juce::roundToInt ((dragAt.x - x0) / (x1 - x0) * (float) (kModules - 1)));
+    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+    at[dragged] = dragAt;
+    repaint();
+}
+
+void ScourStage::mouseUp (const juce::MouseEvent& e)
+{
+    const int m = pressed; const bool wasDrag = dragged >= 0;
+    const auto to = chainShown(); const bool moved = wasDrag && to != chainNow();
+    pressed = dragged = -1;
+    if (moved) { if (onOrder) onOrder (to); }
+    else if (! wasDrag && m >= 0 && onPick) onPick (m);
+    mouseMove (e);
+    repaint();
+}
+
+void ScourStage::mouseMove (const juce::MouseEvent& e)
+{
+    overChain = slotUnder (e.position) >= 0;
+    setMouseCursor (overChain ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+void ScourStage::mouseExit (const juce::MouseEvent&) { overChain = false; }
 
 // the spectrum: in (dim), out (bright), the removed parts filled in each module's colour, the print dashed, the hum's harmonics as ticks
 void ScourStage::spectrum (juce::Graphics& g, juce::Rectangle<float> r)
@@ -217,9 +285,16 @@ void ScourStage::paint (juce::Graphics& g)
         g.setColour (lit ? P.accent : P.dim); g.drawRoundedRectangle (c, 3.0f, 0.8f);
         g.drawText (ab ? (lit ? "A ORIGINAL" : "B SCOURED") : (lit ? "CHANGED" : "SPECTRUM"), c, juce::Justification::centred, false);
     }
-    if (msgTicks > 0) { g.setColour (P.accent); g.drawText (msg, sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
+    if (dragged >= 0)
+    {
+        const double sr = haveView ? view.sr : 48000.0;
+        const int now = juce::roundToInt (1000.0 * latencyOf (chainNow(), sr) / sr), then = juce::roundToInt (1000.0 * latencyOf (chainShown(), sr) / sr);
+        g.setColour (P.accent); g.drawText (then == now ? "LATENCY STAYS AT " + juce::String (now) + " MS" : "LATENCY " + juce::String (now) + " TO " + juce::String (then) + " MS", sp.withHeight (11.0f), juce::Justification::centredLeft, false);
+    }
+    else if (msgTicks > 0) { g.setColour (P.accent); g.drawText (msg, sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
     else if (haveView && view.flushing) { g.setColour (P.accent); g.drawText ("CHANGING THE ORDER", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
     else if (haveView && view.abOn) { g.setColour (P.accent); g.drawText ("ORIGINAL, LEVEL-MATCHED " + juce::String (view.abGainDb, 1) + " DB", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
+    else if (overChain) { g.setColour (P.dim); g.drawText ("DRAG TO CHANGE THE ORDER", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
     else if (viewMode == 1) { g.setColour (P.dim); g.drawText ("WHAT CHANGED: EVERYTHING REMOVED, 10 S", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
     else if (! haveView || view.inLevel < 1.0e-5f) { g.setColour (P.dim); g.drawText ("DROP A SOUND: ITS PRINT", sp.withHeight (11.0f), juce::Justification::centredLeft, false); }
 }
@@ -230,18 +305,14 @@ ScourEditor::ScourEditor (ScourProcessor& p)
 {
     setStage (stage);
     stage.onPick = [this] (int m) { pick (m); };
+    stage.onOrder = [this] (const Chain& c) { setChain (c); };
 
-    // the left cells: the picked module's On and Keep, then the Order
+    // the left cells: the picked module's On, Delta and Bypass
     onCell = &cell (false, 0, modOn (mNoise), "On", Icon::power);
-    keepCell = &cell (false, 1, modKeep (mNoise), "Keep", Icon::keep);
+    keepCell = &cell (false, 1, modKeep (mNoise), "Delta", Icon::keep);
     keepCell->subFn = [this] { return typed.getParam (modKeep (sel)) > 0.5f ? juce::String ("only the removed") : juce::String(); };
-    auto& ord = cell (false, 2, pOrder, "Order", Icon::order);
-    ord.valueFn = [this]
-    {
-        const auto ch = chainOf ((int) std::lround (typed.getParam (pOrder)));
-        return juce::String (kModShort[ch[4]]) + " > " + kModShort[ch[(size_t) kModules - 1]];
-    };
-    ord.subFn = [this] { return kOrders[juce::jlimit (0, 7, (int) std::lround (typed.getParam (pOrder)))].timeFirst ? juce::String ("clicks first") : juce::String ("spectral first"); };
+    bypCell = &cell (false, 2, modBypass (mNoise), "Bypass", Icon::swap);
+    bypCell->subFn = [this] { return typed.getParam (modBypass (sel)) > 0.5f ? juce::String ("settings kept") : juce::String(); };
 
     // the right cells: two of the picked module's settings (set in pick), then Ghost Out
     setA = &cell (true, 0, pNzSource, "Print", Icon::print);
@@ -253,29 +324,24 @@ ScourEditor::ScourEditor (ScourProcessor& p)
     // the dials (Ghost, Remove, one more of the module's own) are put in by pick()
     for (auto& kg : knobGrey) kg = [this] { return typed.getParam (modOn (sel)) < 0.5f; };
 
-    // the switch: the modules; the pill: Learn
+    // the switch: the modules; the pill: Learn, only where there is something to learn (pick() shows and names it)
     std::vector<sk::rite2::Segments::Seg> segs;
    #ifdef SK_GRIMOIRE
     for (int m = 0; m < kModules; ++m) segs.push_back ({ kModShort[m], kModIcon[m], kModCol[m] });
    #else
-    for (int m = 0; m < kModules; ++m) segs.push_back ({ {}, kModIcon[m], kModCol[m] });   // (icons only: eight names do not fit; the chain and the On cell name the module)
+    for (int m = 0; m < kModules; ++m) segs.push_back ({ {}, kModIcon[m], kModCol[m] });   // (icons only: nine names do not fit; the chain and the On cell name the module)
    #endif
     auto& sw = segments (segs);
     sw.get = [this] { return sel; };
     sw.set = [this] (int m) { pick (m); };
     sw.setTooltip ("Pick a module: Denoise, De-reverb, De-click, De-ess, Crackle & Hum, De-clip, De-plosive, Wind, De-bleed. The cells and knobs follow it.");
-    actionPill ("Learn", [this] { return typed.getParam (pNzLearn) > 0.5f; }, [this]
+    learnPill = &actionPill ("Learn", [this] { return typed.getParam (sel == mHum ? pHmLearn : pNzLearn) > 0.5f; }, [this]
     {
-        const bool now = typed.getParam (pNzLearn) > 0.5f;
-        if (! now) { typed.setParamFromUi (pNzSource, 1.0f); typed.setParamFromUi (pNzOn, 1.0f); }
-        typed.setParamFromUi (pNzLearn, now ? 0.0f : 1.0f);
-        if (! now) pick (mNoise);
-    }, "Learn the noise: press, play a stretch of noise alone, press again. Denoise then uses that print (Noise Print: Learned).");
-
-    actionPill ("Bypass", [this] { return typed.getParam (modBypass (sel)) > 0.5f; }, [this]
-    {
-        typed.setParamFromUi (modBypass (sel), typed.getParam (modBypass (sel)) > 0.5f ? 0.0f : 1.0f);
-    }, "Bypass the picked module: it stops working but keeps its settings (and Denoise keeps following the noise), so you can hear the sound with and without it.");
+        const int p = sel == mHum ? pHmLearn : pNzLearn;
+        const bool now = typed.getParam (p) > 0.5f;
+        if (! now && sel == mNoise) { typed.setParamFromUi (pNzSource, 1.0f); typed.setParamFromUi (pNzOn, 1.0f); }
+        typed.setParamFromUi (p, now ? 0.0f : 1.0f);
+    });
 
     // the foot: Morph and Output
     footRow (0, pMorph, "Morph").valueFn = [] (double v)
@@ -299,9 +365,19 @@ ScourEditor::ScourEditor (ScourProcessor& p)
         typed.setParamFromUi (pNzSource, 0.0f);
         flash ("PRINTS CLEARED", 90);
     })->setTooltip ("Forget the learned and the dropped prints (Denoise goes back to Adaptive).");
+    settingButton ("Reset order", [this] { setChain (chainOf (0, 0)); })->setTooltip ("Put the modules back in the usual order.");
     enableLightMode (scourPalette);
 
     pick (mNoise);
+}
+
+// a new order: one of the ready-made ones when it is one, so a project keeps the plain setting; else your own
+void ScourEditor::setChain (const Chain& c)
+{
+    const int o = orderOf (c);
+    if (o == kOwnOrder && chainToIndex (c) != (int) std::lround (typed.getParam (pChain))) typed.setParamFromUi (pChain, (float) chainToIndex (c));
+    if (o != (int) std::lround (typed.getParam (pOrder))) typed.setParamFromUi (pOrder, (float) o);
+    stage.repaint();
 }
 
 // the controls follow the picked module
@@ -310,15 +386,20 @@ void ScourEditor::pick (int m)
     sel = juce::jlimit (0, kModules - 1, m);
     stage.selected = sel;
     const auto col = kModCol[sel];
-    for (auto* c : { onCell, keepCell }) c->tint = col;
+    for (auto* c : { onCell, keepCell, bypCell }) c->tint = col;
     onCell->bind (modOn (sel));
     onCell->subFn = [this] { return juce::String (kModuleNames[sel]); };
     keepCell->bind (modKeep (sel));
+    bypCell->bind (modBypass (sel));
+    learnPill->setVisible (sel == mNoise || sel == mHum);
+    learnPill->setButtonText (sel == mHum ? "Learn Hum" : "Learn");
+    learnPill->setTooltip (sel == mHum ? "Learn the hum: press, play a stretch with only the hum (two seconds or more), press again. The notches then use its exact pitch (Mains: Learned)."
+                                       : "Learn the noise: press, play a stretch of noise alone, press again. Denoise then uses that print (Noise Print: Learned).");
     knob (0, modGhost (sel), "Ghost").valueFn = [] (double v) { return v <= kGhostOff + 0.05 ? juce::String ("OFF") : juce::String (v, 1) + " dB"; };
     knob (1, modRemove (sel), "Remove");
     auto off = [this] { return typed.getParam (modOn (sel)) < 0.5f; };
     setA->greyFn = setB->greyFn = off;
-    keepCell->greyFn = off;
+    keepCell->greyFn = bypCell->greyFn = off;
     setA->tint = setB->tint = col;
 
     // a cell back to plain: its value from the setting, no menu of its own, no light of its own
@@ -356,7 +437,7 @@ void ScourEditor::pick (int m)
             setA->subFn = [] { return juce::String ("clicks repaired"); };
             setA->setTooltip ("How many clicks De-click is repairing each second now.");
             plain (*setB, -1, "Look-ahead", Icon::clock);
-            setB->valueFn = [this] { return stage.haveView ? juce::String (stage.view.latencyMs, 0) + " ms" : juce::String ("--"); };
+            setB->valueFn = [this] { return stage.haveView ? juce::String (juce::roundToInt (stage.view.latencyMs)) + " ms" : juce::String ("--"); };
             setB->subFn = [] { return juce::String ("whole latency"); };
             setB->setTooltip ("Scour's latency: the time stage looks ahead to repair a click before it plays.");
             knob (2, pClWidth, "Click Width");
@@ -465,6 +546,7 @@ void ScourEditor::tick()
 {
     if (typed.copyView (stage.view)) stage.haveView = true;
     if (stage.msgTicks > 0) --stage.msgTicks;
+    stage.glide();
     if (stage.haveView)
     {
         const auto& v = stage.view;
@@ -491,12 +573,12 @@ void ScourEditor::status (juce::String& s)
     int n = 0;
     for (int m = 0; m < kModules; ++m) if (typed.getParam (modOn (m)) > 0.5f) { on << (n++ > 0 ? ", " : "") << kModShort[m]; }
     s = n == 0 ? juce::String ("Every module is off") : "On: " + on;
-    for (int m = 0; m < kModules; ++m) if (typed.getParam (modOn (m)) > 0.5f && typed.getParam (modKeep (m)) > 0.5f) { s << "   .   Keep is on: you hear only what is removed"; break; }
+    for (int m = 0; m < kModules; ++m) if (typed.getParam (modOn (m)) > 0.5f && typed.getParam (modKeep (m)) > 0.5f) { s << "   .   Delta is on: you hear only what is removed"; break; }
     if (stage.haveView && stage.view.learning) s << "   .   Learning the noise";
 }
 
 void ScourEditor::footer (juce::String& left, juce::String& right)
 {
     Editor::footer (left, right);
-    right = sk::gm::layout (proc.getTotalNumOutputChannels()) + (stage.haveView ? "   .   " + juce::String (stage.view.latencyMs, 0) + " ms latency" : juce::String());
+    right = sk::gm::layout (proc.getTotalNumOutputChannels()) + (stage.haveView ? "   .   " + juce::String (juce::roundToInt (stage.view.latencyMs)) + " ms latency" : juce::String());
 }

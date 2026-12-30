@@ -117,7 +117,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cabal | 1.26.4 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.3 |
-| | | Scour | 0.7.3 |
+| | | Scour | 0.8.0 |
 | | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.3.2 |
 | | | Tank | 0.3.0 |
@@ -149,6 +149,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Upmix71 2.9.2, Masonry 1.29.1 (2026-12-30): the mode switch fits its names
 - **Upmix71:** the top row of the sound field is on one line, with room between its parts. Each name in the mode switch has the width it needs, so AMBIENCE BED stays inside its button; the switch and SOURCE have the cut corners of the On / Off buttons; HEADPHONE PREVIEW sits at the right edge. CLEAR SOLO moved down beside the line about soloing, and can be read in Light. The sound is the same.
 - **Masonry:** SLAPBACK no longer nearly touches its pill. The sound is the same.
+
+### Scour 0.8.0 (2026-12-29): drag the order, Delta, Learn only where it learns
+- **Drag a module along the chain** to run it earlier or later; the Order cell is gone. Any order of the nine works. The usual orders keep their 67 ms; one that pulls apart modules which share a stage adds latency (at most 184 ms at 48 kHz), which the screen shows while you drag. A click still picks a module. Reset order is in the gear.
+- **Keep is now Delta** everywhere, in the host's parameter list too (the ids are the same).
+- **Learn** shows on Noise only; on Hum the same key is Learn Hum, which was only in the Mains menu (it is still there). Bypass moved to the cell under Delta.
+- The chain now shows De-bleed second, where it has always run. The latency in the footer is a whole number.
+- Fixed: changing the Order again while the last change was still settling could leave Scour silent.
+- Old projects, presets and automated Orders sound the same: 256 renders and 40 saved projects bit for bit. The setting `order` grew a ninth choice (Your own) without moving the first eight; the dragged order is `chain`. Tests: `t_order` (new), `t_scour`.
 
 ### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
 - **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.
