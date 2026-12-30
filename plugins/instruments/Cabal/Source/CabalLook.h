@@ -376,4 +376,9 @@ namespace cnc::ui
     void pickAlgorithm (Host&, int layer, int algorithm);      // Flame: with operators 3 and 4 both at zero the algorithms sound alike, so they are raised
     void chooseSound (Host&, int layer); void soundMenu (Host&, int layer, int slice = -1); // the file picker; the menu of a layer that plays a sound
     juce::AudioProcessorEditor* makeWindow (CabalProcessor&);
+#if CABAL_BENCH
+    juce::AudioProcessorEditor* makeBenchWindow (CabalProcessor&);      // CabalBench.cpp
+    juce::LookAndFeel& benchSkin();                                     // CabalEditor.cpp
+    std::unique_ptr<Panel> makeEffectPanel (Host&);                     // PageCrypt.cpp, the effect cryptShow() chose
+#endif
 }

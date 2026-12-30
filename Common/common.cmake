@@ -66,8 +66,8 @@ function(summoner_grimoire_keep NAME)
     target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_KEEP=1 SK_GRIMOIRE_FONTS=1)
 endfunction()
 
-# The Rites that joined later (2026-12-28): as _keep, and the preset arrows stand at the ends of the name (over the 22 px that step), and the
-# choice tiles of the wide Rites (SkRiteWide.h) have cut corners.
+# The Rites that joined later (2026-12-28): as _keep, and the choice
+# tiles of the wide Rites (SkRiteWide.h) have cut corners.
 function(summoner_grimoire_rite NAME)
     summoner_grimoire_keep(${NAME})
     target_compile_definitions(${NAME} PUBLIC SK_GRIMOIRE_R2=1)

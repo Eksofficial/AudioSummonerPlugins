@@ -39,7 +39,12 @@ namespace cnc::ui
     static void effect (Panel& p, int f)
     {
         Host& h = p.h; const Col k = tinted (kFxTint[f]), m = col (T().muted); const auto& A = h.v.fxA[(size_t) f]; const auto& B = h.v.fxB[(size_t) f]; p.lamp (17, 45, fxOn (f), col (T().value)); auto& nm = p.add<Note> (R (31, 35, 104, 21), kFxName[f], 14.0f, col (T().text)); nm.f = plex (15, 2);
-        p.seg (R (447, 35, 148, 21), fxS (f, vLane), list (names::lane)); p.add<ModulePill> (R (296, 34, 146, 23), -1, f); auto& s = p.button (R (599, 35, 22, 21), "Solo", [&h, f] { h.edit ([f] (State& q) { q.fxSolo = (std::int8_t) (q.fxSolo == f ? -1 : f); }); }); s.on = [&h, f] { return h.st().fxSolo == f; }; s.fill = col (T().solo); s.tip = "Hear only this effect.";
+        auto& lane = p.seg (R (447, 35, 148, 21), fxS (f, vLane), list (names::lane)); p.add<ModulePill> (R (296, 34, 146, 23), -1, f); auto& s = p.button (R (599, 35, 22, 21), "Solo", [&h, f] { h.edit ([f] (State& q) { q.fxSolo = (std::int8_t) (q.fxSolo == f ? -1 : f); }); }); s.on = [&h, f] { return h.st().fxSolo == f; }; s.fill = col (T().solo); s.tip = "Hear only this effect.";
+#if CABAL_BENCH
+        lane.setVisible (false); s.setVisible (false);      // one effect alone: no sends, nothing to solo
+#else
+        juce::ignoreUnused (lane, s);
+#endif
         auto row = [&] (std::vector<std::pair<int, Str>> d, float y, float r) { const float w = 613.0f / (float) d.size(); for (size_t i = 0; i < d.size(); ++i) p.dial (d[i].first, 8 + w * ((float) i + 0.5f), y, r == 25 ? 29.0f : r, d[i].second, k); }; auto menu = [&] (juce::StringArray i) -> Menu& { return p.menu (R (121, 35, 121, 21), fxS (f, vA), std::move (i)); }; const R left (8, 62, 214, 282), right (228, 62, 393, 282), full (8, 62, 613, 282); auto snd = [&h, f] { return h.sounding && h.on (fxOn (f)); }; auto cap = [&] (float x, float w, const char* t) { p.note (R (x, 478, w, 13), t, m, 11, Just::centred); };
         auto off = [&h, f] (G& g, R r) { if (! h.on (fxOn (f))) text (g, "Off: its lamp switches it on", r.translated (0, -14), plex (11.5f), col (Scr().muted), Just::centred); };
         const KeyOf key = [&h, f] { return dialsOf (h, f); };
@@ -313,6 +318,9 @@ namespace cnc::ui
         if (cryptRouting) for (size_t i = from; i < p.kids.size(); ++i) { auto* c = p.kids[i].get(); if (c->getY() > 300) c->setVisible (false); }
         else { const float step = juce::jmin (90.0f, 548.0f / (float) juce::jmax (1, (int) dials.size())); for (size_t i = 0; i < dials.size(); ++i) { auto* k = dials[i]; k->rad = 22; k->setBounds (R (280 + step * ((float) i - 0.5f * (float) (dials.size() - 1)) - 38, 316, 76, 90).toNearestInt()); } }
         laterControls (p, f, from, row, tall);
+#if CABAL_BENCH
+        return;      // one effect at a time: no routing, no chain
+#endif
         p.add<PopTab> (R (158, 191, 112, 27), "EFFECT", [] { return ! cryptRouting; }, [&h] { cryptRouting = false; h.remake(); }); p.add<PopTab> (R (290, 191, 112, 27), "ROUTING", [] { return cryptRouting; }, [&h] { cryptRouting = true; h.remake(); });
         p.add<FxPads> (R (5, 222, 550, 86));
         if (cryptRouting)
@@ -323,6 +331,13 @@ namespace cnc::ui
         }
         popStrip (p, 439);
     }
+
+#if CABAL_BENCH
+    std::unique_ptr<Panel> makeEffectPanel (Host& h)
+    {
+        return std::make_unique<Panel> (h, std::vector<Panel::Tab> { { "", col (T().accent) } }, [] (Panel& q, int) { cryptView (q); });
+    }
+#endif
 
     std::unique_ptr<Page> makeCrypt (Host& h)
     {

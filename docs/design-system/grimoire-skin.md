@@ -57,7 +57,7 @@ stand at full height. They are about 6% wider: use `drawFittedText` for values i
 Three more opt-ins put the grimoire shapes and lettering on windows that already shipped. Dark keeps each plugin's own colours;
 Light is the parchment.
 - `summoner_grimoire_keep(<Name>)`: the vector Rites. On it: Aether, Corruption, Grindstone, Ouroboros, Loot, Horizon, Congregation, Reach.
-  Later ones use `summoner_grimoire_rite` (keep and `SK_GRIMOIRE_R2`: preset arrows at the ends of the name, cut choice tiles, `grimoire::fillBox` cut). `cardOrPal()` is for the dark disc only: anything outside it stands on paper in Light and takes `pal()`.
+  Later ones use `summoner_grimoire_rite` (keep and `SK_GRIMOIRE_R2`: cut choice tiles, `grimoire::fillBox` cut). `cardOrPal()` is for the dark disc only: anything outside it stands on paper in Light and takes `pal()`.
 - `summoner_grimoire_cantrip(<Name>)`: the pixel cantrips; the scene stays pixel art. On it: Gnomicide, Mimic, Bonecrawl, GoblinGate, SirLongbody, Leyline, Sieve.
 - `summoner_grimoire_stand(<Name>)`: the standalones; draw boxes with `grimoire::fillBox` and `drawBox` so their corners are cut.
   Later ones use `summoner_grimoire_window` (an empty meter is a pale track in Light).

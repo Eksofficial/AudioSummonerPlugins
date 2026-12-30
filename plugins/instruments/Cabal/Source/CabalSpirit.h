@@ -16,6 +16,9 @@ namespace cnc
  #define CABAL_FX 0       // 1 = the effect: plugins/instruments/CabalFX, built from these same files
 #endif
     constexpr bool kFxBuild = CABAL_FX != 0;
+#ifndef CABAL_BENCH
+ #define CABAL_BENCH 0   // 1 = Cabal Bench: one source, filter or effect at a time (plugins/instruments/CabalBench, CabalBenchFX)
+#endif
     constexpr int kLayers = 8, kInput = kLayers, kNodes = kLayers + (kFxBuild ? 1 : 0);     // what a tie can join: the layers, and in the effect the track's input
     constexpr int kTies = 16, kMaxVoices = 32, kDials = 12, kOpts = 10, kRows = 64;
     constexpr int kBands = 24;          // the Vocode fallback's bands, 80 Hz to 12 kHz, log spaced

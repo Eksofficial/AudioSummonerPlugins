@@ -236,13 +236,17 @@ namespace tnk
             for (int i = 0; i < kNumParams; ++i) if (v[i] != prm[(size_t) i]) ++changed;
             const bool preset = changed >= 5;            // many at once: a preset, or a lot of automation
             const float breakWas = prm[pBreak];
-            const bool kickWas = prm[pKick] > 0.5f, first = fresh || ! haveParams;
+            const bool kickWas = prm[pKick] > 0.5f, pullWas = prm[pPull] > 0.5f, first = fresh || ! haveParams;
+            int jumped = 0;                              // (automation creeps, a preset jumps)
+            for (int i = 0; i < kNumParams; ++i) if (std::abs (v[i] - prm[(size_t) i]) > 0.05f * (kParams[i].hi - kParams[i].lo)) ++jumped;
             std::copy (v, v + kNumParams, prm.begin());
             haveParams = true;
             derive();
             if (first) { snap(); return; }
             // no preset turns Kick on, so off to on always kicks; only a preset jumps Break (automation creeps), and that snaps without a sound
             if (prm[pKick] > 0.5f && ! kickWas) kick (prm[pForce] * 0.01);
+            // the springs pulled (softly heard) or let go; a preset that ends a pull says nothing
+            if (const bool pullNow = prm[pPull] > 0.5f; pullNow != pullWas && (pullNow || ! (preset && jumped >= 4))) twang (pullNow ? 0.6 : 1.0);
             if (! (preset && std::abs (prm[pBreak] - breakWas) > 8.0f))
             {
                 if (brokenNow > brokenWas)
@@ -264,7 +268,7 @@ namespace tnk
             if (type == evKick) kick (sk::clampd (a, 0.0, 1.0));
             else if (type == evPluck) pluck (i, sk::clampd (b, -1.0, 1.0));
             else if (type == evPull) { held = i; heldBy = sk::clampd (b, -1.0, 1.0); }
-            else if (type == evLetGo) held = -1;
+            else if (type == evLetGo && held >= 0) { held = -1; twang (1.0); }
         }
 
         void midiEvent (int type, int, int d1, int d2)
@@ -282,6 +286,25 @@ namespace tnk
             shake (force, 1.0);
             // the pan itself: a push, longer when softer
             shoveA = 0.22 * std::pow (force, 1.3); shoveT = 0.0; shoveLen = std::max (8.0, (0.0085 - 0.0055 * force) * sr);
+        }
+
+        // The springs' length is about to jump (pulled, or let go): the coils ring from the jerk, the further the louder, and the boing bends
+        // that. Without it a pull of springs at rest moved them in silence. Springs that already ring loudly only bend, with nothing added.
+        void twang (double amount)
+        {
+            double most = 0.0;
+            for (int i = 0; i < springs; ++i)
+            {
+                const size_t k = (size_t) i;
+                const double d = std::abs (pullTarget (i) - pullP[k]);
+                if (d < 0.01) continue;
+                const double q = sk::clampd ((env[k] - 0.02) / 0.18, 0.0, 1.0), room = 1.0 - q * q * (3.0 - 2.0 * q);
+                const double f = amount * room * std::sqrt (std::min (1.0, d / 0.85));
+                if (f < 0.02) continue;
+                strike (i, 0.95 * f, (i & 1) ? -1.0 : 1.0);
+                most = std::max (most, f);
+            }
+            if (most > 0.0 && shoveT >= shoveLen) { shoveA = 0.08 * std::pow (most, 1.3); shoveT = 0.0; shoveLen = std::max (8.0, 0.006 * sr); }
         }
 
         void pluck (int i, double b)
