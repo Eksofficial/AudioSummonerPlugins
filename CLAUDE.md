@@ -74,6 +74,7 @@ Tune from my listening notes:
 - **Cataclysm** 3.0.0 (`docs/CATACLYSM.md`): the one dial by ear on real hits, voices and full mixes, and an old 2.x session opened in a DAW.
 - **Coven** 1.12.0 (`docs/COVEN.md`): Match and Glue on real layers, how fast the memory lets go; next: one Amount for the whole stack. Its PDF manual and picture still show 1.11.
 - **Puppeteer** 2.0.0 (`docs/PUPPETEER.md`): the new window, a duplicated track and a reopened project in a DAW; Masonry, Hollow and Pan71 moved by ear.
+- **Sanctum 2** 2.1.0 (`docs/SANCTUM2.md`): the dials, the 49 presets and their levels, Movement and the chain's order by ear; then retire the first Sanctum.
 - **Slumber** 1.0.0 (`docs/SLUMBER.md`): the 16 presets, how wild a dream is, the six accidents and how loud they are; its price, or free.
 - **Scour, Trim, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings. Trim 0.6.0: how soon Auto Balance locks, and on what.
 
