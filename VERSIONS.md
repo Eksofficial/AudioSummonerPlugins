@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.9.2 | Castbound (retired) | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.2 | Loot | 3.2.1 |
-| Beastiary | 1.37.2 | Lich | 4.0.0 |
+| Beastiary | 1.37.2 | Lich | 4.1.0 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.16.0 |
@@ -324,6 +324,10 @@ Moved to `retired/Throng`; out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_S
 - **Sessions and presets saved with 4.0 and 4.1 keep the old stone** and sound the same (43 presets, bit for bit). A key on the ground changes to the new one and back.
 - The eight terrain presets are retuned for the new stone and keep their level.
 
+
+### Lich 4.1.0 (2026-12-30): picking a creature changes the voice
+- A creature used to change only a broad tone, which was hard to hear. Picking one in the list now sets its own pitch, size, growl, breath, lower voice and pack; change any of them after. Room, Distance, Echo, the Beast and Mix stay where they are.
+- Presets and sessions sound the same. Host automation of Creature still changes only the tone.
 
 ### Lich 4.0.0 (2026-12-28): a clean voice, and a smaller plugin
 - The buzz and grit came from the pitch shift, not the effects: its pulse marks jumped between the two sides of the wave and its pitch came 20 ms late. Both are fixed. On the low test voice, 5 semitones down, there is about 8 dB less noise between the harmonics (-11.3 dB, it was -3.6).

@@ -1217,6 +1217,25 @@ namespace
     };
 }
 
+namespace
+{
+    // The creature list: a pick also sets that creature's voice (LichParams.h). Only a click does this, so a preset or a session
+    // that names a creature keeps its own values.
+    class CreatureList : public sk::ui::ChoiceGrid
+    {
+    public:
+        explicit CreatureList (sk::SkProcessorBase& p) : ChoiceGrid (p, lch::pCreature, 2), owner (p) {}
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            ChoiceGrid::mouseDown (e);
+            const float* v = lch::creatureVoice (current());
+            for (int i = 0; i < lch::kNumVoiceParams; ++i) owner.setParamFromUi (lch::kVoiceParams[i], v[i]);
+        }
+    private:
+        sk::SkProcessorBase& owner;
+    };
+}
+
 //==============================================================================
 LichEditor::LichEditor (LichProcessor& p)
     : Editor (p, { "Li", "ch", "your voice, undead",
@@ -1228,7 +1247,7 @@ LichEditor::LichEditor (LichProcessor& p)
     // the plate (860 x 212): the creatures at the left, the figure in the middle, what you hear at the right
     plate (std::make_unique<LichCaption> ("CREATURE"), { 18, 11, 140, 18 });
     {
-        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pCreature, 2);
+        auto cg = std::make_unique<CreatureList> (proc);
         cg->setListStyle (true);
         plate (std::move (cg), { 14, 32, 152, 156 });   // six rows of 26
     }

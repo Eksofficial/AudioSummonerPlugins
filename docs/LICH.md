@@ -38,6 +38,13 @@ A 3.x session or user preset has no `clean`. `lch::upgrade()` (`LichParams.h`) t
 steps included; it keeps the idea of the sound, not the sound. The ids kept from 3.x mean the same thing (`throat` is Size, `ribcage`
 Chest, `organic` Alive, `sub` Under, `doubles` Pack). Recordings of the Beast and the take load as before.
 
+## Creatures
+Since 4.1.0, picking one in the window's list sets its whole voice: Pitch, Size, Chest, Alive, Growl and its kind, Breath, Under and its depth,
+Pack, How Many, Pack Pitch and Loose (`lch::creatureVoice`). Before, a pick changed only a broad tone, and at the same settings all twelve played at
+the same pitch with the same throat (Lich and Eldritch 0.6 dB apart over the long-term spectrum of a synthetic voice). Picking again puts the
+voice back. Room, Distance, Echo, the Beast, Mix and Output are left alone. Presets and sessions set their own values, and host automation of
+Creature still changes only the tone.
+
 ## The window
 The creatures, the figure and WHAT YOU HEAR on the plate: one bar for each part, a dot that switches it off and back on, drag a bar to set
 it; Voice is a meter. The Beast and Takes keys open their pages in the same panel (`HearPanel`; the takes keep rendering while hidden). The

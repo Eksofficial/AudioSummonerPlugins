@@ -97,6 +97,25 @@ int main (int argc, char** argv)
         CHECK (hi - lo < 9.0, "unweighted level %.1f to %.1f dB against the dry voice", lo, hi);
         CHECK (beastFree, "none needs a recording");
     }
+    if (on ("creatures"))
+    {
+        printf ("Creature voices\n");
+        std::vector<V> out; bool fin = true; double worst = 0; bool inRange = true;
+        for (int c = 0; c < kNumCreatures; ++c)
+        {
+            V p = defaults(); p[pCreature] = (float) c;
+            for (int i = 0; i < kNumVoiceParams; ++i)
+            {
+                const int id = kVoiceParams[i]; const float v = creatureVoice (c)[i];
+                inRange = inRange && v >= kParams[id].lo && v <= kParams[id].hi; p[(size_t) id] = v;
+            }
+            const Run r = run (x, p); fin = fin && r.finite; worst = std::max (worst, r.peak); out.push_back (r.L);
+        }
+        bool differ = true; for (size_t a = 0; a < out.size(); ++a) for (size_t b = a + 1; b < out.size(); ++b) differ = differ && out[a] != out[b];
+        CHECK (inRange, "every value inside its control's range");
+        CHECK (fin, "all finite"); CHECK (differ, "no two sound the same");
+        CHECK (worst <= sk::dbToLin (-1.0) * 1.0001, "none passes the ceiling (highest %.2f dB)", db (worst));
+    }
     if (on ("rates"))
     {
         printf ("Rates and speakers\n");

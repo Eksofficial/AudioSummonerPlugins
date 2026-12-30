@@ -81,6 +81,32 @@ namespace lch
         sk::cont   ("beastpit", "Beast Pitch", -24.0f, 12.0f, 0.1f, 0.0f, 1, "st"),
     };
 
+    //==========================================================================
+    // 4.1.0: each creature's own voice. Picking a creature in the window sets these 13 controls (the tone alone was hard to hear); Room,
+    // Distance, Echo, the Beast, Mix and the rest stay where you have them. Presets, sessions and host automation of Creature set nothing extra.
+    inline constexpr int kNumVoiceParams = 13;
+    inline const int kVoiceParams[kNumVoiceParams] = { pPitch, pSize, pChest, pAlive, pGrowl, pGrowlType, pBreath,
+                                                       pUnder, pUnderDepth, pPack, pPackCount, pPackPitch, pLoose };
+    inline const float* creatureVoice (int c)
+    {
+        static const float v[kNumCreatures][kNumVoiceParams] =
+        {   // pitch  size chest alive growl kind breath under depth pack count packPitch loose
+            {  -1.0f,  3.0f, 10.0f,  90.0f, 75.0f, 3.0f, 25.0f,  0.0f, 0.0f,  0.0f, 3.0f, 0.0f, 40.0f },   // Ghoul: small, wet, rasping
+            {   0.0f,  1.5f,  0.0f,  50.0f,  0.0f, 0.0f, 75.0f,  0.0f, 0.0f, 55.0f, 4.0f, 0.0f, 85.0f },   // Wraith: mostly air, scattered
+            {  -6.0f, -1.0f, 35.0f,  15.0f,  0.0f, 0.0f, 25.0f, 45.0f, 0.0f, 22.0f, 2.0f, 0.0f, 60.0f },   // Lich: low, dry, a second throat
+            {  10.0f,  1.0f,  0.0f, 100.0f,  0.0f, 0.0f, 25.0f,  0.0f, 0.0f, 60.0f, 3.0f, 0.0f, 70.0f },   // Banshee: high, wavering, several
+            {  -3.0f, -0.5f, 55.0f,  10.0f, 40.0f, 2.0f, 10.0f,  0.0f, 0.0f, 20.0f, 1.0f, 0.0f,  0.0f },   // Revenant: hollow, creaking
+            {  -5.0f, -3.0f, 65.0f,  45.0f, 45.0f, 1.0f,  0.0f, 85.0f, 0.0f,  0.0f, 3.0f, 0.0f, 40.0f },   // Demon: snarl over an octave below
+            {  -9.0f, -6.0f,100.0f,  60.0f, 60.0f, 2.0f, 50.0f, 30.0f, 1.0f,  0.0f, 3.0f, 0.0f, 40.0f },   // Dragon: huge, breathy rattle
+            {  -4.0f, -3.0f, 70.0f,  55.0f, 80.0f, 0.0f,  8.0f,  0.0f, 0.0f,  0.0f, 3.0f, 0.0f, 40.0f },   // Orc: deep chest growl
+            {   5.0f,  4.0f,  0.0f,  65.0f, 45.0f, 1.0f,  0.0f,  0.0f, 0.0f,  0.0f, 3.0f, 0.0f, 40.0f },   // Goblin: high, small, snarling
+            {   0.0f, 11.0f,  0.0f,  10.0f, 95.0f, 2.0f, 40.0f,  0.0f, 0.0f, 35.0f, 4.0f, 1.0f, 60.0f },   // Insectoid: tiny, clicking
+            {   2.0f,-10.0f, 20.0f, 100.0f,  0.0f, 0.0f, 45.0f, 30.0f, 2.0f, 80.0f, 6.0f, 3.0f, 80.0f },   // Eldritch: many mouths
+            {  -4.0f, -1.0f, 20.0f,   0.0f,  0.0f, 0.0f,  0.0f,  0.0f, 0.0f,  0.0f, 3.0f, 0.0f, 40.0f },   // Construct: flat, one note
+        };
+        return v[c < 0 ? 0 : c >= kNumCreatures ? kNumCreatures - 1 : c];
+    }
+
     // Every preset plays in full with nothing loaded: none of them sets the Beast.
     inline const std::vector<sk::Preset>& presets()
     {
@@ -168,7 +194,7 @@ namespace lch
     {
         switch (p)
         {
-            case pCreature: return "What you become: the tone of its throat and mouth. The Construct also speaks on one fixed note.";
+            case pCreature: return "What you become. Picking one sets its pitch, size, growl, breath, lower voice and pack; change any of them after. The Construct speaks on one note.";
             case pPitch: return "Moves your voice up or down, and most of the throat with it.";
             case pSize: return "The size of the throat on its own: down for a bigger creature, up for a smaller one.";
             case pChest: return "The body under the throat: more low end that rises and falls with the voice.";
