@@ -877,7 +877,8 @@ void ChiselConsole::nameEdit()
     nameBox = std::make_unique<juce::TextEditor>(); auto* b = nameBox.get(); b->setBounds (nameKey->getBounds()); addAndMakeVisible (*b);
     b->setFont (mono (10.0f)); b->setJustification (juce::Justification::centred); b->setInputRestrictions (40); b->setColour (juce::TextEditor::backgroundColourId, kScreen); b->setColour (juce::TextEditor::textColourId, kText);
     b->setText (prop ("roomName").toString(), false); b->setTextToShowWhenEmpty (typed.engineForUi().roomClient()->myName(), kTextDim); b->selectAll();
-    auto done = [this] (bool keep) { if (keep && nameBox != nullptr) setProp ("roomName", ChiselTraits::clean (nameBox->getText())); juce::MessageManager::callAsync ([w = juce::Component::SafePointer<ChiselConsole> (this)] { if (w != nullptr) w->nameBox.reset(); }); };
+    const juce::Component::SafePointer<ChiselConsole> w (this);  // taken here: MSVC reads `this` in an init-capture of a nested lambda as the lambda itself
+    auto done = [this, w] (bool keep) { if (keep && nameBox != nullptr) setProp ("roomName", ChiselTraits::clean (nameBox->getText())); juce::MessageManager::callAsync ([w] { if (w != nullptr) w->nameBox.reset(); }); };
     b->onReturnKey = [done] { done (true); }; b->onFocusLost = [done] { done (true); }; b->onEscapeKey = [done] { done (false); };
     b->grabKeyboardFocus();
 }

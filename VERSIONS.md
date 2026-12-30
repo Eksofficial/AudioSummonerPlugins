@@ -93,9 +93,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.2.0 |
 | | | Vane | 1.27.0 |
-| | | Chantry 2 | 2.1.0 |
+| | | Chantry 2 | 2.1.1 |
 | | | Chantry (retired) | 1.31.0 |
-| | | Chisel | 1.30.0 |
+| | | Chisel | 1.30.1 |
 | | | Nimbus | 1.26.0 |
 | | | Anvil | 1.22.0 |
 | | | Warden | 1.12.0 |
@@ -105,7 +105,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.2 |
 | | | Sanctum (retired) | 0.16.0 |
-| | | Sanctum2 | 2.1.0 |
+| | | Sanctum2 | 2.1.1 |
 | | | Gurdy (retired) | 0.8.0 |
 | | | Forged | 0.8.0 |
 | | | Pestilence (retired) | 0.8.0 |
@@ -149,6 +149,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ## Changelog
 ### Sanctum retired (2026-12-30)
 Sanctum 2 takes its place. Its code, presets and tests are gone from the tree (git history: commit `d95f4b6`); its 3D renders, the scripts that made them and Sanctum 2's 3D window of 2.0.0 are kept in `retired/Sanctum`. Out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-rack.yml` and Build Set 4. Last version 0.16.0. Licence product 65 is Sanctum 2's.
+
+### Chisel 1.30.1, Chantry 2 2.1.1, Sanctum2 2.1.1 (2026-12-30): Windows build fix
+- A menu or text box callback created inside another callback did not compile with the Windows compiler. No change to sound, presets or look.
 
 ### Sanctum2 2.1.0 (2026-12-30): flat panels, an order of your own, Movement
 - **The window is flat.** One wide panel for each dial, in the order the sound meets them, and each of the 22 cards keeps its own colours, lettering, emblem and picture (a gauge, candles, a lantern, reels, shears...). In the middle of each panel: the sound as it came in against what it is now (a spectrum for Weight and Bite, the wave for Dirt, the last seconds for the rest). The rings in the spectrum can be dragged.

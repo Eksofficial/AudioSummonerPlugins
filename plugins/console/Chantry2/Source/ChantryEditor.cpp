@@ -251,11 +251,12 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
         moveKeys[(size_t) k] = key ({}, { x + 8, y + 222, 92, 24 }, 8.5f, [] { return false; }, [this, k]
         {
             const int f = fxAt (k); if (f < 0) return; const int prm = fxParam (f, oMove), cur = juce::roundToInt (typed.getParam (prm));
+            const juce::Component::SafePointer<Chantry2Console> safe (this);  // taken here: MSVC reads `this` in an init-capture of a nested lambda as the lambda itself
             juce::PopupMenu m; m.addSectionHeader ("WHAT MOVES THE AMOUNT");
             static const char* const say[4] = { "Still", "Breathes, in time with the song", "Follows the sound: more when it is loud", "Answers: more when the effect before it is loud" };
             for (int i = 0; i < 4; ++i) m.addItem (i + 1, say[i], true, i == cur);
             m.setLookAndFeel (&getLookAndFeel());
-            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (moveKeys[(size_t) k]), [safe = juce::Component::SafePointer<Chantry2Console> (this), prm] (int r) { if (r > 0 && safe != nullptr) safe->typed.setParamFromUi (prm, (float) (r - 1)); });
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (moveKeys[(size_t) k]), [safe, prm] (int r) { if (r > 0 && safe != nullptr) safe->typed.setParamFromUi (prm, (float) (r - 1)); });
         }, typed.paramHelp (fxParam (0, oMove)));
         // how far it moves: a small value window beside the key
         auto amtIdx = [this, k] { const int f = fxAt (k); return fxParam (f < 0 ? 0 : f, oMoveAmt); };

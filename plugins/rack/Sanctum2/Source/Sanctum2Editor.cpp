@@ -188,10 +188,11 @@ MainEditor::MainEditor (Sanctum2Processor& p)
          }, [this] { return listenLeft > 0; });
     key (lay::what, [this] { return juce::String (kWhat[juce::jlimit (0, 5, juce::roundToInt (typed.getParam (pWhat)))]) + juce::String::fromUTF8 ("  \xe2\x80\xba"); }, "What the sound is, for Listen", [this]
     {
+        const juce::Component::SafePointer<MainEditor> safe (this);  // taken here: MSVC reads `this` in an init-capture of a nested lambda as the lambda itself
         juce::PopupMenu m;
         for (int i = 0; i < 6; ++i) m.addItem (i + 1, kWhat[i], true, i == juce::roundToInt (typed.getParam (pWhat)));
         m.setLookAndFeel (&getLookAndFeel());
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (lay::what)), [safe = juce::Component::SafePointer<MainEditor> (this)] (int r) { if (safe != nullptr && r > 0) safe->typed.setParamFromUi (pWhat, (float) (r - 1)); });
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (lay::what)), [safe] (int r) { if (safe != nullptr && r > 0) safe->typed.setParamFromUi (pWhat, (float) (r - 1)); });
     });
     key (lay::same, word ("Same loudness"), snc::help (pSame), [this] { toggle (pSame); }, [this] { return typed.getParam (pSame) > 0.5f; });
     key (lay::changes, word ("Changes"), snc::help (pDelta), [this] { toggle (pDelta); }, [this] { return typed.getParam (pDelta) > 0.5f; });
