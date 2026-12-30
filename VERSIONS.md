@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.9.1 | Castbound (retired) | 1.22.0 |
+| Upmix71 | 2.9.2 | Castbound (retired) | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.2 | Loot | 3.2.0 |
 | Beastiary | 1.37.2 | Lich | 4.0.0 |
@@ -130,7 +130,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.16.4 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
-| Masonry | 1.29.0 | | |
+| Masonry | 1.29.1 | | |
 | Hollow | 1.28.0 | | |
 | Pan71 | 1.15.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
@@ -144,6 +144,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Upmix71 2.9.2, Masonry 1.29.1 (2026-12-30): the mode switch fits its names
+- **Upmix71:** the top row of the sound field is on one line, with room between its parts. Each name in the mode switch has the width it needs, so AMBIENCE BED stays inside its button; the switch and SOURCE have the cut corners of the On / Off buttons; HEADPHONE PREVIEW sits at the right edge. CLEAR SOLO moved down beside the line about soloing, and can be read in Light. The sound is the same.
+- **Masonry:** SLAPBACK no longer nearly touches its pill. The sound is the same.
+
 ### Throng retired (2026-12-29)
 Moved to `retired/Throng`; out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 4. Last version 1.3.1. The REAPER script's Choir and crowd chain starts with Chantry 2's Choir now, and its Alien and monster voice chain no longer offers Throng.
 
