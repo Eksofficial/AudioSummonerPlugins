@@ -3,8 +3,10 @@
 #include "ChantryProcessor.h"
 #include "ChantryDice.h"
 #include "SkConsole.h"
+#include "SkGameKit.h"
 
-// Chantry 2's window, one page. The glass holds the row: your sound walks in from the left through four arches and out on the right (drag an arch to
+// Chantry 2's window, three pages. EXTRAS holds the effects' tone, the first echoes and the journey; GAME the crowd and the menace.
+// MAIN: the glass holds the row: your sound walks in from the left through four arches and out on the right (drag an arch to
 // change the order, click it to switch it off). Under it a card for each arch, with the effect, its Amount, its two dials and what moves it, and
 // a fifth for all four together.
 class Chantry2Console : public sk::con::Console
@@ -29,6 +31,18 @@ private:
     void drawRow (juce::Graphics& g, juce::Rectangle<float> pad);
     void drawPicture (juce::Graphics& g, juce::Rectangle<float> r, int fx, float amount, float level, juce::Colour c) const;
     juce::Rectangle<float> archRect (juce::Rectangle<float> pad, int place) const;
+
+    // EXTRAS
+    void drawTone (juce::Graphics& g, juce::Rectangle<float> r) const;
+    void drawEarly (juce::Graphics& g, juce::Rectangle<float> r) const;
+    void drawJourney (juce::Graphics& g, juce::Rectangle<float> r) const;
+    // GAME: the crowd, the menace
+    void drawCrowd (juce::Graphics& g, juce::Rectangle<float> r) const;
+    void drawVoice (juce::Graphics& g, juce::Rectangle<float> r) const;
+    void drawTrace (juce::Graphics& g, juce::Rectangle<float> r) const;
+    sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
+    sk::game::MeterState meters;
+    std::vector<float> trCrowd, trMenace, trOut;
 
     Chantry2Processor& typed;
     chy::Dsp::View view {};

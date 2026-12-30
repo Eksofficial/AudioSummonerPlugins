@@ -14,6 +14,8 @@
 
 #include "ChantryFx.h"
 #include "ChantryParams.h"
+#include "ChantryCrowd.h"
+#include "SkPairMulti.h"
 #include <cstring>
 
 namespace chy
@@ -99,6 +101,9 @@ namespace chy
             std::array<int, kPlaces> fx { -1, -1, -1, -1 };             // the effect at work in each place (-1 = none or off)
             std::array<float, kPlaces> amount {}, level {}, move {};    // the Amount now (after Intensity and the Move), the wet level, the Move's own value, 0..1
             float inLevel = 0.0f, outLevel = 0.0f, duck = 0.0f, beat = 0.0f;
+            // the crowd and the journey, filled by Stage
+            std::array<float, Crowd::kVoices> crowdLvl {}, crowdAng {};
+            float crowdN = 0.0f, menace = 0.0f, crowdOut = 0.0f, journey = 0.0f, intensity = 100.0f; bool journeyOn = false;
         };
 
         void prepare (double rate)
@@ -106,6 +111,9 @@ namespace chy
             sr = rate; clk.sr = sr;
             rev.prepare (sr); shim.prepare (sr); echo.prepare (sr); stut.prepare (sr); gr.prepare (sr); dirt.prepare (sr); str.prepare (sr); choir.prepare (sr); swp.prepare (sr); filt.prepare (sr);
             lim.prepare (sr, 1.5, 80.0, true);
+            diff[0][0].init ((int) (0.0071 * sr) + 2); diff[0][1].init ((int) (0.0107 * sr) + 2); diff[0][2].init ((int) (0.0163 * sr) + 2);
+            diff[1][0].init ((int) (0.0079 * sr) + 2); diff[1][1].init ((int) (0.0113 * sr) + 2); diff[1][2].init ((int) (0.0151 * sr) + 2);
+            early.init ((int) (0.06 * sr) + 16); toneK = 1.0 - sk::timeCoef (0.01, sr);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = params()[i].def;
             for (int i = 0; i < cf::kNum; ++i) e[i] = cf::kParams[i].def;
             xK = 1.0 - std::exp (-(double) cf::kCtl / (0.012 * sr)); gateStep = (double) cf::kCtl / (0.012 * sr);
@@ -115,6 +123,9 @@ namespace chy
         void reset()
         {
             for (int f = 0; f < kNumFx; ++f) resetFx (f);
+            for (auto& c : diff) for (auto& a : c) a.clear();
+            early.clear(); for (int c = 0; c < 2; ++c) { hp[c].reset(); lp[c].reset(); }
+            lcS = prm[pLowCut]; hcS = prm[pHighCut]; lcMix = prm[pLowCut] > 20.5f ? 1.0 : 0.0; hcMix = prm[pHighCut] < 19999.0f ? 1.0 : 0.0; difS = prm[pDiffuse] * 0.01; earlyS = prm[pEarly] * 0.01; rearS = rear ? sk::dbToLin (prm[pRearLvl]) : 1.0; dkRel = -1.0f;
             lim.reset(); inEnv = duckEnv = dkPk = dkRef = 0.0; outG = sk::dbToLin (prm[pOutput]); duckS = prm[pDuck] * 0.01; inPk = outPk = 0.0;
             for (auto& v : wetEnv) v = 0.0;
             wanted (order); for (int k = 0; k < kPlaces; ++k) { gate[(size_t) k] = 1.0; dg[(size_t) k] = 1.0; wg[(size_t) k] = 0.0; dStep[(size_t) k] = wStep[(size_t) k] = 0.0; }
@@ -129,6 +140,11 @@ namespace chy
         int getLatencySamples() const { return lim.latency(); }
         int maxLatencySamples() const { return lim.latency(); }
         void setParams (const float* v) { for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i]; lim.setCeiling (sk::dbToLin (prm[pCeiling])); }
+        // what Stage adds from outside this pair: the journey's Intensity (below 0 = the dial), the crowd, and whether this is a rear pair
+        void setJourney (double v) { journeyV = v; }
+        void setCrowdIn (double l, double r) { crowdL = l; crowdR = r; }
+        void setRear (bool r) { rear = r; }
+        double intensityNow() const { return intens; }
         void setTransport (double b, double ppq, bool playing) { bpm = b > 20.0 && b < 999.0 ? b : 120.0; hostPpq = ppq; hostPlays = playing; since = 0; }
 
         void process (double inL, double inR, double* out)
@@ -139,7 +155,7 @@ namespace chy
             ++since;
             const double pk = std::max (std::abs (inL), std::abs (inR));
             inEnv += (pk - inEnv) * (pk > inEnv ? envA : envR);
-            double l = inL, r = inR;
+            double l = inL, r = inR, dryGain = 1.0;                  // dryGain: how much of the input itself is still in l and r
             for (int k = 0; k < kPlaces; ++k)
             {
                 const int f = order[(size_t) k];
@@ -155,12 +171,15 @@ namespace chy
                 const double w = std::max (std::abs (a), std::abs (b)) * wg[(size_t) k];
                 wetEnv[(size_t) k] += (w - wetEnv[(size_t) k]) * (w > wetEnv[(size_t) k] ? envA : envR);
                 l = l * dg[(size_t) k] + a * wg[(size_t) k]; r = r * dg[(size_t) k] + b * wg[(size_t) k];
+                dryGain *= dg[(size_t) k];
                 dg[(size_t) k] += dStep[(size_t) k]; wg[(size_t) k] += wStep[(size_t) k];
             }
+            room (inL, inR, dryGain, l, r);
             // Duck: what the row added steps back while the dry sound plays. It listens relative to the sound's own recent level, so quiet and loud recordings duck alike
             dkPk = std::max (pk, dkPk * dkF); dkRef = std::max (dkPk, dkRef * dkS); const double dt = std::min (1.0, dkPk / std::max (0.003, 0.2 * dkRef));
             duckEnv += (dt - duckEnv) * (dt > duckEnv ? dkA : dkR);
             if (duckS > 0.0) { const double g = 1.0 - duckS * duckEnv; l = inL + (l - inL) * g; r = inR + (r - inR) * g; }
+            { const double g = 1.0 - duckS * duckEnv; l += crowdL * g; r += crowdR * g; }
             l *= outG; r *= outG;
             if (! std::isfinite (l) || ! std::isfinite (r)) { l = r = 0.0; reset(); }
             for (int i = 0; i < 8; ++i) out[i] = 0.0;
@@ -197,6 +216,35 @@ namespace chy
         static double loud (double env) { return sk::clampd ((20.0 * std::log10 (env + 1.0e-6) + 48.0) / 42.0, 0.0, 1.0); }      // -48 dB is 0, -6 dB is 1
         static bool settles (int f) { return f == fDirt || f == fStrings || f == fFilter; }
         static double L (double a, double b, double x) { return a + (b - a) * x; }
+
+        // EXTRAS: diffusion, the tone and the rear level on what the row added, and the first echoes of a room. All of it is skipped when at rest
+        inline void room (double inL, double inR, double dryGain, double& l, double& r)
+        {
+            early.push (0.5 * (inL + inR));
+            const bool tone = lcMix > 1.0e-5 || hcMix > 1.0e-5 || prm[pLowCut] > 20.5f || prm[pHighCut] < 19999.0f;
+            const bool dif = difS > 1.0e-5 || prm[pDiffuse] > 0.0f, er = earlyS > 1.0e-5 || prm[pEarly] > 0.0f, back = rear && (prm[pRearLvl] != 0.0f || std::abs (rearS - 1.0) > 1.0e-5);
+            difS += (prm[pDiffuse] * 0.01 - difS) * toneK; earlyS += (prm[pEarly] * 0.01 - earlyS) * toneK;
+            if (! (tone || dif || er || back)) return;
+            double w[2] = { l - inL * dryGain, r - inR * dryGain };
+            if (dif)
+            {
+                const double g = 0.35 + 0.35 * difS;
+                for (int c = 0; c < 2; ++c) { const double d = diff[c][2].process (diff[c][1].process (diff[c][0].process (w[c], g), g), g); w[c] += (d - w[c]) * difS; }
+            }
+            if (er)
+            {   // six taps, left and right in turn, each side's total levelled
+                static const double tm[6] = { 0.0073, 0.0131, 0.0199, 0.0293, 0.0417, 0.0539 }, tg[6] = { 0.7, 0.6, 0.5, 0.4, 0.3, 0.25 }, lv[2] = { 0.922444, 1.101111 };
+                for (int t = 0; t < 6; ++t) w[t & 1] += early.read (tm[t] * sr) * tg[t] * lv[t & 1] * earlyS * 0.9;
+            }
+            if (tone)
+                for (int c = 0; c < 2; ++c)
+                {
+                    const double a = hp[c].process (w[c]); w[c] += (a - w[c]) * lcMix;
+                    const double b = lp[c].process (w[c]); w[c] += (b - w[c]) * hcMix;
+                }
+            if (back) w[0] *= rearS, w[1] *= rearS;
+            l = inL * dryGain + w[0]; r = inR * dryGain + w[1];
+        }
 
         // which effect each place wants now (-1 = empty, off, or already standing further left)
         void wanted (std::array<int, kPlaces>& w) const
@@ -235,7 +283,14 @@ namespace chy
             if (hostPlays) free = hostPpq + (double) since * bpm / (60.0 * sr); else free += (double) cf::kCtl * bpm / (60.0 * sr);
             clk.beat = free; clk.playing = hostPlays;
             const double s1 = first ? 1.0 : xK;
-            outG += (sk::dbToLin (prm[pOutput]) - outG) * s1; duckS += (prm[pDuck] * 0.01 - duckS) * s1; intens += (prm[pIntensity] * 0.01 - intens) * s1;
+            outG += (sk::dbToLin (prm[pOutput]) - outG) * s1; duckS += (prm[pDuck] * 0.01 - duckS) * s1; intens += ((journeyV >= 0.0 ? journeyV : (double) prm[pIntensity]) * 0.01 - intens) * s1;
+            if (prm[pDuckRel] != dkRel) { dkRel = prm[pDuckRel]; dkR = 1.0 - sk::timeCoef (dkRel / 1000.0, sr); }
+            lcS += (prm[pLowCut] - lcS) * s1; hcS += (prm[pHighCut] - hcS) * s1;
+            lcMix += ((prm[pLowCut] > 20.5f ? 1.0 : 0.0) - lcMix) * s1; hcMix += ((prm[pHighCut] < 19999.0f ? 1.0 : 0.0) - hcMix) * s1; rearS += ((rear ? sk::dbToLin (prm[pRearLvl]) : 1.0) - rearS) * s1;
+            if (prm[pLowCut] <= 20.5f && lcMix < 1.0e-5) lcMix = 0.0;
+            if (prm[pHighCut] >= 19999.0f && hcMix < 1.0e-5) hcMix = 0.0;
+            if (lcMix > 0.0) for (auto& f : hp) f.highpass (sr, std::max (20.0, lcS), 0.707);
+            if (hcMix > 0.0) for (auto& f : lp) f.lowpass (sr, std::min (hcS, 0.45 * sr), 0.707);
             if (duckS < 1.0e-5) duckS = 0.0;
 
             // the row: places that change fade out together, change, and fade in
@@ -344,6 +399,75 @@ namespace chy
         std::array<double, kPlaces> gate {}, dg {}, wg {}, dStep {}, wStep {}, wetEnv {};
         std::array<double, kNumFx> xS {}, mv {}, eIn {}, eOut {}, setG {}, setT {}; double eK = 0.0001;
         double dkPk = 0.0, dkRef = 0.0, dkS = 0.9999, dkF = 0.999, inEnv = 0.0, duckEnv = 0.0, duckS = 0.0, outG = 1.0, intens = 1.0, inPk = 0.0, outPk = 0.0, xK = 0.05, gateStep = 0.05, envA = 0.01, envR = 0.001, dkA = 0.01, dkR = 0.001;
+        sk::Allpass diff[2][3]; sk::Ring early; sk::Biquad hp[2], lp[2];
+        double journeyV = -1.0, crowdL = 0.0, crowdR = 0.0, difS = 0.0, earlyS = 0.0, lcS = 20.0, hcS = 20000.0, lcMix = 0.0, hcMix = 0.0, rearS = 1.0, toneK = 0.002;
+        float dkRel = -1.0f; bool rear = false;
         double bpm = 120.0, hostPpq = 0.0, free = 0.0; bool hostPlays = false, first = true; int ctl = 0, since = 0; unsigned int seedNow = 1;
+    };
+
+    // What the processor runs: one Dsp a channel pair (sk::PairMulti), and over them what has to be shared: the crowd, which sits round the
+    // whole room, and the journey, which moves every pair's Intensity together.
+    class Stage : public sk::PairMulti<Dsp, true>
+    {
+    public:
+        using Base = sk::PairMulti<Dsp, true>;
+        void prepare (double rate)
+        {
+            for (int p : { 3, 4 }) engine (p).setRear (true);       // the two rear pairs
+            sr = rate; Base::prepare (rate); crowd.prepare (rate);
+            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = params()[i].def;
+            resetOwn();
+        }
+        void reset() { resetOwn(); crowd.reset(); Base::reset(); }
+        void setParams (const float* v)
+        {
+            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
+            Base::setParams (v); crowd.setParams (v);
+        }
+        void setTransport (double b, double ppq, bool playing)
+        {
+            if (b > 20.0 && b < 999.0) bpm = b;
+            hostPlays = playing; Base::setTransport (b, ppq, playing);       // (On Play is started in journeyStep: a render's first block brings this before the settings)
+        }
+        void processMulti (const double* in, int numIn, double* out)
+        {
+            const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
+            double mono = 0.0, peak = 0.0; int heard = 0;
+            for (int c = 0; c < n; ++c) { if (c == 3) continue; const double x = std::isfinite (in[c]) ? in[c] : 0.0; mono += x; peak = std::max (peak, std::abs (x)); ++heard; }
+            mono /= (double) std::max (1, std::min (2, heard));      // a mono or stereo track as before; on surround every speaker's sound reaches the crowd
+            journeyStep (peak);
+            double cb[8]; crowd.process (mono, n, cb);
+            static const int a[5] = { 0, 2, 3, 4, 6 }, b[5] = { 1, -1, -1, 5, 7 };
+            for (int p = 0; p < 5; ++p) { engine (p).setJourney (jv); engine (p).setCrowdIn (cb[a[p]], b[p] >= 0 && n >= 2 ? cb[b[p]] : 0.0); }
+            Base::processMulti (in, numIn, out);
+        }
+        void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
+        void fillView (View& v) const
+        {
+            Base::fillView (v); crowd.fillView (v.crowdLvl, v.crowdAng, v.crowdN, v.menace, v.crowdOut);
+            v.journeyOn = mode() > 0; v.journey = mode() > 0 && running ? (float) std::min (1.0, jT / duration()) : 0.0f;
+            v.intensity = (float) (engine (0).intensityNow() * 100.0);
+        }
+
+    private:
+        int mode() const { return std::clamp ((int) std::lround (prm[pJMode]), 0, 2); }
+        double duration() const { return std::max (0.1, prm[pJBars] * 4.0 * 60.0 / bpm); }
+        void resetOwn() { jT = 0.0; running = false; env = 0.0; quiet = 0; armed = true; jv = -1.0; wasPlaying = false; }
+        void journeyStep (double peak)
+        {
+            if (hostPlays && ! wasPlaying && mode() == 1) { jT = 0.0; running = true; }
+            wasPlaying = hostPlays;
+            env += (peak - env) * (peak > env ? 0.01 : 0.0005);
+            if (env > 0.04 && armed) { armed = false; if (mode() == 2) { jT = 0.0; running = true; } }
+            if (env < 0.015) { if (quiet <= (int) (0.25 * sr)) ++quiet; else armed = true; } else quiet = 0;
+            if (mode() == 0) { jv = -1.0; running = false; return; }
+            if (! running) { jv = prm[pJFrom]; return; }
+            jT += 1.0 / sr;
+            const double u = std::min (1.0, jT / duration()), e = std::pow (u, std::exp ((0.5 - prm[pJCurve] * 0.01) * 2.0));
+            jv = prm[pJFrom] + (prm[pJTo] - prm[pJFrom]) * e;
+        }
+
+        Crowd crowd; std::array<float, kNumParams> prm {};
+        double sr = 48000.0, bpm = 120.0, jT = 0.0, env = 0.0, jv = -1.0; int quiet = 0; bool armed = true, running = false, wasPlaying = false, hostPlays = false;
     };
 }

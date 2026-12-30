@@ -93,7 +93,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.2.0 |
 | | | Vane | 1.27.0 |
-| | | Chantry 2 | 2.1.1 |
+| | | Chantry 2 | 2.2.0 |
 | | | Chantry (retired) | 1.31.0 |
 | | | Chisel | 1.30.1 |
 | | | Nimbus | 1.26.0 |
@@ -162,6 +162,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Biome: a recording of birds, frogs, animals, voices or footsteps (by its name) with steady background noise is now cut at its pauses, with soft fades; it was read as one flowing sound and cut anywhere.
 - Both windows: the frame, the plate's ground and the card pictures are kept as images instead of being drawn again for every moving speck (`SK_CACHE_CHROME`, opt-in; Siegecraft also `SK_ART_STILL`). They look the same.
 - Sessions keep their stored sounds, but Siegecraft sounds different at the same settings (presets set Far Battle). Processor use about 4 to 10 % of one core here (was 2 to 9). Measured offline and on Linux only, not in a Windows DAW.
+
+### Chantry 2 2.2.0 (2026-12-30): the EXTRAS and GAME pages are back
+Chantry 2 came without the two extra pages of the first Chantry. Both are back, made to fit its four places. All new settings start at rest, and the 33 presets sound exactly as before.
+- **EXTRAS**: Low Cut, High Cut, Diffusion and a Rear level on what the effects add; the first echoes of a room; the duck's release; and the **Journey**, which now moves Intensity (On Play or On a Note).
+- **GAME**: the Menace dial, THE GAME SENDS and Distance; the **Crowd** (up to sixteen voices round you: Whispers, Chant, Horde, Swarm) with its graphs, and a meter for every speaker.
+- UNDO for the dice moved next to the preset name, so MAIN and EXTRAS sit where every Pillars window has them.
+- Not brought over, because the engine they worked on is gone: Place, Send and Rotate (where the sixteen lines sat), the decay of lows, mids and highs, and Freeze.
 
 ### Sanctum retired (2026-12-30)
 Sanctum 2 takes its place. Its code, presets and tests are gone from the tree (git history: commit `d95f4b6`); its 3D renders, the scripts that made them and Sanctum 2's 3D window of 2.0.0 are kept in `retired/Sanctum`. Out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-rack.yml` and Build Set 4. Last version 0.16.0. Licence product 65 is Sanctum 2's.

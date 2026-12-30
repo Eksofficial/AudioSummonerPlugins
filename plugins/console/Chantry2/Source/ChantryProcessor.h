@@ -7,7 +7,7 @@
 
 struct Chantry2Traits
 {
-    using Dsp  = sk::PairMulti<chy::Dsp, true>;    // surround: one engine a pair, the LFE passes in line
+    using Dsp  = chy::Stage;    // surround: one engine a pair, the LFE passes in line; the crowd and the journey over them
     using View = chy::Dsp::View;
     static constexpr bool kSnapToggles = true;
     static constexpr bool kSanitizeInput = true;

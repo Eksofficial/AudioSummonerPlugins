@@ -24,6 +24,8 @@ namespace chy
     inline const char* const kStutNames[6]   = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
     inline const char* const kBodyNames[3]   = { "Bell", "Chamber", "Strings" };
     inline const char* const kKindNames[3]   = { "Low-pass", "High-pass", "Band-pass" };
+    inline const char* const kJourneyNames[3] = { "Manual", "On Play", "On a Note" };
+    inline const char* const kCrowdNames[4]  = { "Whispers", "Chant", "Horde", "Swarm" };
     inline const char* const kKeyNames[12]   = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     inline const char* const kScaleNames[6]  = { "Minor", "Major", "Dorian", "Fifths", "Whole Tone", "Chromatic" };
 
@@ -35,7 +37,11 @@ namespace chy
         pIntensity = pFx0 + kNumFx * kFxParams,
         pDuck, pKey, pScale, pBreath, pOutput, pCeiling, pGDist,
         pLock0,                                            // the dice leave a locked place alone
-        kNumParams = pLock0 + kPlaces
+        // EXTRAS (2.2.0): the effects' tone and room, the duck's release, the journey. Added at the end, so older settings open as they were
+        pLowCut = pLock0 + kPlaces, pHighCut, pEarly, pDiffuse, pRearLvl, pDuckRel, pJMode, pJFrom, pJTo, pJBars, pJCurve,
+        // GAME (2.2.0): the crowd and the menace
+        pCrowd, pCrowdType, pCrowdLvl, pCrowdScatter, pCrowdDetune, pMenace,
+        kNumParams
     };
     enum { oAmount = 0, oA, oB, oMove, oMoveAmt };
     constexpr int fxParam (int fx, int o) { return pFx0 + fx * kFxParams + o; }
@@ -85,6 +91,23 @@ namespace chy
             t[pOutput]    = cont ("output",    "Output",    -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB");
             t[pCeiling]   = cont ("ceiling",   "Ceiling",   -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB");
             t[pGDist]     = cont ("gdist",     "Distance",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%");
+            t[pLowCut]    = cont ("lowcut",    "Low Cut",   20.0f, 2000.0f, 1.0f, 20.0f, 0, "Hz", 150.0f);
+            t[pHighCut]   = cont ("highcut",   "High Cut",  1000.0f, 20000.0f, 1.0f, 20000.0f, 0, "Hz", 6000.0f);
+            t[pEarly]     = cont ("early",     "Early Reflections", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%");
+            t[pDiffuse]   = cont ("diffuse",   "Diffusion", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%");
+            t[pRearLvl]   = cont ("rearlvl",   "Rear Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB");
+            t[pDuckRel]   = cont ("duckrel",   "Duck Release", 20.0f, 2000.0f, 1.0f, 120.0f, 0, "ms", 300.0f);
+            t[pJMode]     = choice ("jmode",   "Journey",   kJourneyNames, 0);
+            t[pJFrom]     = cont ("jfrom",     "Journey From", 0.0f, 100.0f, 0.1f, 5.0f, 1, "%");
+            t[pJTo]       = cont ("jto",       "Journey To",   0.0f, 100.0f, 0.1f, 100.0f, 1, "%");
+            t[pJBars]     = cont ("jbars",     "Journey Time", 1.0f, 32.0f, 1.0f, 8.0f, 0, "bars");
+            t[pJCurve]    = cont ("jcurve",    "Journey Curve", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%");
+            t[pCrowd]     = cont ("crowd",     "Crowd",     0.0f, 16.0f, 1.0f, 0.0f, 0, "voices");
+            t[pCrowdType] = choice ("crowdtype", "Crowd Type", kCrowdNames, 1);
+            t[pCrowdLvl]  = cont ("crowdlvl",  "Crowd Level", -24.0f, 6.0f, 0.1f, -6.0f, 1, "dB");
+            t[pCrowdScatter] = cont ("crowdscat", "Scatter", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%");
+            t[pCrowdDetune]  = cont ("crowddet",  "Detune",  0.0f, 100.0f, 1.0f, 40.0f, 0, "%");
+            t[pMenace]    = cont ("menace",    "Menace",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%");
             return t;
         }
     }
@@ -125,6 +148,22 @@ namespace chy
             case pBreath:    return "How long one breath takes, for the effects that Breathe.";
             case pOutput:    return "Output level.";
             case pCeiling:   return "Maximum output level (look-ahead limiter).";
+            case pLowCut:    return "Takes the bottom off what the effects add (your dry sound is not touched). At 20 Hz it is off.";
+            case pHighCut:   return "Takes the top off what the effects add: darker, further away. At 20 kHz it is off.";
+            case pEarly:     return "The first echoes off the walls of a room, heard with your sound.";
+            case pDiffuse:   return "Smears what the effects add, so echoes and grains run into each other.";
+            case pRearLvl:   return "The level of the effects and the crowd in the rear speakers (on 5.1 and 7.1).";
+            case pDuckRel:   return "How fast the effects come back after the sound that ducked them.";
+            case pJMode:     return "Intensity that moves by itself: Manual leaves it to the Intensity dial; On Play starts a journey when the song starts; On a Note starts one at each new note or hit in the input.";
+            case pJFrom: case pJTo: return "Where the journey starts and ends, as Intensity. While a journey is on, the Intensity dial is not used.";
+            case pJBars:     return "How long the journey takes, in bars at the song's tempo.";
+            case pJCurve:    return "The shape of the journey: below 50 it hurries at the start, above 50 it lingers.";
+            case pCrowd:     return "How many voices crowd round you: late, drifting, filtered copies of your sound, each at its own place. 0 is nobody.";
+            case pCrowdType: return "What kind of voices: whispers close by, a chant, a horde or a swarm.";
+            case pCrowdLvl:  return "How loud the crowd is.";
+            case pCrowdScatter: return "How far apart in time the voices are.";
+            case pCrowdDetune:  return "How far each voice drifts in pitch.";
+            case pMenace:    return "Turns the crowd hostile: darker, rougher, shakier and further behind the beat. The dial for a game to drive. It does nothing while Crowd is 0.";
             case pGDist:     return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter, duller and has a little more room.";
             default:         return "";
         }
