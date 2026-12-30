@@ -2,7 +2,7 @@
 
 *A battle you walk through, built from your own sounds: shield walls, arrows, cavalry and siege fire around you.*
 
-**8** banks of your sounds · **4** regiments on the map · **47** presets · **Key** one-time, works offline
+**10** banks of your sounds · **4** regiments on the map · **47** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -20,15 +20,16 @@ Siegecraft builds a battle that never repeats from your own sounds and lets you 
 
 1. Choose the preset The Battle Unfolds.
 2. Press YOUR SOUNDS... and drop sound files on the Steel, Drums and Ambience rows, or press FOLDER... and pick a folder of your own sounds.
-3. Press play and raise Fury.
+3. Press play (the battle follows your timeline) and raise Fury.
 4. Drag a regiment on the map, or set Walk Time to walk the route.
 5. Press the expand button in the map's corner for the full map.
 
 ## Good to know
 
 - With empty banks it is silent: load your sounds, play into the track, or press STARTER SOUNDS.
+- It plays while your timeline moves. Turn Follow Timeline off to hear it with the transport stopped.
 - Build From Input fills empty slots from your track. Loaded sounds always come first.
-- About 1.5 ms of latency.
+- About 8 ms of latency, reported to the host.
 - Licence key needed. Without one the sound mutes for 5 s every 50 s.
 - Turn on Lock Randomness before you bounce.
 
