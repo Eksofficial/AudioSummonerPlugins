@@ -3,9 +3,9 @@
 // Scour's spectral stage (plain C++): one STFT for Denoise, De-reverb and De-ess, both channels at once.
 //
 // Frames of N samples (2048 up to 50 kHz, 4096 up to 100 kHz, 8192 above), a hop of N / 4, a square-root Hann window in and out (they
-// overlap-add back to the input exactly), the two channels packed into one complex FFT. In each frame the modules run in the chosen order,
+// overlap-add back to the input exactly), the two channels packed into one complex FFT. In each frame the modules (all three, or those that stand together in the order) run in turn,
 // each one a real gain per bin G (0..1): what it keeps is G X, what it removed is (1 - G) X. Three spectra are rebuilt: the scoured sound,
-// the removed parts weighted for the main output (Keep, Morph, Ghost in the mix) and weighted for the ghost pair. Latency: N.
+// the removed parts weighted for the main output (Delta, Morph, Ghost in the mix) and weighted for the ghost pair. Latency: N.
 //   Denoise    noise power per bin from the chosen print (Adaptive: minimum statistics, the smoothed power's lowest over 1.5 s;
 //              Learned: the mean power while LEARN is on; Dropped: a sound's mean power), x Print Level. G = sqrt (1 - a N / P), a = Remove x
 //              Berouti's over-subtraction (4 at 0 dB SNR, down to 1 at 20 dB and up), held above the Floor (at 100 %; past it the floor sinks as Floor ^ Remove), smoothed over frames and neighbouring bins.
@@ -105,7 +105,7 @@ namespace scr
             double remove[kModules] = {};                 // 1 = 100 %
             double wMain[kModules] = {}, wGhost[kModules] = {};
             bool ghostPair = false;
-            int order[3] = { mNoise, mReverb, mEss };
+            int order[3] = { mNoise, mReverb, mEss }; int nOrder = 3;   // the modules this one runs (0.8.0: fewer when others stand between them)
             int source = 0; bool learn = false, freeze = false; double smooth = 0.5, floorDb = -30.0, printTrimDb = 0.0;
             double tailMs = 60.0, decay = 1.5; bool autoDecay = true; double rvFloorDb = -30.0, rvSmooth = 0.4;
             double esFreq = 5500.0, esRangeDb = 8.0, esSens = 0.5;
@@ -183,6 +183,10 @@ namespace scr
             }
             cnt = 0; esEnv = 0.0; esRed = 0.0;
         }
+        // 0.8.0, when a new order moves a module to another stage: it starts at its settings, and De-reverb takes the room it has measured along
+        void settle() { for (int m = 0; m < kModules; ++m) rcur[m] = set.on[m] ? set.remove[m] : 0.0; }
+        void takeRoom (const Spectral& o) { for (int b = 0; b < kRt; ++b) { rt[b] = o.rt[b]; eH[(size_t) b] = o.eH[(size_t) b]; floorB[b] = o.floorB[b]; } }
+        void clearRemoved() { for (auto& r : dRem) for (auto& d : r) d = -120.0f; }
         int latency() const { return N; }
         int fftSize() const { return N; }
 
@@ -256,7 +260,7 @@ namespace scr
                 bIn[b] += (sqr (xr[0][(size_t) k]) + sqr (xi[0][(size_t) k]) + sqr (xr[1][(size_t) k]) + sqr (xi[1][(size_t) k])) * norm; ++bN[b];
             }
             // the modules, in order
-            for (int s = 0; s < 3; ++s)
+            for (int s = 0; s < set.nOrder; ++s)
             {
                 const int m = set.order[s];
                 const int di = m == mNoise ? 0 : (m == mReverb ? 1 : 2);

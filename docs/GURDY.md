@@ -1,3 +1,5 @@
+> **Retired 2026-12-29** (last version 0.8.0). The code is in `retired/Gurdy/`; Cabal still plays its hurdy-gurdy, shawm and lute from there.
+
 # Gurdy (0.5.0)
 
 A medieval groovebox where every sound is synthesized, nothing sampled: eight instruments, a drone, a kit of twelve drums and foley

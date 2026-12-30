@@ -8,24 +8,12 @@ name: Build Set 5 (plugins 87-106)
 on:
   workflow_dispatch:
     inputs:
-      pestilence:
-        description: '87. Pestilence'
-        type: boolean
-        default: false
-      carrion:
-        description: '88. Carrion'
-        type: boolean
-        default: false
       blinkstep:
         description: '89. Blinkstep'
         type: boolean
         default: false
       crema:
         description: '90. Crema'
-        type: boolean
-        default: false
-      ashes:
-        description: '91. Ashes'
         type: boolean
         default: false
       trim:
@@ -46,10 +34,6 @@ on:
         default: false
       gradient:
         description: '97. Gradient'
-        type: boolean
-        default: false
-      ashesfx:
-        description: '98. Ashes FX'
         type: boolean
         default: false
       glacier:
@@ -110,22 +94,6 @@ on:
         default: false
 
 jobs:
-  pestilence:
-    if: ${{ inputs.pestilence }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Pestilence
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  carrion:
-    if: ${{ inputs.carrion }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Carrion
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   blinkstep:
     if: ${{ inputs.blinkstep }}
     uses: ./.github/workflows/build-plugin.yml
@@ -139,14 +107,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Crema
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  ashes:
-    if: ${{ inputs.ashes }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Ashes
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
@@ -187,14 +147,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Gradient
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  ashesfx:
-    if: ${{ inputs.ashesfx }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: AshesFX
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

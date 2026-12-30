@@ -334,7 +334,7 @@ Top to bottom: the toolbar (with buttons for Ties, Crypt, Forces and Rites); one
 
 ## Tests
 `plugins/instruments/Cabal/tests/`, one program per module, each under about a minute. Compile:
-`g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Cabal/Source -I plugins/instruments/Ashes/Source -I plugins/instruments/Gurdy/Source -I plugins/instruments/Forged/Source <test>.cpp`
+`g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Cabal/Source -I retired/Ashes/Source -I retired/Gurdy/Source -I plugins/instruments/Forged/Source <test>.cpp`
 
 | Test (section 13) | File | Last result |
 |---|---|---|

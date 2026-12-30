@@ -1,6 +1,6 @@
 // CPU with the factory presets: 1, 4 and 16 notes held together, in per cent of one core, at the preset's own number of voices and live quality.
 // Then the heaviest ones again with 16 notes and the CPU limit working, as in a host. Alone on a quiet machine; the numbers are for that machine.
-//   g++ -std=c++17 -O2 -pthread -I ../../../Common/Source/SummonerKit -I Source -I ../Ashes/Source -I ../Gurdy/Source -I ../Forged/Source tests/cpu_test.cpp
+//   g++ -std=c++17 -O2 -pthread -I ../../../Common/Source/SummonerKit -I Source -I ../../../retired/Ashes/Source -I ../../../retired/Gurdy/Source -I ../Forged/Source tests/cpu_test.cpp
 //   ./cpu_test [part of parts]     for example 0 3, 1 3 and 2 3 at the same time
 #include "../Source/CabalPresets.h"
 #include "../Source/CabalVary.h"

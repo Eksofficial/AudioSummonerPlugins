@@ -23,7 +23,7 @@ Never edit a header while a window build runs: the object files mix and the wind
 
 ## Owner's answers, 2026-12-24, about 1:30 pm AST
 - The Rite 2 look of the main page is approved ("Yes"); carry on with the other pages (item 1 below is done: compiled, drawn, 66 clicking checks pass).
-- Retire nothing because of Cabal; compare Ashes with Relic once Cabal is out.
+- Retire nothing because of Cabal; compare Ashes with Relic once Cabal is out. (Ashes was retired on 2026-12-29 at the owner's word.)
 - Conflux: its modulators are NOT wanted. From its effects, only the list below, and only in 1.1.
 
 ### Planned for 1.1 (nothing of this in 1.0)

@@ -1,5 +1,5 @@
 // Cabal: the swell from the hit (CabalSwell.h) and the band split round the effects (fx::BandSplit). Plain C++.
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Cabal/Source -I plugins/instruments/Ashes/Source -I plugins/instruments/Gurdy/Source -I plugins/instruments/Forged/Source plugins/instruments/Cabal/tests/swell_test.cpp -o swell_test
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Cabal/Source -I retired/Ashes/Source -I retired/Gurdy/Source -I plugins/instruments/Forged/Source plugins/instruments/Cabal/tests/swell_test.cpp -o swell_test
 //   ./swell_test [split | swell]      (no word = both; each part under a minute)
 #include "../Source/CabalPresets.h"
 #include "../Source/CabalSwell.h"

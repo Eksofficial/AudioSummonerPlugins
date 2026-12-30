@@ -1,6 +1,6 @@
 #pragma once
 
-// Scour's pre-stage (0.4.0): De-clip, De-plosive and Wind, three time-domain modules that run before the rest. Plain C++ (no JUCE).
+// Scour's pre-stage (0.4.0): De-clip, De-plosive and Wind, three time-domain modules (and De-bleed, 0.6.0) that run before the rest unless you drag them. Plain C++ (no JUCE).
 // It is P samples late (about 3.2 ms: the longest repaired clip plus the look-ahead of the two detectors) and gives, for each channel, the
 // repaired sound and each module's removed part (original minus repaired), all P late, so the engine can line them up with the others.
 //   De-clip: a flat-topped run (|x| at the clip level, neighbours within a tiny step, 3 samples up to Longest Clip) is redrawn with a cubic
@@ -40,7 +40,7 @@ namespace scr
             sr = sampleRate; P = delayFor (sr);
             M = 1; while (M < 4 * P + 64) M <<= 1;
             blMaxT = (int) std::ceil (0.020 * sr) + 2; blD0 = std::max (1, (int) std::lround (0.00025 * sr));
-            for (int c = 0; c < 2; ++c) { rbO[c].assign ((size_t) M, 0.0); rbY[c].assign ((size_t) M, 0.0); blRing[c].assign ((size_t) M, 0.0); blH[c].assign ((size_t) blMaxT, 0.0); blX[c].assign ((size_t) (blMaxT + blD0 + 8), 0.0); }
+            for (int c = 0; c < 2; ++c) { rbO[c].assign ((size_t) M, 0.0); rbY[c].assign ((size_t) M, 0.0); blRing[c].assign ((size_t) M, 0.0); blH[c].assign ((size_t) blMaxT, 0.0); keepH[c].assign ((size_t) blMaxT, 0.0); blX[c].assign ((size_t) (blMaxT + blD0 + 8), 0.0); }
             pkDecay = std::exp (-1.0 / (0.5 * sr));
             cF = coef (0.003); cS = coef (1.2); cSInit = coef (0.1); cMid = coef (0.010); cAp = coef (0.001); cRp = coef (0.080);
             cAct = coef (0.010); cDw = coef (0.020); cAw = coef (0.020); cRw = coef (0.250);
@@ -60,6 +60,9 @@ namespace scr
             act[0] = act[1] = 0.0; blPos = 0; t = 0; pFast = pBase = pMid = 0.0; pBaseWarm = 0; gP = gW = 1.0; wL = wM = 0.0; clipsFound = 0.0; plRedDb = wnRedDb = 0.0;
         }
         int delay() const { return P; }
+        // 0.8.0: a new order empties the stage but not what De-bleed has learned of the leak, which moves to the stage De-bleed runs in now
+        void flushAudio() { blH[0].swap (keepH[0]); blH[1].swap (keepH[1]); reset(); blH[0].swap (keepH[0]); blH[1].swap (keepH[1]); }
+        void swapLeak (PreStage& o) { blH[0].swap (o.blH[0]); blH[1].swap (o.blH[1]); }
 
         // nch samples in (x), P late out: y repaired, rc / rp / rw the removed parts of De-clip, De-plosive and Wind
         // rem[0] De-clip, rem[1] De-plosive, rem[2] Wind, rem[3] De-bleed
@@ -228,7 +231,7 @@ namespace scr
         sk::Biquad plX[2][2], wnX[2][2], midP[2][2], midW[2][2], lrL[2][2][2], lrH[2][2][2];
         double act[2] = {}, cAct = 0.01;
         // De-bleed
-        std::vector<double> blRing[2], blH[2], blX[2];
+        std::vector<double> blRing[2], blH[2], blX[2], keepH[2];
         int blMaxT = 970, blD0 = 12, blPos = 0;
         bool midInit = false;
         double lastPlF = -1.0, lastWnF = -1.0;

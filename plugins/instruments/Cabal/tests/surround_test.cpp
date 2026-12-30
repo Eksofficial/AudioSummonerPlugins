@@ -1,5 +1,5 @@
 // Cabal, the room: where a layer's angle puts it, power round the circle, what a fold-down keeps, silence on channels nobody asked for, distance, the mix pad and a gesture that circles.
-// g++ -std=c++17 -O2 -I ../../../Common/Source/SummonerKit -I Source -I ../Ashes/Source -I ../Gurdy/Source -I ../Forged/Source tests/surround_test.cpp
+// g++ -std=c++17 -O2 -I ../../../Common/Source/SummonerKit -I Source -I ../../../retired/Ashes/Source -I ../../../retired/Gurdy/Source -I ../Forged/Source tests/surround_test.cpp
 #include "rig.h"
 using namespace rig;
 namespace

@@ -1,7 +1,7 @@
 // Renders reference_script.txt through the C++ port (GurdyEngine.h) and writes interleaved float32 stereo, to be
 // compared with ref_render.js, which plays the same events through the prototype. Run by reference.sh.
 // The engine runs with proto on: the prototype's behaviour, without the plugin's fixes (docs/GURDY.md).
-// g++ -std=c++17 -O2 -I plugins/instruments/Gurdy/Source plugins/instruments/Gurdy/tests/reference_render.cpp
+// g++ -std=c++17 -O2 -I retired/Gurdy/Source retired/Gurdy/tests/reference_render.cpp
 #include "GurdyEngine.h"
 #include <cstdio>
 #include <fstream>

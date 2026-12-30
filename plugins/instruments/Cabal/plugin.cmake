@@ -2,7 +2,7 @@
 # Doc: docs/CABAL.md.
 file(GLOB _cabal_src CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/Source/*.h ${CMAKE_CURRENT_LIST_DIR}/Source/*.cpp)
 summoner_add_instrument(Cabal Cbal "Instrument|Synth" ${_cabal_src})
-target_include_directories(Cabal PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../Ashes/Source ${CMAKE_CURRENT_LIST_DIR}/../Gurdy/Source ${CMAKE_CURRENT_LIST_DIR}/../Forged/Source
+target_include_directories(Cabal PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Ashes/Source ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Gurdy/Source ${CMAKE_CURRENT_LIST_DIR}/../Forged/Source
     # the Delay's Stones characters are Hailstone's patterns (FxTime.h)
     ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Hailstone/Source
     # Impact plays these instruments' engines (ImpactEngine.h)

@@ -1,5 +1,5 @@
 // Afterimage's presets (offline): Ashes FX's on four made-up sounds, Ashes' own on its built-in pages. Levels, NaN, clipping, near-duplicates.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Ashes/Source plugins/instruments/Ashes/tests/image_presets.cpp -o /tmp/image_presets && /tmp/image_presets [folder for WAVs]
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Ashes/Source retired/Ashes/tests/image_presets.cpp -o /tmp/image_presets && /tmp/image_presets [folder for WAVs]
 #include "AshesDsp.h"
 #include <cstdio>
 #include <fstream>
