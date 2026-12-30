@@ -61,7 +61,7 @@ namespace snc::ui
         line (g, c.x + s * r * 0.38f, c.y + k * r * 0.38f, c.x + s * r * 0.82f, c.y + k * r * 0.82f, lk.m, d ? 3.0f : 2.2f);
         if (isMoved)   // where the movers have it now
         {
-            const float b = -kSweep + 2.0f * kSweep * n (live), rm = rr + w * 0.5f + (d ? 4.5f : 3.4f);
+            const float b = -kSweep + 2.0f * kSweep * n (live), rm = r < 15.0f ? rr : rr + w * 0.5f + (d ? 4.5f : 3.4f);   // (a small knob has no room outside its ring)
             ink (g, arc (c, rm, a, b), c::ember.withAlpha (0.75f), 1.6f);
             g.setColour (c::ember); g.fillEllipse (juce::Rectangle<float> (d ? 8.0f : 6.0f, d ? 8.0f : 6.0f).withCentre ({ c.x + std::sin (b) * rm, c.y - std::cos (b) * rm }));
         }
