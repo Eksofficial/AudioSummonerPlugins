@@ -38,7 +38,7 @@ namespace cnc::ui
     {
         // one column, one thing at a time, about a Rite's size
         constexpr int kBenchW = 622, kTop = 84, kMainH = 380, kUnderY = kTop + kMainH + 8, kModH = 188;
-        constexpr int kModY = kFxBuild ? kUnderY + 112 : kUnderY, kKeysY = kModY + kModH + 8, kBenchH = kFxBuild ? kModY + kModH + 12 : kKeysY + 44;
+        constexpr int kModY = kFxBuild ? kUnderY + 120 : kUnderY, kKeysY = kModY + kModH + 8, kBenchH = kFxBuild ? kModY + kModH + 12 : kKeysY + 44;
 
         struct BenchWindow : juce::Component, juce::FileDragAndDropTarget, private juce::Timer
         {
@@ -77,12 +77,12 @@ namespace cnc::ui
                     auto in = std::make_unique<Panel> (h, std::vector<Panel::Tab> { { "Track", col (T().accent) } }, [] (Panel& q, int)
                     {
                         const Col k = col (T().accent);
-                        q.dial (pInLevel, 52, 44, 20, "Input", k); q.dial (pInMix, 132, 44, 20, "Mix", k); q.dial (pMain, 212, 44, 20, "Output", k);
-                        auto& t = q.toggle (R (264, 32, 144, 24), "Restart on hits", pInTrig);
+                        q.dial (pInLevel, 52, 42, 20, "Input", k); q.dial (pInMix, 132, 42, 20, "Mix", k); q.dial (pMain, 212, 42, 20, "Output", k);
+                        auto& t = q.toggle (R (264, 30, 144, 24), "Restart on hits", pInTrig);
                         t.tip = "The envelopes start again on every hit louder than Hit level. The LFOs run all the time.";
-                        q.dial (pInThresh, 458, 44, 20, "Hit level", k); q.dial (pInHold, 538, 44, 20, "Hit length", k);
+                        q.dial (pInThresh, 458, 42, 20, "Hit level", k); q.dial (pInHold, 538, 42, 20, "Hit length", k);
                     });
-                    in->setBounds (16, kUnderY, 590, 104); hold (std::move (in));
+                    in->setBounds (16, kUnderY, 590, 112); hold (std::move (in));
                 }
 #else
                 keyboard = std::make_unique<juce::MidiKeyboardComponent> (h.p.keys, juce::MidiKeyboardComponent::horizontalKeyboard);
