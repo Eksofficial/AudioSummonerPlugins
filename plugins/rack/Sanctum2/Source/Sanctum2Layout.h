@@ -1,22 +1,17 @@
 #pragma once
 
-// Where everything stands in the window, in points (1200 x 853). The same numbers as art/geom.py, which the Blender scene is built from.
+// Where everything stands in the window, in points
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace snc::ui::lay
 {
-    constexpr int W = 1200, H = 853;
-    constexpr float kPlateW = 366, kPlateH = 192, kRingR = 58, kKnobR = 42;
-    inline juce::Rectangle<float> plate (int i) { static const float y[3] = { 88, 291, 494 }; return { i < 3 ? 27.0f : 807.0f, y[i % 3], kPlateW, kPlateH }; }
-    inline juce::Point<float> dial (int i) { const auto p = plate (i); return { i < 3 ? p.getX() + 92 : p.getRight() - 92, p.getY() + 86 }; }
-    inline float textX (int i) { return plate (i).getX() + (i < 3 ? 180.0f : 24.0f); }
-    constexpr float kSlotW = 162;
-    inline juce::Point<float> slot (int i) { return { textX (i), plate (i).getY() + 164 }; }
-    inline juce::Rectangle<float> thumb (int i) { const auto p = plate (i); return { p.getX() + (i < 3 ? 306.0f : 152.0f), p.getY() + 18, 32, 73 }; }
-    const juce::Rectangle<int> mid { 403, 88, 394, 598 }, card { 491, 136, 219, 500 }, screen { 45, 722, 222, 72 }, foot { 27, 702, 1146, 112 };
-    const juce::Rectangle<int> bypass { 560, 24, 92, 34 }, gear { 662, 24, 40, 34 }, help { 710, 24, 40, 34 }, prev { 764, 24, 40, 34 }, preset { 812, 24, 312, 34 }, next { 1132, 24, 40, 34 },
-                               cardL { 434, 365, 42, 44 }, cardR { 725, 365, 42, 44 }, listen { 287, 738, 108, 40 }, same { 983, 716, 172, 38 }, changes { 983, 762, 82, 36 }, limit { 1073, 762, 82, 36 };
-    inline juce::Rectangle<int> what (int i) { return { 411 + 92 * i, 740, 86, 36 }; }
-    const juce::Point<float> logo { 59, 42 };
+    constexpr int W = 1400, H = 860;
+    constexpr int kPanelW = 1106, kPanelH = 224, kGap = 11;
+    const juce::Rectangle<int> chain { 16, 76, 240, 694 }, stack { 268, 76, 1124, 694 }, move { 16, 784, 1368, 62 }, pane { 268, 538, 1106, 232 };
+    const juce::Rectangle<int> prev { 470, 14, 36, 34 }, preset { 470, 14, 360, 34 }, next { 794, 14, 36, 34 }, gear { 850, 14, 38, 34 }, help { 896, 14, 38, 34 }, licence { 948, 17, 108, 28 },
+                               meters { 1064, 14, 222, 36 }, bypass { 1304, 14, 80, 34 };
+    inline juce::Rectangle<int> row (int i) { return { 28, 116 + i * 50, 216, 45 }; }
+    const juce::Rectangle<int> listen { 28, 474, 104, 32 }, what { 140, 474, 104, 32 }, same { 28, 513, 216, 32 }, changes { 28, 552, 104, 32 }, limit { 140, 552, 104, 32 };
+    const juce::Point<float> output { 136, 657 };
 }

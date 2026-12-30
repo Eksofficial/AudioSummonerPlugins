@@ -42,8 +42,8 @@ int main (int c, char** a)
     }
     if (mode == "presets")   // each preset on the sound it is for
     {
-        const auto& P = presets(); const char* cat[] = { "Start", "Voice", "Creature", "Hit", "Steps", "Bed", "Music", "Ruin" }; const int with[] = { 3, 0, 6, 5, 4, 7, 3, 2 };
-        std::vector<int> m (P.size()); for (size_t i = 0; i < P.size(); ++i) for (int k = 0; k < 8; ++k) if (std::string (P[i].name).rfind (cat[k], 0) == 0) m[i] = with[k];
+        const auto& P = presets(); const char* cat[] = { "Start", "Voice", "Creature", "Hit", "Steps", "Bed", "Music", "Ruin", "Movement" }; const int with[] = { 3, 0, 6, 5, 4, 7, 3, 2, 0 };
+        std::vector<int> m (P.size()); for (size_t i = 0; i < P.size(); ++i) for (int k = 0; k < 9; ++k) if (std::string (P[i].name).rfind (cat[k], 0) == 0) m[i] = with[k];
         par ((int) P.size(), [&] (int i) { V v = base(); for (auto& q : P[(size_t) i].values) v[(size_t) q.first] = q.second; V o = render (v, X[m[(size_t) i]], false); FILE* f = fopen ((std::string (a[3]) + "/p" + std::to_string (i) + ".f32").c_str(), "wb"); fwrite (o.data(), 4, o.size(), f); fclose (f); });
         FILE* f = fopen (a[4], "w"); for (size_t i = 0; i < P.size(); ++i) fprintf (f, "%zu\t%s\t%s\n", i, M[m[i]], P[i].name); fclose (f); return 0;
     }

@@ -67,8 +67,18 @@ namespace snc
         pgIn, pgDistance, pgAir, pgWander, pgSide,
         // XXII Flagellant (compressor)
         flIn, flVow, flPenance, flOmen, flAbsolution, flTithe, flCommunion, flVeil, flVoice, flHeresy, flSacrifice, flConfession,
-        kNumParams
+        // 2.1: where each dial stands in the chain (0 first), and the eight movers
+        pPlace0, pPlace1, pPlace2, pPlace3, pPlace4, pPlace5,
+        pMove,                                     // mover s's setting k is pMove + s * kMoveN + k
+        kNumParams = pMove + 8 * 30
     };
+    enum MoveParam { mvKind, mvShape, mvRate, mvSync, mvRise, mvFall, mvTo0, mvAmt0 = mvTo0 + 4, mvPt0 = mvAmt0 + 4, kMoveN = mvPt0 + 16 };
+    constexpr int kMovers = 8, kRoutes = 4, kPoints = 16;
+    enum MoveKind { kNothing, kWave, kFollow, kDraw };
+    enum MoveShape { shSine, shTriangle, shUp, shDown, shSquare, shRandom };
+    inline int moveParam (int s, int k) { return pMove + s * kMoveN + k; }
+    // what a mover may move: any dial, the output, and any knob of a card
+    inline bool movable (int p);
 
     inline const char* const kDialName[kNumDials] = { "Weight", "Bite", "Punch", "Dirt", "Close", "Space" };
     inline const char* const kDialLine[kNumDials] = { "lean to heavy", "soft to sharp", "smooth to hard", "clean to ruined", "as it is to up close", "dry to far away" };
@@ -118,7 +128,26 @@ namespace snc
     }
     inline int cardParam (int dial) { return dial < kNumDials ? pCard0 + dial : (int) pLimCard; }
     inline const char* const kWhat[] = { "Voice", "Creature", "Hit", "Steps", "Bed", "Music" };
+    inline const char* const kPlace[] = { "1", "2", "3", "4", "5", "6" };
+    inline const char* const kMoveKind[] = { "Empty", "Wave", "Follow", "Draw" };
+    inline const char* const kMoveShape[] = { "Sine", "Triangle", "Rise", "Fall", "Square", "Random" };
+    inline const char* const kMoveSync[] = { "Free", "8 bars", "4 bars", "2 bars", "1 bar", "1/2", "1/2 T", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "1/32" };
+    inline constexpr double kSyncBeats[] = { 0, 32, 16, 8, 4, 2, 4.0 / 3.0, 1, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25, 0.125 };
     inline sk::ParamInfo hidden (sk::ParamInfo p) { p.automatable = false; return p; }
+
+#define SNC_PT(n, k, v) hidden (sk::cont ("m" #n "_p" #k, "Mover " #n " Point " #k, 0.0f, 100.0f, 0.1f, v, 0, "%"))
+#define SNC_TO(n, k) hidden (sk::cont ("m" #n "_to" #k, "Mover " #n " Target " #k, 0.0f, 999.0f, 1.0f, 0.0f, 0, ""))
+#define SNC_AMT(n, k) sk::cont ("m" #n "_amt" #k, "Mover " #n " Amount " #k, -100.0f, 100.0f, 1.0f, 0.0f, 0, "%")
+#define SNC_MOVER(n) \
+        hidden (sk::choice ("m" #n "_kind", "Mover " #n " Kind", kMoveKind, 0)), \
+        hidden (sk::choice ("m" #n "_shape", "Mover " #n " Shape", kMoveShape, 0)), \
+        sk::cont ("m" #n "_rate", "Mover " #n " Rate", 0.02f, 20.0f, 0.01f, 0.5f, 2, "Hz", 1.0f), \
+        hidden (sk::choice ("m" #n "_sync", "Mover " #n " Sync", kMoveSync, 0)), \
+        hidden (sk::cont ("m" #n "_rise", "Mover " #n " Rise", 0.5f, 500.0f, 0.1f, 8.0f, 1, "ms", 30.0f)), \
+        hidden (sk::cont ("m" #n "_fall", "Mover " #n " Fall", 5.0f, 3000.0f, 1.0f, 220.0f, 0, "ms", 250.0f)), \
+        SNC_TO (n, 1), SNC_TO (n, 2), SNC_TO (n, 3), SNC_TO (n, 4), SNC_AMT (n, 1), SNC_AMT (n, 2), SNC_AMT (n, 3), SNC_AMT (n, 4), \
+        SNC_PT (n, 1, 0.0f), SNC_PT (n, 2, 14.0f), SNC_PT (n, 3, 29.0f), SNC_PT (n, 4, 43.0f), SNC_PT (n, 5, 57.0f), SNC_PT (n, 6, 71.0f), SNC_PT (n, 7, 86.0f), SNC_PT (n, 8, 100.0f), \
+        SNC_PT (n, 9, 80.0f), SNC_PT (n, 10, 63.0f), SNC_PT (n, 11, 49.0f), SNC_PT (n, 12, 37.0f), SNC_PT (n, 13, 26.0f), SNC_PT (n, 14, 17.0f), SNC_PT (n, 15, 9.0f), SNC_PT (n, 16, 3.0f)
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -322,7 +351,26 @@ namespace snc
         sk::choice ("fl_heresy",     "Flagellant Heresy",     kHeresy, 0),
         sk::toggle ("fl_sacrifice",  "Flagellant Sacrifice",  false),
         hidden (sk::toggle ("fl_confess", "Flagellant Confession", false)),
+
+        hidden (sk::choice ("weight_place", "Weight Place", kPlace, 0)),
+        hidden (sk::choice ("bite_place",   "Bite Place",   kPlace, 1)),
+        hidden (sk::choice ("punch_place",  "Punch Place",  kPlace, 2)),
+        hidden (sk::choice ("dirt_place",   "Dirt Place",   kPlace, 3)),
+        hidden (sk::choice ("close_place",  "Close Place",  kPlace, 4)),
+        hidden (sk::choice ("space_place",  "Space Place",  kPlace, 5)),
+        SNC_MOVER (1), SNC_MOVER (2), SNC_MOVER (3), SNC_MOVER (4), SNC_MOVER (5), SNC_MOVER (6), SNC_MOVER (7), SNC_MOVER (8),
     };
+#undef SNC_MOVER
+#undef SNC_AMT
+#undef SNC_TO
+#undef SNC_PT
+    inline bool movable (int p) { return p >= 0 && p < pPlace0 && kParams[p].kind == 0 && p != pInput; }
+    // the dials in the order the sound meets them (two that claim one place stand by their number)
+    inline void chainOrder (const float* v, int* order)
+    {
+        for (int d = 0; d < kNumDials; ++d) order[d] = d;
+        std::stable_sort (order, order + kNumDials, [v] (int a, int b) { return v[pPlace0 + a] < v[pPlace0 + b]; });
+    }
 
     struct ModRange { int first, last, twist; };   // a card's controls run from first to last, with a twist outside the run (-1: none)
     inline ModRange moduleRange (int m)
@@ -395,6 +443,17 @@ namespace snc
 
     inline const char* help (int p)
     {
+        if (p >= pMove && p < kNumParams) switch ((p - pMove) % kMoveN)
+        {
+            case mvKind: return "Wave repeats a shape, Follow goes with how loud the sound coming in is, Draw plays the line you draw.";
+            case mvShape: return "The shape it repeats.";
+            case mvRate: return "How many times a second it goes round.";
+            case mvSync: return "Free: the rate in Hz. Otherwise it goes round in time with the project.";
+            case mvRise: return "How quickly it goes up when the sound gets louder.";
+            case mvFall: return "How quickly it comes back when the sound gets quieter.";
+            case mvAmt0: case mvAmt0 + 1: case mvAmt0 + 2: case mvAmt0 + 3: return "How far it moves this knob, against the knob's whole range. Below 0 it moves the other way.";
+            default: return "";
+        }
         switch (p)
         {
             case pDial0: return "Lean to heavy. Below 0 the low end thins out; above 0 it gains weight and harmonics that read on small speakers.";
@@ -411,6 +470,7 @@ namespace snc
             case pInput: return "Level in.";
             case pOutput: return "Level out.";
             case pWhat:  return "What the sound is, for Listen.";
+            case pPlace0: case pPlace1: case pPlace2: case pPlace3: case pPlace4: case pPlace5: return "Where this dial stands in the chain.";
             case vlHp:    return "Veil: takes off rumble and low build-up below this, with a soft, slightly drooping corner.";
             case vlLp:    return "Veil: takes off the top above this.";
             case vlSlope: return "Veil: how steep both filters are, in dB an octave.";

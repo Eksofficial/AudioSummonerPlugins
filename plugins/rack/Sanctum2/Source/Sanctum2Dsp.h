@@ -1,13 +1,14 @@
 #pragma once
 
-// Sanctum 2's engine (plain C++). Input -> Weight -> Bite -> Punch -> Dirt -> Close -> Space -> Output -> Limit. Each dial runs the
+// Sanctum 2's engine (plain C++). Input -> the six dials, in the order you put them (pPlace) -> Output -> Limit. Each dial runs the
 // card you chose for it (SanctumModules*.h: the first Sanctum's cards, with their analog parts), set by Sanctum2Laws.h.
 //  - A dial at 0 with its card untouched is skipped: the sound passes bit for bit.
 //  - TRIM: the cards hear the sound at one level (its loudest parts at -6 dBFS), whatever the track's own level, and it goes back
 //    after: a threshold or a drive means the same on a quiet recording as on a loud one.
 //  - HOLD (Same Loudness): every dial comes out as loud as it went in (K-weighted), so turning it is heard as a change and not as
 //    a level. A table of what each card does to the loudness (Sanctum2Levels.h) does most of it at once; a slow measurement the rest.
-//  - A new card, or the limiter's switch, fades the plugin out for 10 ms and back in.
+//  - Movement (Sanctum2Moves.h): every 32 samples the movers push their knobs, and the cards they touch are set again.
+//  - A new card, another order, or the limiter's switch, fades the plugin out for 10 ms and back in.
 //  - Latency: Scroll's heads (4 ms, while it is Dirt's card) and Measure's look-ahead (while it limits).
 
 #include <cmath>
@@ -16,6 +17,7 @@
 #include "SkSpatial.h"
 #include "Sanctum2Params.h"
 #include "Sanctum2Laws.h"
+#include "Sanctum2Moves.h"
 #include "Sanctum2Levels.h"
 #include "SanctumModules.h"
 #include "SanctumModules2.h"
@@ -27,7 +29,7 @@ namespace snc
     public:
         static constexpr bool kMonoAsStereo = true;
         static constexpr int kStages = kNumDials + 1;   // the six dials and the limiter
-        static constexpr int kStrip = 256, kBands = 10;
+        static constexpr int kStrip = 256, kBands = 10, kRaw = 4096, kTick = 32;
 
         struct View
         {
@@ -41,7 +43,12 @@ namespace snc
             float mod[kNumModules][4] {};     // each card's own readings
             float cut[an::Absolve::NB] {};
             float lufs = -70.0f;              // (Measure's screen)
-            float before[kStrip] {}, after[kStrip] {};   // the last five seconds or so: peaks, oldest first
+            float before[kStages][kStrip] {}, after[kStages][kStrip] {};   // at each stage, the last five seconds or so: peaks, oldest first
+            float raw[kStages][2][kRaw] {};   // Weight, Bite and Dirt: the last samples in and out, for their spectrum and wave
+            int order[kNumDials] { 0, 1, 2, 3, 4, 5 };
+            float move[kMovers] {}, phase[kMovers] {};   // where each mover stands, and how far round it is
+            float inPeak = 0.0f, outPeak = 0.0f;
+            double rate = 48000.0;
             // Listen: what came in since it was asked
             float band[kBands] {}, heardSec = 0.0f, heardPeak = 0.0f, heardRms = 0.0f, onsets = 0.0f, floorDb = -90.0f;
         };
@@ -80,10 +87,12 @@ namespace snc
             for (auto& d : dirtDry) d.clear();
             for (auto& h : hold) h.reset();
             for (auto& p : pk) p = 0.0;
-            held = 0.0; ref = kRef; swapGain = 1.0; settle = (int) rate; winAt = winN = 0; std::fill (winMax, winMax + kWin, 0.0); ms = 0.0; kl.reset();
-            if (swapState != 0) { std::copy (pending, pending + kStages, cards); swapState = 0; }
+            held = heldIn = 0.0; ref = kRef; swapGain = 1.0; settle = (int) rate; winAt = winN = 0; std::fill (winMax, winMax + kWin, 0.0); ms = 0.0; kl.reset();
+            if (swapState != 0) { std::copy (pending, pending + kStages, cards); std::copy (orderNext, orderNext + kNumDials, order); swapState = 0; }
             for (int s = 0; s < kStages; ++s) eng[s] = engT[s];
-            std::fill (before, before + kStrip, 0.0f); std::fill (after, after + kStrip, 0.0f); head = 0; binN = 0; bA = bB = 0.0;
+            for (int s = 0; s < kStages; ++s) { std::fill (before[s], before[s] + kStrip, 0.0f); std::fill (after[s], after[s] + kStrip, 0.0f); bA[s] = bB[s] = 0.0; for (auto& q : raw[s]) std::fill (q, q + kRaw, 0.0f); }
+            head = binN = rawAt = 0; tick = 0; env = 0.0;
+            for (int s = 0; s < kMovers; ++s) { turn[s] = 0.0; move[s] = 0.0f; follow[s] = 0.0; }
             listenReset();
         }
         void regenerate (unsigned int s) { bench.birth.seed = an::hash32 (s ^ 0x5a17u); bench.birth.spread = 0.01; bench.birth.drift = 1.0; if (haveParams) push (false); }
@@ -97,17 +106,27 @@ namespace snc
             const bool first = ! haveParams;
             if (! first && std::equal (v, v + kNumParams, prm)) return;
             bool turned = false;
-            if (! first) for (int i = pDial0; i < kNumParams && ! turned; ++i) if (i != pDelta && i != pWhat && v[i] != prm[i]) turned = true;
+            if (! first) for (int i = pDial0; i < pPlace0 && ! turned; ++i) if (i != pDelta && i != pWhat && v[i] != prm[i]) turned = true;
             std::copy (v, v + kNumParams, prm);
             haveParams = true;
+            moving = mv::apply (prm, move, cur); route();
             int want[kStages];
             for (int d = 0; d < kNumDials; ++d) want[d] = pick (d, v[pCard0 + d]);
             want[kNumDials] = v[pLimit] > 0.5f ? pick (kNumDials, v[pLimCard]) : (int) mEmpty;
-            if (first) { std::copy (want, want + kStages, cards); for (int s = 0; s < kStages; ++s) attach (cards[s]); }
-            else if (! std::equal (want, want + kStages, swapState == 0 ? cards : pending)) { std::copy (want, want + kStages, pending); swapState = 1; }
+            int line[kNumDials];
+            chainOrder (prm, line);
+            if (first) { std::copy (want, want + kStages, cards); std::copy (line, line + kNumDials, order); std::copy (line, line + kNumDials, orderNext); for (int s = 0; s < kStages; ++s) attach (cards[s]); }
+            else if (! std::equal (want, want + kStages, swapState == 0 ? cards : pending) || ! std::equal (line, line + kNumDials, orderNext)) { std::copy (want, want + kStages, pending); std::copy (line, line + kNumDials, orderNext); swapState = 1; }
             if (turned) for (auto& h : hold) h.hurry();
             push (first);
             if (first) { for (int s = 0; s < kStages; ++s) eng[s] = engT[s]; }
+        }
+
+        void setTransport (double tempo, double at, bool playing)
+        {
+            bpm = tempo > 1.0 ? tempo : 120.0;
+            if (playing && ! plays) for (auto& t : turn) t = 0.0;   // a free mover starts its round where the playback starts
+            plays = playing; ppq = at;
         }
 
         inline void processMulti (const double* in, int numIn, double* out)
@@ -115,6 +134,7 @@ namespace snc
             const int n = std::min (numIn, 8);
             an::Frame f;
             f.n = std::max (1, n);
+            if (--tick <= 0) { tick = kTick; moveOn(); }
             const double gi = gIn.next(), go = gOut.next();
             double top = 0.0;
             for (int c = 0; c < 8; ++c) { f.x[c] = c < n ? in[c] * gi : 0.0; if (c < n && f.use (c)) top = std::max (top, std::abs (f.x[c])); }
@@ -128,9 +148,11 @@ namespace snc
                 ref += (w > ref ? refUp : early ? refQuick : refDown) * (w - ref);
             }
             const double tr = std::clamp (kRef / std::max (1.0e-6, ref), 0.06, 16.0);
+            env = std::max (env, top * tr);
+            { const double t = top / std::max (1.0e-9, gi); heldIn = t > heldIn ? t : heldIn * fall; }
             if (listening) listen (f);
 
-            for (int d = 0; d < kNumDials; ++d) stage (d, f, tr);
+            for (int d : order) stage (d, f, tr);
 
             if (swapState == 1)
             {
@@ -142,9 +164,11 @@ namespace snc
 
             for (int c = 0; c < n; ++c) f.x[c] *= go;
             const int lim = cards[kNumDials];
+            note (kNumDials, 0, f);
             if (lim == mSeal) seal.process (f); else if (lim == mMeasure) measure.process (f);
+            note (kNumDials, 1, f);
             const double dmx = deltaFade.next();
-            double a0 = 0.0, a1 = 0.0;
+            double a1 = 0.0;
             for (int c = 0; c < 8; ++c)
             {
                 double y = 0.0;
@@ -156,7 +180,7 @@ namespace snc
                     if (dmx > 0.0) y -= dmx * d;
                     y *= sg;
                     if (! std::isfinite (y)) y = 0.0;
-                    if (f.use (c)) { a0 = std::max (a0, std::abs (d)); a1 = std::max (a1, std::abs (y)); }
+                    if (f.use (c)) a1 = std::max (a1, std::abs (y));
                 }
                 out[c] = y;
                 const double a = std::abs (y);
@@ -164,8 +188,8 @@ namespace snc
             }
             held = a1 > held ? a1 : held * fall;
             { double l, r; an_fold (f, l, r); ms += lufsC * (kl.power (l, r) - ms); }
-            bB = std::max (bB, a0); bA = std::max (bA, a1);
-            if (++binN >= bin) { binN = 0; before[head] = (float) bB; after[head] = (float) bA; head = (head + 1) % kStrip; bA = bB = 0.0; }
+            rawAt = (rawAt + 1) & (kRaw - 1);
+            if (++binN >= bin) { binN = 0; for (int s = 0; s < kStages; ++s) { before[s][head] = (float) bB[s]; after[s][head] = (float) bA[s]; bA[s] = bB[s] = 0.0; } head = (head + 1) % kStrip; }
             chans = n;
         }
         void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
@@ -179,7 +203,13 @@ namespace snc
             v.lufs = (float) std::max (-70.0, -0.691 + 10.0 * std::log10 (ms + 1.0e-12));
             for (int s = 0; s < kStages; ++s) { v.card[s] = cards[s]; v.on[s] = (float) eng[s]; }
             for (int d = 0; d < kNumDials; ++d) v.holdDb[d] = (float) an::linToDb (hold[d].g);
-            for (int i = 0; i < kStrip; ++i) { v.before[i] = before[(head + i) % kStrip]; v.after[i] = after[(head + i) % kStrip]; }
+            for (int s = 0; s < kStages; ++s) for (int i = 0; i < kStrip; ++i) { v.before[s][i] = before[s][(head + i) % kStrip]; v.after[s][i] = after[s][(head + i) % kStrip]; }
+            if (++viewN % 4 == 0)   // (about thirty times a second: it is the bigger half)
+                for (int s : { (int) dWeight, (int) dBite, (int) dDirt }) for (int k = 0; k < 2; ++k)
+                { std::copy (raw[s][k] + rawAt, raw[s][k] + kRaw, v.raw[s][k]); std::copy (raw[s][k], raw[s][k] + rawAt, v.raw[s][k] + kRaw - rawAt); }
+            std::copy (order, order + kNumDials, v.order);
+            for (int s = 0; s < kMovers; ++s) { v.move[s] = move[s]; v.phase[s] = (float) shown[s]; }
+            v.inPeak = (float) heldIn; v.outPeak = (float) held; v.rate = rate;
             auto put = [&v] (int id, double a, double b = 0.0, double c = 0.0, double d = 0.0)
             { v.mod[id][0] = (float) a; v.mod[id][1] = (float) b; v.mod[id][2] = (float) c; v.mod[id][3] = (float) d; };
             for (int s = 0; s < kStages; ++s)
@@ -324,8 +354,9 @@ namespace snc
             const double t = engT[d];
             const bool delayed = id == mScroll;
             an::Frame x = f;
+            const auto tell = [&] { note (d, 0, x); note (d, 1, f); };
             if (delayed) { const int L = scroll.latency(); for (int c = 0; c < f.n; ++c) { dirtDry[c].push (f.x[c]); x.x[c] = dirtDry[c].readInt (L); } }
-            if (e <= 0.0 && t <= 0.0) { f = x; return; }
+            if (e <= 0.0 && t <= 0.0) { f = x; tell(); return; }
             if (e <= 0.0) restart (d);
             e = e < t ? std::min (t, e + step) : std::max (t, e - step);
             an::Frame w = f;
@@ -350,6 +381,63 @@ namespace snc
             const double g = hold[d].next (x, w, prm[pSame] > 0.5f, rawLevels, d == dPunch ? 2.2 : 1.5);
             const double m = e * e * (3.0 - 2.0 * e);
             for (int c = 0; c < f.n; ++c) f.x[c] = f.use (c) ? x.x[c] + m * (g * w.x[c] - x.x[c]) : x.x[c];
+            tell();
+        }
+
+        // what a stage was given and what it made of it, for the window
+        void note (int s, int side, const an::Frame& f)
+        {
+            double top = 0.0, sum = 0.0;
+            for (int c = 0; c < f.n; ++c) if (f.use (c)) { top = std::max (top, std::abs (f.x[c])); if (c < 3) sum += f.x[c]; }
+            auto& b = side == 0 ? bB[s] : bA[s];
+            b = std::max (b, top);
+            if (s == dWeight || s == dBite || s == dDirt) raw[s][side][rawAt] = (float) (f.n == 1 ? sum : 0.5 * sum);
+        }
+
+        // Movement: which stage each moved knob belongs to
+        void route()
+        {
+            std::fill (touched, touched + kNumDials, false); touchedOut = false;
+            if (! moving) return;
+            for (int s = 0; s < kMovers; ++s) for (int r = 0; r < kRoutes; ++r)
+            {
+                const int to = (int) std::lround (prm[moveParam (s, mvTo0 + r)]) - 1;
+                if (mv::kindOf (prm, s) == kNothing || ! movable (to) || prm[moveParam (s, mvAmt0 + r)] == 0.0f) continue;
+                if (to < kNumDials) touched[to] = true;
+                else if (to == pOutput) touchedOut = true;
+                else for (int d = 0; d < kNumDials; ++d) { const auto g = moduleRange (pick (d, prm[pCard0 + d])); if ((to > g.first && to <= g.last) || to == g.twist) touched[d] = true; }
+            }
+        }
+        void moveOn()
+        {
+            const double dt = kTick / rate;
+            const double level = std::clamp (1.0 + 20.0 * std::log10 (std::max (1.0e-6, 2.0 * env)) / 36.0, 0.0, 1.0);   // 0 is 36 dB under its loudest
+            env = 0.0;
+            for (int s = 0; s < kMovers; ++s)
+            {
+                const float* q = prm + moveParam (s, 0);
+                const int kind = (int) std::lround (q[mvKind]);
+                if (kind == kNothing) { move[s] = 0.0f; continue; }
+                if (kind == kFollow)
+                {
+                    const double ms1 = level > follow[s] ? q[mvRise] : q[mvFall];
+                    follow[s] += (1.0 - std::exp (-dt / (0.001 * ms1))) * (level - follow[s]);
+                    move[s] = (float) follow[s]; shown[s] = follow[s];
+                    continue;
+                }
+                const double beats = kSyncBeats[std::clamp ((int) std::lround (q[mvSync]), 0, 12)];
+                turn[s] += beats > 0.0 ? dt * bpm / 60.0 / beats : dt * q[mvRate];
+                const double at = beats > 0.0 && plays ? ppq / beats : turn[s];
+                const double whole = std::floor (at), ph = at - whole;
+                shown[s] = ph;
+                const float to = kind == kDraw ? mv::drawn (prm, s, ph) : mv::wave ((int) std::lround (q[mvShape]), ph, (unsigned int) (long long) whole, s);
+                move[s] += (float) (1.0 - std::exp (-dt / 0.003)) * (to - move[s]);   // (a jump takes 3 ms, so a square does not click)
+            }
+            ppq += plays ? dt * bpm / 60.0 : 0.0;
+            if (! moving) return;
+            mv::apply (prm, move, cur);
+            if (touchedOut) gOut.t = an::dbToLin (cur[pOutput]);
+            for (int d = 0; d < kNumDials; ++d) if (touched[d]) pushDial (d, false);
         }
 
         void rewire()
@@ -362,13 +450,14 @@ namespace snc
                 if (s < kNumDials) { eng[s] = 0.0; }
                 else with (cards[s], [] (auto& m) { m.reset(); });
             }
+            std::copy (orderNext, orderNext + kNumDials, order);
             for (auto& d : dirtDry) d.clear();
             push (true);
         }
 
         void push (bool snapNow)
         {
-            gIn.t = an::dbToLin (prm[pInput]); gOut.t = an::dbToLin (prm[pOutput]);
+            gIn.t = an::dbToLin (prm[pInput]); gOut.t = an::dbToLin (cur[pOutput]);
             deltaFade.set (prm[pDelta] > 0.5f);
             if (snapNow) { gIn.snap (gIn.t); gOut.snap (gOut.t); deltaFade.snap(); }
             for (int d = 0; d < kNumDials; ++d) pushDial (d, false);
@@ -383,13 +472,13 @@ namespace snc
         void pushDial (int d, bool snapNow)
         {
             const int id = cards[d];
-            const float x = prm[pDial0 + d] / 100.0f;
+            const float x = cur[pDial0 + d] / 100.0f;
             float* v = eff;
             const auto rg = moduleRange (id);
-            for (int i = rg.first; i <= rg.last; ++i) v[i] = prm[i];
-            if (rg.twist >= 0) v[rg.twist] = prm[rg.twist];
-            const bool in = prm[rg.first] > 0.5f;
-            const double t = ! in ? 0.0 : handSet (id, prm) ? 1.0 : std::min (1.0, (double) std::abs (x) / 0.06);
+            for (int i = rg.first; i <= rg.last; ++i) v[i] = cur[i];
+            if (rg.twist >= 0) v[rg.twist] = cur[rg.twist];
+            const bool in = cur[rg.first] > 0.5f;
+            const double t = ! in ? 0.0 : handSet (id, cur) || (moving && touched[d]) ? 1.0 : std::min (1.0, (double) std::abs (x) / 0.06);
             if (t <= 0.0 && ! snapNow) { engT[d] = 0.0; return; }   // on its way out: the card keeps its settings while it fades
             engT[d] = t;
             aux[d] = law (id, x, v);
@@ -458,7 +547,7 @@ namespace snc
         double winMax[kWin] {}; int winAt = 0, winN = 0, winLen = 19200;
         double pk[8] {}, held = 0.0, ref = kRef, refUp = 0.001, refDown = 1.0e-6, refQuick = 1.0e-4, ms = 0.0, lufsC = 1.0e-5;
         int chans = 2, swapState = 0, settle = 0, maxLat = 600, latencyNow = 0;
-        float prm[kNumParams] {}, eff[kNumParams] {};
+        float prm[kNumParams] {}, cur[kNumParams] {}, eff[kNumParams] {};   // as set, with the movers' push, and with the dials' laws
         bool haveParams = false;
         int cards[kStages] { mUndertow, mLitany, mStrike, mBrand, mShackle, mApse, mEmpty }, pending[kStages] {};
         double eng[kStages] {}, engT[kStages] {};
@@ -473,9 +562,16 @@ namespace snc
         an::Line dry[8], dirtDry[8];
         an::Glide gIn, gOut, gSend, gDry;
         an::InFade deltaFade;
-        float before[kStrip] {}, after[kStrip] {};
-        int head = 0, binN = 0, bin = 960;
-        double bA = 0.0, bB = 0.0;
+        float before[kStages][kStrip] {}, after[kStages][kStrip] {}, raw[kStages][2][kRaw] {};
+        int head = 0, binN = 0, bin = 960, rawAt = 0;
+        mutable unsigned int viewN = 0;
+        double bA[kStages] {}, bB[kStages] {}, heldIn = 0.0;
+        int order[kNumDials] { 0, 1, 2, 3, 4, 5 }, orderNext[kNumDials] { 0, 1, 2, 3, 4, 5 };
+        // Movement
+        bool moving = false, touched[kNumDials] {}, touchedOut = false, plays = false;
+        int tick = 0;
+        float move[kMovers] {};
+        double turn[kMovers] {}, follow[kMovers] {}, shown[kMovers] {}, env = 0.0, bpm = 120.0, ppq = 0.0;
         bool listening = false;
         an::Svf lb[kBands];
         double lbE[kBands] {}, heard = 0.0, hPeak = 0.0, hSum = 0.0, onsetN = 0.0, shortE = 0.0, longE = 0.0, shortC = 0.01, longC = 0.001, hFloor = 1.0;

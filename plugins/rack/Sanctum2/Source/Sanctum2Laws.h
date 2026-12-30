@@ -20,6 +20,7 @@ namespace snc
         double push = 1;                                        // Absolve
     };
 
+    // (a helper stays in on both sides of 0, neutral where it is not needed: a mover crosses 0 many times, and a filter let in late clicks)
     // x: -1..1. v: every parameter (kNumParams), changed in place
     inline Aux rawLaw (int card, float x, float* v)
     {
@@ -29,19 +30,19 @@ namespace snc
         switch (card)
         {
             // ---- Weight
-            case mUndertow: v[unWeight] += 170.0f * x; v[unRoom] += 45.0f * p + 70.0f * n; if (n > 0) { a.eq = true; a.lg = -9.0 * n; a.lf = 140; } break;
+            case mUndertow: v[unWeight] += 170.0f * x; v[unRoom] += 45.0f * p + 70.0f * n; a.eq = true; a.lg = -9.0 * n; a.lf = 140; break;
             case mGilding:  v[gdLowBoost] += 17.0f * p; v[gdHighAtten] += 5.0f * p; v[gdLowAtten] += 17.0f * n; v[gdHighBoost] += 4.0f * n; break;
             // ---- Bite
-            case mLitany:   v[eqHg] += 10.0f * p - 18.0f * n; v[eqPg] += 15.0f * p - 13.0f * n; v[eqBg] += -12.0f * p + 5.0f * n; v[eqLg] += -6.0f * p + 4.0f * n; if (n > 0) eq (-9 * n, -4 * n, 0, 0); break;
+            case mLitany:   v[eqHg] += 10.0f * p - 18.0f * n; v[eqPg] += 15.0f * p - 13.0f * n; v[eqBg] += -12.0f * p + 5.0f * n; v[eqLg] += -6.0f * p + 4.0f * n; eq (-9 * n, -4 * n, 0, 0); break;
             case mVeil:     v[vlHp] *= std::pow (22.0f, p); v[vlDrive] += 130.0f * p; v[vlLp] *= std::pow (0.045f, n); break;
             case mHush:     v[hsAmt] += 90.0f * p + 170.0f * n; v[hsFreq] *= std::pow (0.62f, n);
                             if (p > 0) eq (10 * p, 16 * p, -10 * p, -5 * p); else eq (-9 * n, -7 * n, 0, 0); break;
             case mAbsolve:  v[abDepth] += 100.0f * n - 100.0f * p; a.push = 1.0 + 1.6 * (n + p); a.twice = true;
                             if (p > 0) eq (9 * p, 8 * p, -5 * p, -3 * p); else eq (-16 * n, -12 * n, 0, 3 * n); break;
             // ---- Punch
-            case mStrike:   v[stAttack] += 130.0f * x; v[stSustain] += -130.0f * p + 120.0f * n; a.twice = true; if (p > 0) { a.shear = true; a.clip = -2; } break;
+            case mStrike:   v[stAttack] += 130.0f * x; v[stSustain] += -130.0f * p + 120.0f * n; a.twice = true; a.shear = true; a.clip = 10 - 12 * std::min (1.0f, 8 * p); break;
             case mVigil:    v[vgThr] += 33.0f * std::sqrt (p); v[vgRange] += 70.0f * p; v[vgRel] -= 20.0f * p;
-                            if (n > 0) { a.strike = true; a.attack = -130.0 * n; a.sustain = 130.0 * n; } break;
+                            a.strike = true; a.attack = -130.0 * n; a.sustain = 130.0 * n; break;
             case mCovenant: v[cvThr] -= 34.0f * p; a.strike = true; a.attack = 70.0 * p - 130.0 * n; a.sustain = -55.0 * p + 130.0 * n;
                             v[cvThr] -= 14.0f * n; break;
             // ---- Dirt

@@ -1295,7 +1295,7 @@ namespace snc::an
             for (auto& l : line) l.clear();
             for (auto& s : diff) for (auto& d : s) d.clear();
             preL.clear(); preR.clear();
-            std::fill (lp, lp + N, 0.0); std::fill (dpos[0], dpos[0] + 4, 0); std::fill (dpos[1], dpos[1] + 4, 0);
+            std::fill (lp, lp + N, 0.0); std::fill (dpos[0], dpos[0] + 4, 0); std::fill (dpos[1], dpos[1] + 4, 0); for (auto& q : dlen) std::fill (q, q + 4, 0.0);
             loCut.reset(); env = 0.0; level = 0.0; duckAmt = 0.0; ctl = 0;
             std::fill (ghostBuf.begin(), ghostBuf.end(), 0.0); ghostPos = 0; ghost = 0.0;
         }
@@ -1416,13 +1416,19 @@ namespace snc::an
             for (int i = 0; i < 4; ++i)
             {
                 auto& b = diff[s][i];
-                const int n = std::clamp ((int) (kDiffMs[i] * 0.001 * rate * std::min (2.0, gScale.v) * (s ? 1.07 : 1.0)), 2, (int) b.b.size());
+                const int n = std::clamp ((int) (kDiffMs[i] * 0.001 * rate * std::min (2.0, gScale.v) * (s ? 1.07 : 1.0)), 2, (int) b.b.size() - 2);
+                // (Sanctum 2: the length glides, so a room that is made bigger while it plays does not crackle; at rest it is the whole number it always was)
+                double& L = dlen[s][i];
+                L = L <= 0.0 || std::abs (n - L) < 1.0e-3 ? (double) n : L + 0.004 * (n - L);
+                const int cap = (int) b.b.size();
                 int& p = dpos[s][i];
-                if (p >= n) p = 0;
-                const double bo = b.b[(size_t) p];
+                const int whole = (int) L; const double part = L - whole;
+                int r0 = p - whole; if (r0 < 0) r0 += cap;
+                double bo = b.b[(size_t) r0];
+                if (part > 0.0) { const int r1 = r0 > 0 ? r0 - 1 : cap - 1; bo += part * (b.b[(size_t) r1] - bo); }
                 const double v = x - gDiff.v * bo;
                 b.b[(size_t) p] = v;
-                if (++p >= n) p = 0;
+                if (++p >= cap) p = 0;
                 x = bo + gDiff.v * v;
             }
             return x;
@@ -1461,6 +1467,7 @@ namespace snc::an
         double ghost = 0.0, ghostC = 0.01;
         double lp[N] {}, len[N] {}, g[N] {}, dampC = 1.0, modDepth = 20.0, env = 0.0, envA = 0.1, envR = 0.001, level = 0.0, duckAmt = 0.0, duckA = 0.01, duckR = 0.001;
         int dpos[2][4] {};
+        double dlen[2][4] {};
         int ctl = 0;
     };
 

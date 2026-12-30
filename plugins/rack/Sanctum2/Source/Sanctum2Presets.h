@@ -17,6 +17,21 @@ namespace snc
         return { name, v };
     }
 
+    // a mover for a preset: its settings, then up to four knobs and how far
+    struct Mover { int kind, shape, sync; float rate, rise, fall; std::vector<std::pair<int, float>> on; std::vector<float> line; };
+    inline sk::Preset moved (sk::Preset p, std::vector<Mover> ms)
+    {
+        for (int s = 0; s < (int) ms.size(); ++s)
+        {
+            const auto& m = ms[(size_t) s];
+            auto put = [&p, s] (int k, float v) { p.values.push_back ({ moveParam (s, k), v }); };
+            put (mvKind, (float) m.kind); put (mvShape, (float) m.shape); put (mvSync, (float) m.sync); put (mvRate, m.rate); put (mvRise, m.rise); put (mvFall, m.fall);
+            for (int r = 0; r < (int) m.on.size(); ++r) { put (mvTo0 + r, (float) (m.on[(size_t) r].first + 1)); put (mvAmt0 + r, m.on[(size_t) r].second); }
+            for (int i = 0; i < (int) m.line.size(); ++i) put (mvPt0 + i, m.line[(size_t) i]);
+        }
+        return p;
+    }
+
     inline const std::vector<sk::Preset>& presets()
     {
         enum { undertow, gilding }; enum { litany, veil, hush, absolve }; enum { strike, vigil, covenant };
@@ -69,6 +84,13 @@ namespace snc
             made ("Music, Worn Cassette",       { 10, -30, 0, 74, 25, 0 }, { gilding, litany, strike, scroll, shackle, apse }),
             made ("Music, Wide Open",           { 10, 24, 0, 0, 0, 78 }, { gilding, litany, strike, brand, shackle, wings }),
             made ("Music, Ghost of a Song",     { -40, -44, -50, 30, 0, 78 }, { undertow, veil, strike, scroll, shackle, apse }),
+            // ---- Movement
+            moved (made ("Movement, Rage Follows the Voice", { 40, 15, 0, 5, 45, 0 }, { undertow, litany, strike, brand, flagellant, apse }), { { kFollow, 0, 0, 1, 25, 300, { { pDial3, 70 }, { pDial1, 30 } }, {} } }),
+            moved (made ("Movement, Breathing Beast",   { 30, -20, -10, 15, 30, 20 }, { undertow, veil, strike, brand, shackle, apse }), { { kWave, shSine, 0, 0.25f, 8, 200, { { pDial0, 45 }, { pDial1, -35 } }, {} } }),
+            moved (made ("Movement, Tail Between Hits", { 25, 10, 35, 0, 0, 65 }), { { kFollow, 0, 0, 1, 2, 350, { { pDial5, -55 } }, {} } }),
+            moved (made ("Movement, Turning Radio",     { -50, 55, 0, 45, 45, 0 }, { undertow, veil, strike, brand, binding, apse }), { { kWave, shRandom, 0, 1.4f, 8, 200, { { pDial1, 50 }, { pDial3, 30 } }, {} } }),
+            moved (made ("Movement, Stepped Grit",      { 20, 20, 30, 20, 20, 0 }), { { kDraw, shSquare, 4, 1, 8, 200, { { pDial3, 75 }, { pDial1, 30 } }, { 100, 0, 30, 0, 70, 0, 100, 20, 0, 50, 0, 90, 30, 0, 60, 100 } } }),
+            moved (made ("Movement, Slow Tide",         { 0, 0, -20, 0, 0, 40 }, { undertow, veil, strike, brand, shackle, apse }), { { kWave, shTriangle, 0, 0.08f, 8, 200, { { pDial1, -80 }, { pDial5, 60 } }, {} } }),
             // ---- Ruin
             made ("Ruin, Everything at Once",   { 80, 60, 60, 80, 80, 60 }),
             made ("Ruin, Shattered Glass",      { -40, 70, 40, 90, 40, 20 }, { undertow, veil, strike, shear, shackle, apse }),

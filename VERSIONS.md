@@ -105,7 +105,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.2 |
 | | | Sanctum | 0.16.0 |
-| | | Sanctum2 | 2.0.0 |
+| | | Sanctum2 | 2.1.0 |
 | | | Gurdy (retired) | 0.8.0 |
 | | | Forged | 0.8.0 |
 | | | Pestilence (retired) | 0.8.0 |
@@ -147,6 +147,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Sanctum2 2.1.0 (2026-12-30): flat panels, an order of your own, Movement
+- **The window is flat.** One wide panel for each dial, in the order the sound meets them, and each of the 22 cards keeps its own colours, lettering, emblem and picture (a gauge, candles, a lantern, reels, shears...). In the middle of each panel: the sound as it came in against what it is now (a spectrum for Weight and Bite, the wave for Dirt, the last seconds for the rest). The rings in the spectrum can be dragged.
+- **The chain can be put in any order**: drag its lines at the left.
+- **Movement**: eight movers, each a Wave, a Follow (how loud the sound is) or a Draw (a line of sixteen points), free or in time with the project, each on up to four dials or knobs. Drag one onto a knob, or right-click the knob. Six new presets show it (49 in all).
+- Fixed: a card's helpers stay in on both sides of 0, and Apse's room glides to a new size, so a dial that is moved while it plays no longer clicks or crackles.
+- The Blender renders are gone from the plugin (80 MB of images down to 22 small emblems).
+
 ### Sanctum2 2.0.0 (2026-12-30): new, six dials in place of the rack
 - Weight, Bite, Punch, Dirt, Close, Space, each with a card of the first Sanctum behind it that you can swap (20, and two limiters), pushed far past the old ranges. The chosen card stands full size in the middle and its knobs work.
 - Same loudness, Changes, Limit, Listen, 43 presets. The window's frames, dials and keys are rendered in Blender like the cards.

@@ -687,17 +687,25 @@ int main (int argc, char** argv)
             for (auto* q : p->getParameters())
                 if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (q))
                     if (r->paramID == pair.upToFirstOccurrenceOf ("=", false, false)) r->setValueNotifyingHost (r->convertTo0to1 (pair.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
-    if (const char* sc = std::getenv ("SHOT_CLICK"))    // SHOT_CLICK=x,y[;x,y...]: real clicks at window pixels, before anything is drawn (needs the atoms of xatoms.c on a bare Xvfb)
+    if (const char* sc = std::getenv ("SHOT_CLICK"))    // SHOT_CLICK=x,y[;x,y>x2,y2...]: real clicks (and drags) at window pixels, before anything is drawn (needs the atoms of xatoms.c on a bare Xvfb)
     {
         ed->addToDesktop (0); ed->setVisible (true); juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+        auto send = [&] (juce::Point<float> pt, bool held)
+        {
+            if (auto* peer = ed->getPeer())
+                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->getComponent().getLocalPoint (ed.get(), pt), held ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(), 1.0f, 0.0f, juce::Time::currentTimeMillis());
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (held ? 40 : 60);
+        };
+        auto point = [] (const juce::String& t) { return juce::Point<float> ((float) t.upToFirstOccurrenceOf (",", false, false).getIntValue(), (float) t.fromFirstOccurrenceOf (",", false, false).getIntValue()); };
         for (const auto& at : juce::StringArray::fromTokens (juce::String (sc), ";", ""))
-            for (int k = 0; k < 3; ++k)
-            {
-                const juce::Point<float> pt ((float) at.upToFirstOccurrenceOf (",", false, false).getIntValue(), (float) at.fromFirstOccurrenceOf (",", false, false).getIntValue());
-                if (auto* peer = ed->getPeer())
-                    peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->getComponent().getLocalPoint (ed.get(), pt), k == 1 ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(), 1.0f, 0.0f, juce::Time::currentTimeMillis());
-                juce::MessageManager::getInstance()->runDispatchLoopUntil (60);
-            }
+        {
+            const auto from = point (at.upToFirstOccurrenceOf (">", false, false));
+            const auto to = at.contains (">") ? point (at.fromFirstOccurrenceOf (">", false, false)) : from;   // x,y>x2,y2: a drag
+            const bool stay = at.endsWithChar ('!');                                                          // x,y>x2,y2!: the button stays down, for a picture of the drag
+            send (from, false); send (from, true);
+            if (to != from) for (int k = 1; k <= 12; ++k) send (from + (to - from) * ((float) k / 12.0f), true);
+            if (! stay) send (to, false);
+        }
         juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
     }
     if (argc > 3 && juce::String (argv[3]) == "presetmenu") { const int r = presetMenuMode (*ed, out, argv[2], argc > 4 ? juce::String (argv[4]) : juce::String()); ed.reset(); p.reset(); return r; }

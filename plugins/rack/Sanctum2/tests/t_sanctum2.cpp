@@ -73,10 +73,47 @@ int main()
     }
     // the limiter's ceiling
     for (float k : { 0.0f, 1.0f }) { V v = def(); v[pLimit] = 1; v[pLimCard] = k; v[seGain] = 18; v[lmGain] = 18; auto o = run (v, 48000, 2, 3); check (o.peak < 0.93, "ceiling passed: " + std::to_string (o.peak)); }
+    // the order: every order runs, another order changes the sound, a swap of places does not click
+    {
+        auto put = [] (V v, std::initializer_list<int> o) { int i = 0; for (int d : o) v[(size_t) (pPlace0 + d)] = (float) i++; return v; };
+        V v = def(); for (int d = 0; d < 6; ++d) v[(size_t) (pDial0 + d)] = 60; auto a = run (v, 48000, 2, 2), b = run (put (v, { 5, 3, 4, 0, 1, 2 }), 48000, 2, 2); double e = 0, s = 0;
+        for (size_t i = 48000; i < a.x.size(); ++i) { e += std::pow (a.x[i] - b.x[i], 2); s += a.x[i] * a.x[i]; }
+        check (b.fin && b.peak < 2.2 && e > 0.02 * s, "another order: " + std::to_string (e / s) + " peak " + std::to_string (b.peak));
+        V z = def(); z[pDial0] = 40; z[pDial5] = 30; auto d = std::make_unique<Dsp>(); d->prepare (48000); d->setParams (z.data()); std::vector<double> o; double y[8];
+        for (int i = 0; i < 96000; ++i) { if (i == 48000) { z = put (z, { 1, 5, 0, 2, 3, 4 }); d->setParams (z.data()); } const double q = 0.3 * std::sin (2 * an::kPi * 110 * i / 48000.0); d->process (q, q, y); o.push_back (y[0]); }
+        check (step (o, 47000, 96000) < 0.02, "a new order clicks: " + std::to_string (step (o, 47000, 96000)));
+        Dsp::View w; d->fillView (w); check (w.order[0] == 1 && w.order[1] == 5 && w.order[2] == 0, "the view's order");
+    }
+    // Movement: each kind on each dial and every knob of every card: finite, not runaway, no clicks on a tone, repeats; in time with the project
+    {
+        struct T { int kind, shape, to, card, dial; }; std::vector<T> ts;
+        for (int d = 0; d < kNumDials; ++d) { for (int sh = 0; sh < 6; ++sh) ts.push_back ({ kWave, sh, pDial0 + d, 0, d }); ts.push_back ({ kFollow, 0, pDial0 + d, 0, d }); ts.push_back ({ kDraw, 0, pDial0 + d, 0, d }); ts.push_back ({ kDraw, shSquare, pDial0 + d, 0, d });
+            for (size_t k = 0; k < cardsOf (d).size(); ++k) for (int q : moduleParams (cardsOf (d)[k])) if (movable (q)) ts.push_back ({ kWave, shSine, q, (int) k, d }); }
+        par ((int) ts.size(), [&] (int i)
+        {
+            const auto& t = ts[(size_t) i]; V v = def(); v[(size_t) (pDial0 + t.dial)] = cardsOf (t.dial)[(size_t) t.card] == mVigil ? 40 : 30; v[stAnvil] = 60; v[vgThr] = t.to == vgRel ? -30 : -38; v[(size_t) (pCard0 + t.dial)] = (float) t.card; auto m = [&v] (int k, float x) { v[(size_t) moveParam (2, k)] = x; };
+            m (mvKind, (float) t.kind); m (mvShape, (float) t.shape); m (mvRate, 3); m (mvTo0, (float) (t.to + 1)); m (mvAmt0, 100);
+            const auto tag = std::string (kMoveKind[t.kind]) + " " + kMoveShape[t.shape] + " on " + kParams[t.to].name; auto a = run (v, 48000, 2, 1.5), b = run (v, 48000, 2, 1.5);
+            check (a.fin && a.peak < 2.6, tag + " peak " + std::to_string (a.peak)); check (a.x == b.x, tag + " repeats"); V w = v; w[(size_t) moveParam (2, mvAmt0)] = 0; check (run (w, 48000, 2, 1.5).x != a.x, tag + " moves nothing");
+        });
+        // a slow wave on a dial must not be rougher than the dial standing at its ends
+        for (int d = 0; d < kNumDials; ++d) for (size_t k = 0; k < cardsOf (d).size(); ++k)
+        {
+            auto tone = [&] (float x, bool mv) { V v = def(); v[(size_t) (pDial0 + d)] = x; v[(size_t) (pCard0 + d)] = (float) k; if (mv) { v[(size_t) moveParam (0, mvKind)] = kWave; v[(size_t) moveParam (0, mvRate)] = 2; v[(size_t) moveParam (0, mvTo0)] = (float) (d + 1); v[(size_t) moveParam (0, mvAmt0)] = 60; }
+                auto e = std::make_unique<Dsp>(); e->prepare (48000); e->setParams (v.data()); double y[8], m = 0; std::vector<double> o; for (int i = 0; i < 96000; ++i) { const double q = 0.3 * std::sin (2 * an::kPi * 110 * i / 48000.0); e->process (q, q, y); o.push_back (y[0]); } for (size_t i = 30000; i < o.size(); ++i) m = std::max (m, std::abs (o[i] - 2 * o[i - 1] + o[i - 2])); return m; };
+            const float c = twoWay (d) ? 0.0f : 50.0f, w = twoWay (d) ? 60.0f : 30.0f; const double a = std::max (tone (c - w, false), std::max (tone (c, false), tone (c + w, false))), b = tone (c, true);
+            check (b < 0.004 + 1.6 * a, std::string (kModule[cardsOf (d)[k]]) + " is rough while a wave moves it: " + std::to_string (b) + " against " + std::to_string (a));
+        }
+        V v = def(); v[(size_t) moveParam (0, mvKind)] = kWave; v[(size_t) moveParam (0, mvShape)] = shUp; v[(size_t) moveParam (0, mvSync)] = 7; v[(size_t) moveParam (0, mvTo0)] = pOutput + 1; v[(size_t) moveParam (0, mvAmt0)] = 20;
+        auto d = std::make_unique<Dsp>(); d->prepare (48000); d->setParams (v.data()); double y[8]; Dsp::View w; double worst = 0;
+        for (int i = 0; i < 96000; i += 256) { const double q = 3.0 + i / 48000.0 * 2.0; d->setTransport (120, q, true); for (int k = 0; k < 256; ++k) d->process (0.1, 0.1, y); d->fillView (w); double e = std::fmod (q + 256 / 24000.0, 1.0) - w.phase[0]; e -= std::round (e); worst = std::max (worst, std::abs (e)); }
+        check (worst < 0.003, "in time: " + std::to_string (worst));
+    }
     // Listen
     { auto d = std::make_unique<Dsp>(); d->prepare (48000); V v = def(); d->setParams (v.data()); d->command (1); Src s (48000); double y[8]; for (int i = 0; i < 48000 * 4; ++i) { double a = s.next (0), b = s.next (1); d->process (a, b, y); } Dsp::View w; d->fillView (w); check (w.heardSec > 2.5, "Listen heard " + std::to_string (w.heardSec)); auto h = heard (w); printf ("Listen: low %.1f high %.1f crest %.1f, Hit ->", h.low, h.high, h.crest); for (float x : suggest (2, w)) printf (" %.0f", x); printf ("\n"); }
     // CPU: one second of sound, everything on
     for (auto sc : { std::pair<double, int> { 48000, 2 }, { 48000, 8 }, { 96000, 2 } }) { V v = def(); for (int d = 0; d < 6; ++d) v[(size_t) (pDial0 + d)] = 60; v[pLimit] = 1; const auto t = std::chrono::steady_clock::now(); run (v, sc.first, sc.second, 3); printf ("CPU, all six dials and the limiter, %d Hz x %d: %.1f %% of real time\n", (int) sc.first, sc.second, std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count() / 3 * 100); }
+    { V v = def(); for (int d = 0; d < 6; ++d) { v[(size_t) (pDial0 + d)] = 60; v[(size_t) moveParam (d, mvKind)] = 1 + d % 3; v[(size_t) moveParam (d, mvTo0)] = (float) (d + 1); v[(size_t) moveParam (d, mvAmt0)] = 40; } const auto t = std::chrono::steady_clock::now(); run (v, 48000, 2, 3); printf ("CPU, all six dials moving, 48000 Hz x 2: %.1f %% of real time\n", std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count() / 3 * 100); }
     printf ("%d checks, %d failed, %d parameters, %zu presets\n", ran.load(), bad.load(), (int) kNumParams, presets().size());
     return bad.load() != 0;
 }
