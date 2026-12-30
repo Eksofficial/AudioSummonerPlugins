@@ -1,10 +1,10 @@
 #pragma once
 
 // Siegecraft STARTER SOUNDS. Siegecraft plays your sounds; with none loaded and nothing played into its track it is
-// silent. The starter kit fills every tile with a sound made for it (2.16.0; before, one short synthetic take was cut up
-// by Build From Input, and it sounded like a synthesiser). Each sound is built the way the real thing sounds: blades as
-// two ringing bars with the click of contact, skins as drum modes, hooves as heel and toe on turf, horns as lips and a
-// bell, the crowd as hundreds of separate voices. No recordings are used.
+// silent. The starter kit fills every tile with a physical model of the thing (2.16.0; before, one short synthetic take was
+// cut up by Build From Input, and it sounded like a synthesiser): two swords as bending bars that strike and chatter, a
+// felt beater on a round skin, lips driving a horn's tube, a hoof meeting the ground, the air round an arrow's shaft,
+// blast and rubble, and a crowd of separate voices. No recordings are used.
 // Plain C++ (no JUCE): the editor runs it on a background thread, the offline test runs it as is.
 
 #include "SiegecraftDsp.h"
@@ -74,219 +74,323 @@ namespace sgc::starter
             }
         };
 
-        // a blade: the modes of a free bar (not harmonic), each a close pair that beats; the higher ones die sooner
-        inline void blade (Buf& b, sk::Rng& r, double at, double f0, double ring, double g)
+        // ---- physical models: a striker and a body that rings, joined by a contact that only pushes ----
+        constexpr int kOver = 4;   // the contacts are stiff, so they are worked out at four times the sample rate
+
+        // a body as its modes of vibration: each a mass on a spring with its own loss, moved by the force at the contact
+        struct Body
         {
-            static const double ratio[9] = { 1.0, 2.756, 5.404, 8.933, 13.34, 18.64, 1.73, 4.11, 7.2 };
-            static const double amp[9]   = { 0.9, 1.0,   0.75,  0.45,  0.22,  0.1,   0.55, 0.3,  0.18 };
-            for (int k = 0; k < 9; ++k)
+            struct Mode { double a1, a2, b, y1, y2, at, out; };
+            std::vector<Mode> m; double sr;
+            explicit Body (double rate) : sr (rate) {}
+            // f Hz, loss 1/s, modal mass kg, shape at the contact point, how well it radiates
+            void add (double f, double loss, double mass, double at, double out)
             {
-                const double f = f0 * ratio[k] * r.range (0.985, 1.015);
-                const double d = ring / (1.0 + f / 3500.0) * r.range (0.7, 1.25);
-                const double a = g * amp[k] * r.range (0.6, 1.0) * 0.16;
-                b.mode (at, f, d, a);
-                b.mode (at, f * r.range (1.0015, 1.006), d * 0.8, a * 0.6);
+                if (f >= 0.4 * sr / kOver || f < 15.0) return;
+                const double T = 1.0 / sr, w = tau * f, r = std::exp (-loss * T);
+                m.push_back ({ 2.0 * r * std::cos (w * T), -r * r, r * std::sin (w * T) * T / (mass * w), 0.0, 0.0, at, out });
             }
-            for (int k = 0; k < 26; ++k)   // and the crowd of small ones that makes it a blade rather than a bell
+            double surface() const { double x = 0.0; for (const auto& q : m) x += q.at * q.y1; return x; }
+            double step (double force)   // returns the velocity that is heard
             {
-                const double f = f0 * std::pow (2.0, r.range (1.4, 4.6));
-                b.mode (at, f, ring * r.range (0.04, 0.3) / (1.0 + f / 6000.0), g * r.range (0.006, 0.026));
+                double v = 0.0;
+                for (auto& q : m)
+                {
+                    const double y = q.a1 * q.y1 + q.a2 * q.y2 + q.b * q.at * force;
+                    v += q.out * (y - q.y1); q.y2 = q.y1; q.y1 = y;
+                }
+                return v * sr;
             }
+        };
+
+        // runs a model at the high rate and adds it to the buffer at `at` seconds, filtered back down
+        template <class F> inline void oversampled (Buf& b, double at, double seconds, double gain, F&& step)
+        {
+            Flt a, c; const double hi = b.sr * kOver;
+            a.set (0, 0.42 * b.sr, 0.5412, hi); c.set (0, 0.42 * b.sr, 1.3066, hi);
+            const long from = (long) (at * b.sr), n = std::min ((long) b.x.size() - from, (long) (seconds * b.sr));
+            for (long i = 0; i < n; ++i)
+            {
+                double y = 0.0;
+                for (int k = 0; k < kOver; ++k) y = c (a (step ((double) (i * kOver + k) / hi)));
+                if (from + i >= 0) b.x[(size_t) (from + i)] += (float) (gain * y);
+            }
+        }
+
+        // a sword blade: a free bar (held by a hand at one end). Its bending modes, their shapes at the point struck,
+        // and the twisting modes; the hand takes the low ones away almost at once
+        inline void sword (Body& s, sk::Rng& r, double length, double thick, double struckAt)
+        {
+            const double cBar = 5050.0, k = thick / std::sqrt (12.0), mass = 1.1;
+            static const double first[3] = { 4.730, 7.853, 10.996 };
+            for (int n = 1; n < 34; ++n)
+            {
+                const double beta = n <= 3 ? first[n - 1] : (2 * n + 1) * 1.5707963267948966;
+                const double f = beta * beta * cBar * k / (tau * length * length) * r.range (0.99, 1.01);
+                auto shape = [&] (double x) { return 1.414 * std::cos (beta * x + 0.7853981633974483) + std::exp (-beta * x) + (n % 2 ? 1.0 : -1.0) * std::exp (-beta * (1.0 - x)); };
+                const double loss = 14.0 + 0.0045 * f + 260.0 * std::exp (-f / 550.0);
+                s.add (f, loss, mass, shape (struckAt), shape (0.93) * std::min (1.0, f / 1800.0) * r.range (0.6, 1.4));
+            }
+            for (int n = 1; n < 12; ++n)   // twisting: whole multiples, from the width of the blade
+            {
+                const double f = n * 3170.0 * 2.0 * thick / 0.045 / (2.0 * length) * r.range (0.98, 1.02);
+                s.add (f, 30.0 + 0.006 * f, mass * 0.6, std::sin (3.14159265 * n * struckAt + 0.7), 0.7 * r.range (0.5, 1.2));
+            }
+        }
+
+        // two bodies meet at `speed` m/s; the arm behind the striker keeps pushing, so they chatter before they part
+        inline void strike (Buf& b, Body& a, Body& c, double speed, double mass, double stiff, double power, double push, double gain)
+        {
+            double x = 0.0, v = speed, was = 0.0;
+            const double T = 1.0 / (b.sr * kOver);
+            oversampled (b, 0.001, b.seconds() - 0.001, gain, [&] (double t)
+            {
+                const double d = x + a.surface() - c.surface();
+                double force = 0.0;
+                if (d > 0.0) force = std::max (0.0, stiff * std::pow (d, power) * (1.0 + 0.6 * (d - was) / T));
+                was = d;
+                v += (push * std::exp (-t / 0.018) * (t < 0.05 ? 1.0 : 0.0) - force) / mass * T;
+                x += v * T;
+                return a.step (-force) + c.step (force);
+            });
         }
 
         inline void clash (Buf& b, sk::Rng& r, int kind)
         {
-            const double g = 1.0;
-            b.burst (r, 0.001, 0.0035, 1.7 * g, 1, 1500.0, 0.7);                       // the edge meeting the edge
-            b.burst (r, 0.001, 0.045, 0.16 * g, 1, 3200.0, 0.7);
-            b.burst (r, 0.001, 0.012, 0.6 * g, 2, r.range (3000.0, 5000.0), 1.2);
-            if (kind == 3)   // a blade on a shield: a wooden body and an iron boss
+            Body mine (b.sr * kOver), theirs (b.sr * kOver);
+            sword (mine, r, r.range (0.72, 0.85), r.range (0.0046, 0.0056), r.range (0.58, 0.82));
+            if (kind == 3)   // on a shield: a disc of planks (a plate's modes) with an iron boss
             {
-                for (double f : { 118.0, 196.0, 311.0, 468.0, 702.0 }) b.mode (0.001, f * r.range (0.97, 1.03), 0.045 + 6.0 / f * r.range (0.6, 1.4), 0.28);
-                blade (b, r, 0.001, r.range (330.0, 420.0), 0.05, 0.55);
-                blade (b, r, 0.001, r.range (900.0, 1100.0), 0.06, 0.5);
-                b.burst (r, 0.001, 0.03, 0.55, 0, 700.0, 0.8);
+                static const double ratio[14] = { 1.0, 2.08, 3.41, 3.89, 5.0, 5.95, 6.82, 8.28, 8.72, 9.94, 11.0, 12.6, 14.1, 15.8 };
+                const double f0 = r.range (105.0, 130.0);
+                for (int n = 0; n < 14; ++n) theirs.add (f0 * ratio[n] * r.range (0.97, 1.03), 38.0 + 0.05 * f0 * ratio[n], 2.6, r.range (0.4, 1.3) * (n % 3 == 2 ? -1.0 : 1.0), 1.0);
+                for (double f : { 640.0, 1480.0, 2350.0, 3900.0 }) theirs.add (f * r.range (0.95, 1.05), 45.0 + 0.006 * f, 0.9, r.range (0.3, 0.9), 0.8);
+                strike (b, mine, theirs, 7.5, 0.7, 4.0e8, 1.5, 120.0, 1.0);
+                b.burst (r, 0.001, 0.004, 0.5, 1, 1500.0, 0.7);
                 return;
             }
-            const double f0 = kind == 0 ? r.range (380.0, 460.0) : (kind == 1 ? r.range (520.0, 620.0) : r.range (290.0, 350.0));
-            b.burst (r, 0.001, 0.02, 1.4 * g, 2, r.range (800.0, 1100.0), 1.0);        // the weight behind it
-            blade (b, r, 0.001, f0, kind == 2 ? 0.05 : 0.065, g);
-            blade (b, r, 0.0015, f0 * r.range (1.18, 1.45), kind == 2 ? 0.04 : 0.05, 0.8 * g);
-            const double bounce = r.range (0.014, 0.034);                              // the blades meet again as they part
-            b.burst (r, bounce, 0.0016, 0.7, 1, 2500.0, 0.7);
-            blade (b, r, bounce, f0 * r.range (0.99, 1.01), 0.045, 0.3);
-            if (kind == 1 || kind == 2)   // and slide: a rough scrape
-            {
-                Flt band; double grain = 0.0, held = 0.0;
-                const double len = kind == 2 ? 0.11 : 0.07, from = r.range (2600.0, 3400.0), to = r.range (5200.0, 7000.0);
-                int n = 0;
-                b.add (bounce + 0.004, len, [&] (double t)
-                {
-                    if ((n++ & 63) == 0) band.set (2, from + (to - from) * t / len, 7.0, b.sr);
-                    if (--held <= 0.0) { held = r.range (0.0004, 0.003) * b.sr; grain = r.uni() * r.uni(); }
-                    return 3.0 * grain * band (r.bip()) * std::sin (3.14159265 * t / len);
-                });
-            }
+            sword (theirs, r, r.range (0.68, 0.9), r.range (0.0042, 0.006), r.range (0.55, 0.85));
+            const double speed = kind == 0 ? 8.0 : (kind == 1 ? 6.0 : 5.0), push = kind == 2 ? 260.0 : 140.0;
+            strike (b, mine, theirs, speed, 0.45, 4.0e9, 1.5, push, 1.0);
+            b.burst (r, 0.001, 0.0012, 0.35, 1, 3000.0, 0.7);   // the nick of the two edges, too small and fast for the modes
         }
 
-        // an arrow going by: air over the shaft and the flutter of its fletching, falling in pitch as it passes
+        // an arrow going by, from the air's side of it: the shaft sheds vortices at a pitch set by its speed and thickness
+        // (Strouhal), the wake roars, the fletching flutters; what reaches you is delayed, shifted and louder as it nears
         inline void arrow (Buf& b, sk::Rng& r, int k)
         {
-            const double len = b.seconds(), pass = len * 0.58, flutter = r.range (38.0, 62.0), f0 = k == 0 ? 2600.0 : 1800.0;
-            Flt hi, lo, whistle; double ph = 0.0; int n = 0;
+            const double speed = k == 0 ? 68.0 : 52.0, thick = k == 0 ? 0.0085 : 0.0105, miss = k == 0 ? 1.6 : 2.4, c = 343.0;
+            const double len = b.seconds(), pass = len * 0.55, shed = 0.2 * speed / thick, flutter = r.range (38.0, 60.0);
+            Flt tone, wake, body; double ph = 0.0; int n = 0;
             b.add (0.0, len, [&] (double t)
             {
-                const double u = (t - pass) / 0.13;
-                const double dop = 1.0 - 0.28 * std::tanh (u * 1.4);                     // coming, then going
-                if ((n++ & 31) == 0)
-                {
-                    hi.set (2, f0 * dop, 1.6, b.sr); lo.set (2, 0.34 * f0 * dop, 1.1, b.sr);
-                    whistle.set (2, 1.45 * f0 * dop, 28.0, b.sr);
-                }
-                const double near = 1.0 / (1.0 + u * u * 1.6);
-                const double env = (0.06 + 0.94 * near) * std::min (1.0, t / 0.08) * std::min (1.0, (len - t) / 0.12);
+                double te = t;
+                for (int i = 0; i < 4; ++i) te = t - std::hypot (miss, speed * (te - pass)) / c + miss / c;
+                const double along = speed * (te - pass), dist = std::hypot (miss, along), closing = -speed * along / dist;
+                const double dop = 1.0 / (1.0 - closing / c);
+                if ((n++ & 31) == 0) { tone.set (2, shed * dop, 14.0, b.sr); wake.set (2, 2.3 * shed * dop, 0.9, b.sr); body.set (2, 0.45 * shed * dop, 1.0, b.sr); }
+                const double amp = std::pow (miss / dist, 1.4) * dop * dop * std::min (1.0, t / 0.06) * std::min (1.0, (len - t) / 0.12);
                 ph += flutter * dop / b.sr; if (ph >= 1.0) ph -= 1.0;
-                const double fl = 0.68 + 0.32 * std::pow (0.5 + 0.5 * std::sin (tau * ph), 3.0) * 2.0;
+                const double flap = 0.75 + 0.5 * std::pow (0.5 + 0.5 * std::sin (tau * ph), 4.0);
                 const double in = r.bip();
-                return env * fl * (1.7 * hi (in) + 1.1 * lo (in) + (k == 0 ? 2.4 : 1.2) * whistle (in));
+                return amp * (2.6 * tone (in) + 1.0 * wake (in) * flap + 0.9 * body (in) * flap);
             });
+        }
+
+        // grit: loose grains shaken by a blow, each hit at random while the shaking lasts (Cook's particle model)
+        inline void grit (Buf& b, sk::Rng& r, double at, double lasts, double perSecond, double lo, double hi, double g)
+        {
+            double t = at;
+            while (t < std::min (b.seconds() - 0.02, at + 5.0 * lasts))
+            {
+                const double energy = std::exp (-(t - at) / lasts);
+                t += -std::log (std::max (1.0e-6, r.uni())) / (perSecond * (0.15 + 0.85 * energy));
+                b.burst (r, t, 0.0004 + 0.0016 * r.uni() * r.uni(), g * energy * r.uni() * r.uni(), 2, r.range (lo, hi), 2.2);
+            }
         }
 
         inline void impact (Buf& b, sk::Rng& r, int k)
         {
-            if (k == 0)   // an arrow into wood: the crack, the board, and the shaft left quivering
+            if (k == 0)   // an arrow head into a plank, and the shaft left quivering (a rod fixed at one end)
             {
-                b.burst (r, 0.001, 0.0015, 1.5, 1, 1200.0, 0.7);
-                for (double f : { 182.0, 405.0, 690.0, 1130.0, 1720.0, 2600.0 }) b.mode (0.001, f * r.range (0.95, 1.05), 0.012 + 9.0 / f, 0.36);
-                b.burst (r, 0.001, 0.014, 0.9, 2, 900.0, 0.8);
-                const double buzz = r.range (34.0, 46.0);
-                Flt body; body.set (2, 720.0, 2.5, b.sr);
-                b.add (0.02, 0.45, [&] (double t)
+                Body tip (b.sr * kOver), plank (b.sr * kOver);
+                static const double ratio[9] = { 1.0, 2.76, 5.4, 8.93, 13.3, 1.9, 4.2, 6.7, 11.1 };
+                for (int n = 0; n < 9; ++n) plank.add (172.0 * ratio[n] * r.range (0.95, 1.05), 55.0 + 0.04 * 172.0 * ratio[n], 1.8, r.range (0.4, 1.2), 1.0);
+                strike (b, tip, plank, 26.0, 0.028, 6.0e7, 1.5, 0.0, 1.0);
+                b.burst (r, 0.001, 0.003, 0.8, 1, 1400.0, 0.7);
+                const double f1 = r.range (31.0, 40.0);
+                Flt buzz; buzz.set (2, 760.0, 2.5, b.sr);
+                b.add (0.015, 0.5, [&] (double t)
                 {
-                    const double flap = std::pow (std::max (0.0, std::sin (tau * buzz * t * (1.0 + 0.25 * t))), 6.0);
-                    return 1.3 * flap * body (r.bip()) * std::exp (-t / 0.11);
+                    const double tip1 = std::sin (tau * f1 * t) + 0.35 * std::sin (tau * f1 * 6.27 * t) * std::exp (-t / 0.05);
+                    return 1.1 * std::pow (std::max (0.0, tip1), 5.0) * buzz (r.bip()) * std::exp (-t / 0.1);
                 });
                 return;
             }
-            // into earth and leather: a dull, heavy slap with grit
-            double ph = 0.0;
-            b.add (0.001, 0.35, [&] (double t)
-            {
-                ph += (62.0 + 110.0 * std::exp (-t / 0.012)) / b.sr;
-                return 0.8 * std::sin (tau * ph) * std::exp (-t / 0.045) * std::min (1.0, t / 0.001);
-            });
-            b.burst (r, 0.001, 0.02, 1.4, 0, 1100.0, 0.7, 0.0008);
-            b.burst (r, 0.001, 0.004, 0.8, 2, 2200.0, 0.8);
-            for (int n = 0; n < 40; ++n) b.burst (r, 0.012 + 0.16 * r.uni() * r.uni(), 0.0008 + 0.0015 * r.uni(), 0.28 * r.uni(), 2, r.range (900.0, 4500.0), 2.0);
+            // into leather and earth: a soft, lossy contact
+            Body tip (b.sr * kOver), earth (b.sr * kOver);
+            for (double f : { 74.0, 128.0, 215.0, 340.0, 520.0 }) earth.add (f * r.range (0.93, 1.07), 90.0 + 0.3 * f, 3.0, 1.0, 1.0);
+            strike (b, tip, earth, 22.0, 0.05, 2.5e6, 1.5, 0.0, 1.0);
+            b.burst (r, 0.001, 0.016, 0.9, 0, 1200.0, 0.7, 0.0008);
+            grit (b, r, 0.008, 0.05, 700.0, 900.0, 4500.0, 0.6);
         }
 
-        // one hoof on turf over stone: the heel, then the toe, the hollow "clop" of the hoof and the dirt it throws
+        // one hoof: heel then toe strike soft ground over stone; the horn of the hoof rings briefly, the ground thuds
+        // with the force itself, and dirt is thrown
         inline void hoof (Buf& b, sk::Rng& r, int k)
         {
-            const double gap = r.range (0.016, 0.026), clop = k == 0 ? r.range (620.0, 720.0) : r.range (470.0, 560.0);
+            const double gap = r.range (0.015, 0.025), stiff = k == 0 ? 9.0e6 : 3.0e6;
             for (int c = 0; c < 2; ++c)
             {
-                const double at = 0.001 + gap * c, g = c == 0 ? 0.75 : 1.0;
-                b.burst (r, at, 0.0018, 1.1 * g, 2, r.range (1800.0, 2600.0), 0.9);
-                b.burst (r, at, 0.009, 1.0 * g, 2, clop * (c == 0 ? 0.92 : 1.0), 4.5);
-                b.mode (at, clop * r.range (0.98, 1.02), 0.013, 0.3 * g);
-                b.mode (at, clop * 1.63, 0.008, 0.16 * g);
-                double ph = 0.0;
-                b.add (at, 0.16, [&] (double t)
+                Body wall (b.sr * kOver), ground (b.sr * kOver);
+                const double tune = (k == 0 ? 1.0 : 0.78) * (c == 0 ? 0.92 : 1.0) * r.range (0.96, 1.04);
+                for (double f : { 640.0, 1040.0, 1720.0, 2650.0 }) wall.add (f * tune, 190.0 + 0.09 * f, 0.55, r.range (0.5, 1.2), 3.0);
+                for (double f : { 66.0, 105.0, 170.0 }) ground.add (f * r.range (0.93, 1.07), 120.0 + 0.3 * f, 8.0, 1.0, 0.8);
+                double x = 0.0, v = c == 0 ? 3.2 : 4.0, was = 0.0;
+                const double T = 1.0 / (b.sr * kOver), mass = 1.4;
+                oversampled (b, 0.001 + gap * c, 0.13, c == 0 ? 0.75 : 1.0, [&] (double)
                 {
-                    ph += (68.0 + 60.0 * std::exp (-t / 0.008)) / b.sr;
-                    return 0.55 * g * std::sin (tau * ph) * std::exp (-t / 0.022) * std::min (1.0, t / 0.0012);
+                    const double d = x + wall.surface() - ground.surface();
+                    const double force = d > 0.0 ? std::max (0.0, stiff * std::pow (d, 1.5) * (1.0 + 1.4 * (d - was) / T)) : 0.0;
+                    was = d;
+                    v -= force / mass * T; x += v * T;
+                    return wall.step (-force) + ground.step (force) + 5.0e-5 * force;
                 });
-                b.burst (r, at, 0.016, 0.45 * g, 0, 500.0, 0.7, 0.001);
+                b.burst (r, 0.001 + gap * c, 0.0022, c == 0 ? 0.8 : 1.1, 2, r.range (1900.0, 2600.0), 0.9);
             }
-            for (int n = 0; n < 34; ++n) b.burst (r, gap + 0.008 + 0.11 * r.uni() * r.uni(), 0.0006 + 0.001 * r.uni(), 0.2 * r.uni(), 2, r.range (1500.0, 6000.0), 1.8);
+            grit (b, r, gap + 0.006, 0.035, 500.0, 1500.0, 6000.0, 0.16);
         }
 
-        // siege fire: the low blow, the crash, then timber and stones coming down
+        // siege fire: the pressure jump of a great blow (Friedlander's curve), the wall and ground ringing under it,
+        // timber breaking, and rubble coming down as thousands of grains
         inline void siege (Buf& b, sk::Rng& r, int k)
         {
-            double ph = 0.0, ph2 = 0.0;
-            const double f = k == 0 ? 46.0 : 38.0;
-            b.add (0.001, 3.0, [&] (double t)
+            const double push = k == 0 ? 0.009 : 0.014;
+            double lp = 0.0, lp2 = 0.0; const double s = std::min (1.0, tau * 900.0 / b.sr);
+            b.add (0.001, 0.2, [&] (double t)
             {
-                ph  += f * (1.0 + 1.6 * std::exp (-t / 0.05)) / b.sr;
-                ph2 += f * 1.52 * (1.0 + 0.8 * std::exp (-t / 0.04)) / b.sr;
-                return std::min (1.0, t / 0.003) * (0.95 * std::sin (tau * ph) * std::exp (-t / (k == 0 ? 0.42 : 0.6)) + 0.4 * std::sin (tau * ph2) * std::exp (-t / 0.22));
+                const double p = (1.0 - t / push) * std::exp (-1.3 * t / push);
+                lp += s * (p - lp); lp2 += s * (lp - lp2);
+                return 1.3 * lp2;
             });
-            b.burst (r, 0.001, 0.02, 1.3, 0, 3800.0, 0.7);
-            b.burst (r, 0.001, 0.18, 1.1, 0, 620.0, 0.7, 0.002);
-            b.burst (r, 0.01, 0.55, 2.2, 0, 150.0, 0.7, 0.01);
-            for (int n = 0; n < (k == 0 ? 14 : 8); ++n)   // timber splitting
             {
-                const double at = 0.01 + 0.5 * r.uni() * r.uni(), fm = r.range (190.0, 900.0);
-                b.burst (r, at, 0.004, 0.55 * r.uni(), 2, fm * 2.3, 1.5);
-                b.mode (at, fm, r.range (0.012, 0.045), 0.16 * r.uni());
+                Body stone (b.sr * kOver), wall (b.sr * kOver);
+                for (double f : { 36.0, 52.0, 79.0, 113.0 }) wall.add (f * r.range (0.93, 1.07), 6.0 + 0.04 * f, 60.0, 1.0, 1.6);
+                for (double f : { 196.0, 281.0, 402.0, 545.0, 731.0, 960.0 }) wall.add (f * r.range (0.92, 1.08), 30.0 + 0.07 * f, 45.0, r.range (0.3, 1.0), 0.8);
+                strike (b, stone, wall, 24.0, k == 0 ? 35.0 : 70.0, 4.0e7, 1.5, 0.0, 0.035);
             }
-            const int stones = k == 0 ? 130 : 320;
-            for (int n = 0; n < stones; ++n)   // rubble
+            b.burst (r, 0.001, 0.025, 1.1, 0, 3500.0, 0.7);
+            b.burst (r, 0.01, 0.4, 0.9, 0, 170.0, 0.7, 0.01);
+            for (int n = 0; n < (k == 0 ? 12 : 6); ++n)   // beams cracking: a snap into a length of wood
             {
-                const double u = r.uni(), at = 0.08 + 2.1 * u * u, fall = std::exp (-at / 0.8);
-                b.burst (r, at, 0.0012 + 0.006 * r.uni() * r.uni(), 0.8 * r.uni() * r.uni() * fall, 2, r.range (350.0, 3500.0), 1.4);
+                const double at = 0.015 + 0.45 * r.uni() * r.uni(), f = r.range (190.0, 640.0), g = r.uni();
+                b.burst (r, at, 0.0025, 0.55 * g, 1, 900.0, 0.8);
+                for (double q : { 1.0, 2.76, 5.4 }) b.mode (at, f * q, 0.035 / q, 0.22 * g / q);
             }
+            grit (b, r, 0.07, k == 0 ? 0.45 : 0.75, k == 0 ? 260.0 : 600.0, 280.0, 3200.0, 1.0);
+            grit (b, r, 0.25, 0.5, 40.0, 120.0, 500.0, 1.4);   // and the big blocks
         }
 
-        // a war drum: the modes of a struck skin (not harmonic), sagging in pitch after the blow, and the stick
+        // the zeros of the Bessel functions give a drum skin its modes; this is the function itself (a series, for x < 20)
+        inline double besselJ (int n, double x)
+        {
+            double term = 1.0; for (int i = 1; i <= n; ++i) term *= 0.5 * x / i;
+            double sum = term;
+            for (int k = 1; k < 40; ++k) { term *= -0.25 * x * x / (k * (double) (n + k)); sum += term; }
+            return sum;
+        }
+
+        // a war drum: a round skin struck off centre by a felt beater. The beater sinks in and is thrown back; the
+        // stretched skin is sharper while it moves far, so the pitch sags as it dies
         inline void drum (Buf& b, sk::Rng& r, int k)
         {
-            static const double ratio[8] = { 1.0, 1.593, 2.136, 2.296, 2.653, 2.918, 3.156, 3.5 };
-            static const double amp[8]   = { 1.0, 0.55,  0.35,  0.3,   0.22,  0.18,  0.13,  0.1 };
-            const double f0 = k == 0 ? 62.0 : (k == 1 ? 92.0 : 128.0), ring = k == 0 ? 0.55 : (k == 1 ? 0.34 : 0.22);
-            for (int m = 0; m < 8; ++m)
+            struct Zero { int m; double j; };
+            static const Zero z[14] = { { 0, 2.405 }, { 1, 3.832 }, { 2, 5.136 }, { 0, 5.520 }, { 3, 6.380 }, { 1, 7.016 }, { 4, 7.588 },
+                                        { 2, 8.417 }, { 0, 8.654 }, { 5, 8.772 }, { 3, 9.761 }, { 1, 10.173 }, { 0, 11.792 }, { 2, 11.620 } };
+            const double f0 = k == 0 ? 58.0 : (k == 1 ? 86.0 : 122.0), skin = k == 0 ? 0.55 : (k == 1 ? 0.34 : 0.22);
+            const double where = r.range (0.28, 0.4), mass = k == 0 ? 0.16 : 0.09, hiRate = b.sr * kOver, T = 1.0 / hiRate;
+            const int count = 14;
+            double q1[count] = {}, q2[count] = {}, a1[count], a2[count], gain[count], at[count], out[count], fq[count], loss[count];
+            for (int i = 0; i < count; ++i)
             {
-                double ph = r.uni() * 0.02;
-                const double f = f0 * ratio[m] * r.range (0.99, 1.01), d = ring / (1.0 + 0.9 * m), a = 0.62 * amp[m];
-                b.add (0.001, d * 7.0, [&] (double t)
-                {
-                    ph += f * (1.0 + 0.16 * std::exp (-t / 0.035)) / b.sr;
-                    return a * std::sin (tau * ph) * std::exp (-t / d) * std::min (1.0, t / 0.0015);
-                });
+                const int m = z[i].m; const double j = z[i].j, edge = besselJ (m + 1, j);
+                fq[i] = f0 * j / 2.405 * r.range (0.995, 1.005);
+                loss[i] = (i == 0 ? 9.0 : 4.5) + 0.028 * fq[i] + (m == 0 ? 4.0 : 0.0);   // the round modes push the most air, and die first
+                at[i] = besselJ (m, j * where);
+                out[i] = (m == 0 ? 1.0 : std::pow (0.62, m)) * r.range (0.8, 1.2) * std::pow (fq[i] / f0, 0.9);
+                gain[i] = 1.0 / (skin * edge * edge * (m == 0 ? 1.0 : 0.5));
             }
-            b.burst (r, 0.001, 0.008, 2.4, 2, k == 2 ? 3200.0 : 2100.0, 0.8);
-            b.burst (r, 0.001, 0.045, 1.3, 2, 380.0 + 170.0 * k, 0.9, 0.001);
-            for (double f : { 4.6, 6.3, 8.1 }) b.mode (0.001, f0 * f * r.range (0.97, 1.03), ring * 0.14, 0.1);   // the shell
+            double x = 0.0, v = k == 0 ? 5.0 : 4.2, was = 0.0, stretch = 0.0; long n = 0;
+            oversampled (b, 0.001, b.seconds() - 0.001, 1.0, [&] (double)
+            {
+                if ((n++ & 127) == 0)
+                    for (int i = 0; i < count; ++i)
+                    {
+                        const double w = tau * fq[i] * (1.0 + std::min (0.22, stretch)), rr = std::exp (-loss[i] * T);
+                        a1[i] = 2.0 * rr * std::cos (w * T); a2[i] = -rr * rr;
+                    }
+                double surface = 0.0; for (int i = 0; i < count; ++i) surface += at[i] * q1[i];
+                const double d = x - surface;
+                const double force = d > 0.0 ? std::max (0.0, 6.0e8 * d * d * d * (1.0 + 0.5 * (d - was) / T) ) : 0.0;
+                was = d;
+                v -= force / mass * T; x += v * T;
+                double sound = 0.0, size = 0.0;
+                for (int i = 0; i < count; ++i)
+                {
+                    const double y = a1[i] * q1[i] + a2[i] * q2[i] + T * T * gain[i] * at[i] * force;
+                    sound += out[i] * (y - q1[i]); size += y * y;
+                    q2[i] = q1[i]; q1[i] = y;
+                }
+                stretch += 0.002 * (size * 6.0e3 - stretch);
+                return sound * hiRate;
+            });
+            float body = 1.0e-9f; for (auto v : b.x) body = std::max (body, std::abs (v));
+            // the slap of beater on hide, and the short crack of the skin and rim
+            b.burst (r, 0.001, 0.014, (k == 2 ? 1.6 : 1.2) * body, 2, k == 2 ? 2600.0 : 1700.0, 0.6);
+            for (int i = 0; i < 16; ++i) b.mode (0.001, r.range (600.0, 3800.0), r.range (0.006, 0.02), body * r.range (0.04, 0.12));
         }
 
-        // a war horn: two blowers a little apart. Each partial rises with how hard it is blown, the bell picks out two
-        // bands, the pitch scoops up into the note, and there is breath in it
+        // a war horn: the player's lips are a spring that the breath blows open, driving a tube whose echo from the bell
+        // tells them when to open again. Loud air in a long tube steepens as it goes, which is the brass in the sound.
+        // Two players, a little apart
         inline void horn (Buf& b, sk::Rng& r, int k)
         {
             const double len = b.seconds(), f0 = k == 0 ? 116.5 : 155.6;
+            const double fc = 1400.0, lpA = 1.0 - std::exp (-tau * fc / b.sr), lpDelay = (1.0 - lpA) / lpA, dcK = 0.002 * 48000.0 / b.sr;
+            const double steep = 0.001 * b.sr, hpA = std::exp (-tau * 700.0 / b.sr);
             for (int p = 0; p < 2; ++p)
             {
-                const double f = f0 * (p == 0 ? 1.0 : r.range (1.004, 1.009)), late = p == 0 ? 0.0 : r.range (0.03, 0.07), vibF = r.range (4.2, 5.4);
-                double ph = 0.0, jit = 0.0;
-                double a[24]; for (int h = 0; h < 24; ++h) a[h] = 0.0;
-                Flt breath; breath.set (2, 900.0, 0.8, b.sr);
-                int n = 0; double env = 0.0;
+                const double f = f0 * (p == 0 ? 1.0 : r.range (1.004, 1.008)), late = p == 0 ? 0.0 : r.range (0.03, 0.07), vibF = r.range (4.3, 5.4);
+                std::vector<double> tube ((size_t) (b.sr / 20.0) + 8, 0.0), air ((size_t) (2.0 * steep) + 8, 0.0); size_t w = 0, aw = 0;
+                double lip = 0.0, lipV = 0.0, lp = 0.0, dc = 0.0, jit = 0.0, hx = 0.0, hy = 0.0;
                 b.add (late, len - late, [&] (double t)
                 {
                     const double left = len - late - t;
-                    env = std::min (1.0, t / 0.28) * std::min (1.0, left / 0.5) * (0.86 + 0.14 * std::min (1.0, t / 1.6));
-                    env *= env * (3.0 - 2.0 * env);
-                    jit += 0.0015 * (r.bip() - jit);
-                    const double scoop = std::pow (2.0, -(1.6 * std::exp (-t / 0.11)) / 12.0);
-                    const double sag = std::pow (2.0, -(0.7 * std::max (0.0, 0.35 - left) / 0.35) / 12.0);
-                    const double vib = 1.0 + 0.004 * std::min (1.0, t / 1.2) * std::sin (tau * vibF * t) + 0.05 * jit;
-                    const double fn = f * scoop * sag * vib;
-                    if ((n++ & 63) == 0)
-                        for (int h = 0; h < 24; ++h)
-                        {
-                            const double fh = fn * (h + 1);
-                            const double bell = 0.25 + 1.0 / (1.0 + std::pow ((fh - 520.0) / 260.0, 2.0)) + 0.55 / (1.0 + std::pow ((fh - 1350.0) / 450.0, 2.0));
-                            const double bright = std::exp (-(double) h * fn / (260.0 + 1500.0 * env));
-                            a[h] = fh < 0.45 * b.sr ? bell * bright / std::pow (h + 1.0, 0.35) : 0.0;
-                        }
-                    ph += fn / b.sr; if (ph >= 1.0) ph -= 1.0;
-                    // the partials by recurrence (one sine each would cost twenty times as much)
-                    const double s1 = std::sin (tau * ph), c2 = 2.0 * std::cos (tau * ph);
-                    double prev = 0.0, cur = s1, sum = 0.0;
-                    for (int h = 0; h < 24; ++h) { sum += a[h] * cur; const double nx = c2 * cur - prev; prev = cur; cur = nx; }
-                    return env * (0.2 * std::tanh (0.55 * sum) / 0.55 + 0.05 * breath (r.bip()) * (1.0 + 2.0 * std::exp (-t / 0.1)));
+                    const double env = std::min (1.0, t / 0.12) * std::min (1.0, left / 0.45);
+                    jit += 0.002 * (r.bip() - jit);
+                    const double scoop = std::pow (2.0, -(1.2 * std::exp (-t / 0.09)) / 12.0);
+                    // 0.949: where this model settles, against what it is asked for
+                    const double fn = 0.949 * f * scoop * (1.0 + 0.004 * std::min (1.0, t / 1.2) * std::sin (tau * vibF * t) + 0.04 * jit);
+                    const double breath = env * (0.86 + 0.14 * std::min (1.0, t / 1.4)) * (1.0 + 0.01 * r.bip() * 1.7);
+                    double pos = (double) w - (b.sr / fn - lpDelay); while (pos < 0.0) pos += (double) tube.size();
+                    const size_t i0 = (size_t) pos, i1 = (i0 + 1) % tube.size(); const double fr = pos - (double) i0;
+                    lp += lpA * (0.92 * (tube[i0] + fr * (tube[i1] - tube[i0])) - lp);
+                    dc += dcK * (lp - dc);
+                    const double in = lp - dc, dp = breath - 2.0 * in;
+                    const double wl = tau * fn * 0.93 / b.sr;   // the lips: tuned a little under the note
+                    lipV += wl * wl * (0.015 * dp - lip) - (wl / 6.0) * lipV; lip += lipV;
+                    const double z = std::max (0.0, lip + 0.004) * 40.0;
+                    const double u = dp > 0.0 ? 0.5 * z * (-z + std::sqrt (z * z + 4.0 * dp)) : -0.5 * z * (-z + std::sqrt (z * z - 4.0 * dp));
+                    const double out = in + u;
+                    tube[w] = out; w = (w + 1) % tube.size();
+                    // the crests arrive early, then the bell lets the upper part out
+                    air[aw] = sk::clampd (out / 0.9, -1.0, 1.0);
+                    double at = (double) aw - steep * (1.0 - air[aw]); while (at < 0.0) at += (double) air.size();
+                    const size_t a0 = (size_t) at % air.size(), a1 = (a0 + 1) % air.size(); const double af = at - std::floor (at);
+                    const double wave = air[a0] + af * (air[a1] - air[a0]);
+                    aw = (aw + 1) % air.size();
+                    hy = hpA * (hy + wave - hx); hx = wave;
+                    return env * 0.4 * (hy + 0.25 * wave + 0.006 * breath * r.bip());
                 });
             }
         }
@@ -364,7 +468,11 @@ namespace sgc::starter
             }
             // k == 4: a camp: a low fire, a hammer on an anvil now and then, gear
             for (int n = 0; n < 420; ++n) b.burst (r, (len - 0.1) * r.uni(), 0.0005 + 0.002 * r.uni(), 0.3 * r.uni() * r.uni(), 2, r.range (1200.0, 7000.0), 1.5);
-            for (double t = 0.6; t < len - 0.8; t += r.range (0.9, 2.2)) { blade (b, r, t, r.range (610.0, 640.0), 0.07, 0.3); b.burst (r, t, 0.002, 0.4, 1, 1500.0, 0.7); }
+            for (double t = 0.6; t < len - 0.8; t += r.range (0.9, 2.2))   // a hammer on an anvil
+            {
+                for (double q : { 1.0, 2.62, 4.05, 5.9 }) b.mode (t, 615.0 * q * r.range (0.995, 1.005), 0.09 / std::sqrt (q), 0.22 / q);
+                b.burst (r, t, 0.002, 0.4, 1, 1500.0, 0.7);
+            }
             clinks (b, r, 60, 0.16);
             wind (b, r, 0.35);
         }
