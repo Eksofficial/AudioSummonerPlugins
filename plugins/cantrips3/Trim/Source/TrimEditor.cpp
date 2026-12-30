@@ -36,7 +36,7 @@ namespace
         "Cells: Input Gain (to -INF), Flip (the front pair; every channel of 5.1 and 7.1 under the gear), Nudge (moves Right against Left, "
         "up to 10 ms), Mono Below (the Side under this frequency goes), Check (listen to the Mono, Lt/Rt or Lo/Ro fold) and Auto: "
         "Auto Gain (keeps the output as loud as the input, K-weighted) and Auto Balance (evens out a lopsided recording, left against "
-        "right, up to Balance Range under the gear).\n\n"
+        "right, up to Balance Range under the gear; the sign on the screen says when it is locked, and Listen again in the Auto menu starts it afresh).\n\n"
         "Dials: Mid, Width and Side. The switch: Stereo, Encode (L/R in, M/S out) or Decode (M/S in, L/R out); Solo Mid and Solo Side. "
         "At the foot: Fine Trim and the Fader (its glide is under the gear). Drag a cell or a dial, double-click for its default.";
 }
@@ -134,6 +134,45 @@ void TrimStage::gonio (juce::Graphics& g, juce::Rectangle<float> r)
     }
 }
 
+// what Auto Balance does by now, in words: "Right up 4.1 dB"
+static juce::String balanceText (float fix)
+{
+    return std::abs (fix) < 0.05f ? juce::String ("Left = Right") : (fix > 0.0f ? "Right" : "Left") + juce::String (" up ") + juce::String (std::abs (fix), 1) + " dB";
+}
+
+// Auto Balance's sign under the goniometer: an outline that fills while it listens, a solid plate with a padlock once it is locked
+void TrimStage::balance (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const auto& P = sk::rite::screenOrPal();
+    const int st = haveView ? view.balState : (int) Balance::waiting;
+    const bool lock = st == Balance::locked;
+    if (lock)
+    {
+        g.setColour (P.accent); g.fillRoundedRectangle (r, 3.0f);
+        const auto ink = juce::Colour (0xff0b1513);
+        const float x = r.getX() + 13.0f, y = r.getCentreY();
+        g.setColour (ink);
+        g.fillRoundedRectangle (x - 4.0f, y - 1.0f, 8.0f, 6.0f, 1.0f);
+        juce::Path bow; bow.startNewSubPath (x - 2.4f, y); bow.lineTo (x - 2.4f, y - 2.8f); bow.cubicTo (x - 2.4f, y - 6.0f, x + 2.4f, y - 6.0f, x + 2.4f, y - 2.8f); bow.lineTo (x + 2.4f, y);
+        g.strokePath (bow, juce::PathStrokeType (1.4f));
+        g.setFont (mono (9.5f));
+        g.drawFittedText ("LOCKED:  " + balanceText (view.balFixDb).toUpperCase().replace ("DB", "dB"), r.withTrimmedLeft (22.0f).withTrimmedRight (8.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        return;
+    }
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (r, 3.0f);
+    const float prog = haveView ? juce::jlimit (0.0f, 1.0f, view.balProgress) : 0.0f;
+    if (prog > 0.0f)
+    {
+        juce::Graphics::ScopedSaveState keep (g);
+        g.reduceClipRegion (r.withWidth (r.getWidth() * prog).getSmallestIntegerContainer());
+        g.setColour (P.accent.withAlpha (0.28f)); g.fillRoundedRectangle (r, 3.0f);
+    }
+    g.setColour (P.accent.withAlpha (0.6f)); g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+    g.setColour (P.ink); g.setFont (mono (9.0f));
+    g.drawFittedText (st == Balance::waiting ? "BALANCE: WAITING FOR SOUND" : st == Balance::oneSide ? "BALANCE: ONLY ONE SIDE HAS SOUND"
+                        : st == Balance::moving ? "BALANCE: THE SIDES KEEP MOVING" : "BALANCE: LISTENING", r.reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+}
+
 void TrimStage::paint (juce::Graphics& g)
 {
     const auto& P = sk::rite::screenOrPal();
@@ -154,6 +193,7 @@ void TrimStage::paint (juce::Graphics& g)
         return;
     }
     gonio (g, mid);
+    if (typed.getParam (pAutoBal) > 0.5f) balance (g, juce::Rectangle<float> (176.0f, 17.0f).withCentre ({ r.getCentreX(), 221.0f }));
     // the correlation bar, -1 to +1
     const float corr = haveView ? view.corr : 1.0f;
     const auto bar = juce::Rectangle<float> (56.0f, 238.0f, r.getWidth() - 112.0f, 8.0f);
@@ -239,7 +279,7 @@ TrimEditor::TrimEditor (TrimProcessor& p)
     cell (true, 1, pCheck, "Check", Icon::rings).litFn = [this] { return typed.getParam (pCheck) > 0.5f; };
     // Auto: Auto Gain and Auto Balance, each on or off from the menu
     auto& au = cell (true, 2, -1, "Auto", Icon::autoGain);
-    au.tip = "Auto Gain holds the level the mid/side tools would change. Auto Balance evens out a lopsided recording (left against right).";
+    au.tip = "Auto Gain holds the level the mid/side tools would change. Auto Balance evens out a lopsided recording (left against right): it listens for a second or two, then locks.";
     au.setTooltip (au.tip);
     au.valueFn = [this]
     {
@@ -254,8 +294,9 @@ TrimEditor::TrimEditor (TrimProcessor& p)
         if (typed.getParam (pAutoBal) > 0.5f)
         {
             const float f = stage.view.balFixDb;
-            if (! stage.view.balHeard) t << (t.isEmpty() ? "" : " . ") << "listening";
-            else t << (t.isEmpty() ? "" : " . ") << (std::abs (f) < 0.05f ? juce::String ("L = R") : (f > 0.0f ? "R +" : "L +") + juce::String (std::abs (f), 1) + " (L-R " + juce::String (stage.view.balEstDb, 1) + ")");
+            if (t.isNotEmpty()) t << " . ";
+            if (stage.view.balState != Balance::locked) t << "listening";
+            else t << "locked " << (std::abs (f) < 0.05f ? juce::String ("L = R") : (f > 0.0f ? "R +" : "L +") + juce::String (std::abs (f), 1));
         }
         return t;
     };
@@ -265,7 +306,8 @@ TrimEditor::TrimEditor (TrimProcessor& p)
         m.addItem (1, "Auto Gain", true, typed.getParam (pAuto) > 0.5f);
         m.addItem (2, "Auto Balance (left against right)", true, typed.getParam (pAutoBal) > 0.5f);
         m.addSeparator();
-        m.addItem (4, "Hold Balance (freeze what it learned)", true, typed.getParam (pBalHold) > 0.5f);
+        m.addItem (5, "Balance: listen again", typed.getParam (pAutoBal) > 0.5f);
+        m.addItem (4, "Hold Balance (lock it now)", true, typed.getParam (pBalHold) > 0.5f);
         m.addItem (3, "Balance Range...");
     };
     au.pickFn = [this] (int r)
@@ -273,6 +315,7 @@ TrimEditor::TrimEditor (TrimProcessor& p)
         if (r == 1) typed.setParamFromUi (pAuto, typed.getParam (pAuto) > 0.5f ? 0.0f : 1.0f);
         if (r == 2) typed.setParamFromUi (pAutoBal, typed.getParam (pAutoBal) > 0.5f ? 0.0f : 1.0f);
         if (r == 3) openSettingsPage (0);
+        if (r == 5) typed.sendCommand (Dsp::cmdListenAgain);
         if (r == 4) typed.setParamFromUi (pBalHold, typed.getParam (pBalHold) > 0.5f ? 0.0f : 1.0f);
     };
 
@@ -332,8 +375,8 @@ void TrimEditor::status (juce::String& s)
     if (typed.getParam (pMidSolo) > 0.5f) s << "   .   Mid solo";
     if (typed.getParam (pSideSolo) > 0.5f) s << "   .   Side solo";
     if (! v.silent && v.monoDb < -3.0f) s << "   .   Mono loses " << juce::String (-v.monoDb, 1) << " dB";
-    if (typed.getParam (pAutoBal) > 0.5f && std::abs (v.balFixDb) >= 0.05f)
-        s << "   .   Balance: " << (v.balFixDb > 0.0f ? "right" : "left") << " up " << juce::String (std::abs (v.balFixDb), 1) << " dB";
+    if (typed.getParam (pAutoBal) > 0.5f && v.balHeard)
+        s << "   .   Balance: " << balanceText (v.balFixDb).toLowerCase().replace ("db", "dB") << (v.balState == Balance::locked ? ", locked" : ", listening");
 }
 
 void TrimEditor::footer (juce::String& left, juce::String& right)

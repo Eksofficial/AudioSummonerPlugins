@@ -116,7 +116,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | AshesFX | 0.8.0 |
 | | | Cabal | 1.26.4 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.5.3 |
+| | | Trim | 0.6.0 |
 | | | Scour | 0.7.3 |
 | | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.3.2 |
@@ -146,6 +146,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Trim 0.6.0 (2026-12-30): Auto Balance settles sooner and says when it is locked
+- **Faster:** on steady sound the sides are within 1 dB in about 0.4 s (it was 1.2 s). It takes the middle of the differences it has heard (`TrimBalance.h`), so a loud hit on one side no longer pulls it, and it ignores the pauses between words.
+- **It locks:** after about 1 to 2 s of steady sound, 2 to 6 s on a wide piece, it is sure and stops at that amount; before, it kept following for ever. The lock lasts through stop and play and is saved with the session (what it had learned, Hold included, was lost each time the host prepared the plugin). Sides that keep moving never lock.
+- **The sign:** under the goniometer a bar fills while it listens and turns into a solid plate with a padlock and the amount. It also says when it waits for sound, or only one side has any.
+- **Listen again** in the Auto menu starts afresh, and so does switching Auto Balance off and on. **Hold Balance** now locks at once with what it has heard; with nothing heard yet it listens first.
+- **Old sessions:** the same parameters and presets. A session with Auto Balance on listens at the first play and then locks. A track with several recordings that lean differently needs Listen again for each, or a Trim on each clip.
+- Measured on 41 mixes from earlier review rounds with the left raised 6 dB (`tests/t_trim.cpp` has the synthetic cases, 188 checks): on ordinary material the locked amount was within about 1 dB of the whole file's difference. Sounds that pan across, and short sparse sounds that each land elsewhere, lock late, wrongly or never. No listening test.
+
 ### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
 - **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.
 - **CabalBenchFX** (new, a test tool): the filters and effects on a track's audio.
