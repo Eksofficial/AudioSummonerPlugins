@@ -15,6 +15,10 @@ struct ScourTraits
     static constexpr bool hasMemory = false;       // the noise prints are the engine's extra state (saved with the session)
     static constexpr int kCeilingParam = scr::pOutput;   // the output level stays when a preset is chosen
     static constexpr int kKeepParam = scr::pNzLearn;     // a preset never starts or stops LEARN
+    static constexpr int kLinkKeepFirst = scr::pChain, kLinkKeepLast = scr::pChain;   // Puppeteer never moves your own order
+    // the order sets the latency: the host hears the right one before audio runs, and again when you drop a module somewhere else
+    static constexpr bool kLatencyFromParams = true;
+    static int latencyFor (const float* v, double sr) { return scr::latencyOf (scr::chainOf ((int) std::lround (v[scr::pOrder]), (int) std::lround (v[scr::pChain])), sr); }
     static const sk::ParamInfo* params() { return scr::kParams; }
     static const std::vector<sk::Preset>& presets() { return scr::presets(); }
     static const char* name() { return "Scour"; }

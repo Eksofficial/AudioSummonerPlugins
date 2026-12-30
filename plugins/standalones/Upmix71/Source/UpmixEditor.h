@@ -21,9 +21,9 @@ public:
         if (grimoire::on()) corners.set (over, down);   // four small runes in the corners wake on hover, in Grimoire only (SkTactile.h); drawn last
         juce::ScopeGuard cornersLast { [&] { if (grimoire::on()) corners.paint (g, b, fab::dim, acc, getToggleState()); } };
         g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.12f) : juce::Colours::transparentBlack));
-        g.fillRoundedRectangle (b, 4.0f);
+        grimoire::fillBox (g, b, 2.0f);
         g.setColour (acc);
-        g.drawRoundedRectangle (b, 4.0f, 1.0f);
+        grimoire::drawBox (g, b, 2.0f, 1.0f);   // (the corners of the On / Off buttons)
         g.setFont (fab::sans (10.5f, true));
         fab::fitText (g, getButtonText(), b, juce::Justification::centred);
     }
