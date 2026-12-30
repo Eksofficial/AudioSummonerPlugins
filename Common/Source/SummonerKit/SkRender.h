@@ -22,6 +22,7 @@
 #include <vector>
 #include "SkUI.h"
 #include "SkTake.h"
+#include "SkSpatial.h"
 
 namespace sk::render
 {
@@ -132,27 +133,19 @@ namespace sk::render
         return w->writeFromFloatArrays (chans, 1, (int) x.size());
     }
 
-    //==========================================================================
-    // Runs a private copy of an engine offline and collects one whole shot.
-    // 'memAudio' / 'memMeta' are the packed memory (as readMemory gives it).
+    // the saved sounds of a plugin into an offline engine's slots
     template <class Dsp>
-    bool renderOneShot (const std::vector<float>& params, unsigned int seed, double sr,
-                        const std::vector<float>& memAudio, const std::vector<float>& memMeta,
-                        int startCommand, double maxSeconds, const std::atomic<bool>& cancel,
-                        std::vector<float>& L, std::vector<float>& R)
+    void loadSlots (Dsp& d, const std::vector<float>& memAudio, const std::vector<float>& memMeta, double sr)
     {
-        auto d = std::make_unique<Dsp>();
-        d->prepare (sr);
-        d->regenerate (seed);
         // every slot (an engine with layers keeps them in slots 1 and up), laid out as the engine wants: slot s at s * cap
         bool any = false;
         if (memMeta.size() >= 5)
         {
-            auto& a = d->memAudio();
-            auto& m = d->memMeta();
-            const int cap = d->memSlotCap();
+            auto& a = d.memAudio();
+            auto& m = d.memMeta();
+            const int cap = d.memSlotCap();
             const double ratio = memMeta[0] > 1000.0f ? memMeta[0] / sr : 1.0;
-            const int slots = juce::jmin ((int) memMeta[1], (int) (memMeta.size() - 2) / 3, d->memSlots());
+            const int slots = juce::jmin ((int) memMeta[1], (int) (memMeta.size() - 2) / 3, d.memSlots());
             size_t off = 0;
             for (int s = 0; s < slots; ++s)
             {
@@ -168,7 +161,22 @@ namespace sk::render
                 off += (size_t) packed;
             }
         }
-        if (any) d->memorySwapped();
+        if (any) d.memorySwapped();
+    }
+
+    //==========================================================================
+    // Runs a private copy of an engine offline and collects one whole shot.
+    // 'memAudio' / 'memMeta' are the packed memory (as readMemory gives it).
+    template <class Dsp>
+    bool renderOneShot (const std::vector<float>& params, unsigned int seed, double sr,
+                        const std::vector<float>& memAudio, const std::vector<float>& memMeta,
+                        int startCommand, double maxSeconds, const std::atomic<bool>& cancel,
+                        std::vector<float>& L, std::vector<float>& R)
+    {
+        auto d = std::make_unique<Dsp>();
+        d->prepare (sr);
+        d->regenerate (seed);
+        loadSlots (*d, memAudio, memMeta, sr);
         d->setOutput (sk::OutMode::stereo, 0.0);
         d->setParams (params.data());
         d->command (startCommand);
@@ -197,6 +205,68 @@ namespace sk::render
         const size_t fade = juce::jmin (end, (size_t) (0.01 * sr));
         for (size_t i = 0; i < fade; ++i) { const float g = (float) i / (float) fade; L[end - 1 - i] *= g; R[end - 1 - i] *= g; }
         return ! L.empty();
+    }
+
+    // Opt-in: a set length of an engine that never ends, in the output the track has (stereo, binaural, 5.1 or 7.1),
+    // not only stereo. The channels come back in WAV order (L R C LFE, then rears, then sides). The engine needs memoryReady().
+    template <class Dsp>
+    bool renderBed (const std::vector<float>& params, unsigned int seed, double sr,
+                    const std::vector<float>& memAudio, const std::vector<float>& memMeta, sk::OutMode mode, double lfe,
+                    double seconds, const std::atomic<bool>& cancel, std::vector<std::vector<float>>& out)
+    {
+        auto d = std::make_unique<Dsp>();
+        d->prepare (sr);
+        d->regenerate (seed);
+        loadSlots (*d, memAudio, memMeta, sr);
+        d->memoryReady();
+        d->setOutput (mode, lfe);
+        d->setParams (params.data());
+
+        const int chans = mode == sk::OutMode::surround71 ? 8 : (mode == sk::OutMode::surround51 ? 6 : 2);
+        const int from[8] = { 0, 1, 2, 3, chans == 8 ? 6 : 4, chans == 8 ? 7 : 5, 4, 5 };   // 7.1: the engine has sides first
+        const int lat = d->getLatencySamples();
+        const int n = (int) (seconds * sr);
+        out.assign ((size_t) chans, std::vector<float> ((size_t) n, 0.0f));
+        for (int i = 0; i < n + lat; ++i)
+        {
+            if ((i & 1023) == 0)
+            {
+                if (cancel.load()) return false;
+                d->setParams (params.data());
+            }
+            double o[8] = {};
+            d->process (0.0, 0.0, o);
+            if (i >= lat) for (int c = 0; c < chans; ++c) out[(size_t) c][(size_t) (i - lat)] = (float) o[from[c]];
+        }
+        const int fade = juce::jmin (n, (int) (0.01 * sr));
+        for (auto& c : out) for (int i = 0; i < fade; ++i) c[(size_t) (n - 1 - i)] *= (float) i / (float) fade;
+        return n > 0;
+    }
+
+    // 2, 6 or 8 channels in WAV order, 24 bit, with the speaker layout written in the file
+    inline bool writeSpeakerWav (const juce::File& f, const std::vector<std::vector<float>>& ch, double sr)
+    {
+        using CS = juce::AudioChannelSet;
+        CS set = CS::stereo();
+        if (ch.size() == 6) set = CS::create5point1();
+        if (ch.size() == 8)
+        {
+            set = CS::create5point1();
+            set.addChannel (CS::leftSurroundSide);
+            set.addChannel (CS::rightSurroundSide);
+        }
+        if (ch.empty() || (size_t) set.size() != ch.size()) return false;
+        f.getParentDirectory().createDirectory();
+        f.deleteFile();
+        std::unique_ptr<juce::OutputStream> os (f.createOutputStream().release());
+        if (os == nullptr) return false;
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), sr, set, 24, {}, 0));
+        if (w == nullptr) return false;
+        os.release();   // the writer owns the stream now
+        std::vector<const float*> p;
+        for (auto& c : ch) p.push_back (c.data());
+        return w->writeFromFloatArrays (p.data(), (int) p.size(), (int) ch[0].size());
     }
 
     //==========================================================================

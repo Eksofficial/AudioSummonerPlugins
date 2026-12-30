@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.2 | Loot | 3.2.1 |
 | Beastiary | 1.37.2 | Lich | 4.1.0 |
-| Siegecraft | 2.16.0 |  |  |
+| Siegecraft | 2.17.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.16.0 |
 | Hearth | 1.5.1 | Mimic | 1.17.1 |
@@ -150,6 +150,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Biome 1.9.0 (2026-12-30): follows the timeline, and full names on hover
 - FOLLOW TIMELINE (new, on by default, presets leave it alone): Biome plays only while the DAW's timeline moves; stopped, it fades and the room rings out. The standalone app always plays. A project saved before this opens with it on.
 - Resting on a tile in SOUNDS shows the full name of every file in it, with or without the help tips.
+
+### Siegecraft 2.17.0 (2026-12-30): RENDER and Dry follow the track
+- RENDER 60 S writes what the track plays: stereo, binaural with Headphones on, 5.1 or 7.1 (WAV speaker order, LFE Send included). It wrote stereo only and ignored Headphones. Quad and 5.0 tracks render as 5.1. (Kit: new, opt-in `sk::render::renderBed` and `writeSpeakerWav`; other plugins' renders are unchanged.)
+- Dry on a surround track keeps each channel on its own speaker (it was folded to the front pair). Stereo and binaural sound as before. Build From Input listens to the same fold as before.
 
 ### Siegecraft 2.16.0, Biome 1.8.0 (2026-12-30): a tile starts on the sound, and the window stops lagging
 - Siegecraft: three planes. Clashes now break through from all sides, dry and bright; a FAR BATTLE (new "Far Battle" control, the field card) plays your hits dark and wide beyond the regiments; Haze spares what is close; the ambience and far battle give way under hits in front; the reverb starts 22 ms late; two clashes never start within 30 ms; Warband's scatter reflections; a little more headroom before the limiter. Reverb Decay moved to the gear panel.

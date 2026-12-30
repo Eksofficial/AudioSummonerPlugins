@@ -262,7 +262,25 @@ namespace sgc
         }
 
         //======================================================================
-        inline void process (double inL, double inR, double* out)
+        inline void process (double inL, double inR, double* out) { step (inL, inR, out, nullptr, 0); }
+
+        // 2.17.0: every input channel (L R C LFE, then the surrounds; 7.1: sides then rears). The banks still listen to a
+        // left and right fold; Dry keeps each channel on its own speaker on a surround output (it was folded to the front pair)
+        inline void processMulti (const double* in, int numIn, double* out)
+        {
+            double inL = in[0], inR = numIn > 1 ? in[1] : in[0];
+            if (numIn > 2)
+            {
+                double c[8] = {};
+                for (int k = 0; k < std::min (numIn, 8); ++k) c[k] = in[k];
+                inL = 0.7 * c[0] + 0.5 * c[2] + 0.5 * c[4] + 0.4 * c[6];
+                inR = 0.7 * c[1] + 0.5 * c[2] + 0.5 * c[5] + 0.4 * c[7];
+            }
+            step (inL, inR, out, numIn > 2 ? in : nullptr, numIn);
+        }
+
+    private:
+        inline void step (double inL, double inR, double* out, const double* multi, int numIn)
         {
             if (++revTick >= 32)   // the reverb's decay and damping glide to a new setting (about 20 ms a step in 32-sample steps)
             {
@@ -362,12 +380,18 @@ namespace sgc
             }
             spatial.reverb (bus, lines, rl, rr);
             dryNow += (dryAmt - dryNow) * 0.003;   // about 7 ms
-            bus.dryL = inL * dryNow;
-            bus.dryR = inR * dryNow;
+            const int outs = spatial.outputs();
+            const bool perChannel = multi != nullptr && outs > 2;   // surround in, surround out: dry goes straight across
+            bus.dryL = perChannel ? 0.0 : inL * dryNow;
+            bus.dryR = perChannel ? 0.0 : inR * dryNow;
             spatial.render (bus, out);
-            limiter.process (out, spatial.outputs());
+            if (perChannel)
+                for (int k = 0; k < std::min (numIn, 8); ++k)
+                    out[k < outs ? k : k - 2] += multi[k] * dryNow;   // (7.1 in, 5.1 out: the rears join the surrounds)
+            limiter.process (out, outs);
         }
 
+    public:
         void fillView (View& vw) const
         {
             for (int i = 0; i < MAXE; ++i)

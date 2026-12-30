@@ -337,7 +337,7 @@
      [
       "RENDER 60 S",
       "button",
-      "Plays the battle as set now for 60 s offline and saves a stereo WAV; drag it from the chip below onto a track (right-click to save a copy). With Lock Randomness on, the same take every time."
+      "Plays the battle as set now for 60 s offline and saves a WAV like your track (stereo, binaural with Headphones on, 5.1 or 7.1); drag it from the chip below onto a track (right-click to save a copy). With Lock Randomness on, the same take every time."
      ],
      [
       "STARTER SOUNDS",
@@ -402,9 +402,9 @@
    ]
   },
   {
-   "title": "Presets and version 2.16.0",
+   "title": "Presets and version 2.17.0",
    "paras": [
-    "**47 presets** ship with Siegecraft 2.16.0."
+    "**47 presets** ship with Siegecraft 2.17.0."
    ],
    "bullets": [
     "Init",
@@ -465,7 +465,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Siegecraft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.16.0."
+    "Siegecraft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.17.0."
    ]
   }
  ],

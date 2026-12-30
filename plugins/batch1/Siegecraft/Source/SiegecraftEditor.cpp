@@ -1013,7 +1013,7 @@ namespace
                 places.push_back (std::make_unique<Row> (p, unitBear (u), juce::String()));
             }
             render.onClick = [this] { ed.renderBed(); };
-            render.setTooltip ("Play the battle as it is set now, with your sounds, for 60 s offline and save it as a stereo WAV to drag into your DAW. With Lock Randomness on, the same take every time.");
+            render.setTooltip ("Play the battle as it is set now, with your sounds, for 60 s offline and save it as a WAV to drag into your DAW: stereo, binaural with Headphones on, 5.1 or 7.1, like your track. With Lock Randomness on, the same take every time.");
             chip.readyText = "DRAG THE TAKE TO YOUR DAW";
             chip.busyText = "RENDERING...";
             chip.file = [this] { return ed.bedFile(); };
@@ -1284,6 +1284,7 @@ void SiegecraftEditor::makeStarter()
 }
 
 // 2.14.0: RENDER: 60 s of the battle as set now (a private engine, offline), saved as a WAV for the drag chip
+// (2.17.0: in the track's own output: stereo, binaural with Headphones on, 5.1 or 7.1, not stereo only)
 void SiegecraftEditor::renderBed()
 {
     std::vector<float> params ((size_t) proc.numParams());
@@ -1295,13 +1296,17 @@ void SiegecraftEditor::renderBed()
     const int pi = typed.getPresetIndex();
     const juce::String label = juce::isPositiveAndBelow (pi, typed.numPresets()) && ! typed.presetIsEdited() ? typed.presetName (pi) : juce::String ("Custom");
     const auto folder = sk::render::renderFolder ("Siegecraft");
-    const auto name = juce::File::createLegalFileName ("Siegecraft - " + label + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S"));
-    bedJob.request ([params, a, m, sd, rate, folder, name] (juce::File& out, const std::atomic<bool>& cancel)
+    const auto mode = (sk::OutMode) proc.getOutputMode();
+    const double lfe = proc.getParam (proc.lfeParam()) / 100.0;
+    const juce::String layout = mode == sk::OutMode::surround71 ? " 7.1" : mode == sk::OutMode::surround51 ? " 5.1"
+                              : mode == sk::OutMode::binaural ? " binaural" : "";
+    const auto name = juce::File::createLegalFileName ("Siegecraft - " + label + layout + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S"));
+    bedJob.request ([params, a, m, sd, rate, folder, name, mode, lfe] (juce::File& out, const std::atomic<bool>& cancel)
     {
-        std::vector<float> L, R;
-        if (! sk::render::renderOneShot<sgc::Dsp> (params, sd, rate, a, m, -1, kBedSeconds, cancel, L, R)) return false;
+        std::vector<std::vector<float>> ch;
+        if (! sk::render::renderBed<sgc::Dsp> (params, sd, rate, a, m, mode, lfe, kBedSeconds, cancel, ch)) return false;
         out = folder.getChildFile (name + ".wav");
-        if (! sk::render::writeWav (out, L, R, rate)) return false;
+        if (! sk::render::writeSpeakerWav (out, ch, rate)) return false;
         sk::render::pruneRenders (folder, 12);
         return true;
     });
