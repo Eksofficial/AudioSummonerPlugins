@@ -150,6 +150,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Surprise me** (Instruments) puts every knob somewhere new: the six big ones, Epic, Bass, OTT, Filter, each card's own knob, Level and Effect, and the handle in the picture. The preset, the sources, the effects, mute, solo and Distance stay. It used to load a random preset and swap sources.
 - **Epic** (Instruments) no longer strikes a crack and a blast of noise at the hit; it only adds the long, dark tail behind the sound. Changed sound: every Instruments preset and saved project with Epic up loses that added hit (Epic at 0 and World are the same as before). The Workshop's Epic never had one and is unchanged.
 - **Open** on a layer (Workshop) shows all of it on one page: engine, envelope, voices, sub, keys, both filters, routing, sends and the modulators. The second page, "Every setting", is gone. The menu on the timeline and Ties lead to the same page. Idol's bodies now have their own dial names there.
+
 ### Ashes, Ashes FX, Carrion, Gurdy and Pestilence retired; Cabal 1.26.5, CabalBench 0.1.1, CabalBenchFX 0.1.1 (2026-12-29)
 - Moved to `retired/`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-instruments.yml` and Build Sets 4 and 5. Last versions: Ashes 0.8.0, Ashes FX 0.8.0, Carrion 0.9.0, Gurdy 0.8.0, Pestilence 0.8.0.
 - **Cabal and its two benches** read Ashes' FFT (`AshesAnalysis.h`) and Gurdy's Hurdy-gurdy, Shawm and Old lute (`GurdyEngine.h`) from `retired/` now: only the paths changed, they sound the same.
