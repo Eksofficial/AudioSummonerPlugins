@@ -5,7 +5,7 @@
 // 0.2.0 adds a check for each fix of the 2026-12-12 audit (B1 to B11; "proto" runs the prototype's behaviour for a
 // before figure where it helps) and for each new feature (damping, bend, wheel, pedal, record, patterns and chain,
 // accents, the save format, the MIDI file, the stems).
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Gurdy/Source plugins/instruments/Gurdy/tests/gurdy_test.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Gurdy/Source retired/Gurdy/tests/gurdy_test.cpp
 #include "GurdyExport.h"
 #include <numeric>
 #include <chrono>

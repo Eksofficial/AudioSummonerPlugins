@@ -3,7 +3,7 @@
 #include "SkProcessor.h"
 #include "AshesDsp.h"
 
-// One source, two plugins: Ashes (the instrument) and Ashes FX (plugins/instruments/AshesFX, built with ASHES_FX=1: an effect
+// One source, two plugins: Ashes (the instrument) and Ashes FX (retired/AshesFX, built with ASHES_FX=1: an effect
 // for a track that also takes MIDI). Same parameters, same window; the effect opens on Afterimage with its own presets.
 #ifndef ASHES_FX
  #define ASHES_FX 0

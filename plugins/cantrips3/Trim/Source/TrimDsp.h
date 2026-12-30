@@ -4,8 +4,8 @@
 //
 // Every channel of the track (kit order L R C LFE Ls Rs Lsr Rsr; the host's own layout, placed by type: Traits kAllLayouts) goes through:
 //   Input Gain x Fine Trim -> DC Remove (5 Hz high-pass) -> polarity flip per channel (a 3 ms glide through zero)
-//   -> Auto Balance (the front pair: left and right brought to the same K-weighted loudness, the louder down and the quieter up by
-//      the same dB, learned over about 3 s while both sides have sound, held otherwise, at most Balance Range apart)
+//   -> Auto Balance (the front pair: left and right brought to the same plain level, the louder down and the quieter up by the same dB,
+//      at most Balance Range apart; it listens until it is sure, then locks: TrimBalance.h)
 //   -> Nudge (the front pair: the right or the left side later, a fractional delay; never earlier, so no latency)
 //   -> Swap L/R (every left and right pair) -> the mid/side stage (the front pair only)
 //   -> Auto Gain (Matterize's K-weighted 400 ms match: the loudness after the mid/side stage held at the loudness before it, up or down)
@@ -19,6 +19,7 @@
 // and rear pairs (M/S on Surrounds); a safety limiter after the Fader (Ceiling, instant, no look-ahead); output loudness (momentary and short-term LUFS)
 // and true peak; Auto Balance measures plain level (not K-weighted: a bright side is not a loud side), learns at once (a running mean over the first
 // 3 s, then about 3 s) and can be held.
+// 0.6.0: Auto Balance settles sooner and locks (TrimBalance.h); the locked amount is kept through stop and play and saved with the session.
 // Every gain, switch and swap glides, so nothing clicks. A mono track (the centre slot alone) has no pair: the stereo tools pass it.
 
 #include "SkDsp.h"
@@ -26,10 +27,13 @@
 #include "SkMeter.h"
 #include "SkMonitor.h"
 #include "TrimParams.h"
+#include "TrimBalance.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace trm
@@ -49,6 +53,7 @@ namespace trm
             float nudgeL = 0.0f, nudgeR = 0.0f;                     // samples
             float lufsM = -120.0f, lufsS = -120.0f, tpDb = -120.0f, limDb = 0.0f;   // the output: momentary and short-term loudness, true peak, the limiter's reduction
             float balEstDb = 0.0f; bool balHeard = false;           // what Auto Balance has measured: left minus right, in dB
+            int balState = Balance::waiting; float balProgress = 0.0f;   // Balance::State, and how close the lock is (0 to 1)
             int mask = 3;                                          // the kit slots the track has
             float gx[kGonio] = {}, gy[kGonio] = {};                // the goniometer: Side across, Mid up (the newest at gpos - 1)
             int gpos = 0;
@@ -66,11 +71,10 @@ namespace trm
             for (auto& m : meterLd) m.prepare (sr);
             for (auto& r : dring) r.assign ((size_t) ringN, 0.0);
             monitor.prepare (sr);
-            cBalP = coef (0.3); balR = std::exp (-twoPi * 60.0 / sr); balNeed = std::max (1, (int) (0.3 * sr / kBalBlock)); cLimRel = coef (0.08);
+            balR = std::exp (-twoPi * 60.0 / sr); balLen = std::max (1, (int) std::lround (Balance::kFrameSec * sr)); cLimRel = coef (0.08);
             c1ms = coef (0.001); c3ms = coef (0.003); c10ms = coef (0.010); c30ms = coef (0.030); c300ms = coef (0.3);
             cAutoDown = coef (0.4); cAutoUp = coef (0.6);
-            cBal = coef (0.5);
-            aBal = 1.0 - std::exp (-(double) kBalBlock / (3.0 * sr));   // the estimate: about 3 s of sound
+            cBal = coef (0.12);
             dcR = std::exp (-twoPi * 5.0 / sr);
             pkFall = std::pow (10.0, -1.0 / sr);                   // 20 dB a second
             gonioStep = std::max (1, (int) std::lround (sr / 12000.0));
@@ -97,7 +101,7 @@ namespace trm
             for (auto& m : meterIn) m.reset();
             for (auto& m : meterOut) m.reset();
             for (auto& m : meterLd) m.reset();
-            balEst = 0.0; balSeen = false; balCnt = 0; balG[0] = balG[1] = 1.0; balN = 0; balP[0] = balP[1] = 0.0; balX[0] = balX[1] = balY[0] = balY[1] = 0.0;
+            balCnt = 0; balG[0] = balG[1] = 1.0; balP[0] = balP[1] = 0.0; balX[0] = balX[1] = balY[0] = balY[1] = 0.0;
             for (auto& r : dring) std::fill (r.begin(), r.end(), 0.0);
             dwpos = 0; limG = 1.0; limRed = 0.0; tpHold = 0.0; tpAt = 0;
             for (int c = 0; c < 8; ++c) { gl[c] = glT[c]; dc[c] = dcT[c]; for (auto& h : tpRing[c]) h = 0.0; }
@@ -113,13 +117,31 @@ namespace trm
 
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
-        void command (int) {}
+        static constexpr int cmdListenAgain = 0;
+        void command (int c) { if (c == cmdListenAgain) bal.listenAgain(); }
+
+        // the locked balance, saved with the session (not with a preset: it belongs to the recording)
+        std::string saveExtra() const { const int m = bal.lockedMilliDb(); return m == Balance::kNone ? std::string() : "trimbal1 " + std::to_string (m); }
+        bool loadExtra (const std::string& t)
+        {
+            int m = Balance::kNone;
+            if (t.rfind ("trimbal1 ", 0) == 0) { char* end = nullptr; const long x = std::strtol (t.c_str() + 9, &end, 10); if (end != t.c_str() + 9 && std::abs (x) <= 24000) m = (int) x; }
+            return bal.stage (m);
+        }
+        // Lock Randomness starts the engine again from a clean copy on every play: a locked balance stays
+        struct Kept { Balance bal; bool full = false; };
+        void keepSwap (Kept& k)   // (called before the copy, then after it)
+        {
+            if (! k.full) { k.full = bal.worthKeeping(); if (k.full) k.bal = bal; }
+            else { bal = k.bal; k.full = false; }
+        }
         int getLatencySamples() const { return 0; }
         void setLayoutMask (int m) { mask = m == 0 ? 3 : m; }
         void setOffline (bool b) { offline = b; }   // the host is bouncing faster than real time: Check is for listening and stays out of it
 
         void setParams (const float* v)
         {
+            if (bal.takeStaged() && snap) cached = false;
             if (cached && std::memcmp (v, last, sizeof last) == 0) return;
             std::memcpy (last, v, sizeof last); cached = true;
             auto db = [] (double d) { return std::pow (10.0, d / 20.0); };
@@ -127,7 +149,6 @@ namespace trm
             gFadT = v[pFader] <= kGainFloor + 0.05f ? 0.0 : db (v[pFader]);
             cFader = coef (std::max (0.001, (double) v[pGlide] * 0.001 * 0.25));   // the glide time reaches about 98 % (four time constants)
             autoOn = v[pAuto] > 0.5f;
-            balOn = v[pAutoBal] > 0.5f;
             balRange = std::clamp ((double) v[pBalRange], 1.0, 12.0);
             for (int c = 0; c < 8; ++c) sgT[c] = v[pFlip0 + c] > 0.5f ? -1.0 : 1.0;
             const double nd = std::clamp ((double) v[pNudge], -10.0, 10.0) * 0.001 * sr;
@@ -145,7 +166,13 @@ namespace trm
                 monoBelow = mb;
                 if (mb >= 1.0) { hpS[0].highpass (sr, mb, 0.5411961); hpS[1].highpass (sr, mb, 1.3065630); }        // a 4th-order Butterworth in two stages
             }
-            balHold = v[pBalHold] > 0.5f;
+            const bool bOn = v[pAutoBal] > 0.5f, bHold = v[pBalHold] > 0.5f;
+            if (! snap)   // (a session's first values are no switching)
+            {
+                if ((balOn && ! bOn) || (balHold && ! bHold)) bal.listenAgain();   // switched off, or the hold let go: it forgets and listens afresh
+                else if (bHold && ! balHold && bOn) bal.lockNow();
+            }
+            balOn = bOn; balHold = bHold;
             limOn = v[pLimit] > 0.5f; ceilLin = db (std::clamp ((double) v[pCeil], -12.0, 0.0));
             surrOn = v[pSurrMs] > 0.5f;
             for (int c = 0; c < 8; ++c) glT[c] = db ((double) v[pLvl0 + c]);
@@ -167,6 +194,8 @@ namespace trm
                 monoMix = monoMixT; surrMix = surrOn ? 1.0 : 0.0;
                 for (int c = 0; c < 8; ++c) { sg[c] = sgT[c]; gl[c] = glT[c]; dc[c] = dcT[c]; }
                 mode = modeT; checkMode = offline ? 0 : checkT;
+                balG[0] = balG[1] = 1.0;
+                if (balOn) { const double f = balFix(); balG[0] = std::pow (10.0, -f / 40.0); balG[1] = std::pow (10.0, f / 40.0); }   // what is known already is right from the first sample
             }
         }
 
@@ -183,7 +212,8 @@ namespace trm
             vw.autoDb = (float) (20.0 * std::log10 (std::max (1.0e-6, autoG)));
             vw.balFixDb = (float) (20.0 * std::log10 (std::max (1.0e-6, balG[1]) / std::max (1.0e-6, balG[0])));
             vw.lufsM = (float) loud (meterLd); vw.lufsS = (float) loudS (meterLd); vw.tpDb = (float) (20.0 * std::log10 (std::max (1.0e-6, tpHold)));
-            vw.limDb = (float) (20.0 * std::log10 (std::max (1.0e-6, limG))); vw.balEstDb = (float) balEst; vw.balHeard = balSeen;
+            vw.limDb = (float) (20.0 * std::log10 (std::max (1.0e-6, limG))); vw.balEstDb = (float) bal.value(); vw.balHeard = bal.heard();
+            vw.balState = (int) bal.state(); vw.balProgress = (float) bal.progress();
             vw.nudgeL = (float) dL; vw.nudgeR = (float) dR; vw.mask = mask;
             std::memcpy (vw.gx, gx, sizeof gx); std::memcpy (vw.gy, gy, sizeof gy); vw.gpos = gonioPos; vw.sr = sr;
         }
@@ -361,42 +391,29 @@ namespace trm
             return ((c3 * f + c2) * f + c1) * f + c0;
         }
 
-        // Auto Balance: each side's plain level (power after a 60 Hz high-pass, 0.3 s smoothing; K-weighting would call a bright side loud),
-        // read every kBalBlock samples; while both sides have sound the difference (in dB) is a running mean over the first 3 s of sound,
-        // then a 3 s average; the louder side goes down and the quieter up by half of it each (Hold freezes what was learned)
+        // Auto Balance: each side's plain level (power after a 60 Hz high-pass; K-weighting would call a bright side loud) goes to TrimBalance.h
+        // in 48 ms frames; the louder side goes down and the quieter up by half of what it finds each
+        double balFix() const { return std::clamp (bal.value(), -balRange, balRange); }   // left minus right, in dB
         void balance (double* x)
         {
-            if (balOn)
+            if (balOn && ! bal.lockedIn())
             {
                 for (int k = 0; k < 2; ++k)
                 {
                     const double y = balR * (balY[k] + x[k] - balX[k]); balX[k] = x[k]; balY[k] = y;
-                    balP[k] += (y * y - balP[k]) * cBalP;
+                    balP[k] += y * y;
                 }
-                if (++balCnt >= kBalBlock)
-                {
-                    balCnt = 0;
-                    if (! balHold && balP[0] > kBalGate && balP[1] > kBalGate)   // both sides have sound: learn (a pause, or one silent side, holds)
-                    {
-                        const double d = std::clamp (10.0 * std::log10 (balP[0] / balP[1]), -40.0, 40.0);
-                        ++balN;
-                        if (balN >= balNeed)
-                        {
-                            if (! balSeen) { balEst = d; balSeen = true; }
-                            else balEst += (d - balEst) * std::max (aBal, 1.0 / (double) (balN - balNeed + 2));
-                        }
-                    }
-                }
+                if (++balCnt >= balLen) { bal.frame (balP[0] / balCnt, balP[1] / balCnt); balCnt = 0; balP[0] = balP[1] = 0.0; }
             }
-            const double fix = balOn && balSeen ? std::clamp (balEst, -balRange, balRange) : 0.0;   // left minus right, in dB
-            const double tL = std::pow (10.0, -fix / 40.0), tR = std::pow (10.0, fix / 40.0);   // left -fix/2 dB, right +fix/2 dB
+            const double fix = balOn ? balFix() : 0.0;
+            if (fix != balFixAt) { balFixAt = fix; balT[0] = std::pow (10.0, -fix / 40.0); balT[1] = std::pow (10.0, fix / 40.0); }   // left -fix/2 dB, right +fix/2 dB
             const double cb = balOn ? cBal : c30ms;   // (off: back to unity in about 0.1 s)
-            balG[0] += (tL - balG[0]) * cb; balG[1] += (tR - balG[1]) * cb;
-            if (! balOn && std::abs (balG[0] - 1.0) < 1.0e-6 && std::abs (balG[1] - 1.0) < 1.0e-6)
+            for (int k = 0; k < 2; ++k)
             {
-                balG[0] = balG[1] = 1.0; balSeen = false; balEst = 0.0; balN = 0; balP[0] = balP[1] = 0.0;
+                balG[k] += (balT[k] - balG[k]) * cb;
+                if (std::abs (balG[k] - balT[k]) < 1.0e-6) balG[k] = balT[k];
+                x[k] *= balG[k];
             }
-            x[0] *= balG[0]; x[1] *= balG[1];
         }
 
         // BS.1770 sums the power of each channel (the LFE left out): four stereo meters, (L R) (C) (Ls Rs) (Lsr Rsr)
@@ -438,10 +455,9 @@ namespace trm
         bool autoOn = false; double autoG = 1.0, autoTargetDb = 0.0; int autoCnt = 0;
         std::array<sk::LoudMeter, 4> meterIn, meterOut;
         // Auto Balance
-        static constexpr int kBalBlock = 256;
-        static constexpr double kBalGate = 1.0e-7;   // power (about -70 dBFS RMS): below it a side counts as silent
-        bool balOn = false, balSeen = false, balHold = false; double balRange = 12.0, balEst = 0.0, balG[2] = { 1.0, 1.0 }, cBal = 0.001, aBal = 0.001; int balCnt = 0, balN = 0, balNeed = 1;
-        double balP[2] = {}, balX[2] = {}, balY[2] = {}, cBalP = 0.001, balR = 0.99;
+        Balance bal;
+        bool balOn = false, balHold = false; double balRange = 12.0, balG[2] = { 1.0, 1.0 }, balT[2] = { 1.0, 1.0 }, balFixAt = 0.0, cBal = 0.001; int balCnt = 0, balLen = 2304;
+        double balP[2] = {}, balX[2] = {}, balY[2] = {}, balR = 0.99;
         // 0.4.0: a level and a delay for every channel, M/S on the surrounds, the limiter, the output loudness and true peak
         double gl[8] = { 1, 1, 1, 1, 1, 1, 1, 1 }, glT[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
         double dc[8] = {}, dcT[8] = {};

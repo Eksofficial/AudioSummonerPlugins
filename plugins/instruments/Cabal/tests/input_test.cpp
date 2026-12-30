@@ -1,5 +1,5 @@
 // Cabal FX: the track's input as a ninth layer. Parts, to run side by side: 1 the way through, latency, Mix, block sizes; 2 ties to the input; 3 ties from the input; 4 trigger; 5 surround, presets, allocations, CPU.
-// g++ -std=c++17 -O2 -I ../../../Common/Source/SummonerKit -I Source -I ../Ashes/Source -I ../Gurdy/Source -I ../Forged/Source tests/input_test.cpp   then   ./a.out 1 .. 5 (none = all)
+// g++ -std=c++17 -O2 -I ../../../Common/Source/SummonerKit -I Source -I ../../../retired/Ashes/Source -I ../../../retired/Gurdy/Source -I ../Forged/Source tests/input_test.cpp   then   ./a.out 1 .. 5 (none = all)
 #define CABAL_FX 1
 #define RIG_WATCH_NEW 1
 #include "rig.h"
