@@ -864,14 +864,19 @@ no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono,
 
 ## Scour - extreme restoration and removal (cantrips3, 2026-12-21)
 (0.6.0 (see VERSIONS.md "Scour 0.6.0": De-bleed, Learn Hum, What Changed, A/B), 0.5.0 (see VERSIONS.md "Scour 0.5.0": De-clip, De-plosive and Wind, Bypass for each module, latency 67 ms), 0.4.0 (every channel pair is scoured, Ghost Out adds to the track instead of overwriting, a faster Denoise start, files decoded off the window thread, a Light skin); the lines below describe 0.3.0 where they say "the front pair is scoured"; free (no key yet: say if it should be paid); 33 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic
-signals.) Five modules on one shared engine; every module has **Remove** (0 to 400 %: 100 % is the clean point, past it it keeps cutting), **Keep** (hear only
-what it removed; several Keeps add) and **Ghost** (what it removed, back in at -60 (off) to +12 dB, or out on its own pair). **Morph**: 0 the original, 50 the
-scoured sound (the default), 100 only what was removed. **Order**: eight chains. **Ghost Out**: Mix, or Channels 3-4 (the track's third and fourth channels in the
+signals.) Five modules on one shared engine; every module has **Remove** (0 to 400 %: 100 % is the clean point, past it it keeps cutting), **Delta** (Keep before 0.8.0: hear only
+what it removed; several Deltas add) and **Ghost** (what it removed, back in at -60 (off) to +12 dB, or out on its own pair). **Morph**: 0 the original, 50 the
+scoured sound (the default), 100 only what was removed. **Order**: any (0.8.0, below). **Ghost Out**: Mix, or Channels 3-4 (the track's third and fourth channels in the
 host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound stays on 1 and 2; a mono or stereo track has none, so the Ghosts stay in the mix, 0.4.1). Latency LT + N = 3072 samples at 44.1 / 48 kHz (64 ms),
 6144 at 96 kHz, in every order. Mono and stereo are scoured; on a surround track the front pair is scoured and the other channels pass, in line.
+- **Any order (0.8.0)**: `ScourParams.h` `Chain`; `order` 0 to 7 are the ready-made ones, 8 (Your own) reads `chain`, the order's number among 362880. `ScourDsp.h` `Plan` turns
+  a chain into units: neighbours share a stage (the pre-stage's four in the order Clip, Bleed, Pop, Wind; De-click and Hum either way; the spectral three in any order), the
+  rest get a copy of their own. Latency is the sum: P (3 ms) a pre-stage, LT (21 ms) a time stage, N (43 ms) a spectral one: 67 ms usual, 184 ms at worst. Denoise's print,
+  De-bleed's filter and De-reverb's measured room move with their module. CPU at worst about 1.3 to 1.4 times the usual order. De-clip after a module that changes the wave finds few flat tops: put it first.
+  Test: `tests/t_order.cpp` (one engine in an order = two Scours in a row).
 - **The spectral stage** (`ScourSpectral.h`): one STFT for both channels (N 2048 / 4096 / 8192 by sample rate, hop N / 4, square-root Hann in and out, the two
   channels packed in one complex FFT). Each module is a real gain per bin; what it removed is (1 - G) X. Three spectra are rebuilt each frame: the scoured sound,
-  the removed parts weighted for the main output, and for the ghost pair, so every layer lines up exactly (Keep + scoured = the original within 1e-10).
+  the removed parts weighted for the main output, and for the ghost pair, so every layer lines up exactly (Delta + scoured = the original within 1e-10).
   - **Denoise**: the print is Adaptive (minimum statistics on the smoothed power, six quarter seconds, x 2.5 for the bias; capped at twice the median of the
     bins around it, so a steady tone is not taken for noise), Learned (LEARN: the mean power while on; saved with the session) or Dropped (drop a sound on the
     window: its mean spectrum, sent to the engine in pieces). Print Level moves it. Gain sqrt (1 - a N / P), a = Remove x Berouti's over-subtraction (4 at 0 dB
@@ -887,7 +892,7 @@ host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound s
     last residual over half of it; the region is drawn again by the predictor run forwards and backwards, crossfaded. Longer than Click Width: left alone, or past
     200 % cut to Click Width (transients go).
   - **Crackle & Hum**: notches on the mains (Auto 50 / 60 from three harmonics of each, or set; Fine +-3 Hz) and up to 40 harmonics, in series (true nulls),
-    Notch Width widening past 100 %; and the de-clicker hunting events under 0.3 ms at 6 / (Crackle x Remove). Its Keep and Ghost are the hum and the crackle.
+    Notch Width widening past 100 %; and the de-clicker hunting events under 0.3 ms at 6 / (Crackle x Remove). Its Delta and Ghost are the hum and the crackle.
 - **Offline test results** (`tests/t_scour.cpp`, 161 checks, synthetic material built to show each module): all off passes exactly in every order; a 1 kHz tone
   in white noise: SNR up 15.6 dB (Adaptive), 16.3 (Learned), 16.5 (Dropped), the tone within 0.1 dB; steady noise -16.4 dB at 100 %, -40 dB at 400 %; a synthetic
   room (RT60 1.2 s): the tail -6.3 dB, the bursts -0.2 dB, RT measured 1.17 s at 1 kHz; spikes on a two-tone signal: error -44 dB (on white noise -9 dB: what is
@@ -896,11 +901,11 @@ host's order: Ls Rs on a quad track, C and LFE on 5.1 and 7.1; the clean sound s
   44.1 / 48 / 96 kHz finite; stereo with every module on about 3 % of real time at 48 kHz, 8 % at 96 kHz on this machine.
 - **Not in 0.1.0**: surround channels other than the front pair are not scoured; the de-reverb and denoise numbers are from synthetic tests only (real rooms,
   real voices and real hiss are what tunes them); no spectral repair or paint.
-- **Window (0.3.0, Rite 2.0, `ScourEditor.cpp`)**: the screen holds the chain (five nodes in the order they run, lit when on, KEEP under a kept one; click
-  one to pick it) over the spectrum (in, out, what Denoise, De-reverb and De-ess take in their colours, the print dashed, the hum's harmonics). The switch picks
-  a module (Noise, Room, Click, Ess, Hum) and the controls follow it: cells On and Keep, two of its settings (Denoise: Noise Print, Freeze; De-reverb: Decay,
+- **Window (0.3.0, Rite 2.0, `ScourEditor.cpp`)**: the screen holds the chain (five nodes in the order they run, lit when on, DELTA under one that plays only what it removes; click
+  one to pick it, drag it to move it) over the spectrum (in, out, what Denoise, De-reverb and De-ess take in their colours, the print dashed, the hum's harmonics). The switch picks
+  a module (Noise, Room, Click, Ess, Hum) and the controls follow it: cells On, Delta and Bypass, two of its settings (Denoise: Noise Print, Freeze; De-reverb: Decay,
   Auto Decay; De-click: clicks found each second and the latency, both read-outs; De-ess: Band, Sensitivity; Crackle & Hum: Mains, Crackle) and the Rite's dials Ghost,
-  Remove (larger) and one more (Floor, Tail Starts, Click Width, Range, Harmonics). Order and Ghost Out are cells, Learn is the pill, Morph and Output are the rows at the foot.
+  Remove (larger) and one more (Floor, Tail Starts, Click Width, Range, Harmonics). Ghost Out is a cell, Learn is the pill (on Noise, and Learn Hum on Hum), Morph and Output are the rows at the foot.
   Gear: Denoise smooth and print level, De-reverb floor and smooth, Hum fine tune and notch width, Clear Prints. Drop a sound on the window for the print.
 - Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Scour/Source plugins/cantrips3/Scour/tests/t_scour.cpp -o t_scour && ./t_scour`
 
