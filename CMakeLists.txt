@@ -92,6 +92,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Forsaken/plugin.cmake)
 
 # Rack (Sanctum: the mixing rack)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/rack/Sanctum/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/rack/Sanctum2/plugin.cmake)
 
 # Alternative (Vessel, Exorcist, Herald, Coven, Aether, Revenant, Atlas, Cataclysm, Orbit, Gallows, Conflagration, Puppeteer)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Vessel/plugin.cmake)

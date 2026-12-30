@@ -105,6 +105,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.2 |
 | | | Sanctum | 0.16.0 |
+| | | Sanctum2 | 2.0.0 |
 | | | Gurdy (retired) | 0.8.0 |
 | | | Forged | 0.8.0 |
 | | | Pestilence (retired) | 0.8.0 |
@@ -146,6 +147,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Sanctum2 2.0.0 (2026-12-30): new, six dials in place of the rack
+- Weight, Bite, Punch, Dirt, Close, Space, each with a card of the first Sanctum behind it that you can swap (20, and two limiters), pushed far past the old ranges. The chosen card stands full size in the middle and its knobs work.
+- Same loudness, Changes, Limit, Listen, 43 presets. The window's frames, dials and keys are rendered in Blender like the cards.
+- Its own plugin id: projects with the first Sanctum keep it. `docs/SANCTUM2.md`.
+
 ### Deadfall 0.13.0, Caltrop 0.11.0, Springald 0.11.0, Testudo 0.11.0, Palisade 0.8.0 (2026-12-30): a preset brings its pattern
 - **Choosing a preset loads its pattern too**, in the window or from the DAW, with its key, scale, length and swing. It goes into the letter on show; the other three of A to D, Host and Play stay. While it plays it goes on at its place in the bar.
 - **Your edited pattern is one Undo away** (the strip's Edit menu), however many presets you looked through. The new sound stays.

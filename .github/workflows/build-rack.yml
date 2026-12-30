@@ -11,6 +11,10 @@ on:
         description: 'Sanctum'
         type: boolean
         default: false
+      sanctum2:
+        description: 'Sanctum 2'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -26,5 +30,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Sanctum
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  sanctum2:
+    if: ${{ inputs.sanctum2 }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Sanctum2
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
