@@ -104,6 +104,7 @@ void SiegeMap::tick()
 {
     haveView = typed.copyView (view) || haveView;
     if (! haveView) return;
+    gateShake *= 0.88f;
     const auto you = youPos();
     for (int i = 0; i < MAXE; ++i)
     {
@@ -121,6 +122,8 @@ void SiegeMap::tick()
         t.back() = p;
         if (fresh && e.type == Dsp::tHoof && time - lastHoof > 0.09) { lastHoof = time; addFx (fxHoof, p, {}, actColour (uCavalry)); }
         if (fresh && e.type == Dsp::tSteel && time - lastNear > 0.15 && p.getDistanceFrom (you) < 40.0f) { lastNear = time; addFx (fxLand, p, {}, unitColour (uWall)); }
+        if (fresh && e.type == Dsp::tPelt && time - lastKnock > 0.1) { lastKnock = time; addFx (fxHoof, p, {}, skc::spark); }
+        if (fresh && e.type == Dsp::tDoor) gateShake = 1.0f;
         lastType[(size_t) i] = e.type;
         flare[(size_t) i] *= 0.88f;
     }
@@ -201,6 +204,47 @@ void SiegeMap::drawFx (juce::Graphics& g)
             if (u >= 0.0f && u < 1.0f) ring (g, p, (5.0f + 38.0f * std::sqrt (u)) * k, actColour (uSiege), 0.85f * (1.0f - u), 2.4f - 1.4f * u);
         }
     }
+}
+
+float SiegeMap::wallBearing() const
+{
+    float sx = 0.0f, sy = 0.0f;
+    for (int u = 0; u < kUnits; ++u)
+    {
+        const float l = param (unitLevel (u)), a = param (unitBear (u)) * juce::MathConstants<float>::pi / 180.0f;
+        sx += l * std::sin (a); sy += l * std::cos (a);
+    }
+    return std::atan2 (sx, sy);
+}
+
+// 2.16.0 Inside Walls: a ring of stone round you with its gate toward the enemy; knocks spark on it and the gate shakes
+void SiegeMap::drawWalls (juce::Graphics& g, float amount)
+{
+    if (amount <= 0.0f) return;
+    const float wx = haveView ? view.lx : 0.0f, wy = haveView ? view.ly : 0.0f, gate = wallBearing();
+    constexpr float R = 22.0f, half = 0.42f;
+    auto at = [&] (float a, float m) { return toScreen (wx + m * std::sin (a), wy + m * std::cos (a)); };
+    const float alpha = 0.3f + 0.55f * amount;
+    juce::Path wall, stones;
+    constexpr int N = 56;
+    for (int i = 0; i <= N; ++i)
+    {
+        const float a = gate + half + (juce::MathConstants<float>::twoPi - 2.0f * half) * (float) i / (float) N;
+        const auto p = at (a, R);
+        if (i == 0) wall.startNewSubPath (p); else wall.lineTo (p);
+        if (i % 4 == 2) { const auto q = at (a, R * 1.16f); stones.startNewSubPath (p); stones.lineTo (q); }   // merlons
+    }
+    g.setColour (skc::steel.withAlpha (alpha));
+    g.strokePath (wall, juce::PathStrokeType (2.6f));
+    g.strokePath (stones, juce::PathStrokeType (2.2f));
+    // the gate: two posts and the leaf between them
+    const float jit = gateShake * 2.6f * std::sin ((float) time * 62.0f);
+    const auto a = at (gate - half, R), b = at (gate + half, R);
+    const juce::Point<float> off (jit * std::cos (gate), jit * std::sin (gate));
+    g.setColour (skc::brass.withAlpha (juce::jmin (1.0f, alpha + 0.4f * gateShake)));
+    g.drawLine ({ a + off, b + off }, 3.2f);
+    for (const auto& p : { a, b }) g.fillRect (p.x - 2.5f, p.y - 2.5f, 5.0f, 5.0f);
+    if (gateShake > 0.05f) glow (g, at (gate, R), 14.0f, skc::brass, 0.5f * gateShake);
 }
 
 void SiegeMap::drawTrail (juce::Graphics& g, int i, juce::Colour c, float headR)
@@ -328,6 +372,8 @@ void SiegeMap::paint (juce::Graphics& g)
             }
         }
 
+    drawWalls (g, param (pInside) / 100.0f);
+
     // events
     if (haveView)
         for (int i = 0; i < MAXE; ++i)
@@ -339,6 +385,12 @@ void SiegeMap::paint (juce::Graphics& g)
             const float fl = flare[(size_t) i];
             switch (e.type)
             {
+                case Dsp::tDoor:     // the gate is drawn with the walls
+                    break;
+                case Dsp::tPelt:
+                    g.setColour (skc::spark.withAlpha (0.35f + 0.65f * juce::jmax (en, fl)));
+                    g.fillEllipse (p.x - 1.8f, p.y - 1.8f, 3.6f, 3.6f);
+                    break;
                 case Dsp::tRumble:   // the tread underneath and the swing before a blow are heard, not drawn
                 case Dsp::tLead: break;
                 case Dsp::tSteel:
@@ -1120,6 +1172,11 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
         b->setTooltip ("Roll a new battle: new random choices for every sound. With Lock Randomness on, the new battle is the one that repeats.");
         b->onClick = [this] { typed.reroll(); };
         plate (std::move (b), { 14, 178, 176, 24 });
+    }
+    {   // 2.16.0: behind castle walls, on the map's right column under the route
+        auto r = std::make_unique<sk::ui::Row> (proc, pInside, "Inside Walls");
+        r->setStacked (true);
+        plate (std::move (r), { 672, 126, 172, 36 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("YOUR SOUNDS...");

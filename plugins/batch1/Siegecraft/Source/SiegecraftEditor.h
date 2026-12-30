@@ -64,7 +64,10 @@ private:
     std::array<std::array<juce::Point<float>, TRAIL>, MAXE> trail {};
     std::array<float, sgc::kUnits> lastPulse {};
     std::array<double, sgc::kUnits> lastAct { -100.0, -100.0, -100.0, -100.0 };
-    double lastHoof = -100.0, lastNear = -100.0;
+    double lastHoof = -100.0, lastNear = -100.0, lastKnock = -100.0;
+    float gateShake = 0.0f;   // the gate on the map jitters while it rattles
+    float wallBearing() const;   // which way the castle's gate faces: toward the enemy
+    void drawWalls (juce::Graphics& g, float amount);
     void addFx (int kind, juce::Point<float> a, juce::Point<float> b, juce::Colour c);
     void drawFx (juce::Graphics& g);
     void drawTrail (juce::Graphics& g, int i, juce::Colour c, float headR);

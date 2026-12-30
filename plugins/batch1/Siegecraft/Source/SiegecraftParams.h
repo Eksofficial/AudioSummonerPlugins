@@ -20,6 +20,7 @@ namespace sgc
         pFromInput,
         pHaze, pEcho,
         pFar,
+        pInside,
         kNumParams
     };
 
@@ -93,6 +94,7 @@ namespace sgc
         sk::cont ("haze",        "Haze",    0.0f, 100.0f, 1.0f,  80.0f, 0, "%"),
         sk::cont ("echo",        "Distant Echo",     0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::cont ("farBattle",   "Far Battle",       0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
+        sk::cont ("insideWalls", "Inside Walls",     0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -116,7 +118,7 @@ namespace sgc
                                       { pCavDist, 120 }, { pSiege, 55 }, { pReverb, 35 }, { pDecay, 3.0f }, { pLevel, 1 }, { pSwell, 70 }, { pPitchSpread, 65 }, { pVariation, 75 }, { pMurmur, 15 }, { pHaze, 45 }, { pEcho, 40 }, { pArchBear, 10 }, { pWallBear, 10 } } },
             { "Siege Engines Only", { { pFar, 0 }, { pRoar, 20 }, { pDrums, 20 }, { pFury, 65 }, { pSpread, 60 }, { pWall, 0 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 100 }, { pSiegeDist, 160 }, { pReverb, 50 }, { pDecay, 4.5f }, { pSwell, 50 }, { pPitchSpread, 50 }, { pVariation, 60 }, { pMurmur, 15 }, { pHaze, 40 }, { pEcho, 50 } } },
             { "Skirmish at Dawn",   { { pFury, 40 }, { pSpread, 50 }, { pWall, 70 }, { pWallDist, 70 }, { pArchers, 30 }, { pCavalry, 15 }, { pSiege, 0 }, { pReverb, 30 }, { pDecay, 2.6f }, { pSwell, 40 }, { pPitchSpread, 45 }, { pVariation, 55 }, { pMurmur, 25 }, { pHaze, 45 }, { pEcho, 35 }, { pArchBear, -20 }, { pWallBear, 20 } } },
-            { "Gate Battering",     { { pFury, 80 }, { pSpread, 30 }, { pWall, 60 }, { pWallDist, 30 }, { pArchers, 55 }, { pArchDist, 80 }, { pCavalry, 0 },
+            { "Gate Battering",     { { pInside, 70 }, { pFury, 80 }, { pSpread, 30 }, { pWall, 60 }, { pWallDist, 30 }, { pArchers, 55 }, { pArchDist, 80 }, { pCavalry, 0 },
                                       { pSiege, 45 }, { pSiegeDist, 90 }, { pReverb, 40 }, { pDecay, 3 }, { pSwell, 60 }, { pPitchSpread, 35 }, { pVariation, 45 }, { pMurmur, 15 }, { pHaze, 35 }, { pEcho, 40 }, { pArchBear, 30 }, { pWallBear, 0 } } },
             { "Trebuchet Barrage",  { { pFury, 70 }, { pSpread, 45 }, { pWall, 0 }, { pArchers, 10 }, { pCavalry, 0 }, { pSiege, 100 }, { pSiegeDist, 250 },
                                       { pReverb, 50 }, { pDecay, 4 }, { pLevel, 4 }, { pSwell, 55 }, { pPitchSpread, 40 }, { pVariation, 50 }, { pMurmur, 15 }, { pHaze, 40 }, { pEcho, 50 }, { pArchBear, -35 } } },
@@ -186,6 +188,7 @@ namespace sgc
             case pWaveLen: return "How long one wave of the battle takes, from muster to lull (Battle Flow: Waves).";
             case pMurmur: return "A low, dark, steady bed of your Ambience sounds under everything, whatever the fight is doing (Warband's Murmur): far-off wind, a field, a camp. It is there when the Army Roar is off, so a quiet scene is never empty. 0 = none.";
             case pEcho: return "The echo of a far army: everything that is going on comes back dark and late (a third of a second, then a little over half a second) from the hills and the walls, and it rises with the distance. 0 = none.";
+            case pInside: return "Behind castle walls: the army outside is muffled, the stone echoes, arrows and shells pelt the wall around you (some clear it) and the gate rattles. 0 = out in the open field, where one arrow or shell in five comes at you and the rest hit the Shield Wall.";
             case pFar: return "A battle beyond the battle: your own steel, impacts, hooves and siege, far behind the regiments, dark and wet and spread wide. It thickens with Fury and gives way under the hits in front, over a low tread of feet and hooves. 0 = none.";
             case pHaze: return "How far away everything sounds. The far sounds lose their top end and sit back until they are mostly low end; the close ones are spared most of it. Low is a clear, close battle; high is a battle heard across a valley.";
             case pRoar: return "The swell of the whole field: overlapping slices of your Ambience sounds from where the fighting is. It rises with Fury and bursts at the clash.";
