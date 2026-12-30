@@ -16,8 +16,9 @@ namespace rev
         pSens, pPause,
         pVoice, pLevel, pSolo,
         pOutput,
-        pMode,                       // Render (arm, play, drag out the render), Live (the look-ahead on the track) or Tension (Gallows, folded in)
-        // Tension mode (2.0.0)
+        pMode,                       // Render (arm, play, drag out the render) or Live (the look-ahead on the track); Tension only in projects saved before 2.9.0
+        // Tension (2.0.0 to 2.8.1): no longer in the window, the presets or the help. The parameters stay, in their places, so that a project saved
+        // with it plays as it did and no automation moves.
         pTLength, pTShape, pTHush, pTAfter, pTOpen, pTClosed, pTSag, pTPulse, pTPulseDepth, pTTone, pTBuildLvl, pTBlowLvl,
         kNumParams
     };
@@ -64,6 +65,15 @@ namespace rev
         sk::cont ("tblowlvl",  "Blow Level",    -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
     };
 
+    // A project keeps the number of its preset. 2.9.0 took nine out: where each of the 25 before it stands now (-1 = gone).
+    constexpr int kPresetList = 2;   // (this list; a project from before 2.9.0 names none)
+    inline int presetFromList1 (int old)
+    {
+        if (old < 0 || old > 24) return old < 0 ? old : -1;
+        if (old < 13) return old;
+        return old == 21 ? 13 : old == 22 ? 14 : old == 24 ? 15 : -1;
+    }
+
     inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p =
@@ -81,19 +91,9 @@ namespace rev
             { "Dark Choir Behind",  { { pPitch, -12 }, { pShimmer, 100 }, { pWidth, 100 }, { pLevel, -4 }, { pDark, 5000 }, { pTail, 3.0f }, { pCurve, 35 }, { pGap, 50 }, { pVoice, -3 } } },
             { "Gap For The Hit",    { { pGap, 120 }, { pCurve, 50 }, { pTail, 1.6f }, { pSize, 60 }, { pDark, 6000 }, { pWidth, 85 }, { pLevel, -2 }, { pVoice, -1 } } },
             { "Swell Only (Layer)", { { pSolo, 1 }, { pTail, 2.4f }, { pSize, 70 }, { pDark, 5500 }, { pWidth, 100 }, { pCurve, 20 } } },
-            // Tension (from Gallows): the build, the hush, and your own sound as the blow
-            { "Tension: Trailer Hit",   { { pMode, 2 }, { pTShape, 60 }, { pTOpen, 12000 }, { pTTone, 5000 } } },
-            { "Tension: Boss Reveal",   { { pMode, 2 }, { pTLength, 12 }, { pTShape, 70 }, { pTHush, 900 }, { pTAfter, 6 }, { pTClosed, 200 }, { pTSag, -7 }, { pTOpen, 10000 }, { pTPulse, 5 }, { pTPulseDepth, 40 }, { pTTone, 3500 } } },
-            { "Tension: Spell Cast",    { { pMode, 2 }, { pTLength, 3 }, { pTHush, 150 }, { pTAfter, 2 }, { pTOpen, 18000 }, { pTClosed, 900 }, { pTSag, -3 }, { pTPulse, 16 }, { pTPulseDepth, 60 }, { pTShape, 45 }, { pTTone, 9000 }, { pTBuildLvl, -1 } } },
-            { "Tension: Horror Sting",  { { pMode, 2 }, { pTLength, 5 }, { pTShape, 80 }, { pTHush, 1200 }, { pTSag, -10 }, { pTClosed, 150 }, { pTPulse, 3 }, { pTPulseDepth, 70 }, { pTAfter, 5 }, { pTTone, 2800 }, { pTOpen, 8000 }, { pTBuildLvl, -2 }, { pTBlowLvl, 0 } } },
-            { "Tension: Level Transition", { { pMode, 2 }, { pTLength, 4 }, { pTHush, 300 }, { pTAfter, 2.5f }, { pTPulse, 6 }, { pTPulseDepth, 25 }, { pTSag, -2 }, { pTShape, 40 }, { pTOpen, 14000 }, { pTClosed, 700 }, { pTTone, 6000 } } },
-            { "Tension: Held Breath",   { { pMode, 2 }, { pTLength, 8 }, { pTShape, 85 }, { pTHush, 1800 }, { pTAfter, 4 }, { pTPulseDepth, 15 }, { pTSag, -1 }, { pTOpen, 9000 }, { pTClosed, 300 }, { pTPulse, 2.5f }, { pTTone, 4000 } } },
-            { "Tension: Heartbeat Rising", { { pMode, 2 }, { pTLength, 7 }, { pTPulse, 3.5f }, { pTPulseDepth, 85 }, { pTSag, -2 }, { pTClosed, 500 }, { pTHush, 700 }, { pTShape, 65 }, { pTOpen, 10000 }, { pTAfter, 4 }, { pTTone, 3500 } } },
-            { "Tension: Sinking Dread", { { pMode, 2 }, { pTLength, 9 }, { pTSag, -12 }, { pTClosed, 120 }, { pTShape, 35 }, { pTPulseDepth, 10 }, { pTAfter, 6 }, { pTTone, 2200 }, { pTOpen, 7000 }, { pTPulse, 2 }, { pTHush, 1500 } } },
             { "Gentle Reverse Verb", { { pLevel, -6 }, { pDark, 8000 }, { pTail, 1.4f }, { pSize, 45 }, { pWidth, 70 }, { pCurve, 10 }, { pVoice, -1 }, { pGap, 20 } } },
-            // 2.1: presets that use Phrase Source, Sensitivity, Pause, Voice and the Tension build / blow levels
+            // 2.1: presets that use Phrase Source, Sensitivity, Pause, Voice
             { "Sensitive Whisper Swell", { { pTail, 3 }, { pSize, 85 }, { pSens, 80 }, { pPause, 350 }, { pVoice, -3 }, { pLevel, -10 }, { pDark, 6000 }, { pWidth, 100 }, { pCurve, 25 }, { pSource, 3.5f } } },
-            { "Tension Build Loud Blow", { { pTail, 2.5f }, { pSize, 75 }, { pTBuildLvl, -3 }, { pTBlowLvl, 3 }, { pTLength, 6 }, { pTHush, 40 }, { pTPulseDepth, 60 }, { pTSag, -6 }, { pTShape, 60 }, { pTClosed, 300 }, { pTPulse, 8 }, { pTAfter, 2.5f }, { pTTone, 4500 } } },
             { "Long Phrases, Live",     { { pTail, 4.5f }, { pSize, 90 }, { pSource, 5 }, { pSens, 40 }, { pPause, 1200 }, { pVoice, -6 }, { pLevel, -14 }, { pDark, 5000 }, { pWidth, 90 }, { pCurve, 20 }, { pGap, 30 }, { pPitch, -2 }, { pShimmer, 10 } } },
         };
         return p;
@@ -118,21 +118,9 @@ namespace rev
             case pVoice:   return "Level of the original sound in the output (delayed by the look-ahead).";
             case pLevel:   return "Level of the swell. 0 dB matches the loudest part of the swell to the loudest part of your sound.";
             case pSolo:    return "Plays only the swells: a bed to layer under your own recording of the line.";
-            case pTLength:  return "Tension: the whole build, from the first note of your sound to the blow. A short sound is looped without a seam.";
-            case pTShape:   return "Tension: how the arc curves. 50 is steady; lower changes early and settles; higher waits, then rushes at the end.";
-            case pTHush:    return "Tension: the silence before the blow. The sound fades away and the quiet holds until the blow lands. 0 goes straight into the blow.";
-            case pTAfter:   return "Tension: how long the aftermath rings: a dark room response to the blow (which is your own sound, whole).";
-            case pTOpen:    return "Tension: where the filter starts, with the build still open.";
-            case pTClosed:  return "Tension: where the filter closes to by the end of the build. Lower is darker and tighter.";
-            case pTSag:     return "Tension: how far the pitch sinks over the build, like a tape slowing down. 0 keeps the pitch.";
-            case pTPulse:   return "Tension: the fastest rate of the pulse. It starts slow and accelerates toward this.";
-            case pTPulseDepth: return "Tension: how deeply the pulse cuts the sound at the end of the build. 0 is off.";
-            case pTTone:    return "Tension: where the aftermath's highs stop. Low is dull and distant, high is airy.";
-            case pTBuildLvl: return "Tension: level of the build.";
-            case pTBlowLvl: return "Tension: level of the blow and its aftermath.";
             case pOutput:  return "Output level.";
-            case pMode:    return "Render: arm the plugin, play your sound once, and it is recorded, made into a version with its swells, and ready to drag out (and to audition on the track). The track passes straight through, no delay. Live: the look-ahead works on the track itself (it delays the track and tells the host), for playback and bounce. Tension (Gallows, folded in): the sound builds (filter closing, pitch sagging, a pulse quickening), goes quiet, and your own sound lands as the blow; arm, play once, audition and drag out the full, build-only and blow-only takes.";
-            default:       return "";
+            case pMode:    return "Render: arm the plugin, play your sound once, and it is recorded, made into a version with its swells, and ready to drag out (and to audition on the track). The track passes straight through, no delay. Live: the look-ahead works on the track itself (it delays the track and tells the host), for playback and bounce.";
+            default:       return i > pMode && i < kNumParams ? "Only for projects saved in the old Tension mode." : "";
         }
     }
 }

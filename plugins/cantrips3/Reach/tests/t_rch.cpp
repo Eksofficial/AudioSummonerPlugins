@@ -1,9 +1,10 @@
-// Reach offline tests: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Reach/Source plugins/cantrips3/Reach/tests/t_rch.cpp
+// Reach offline tests: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Reach/Source -I plugins/batch4/Liturgy/Source plugins/cantrips3/Reach/tests/t_rch.cpp
 #include "ReachDsp.h"
 #include <chrono>
 #include <cstdio>
 #include <memory>
 #include <set>
+#include <string>
 
 static int fails = 0, checks = 0;
 #define CHECK(c) do { ++checks; if (! (c)) { ++fails; std::printf ("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
@@ -225,6 +226,95 @@ int main()
         d.fillView (vw);
         std::printf ("audition: peak %.3f, sound until %.2f s\n", pk, last / SR);
         CHECK (pk > 0.02 && ! vw.playing && last > (int) (SR * 1.0));
+    }
+    // ---- The Core (2.0) ----
+    {
+        auto q = sk::presetValues (presets()[10], kParams, kNumParams);
+        CHECK (std::string (presets()[10].name) == "Ancient Core" && q[pMachine] == mCore);
+        const int n = (int) v.size();
+        // it is Liturgy's Ancient Core, sample for sample, with the same seed
+        {
+            Dsp d; d.prepare (SR); d.regenerate (7u); d.setParams (q.data());
+            ltg::Dsp t; t.prepare (SR); t.setOutput (sk::OutMode::stereo, 0.0); t.regenerate (7u);
+            const auto w = sk::presetValues (ltg::presets()[0], ltg::kParams, ltg::kNumParams); t.setParams (w.data());
+            CHECK (std::string (ltg::presets()[0].name) == "Ancient Core");
+            CHECK (d.getLatencySamples() == t.getLatencySamples());
+            double diff = 0.0, big = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                double a[8] = {}, b[8] = {}; d.process (v[(size_t) i], v[(size_t) i], a); t.process (v[(size_t) i], v[(size_t) i], b);
+                diff = std::max (diff, std::max (std::abs (a[0] - softLimit (b[0])), std::abs (a[1] - softLimit (b[1])))); big = std::max (big, std::abs (a[0]));
+            }
+            std::printf ("The Core against Liturgy: biggest difference %g (peak %.2f)\n", diff, big);
+            CHECK (diff == 0.0 && big > 0.05);
+        }
+        // the latency the host is told is the engine's, at every rate and for both machines
+        for (double r : { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 })
+            for (int m = 0; m < 2; ++m)
+            {
+                auto z = p; z[pMachine] = (float) m; Dsp d; d.prepare (r); d.setParams (z.data());
+                CHECK (d.getLatencySamples() == latencyOf (z.data(), r) && d.getLatencySamples() <= d.maxLatencySamples());
+            }
+        // Machine Pitch picks the nearest note, inside Liturgy's four octaves over its whole range
+        CHECK (coreNote (73.0f) == 38 && coreNote (130.0f) == 48 && coreNote (440.0f) == 69);
+        for (float hz = 60.0f; hz <= 400.0f; hz += 1.0f)
+        {
+            auto z = q; z[pPitch] = hz; CoreValues c; coreSettings (z.data(), c);
+            CHECK ((int) (12 * (c[ltg::pOctave] + 1) + c[ltg::pRoot]) == coreNote (hz));
+        }
+        // Reach 0 is the voice (late by the latency); its dials do something; a seed repeats
+        auto full = q; full[pReach] = 100;
+        const auto base = run (v, full);
+        {
+            auto z = q; z[pReach] = 0; std::vector<float> half (v); for (auto& x : half) x *= 0.4f;   // (under the ceiling)
+            const auto o = run (half, z);   // (run() has taken the latency off)
+            double worst = 0; for (int i = 0; i < n; ++i) worst = std::max (worst, (double) std::abs (o[(size_t) i] - half[(size_t) i]));
+            std::printf ("The Core at Reach 0: worst difference from the voice %g\n", worst);
+            CHECK (worst < 1e-3);
+            CHECK (run (v, full) == base);
+            for (auto [id, val] : std::vector<std::pair<int, float>> { { pIntone, 0 }, { pDepth, 100 }, { pChamber, 100 }, { pGrit, 80 }, { pPitch, 200 } })
+            {
+                auto y = full; y[(size_t) id] = val; const auto o2 = run (v, y);
+                double e = 0; for (size_t i = 0; i < o2.size(); ++i) e += std::pow (o2[i] - base[i], 2.0);
+                CHECK (std::sqrt (e / (double) o2.size()) > 0.02 * rms (base, 0, base.size()));
+            }
+            // Pixel's own dials leave it alone
+            auto y = full; y[pBands] = 4; y[pHold] = 16; y[pColours] = 2; y[pMachineLvl] = 12; CHECK (run (v, y) == base);
+            // the spark is heard near the middle and nowhere at 0
+            auto a = q; a[pReach] = 50; a[pSpark] = 0; auto b = a; b[pSpark] = 100; CHECK (run (v, a) != run (v, b));
+            a[pReach] = 0; b[pReach] = 0; CHECK (run (v, a) == run (v, b));
+        }
+        // and The Core's dials leave Pixel alone
+        { auto y = p; y[pIntone] = 0; y[pDepth] = 100; y[pChamber] = 100; CHECK (run (v, y) == run (v, p)); }
+        // changing the machine while it sounds: no step bigger than the sound's own, and no gap longer than The Core's look-ahead
+        {
+            Dsp d; d.prepare (SR); auto z = p; z[pSpark] = 0; z[pGrit] = 0; z[pReach] = 60; d.setParams (z.data());
+            double prev = 0, atSwitch = 0, usual = 0; int quiet = 0, longest = 0;
+            for (int i = 0; i < (int) (SR * 6.0); ++i)
+            {
+                if (i % 24000 == 0) { z[pMachine] = (float) ((i / 24000) & 1); d.setParams (z.data()); }
+                const double x = 0.2 * std::sin (6.283185307 * 200.0 * i / SR); double o[8] = {}; d.process (x, x, o);
+                const double step = std::abs (o[0] - prev); prev = o[0];
+                if (i > 24000) { if (i % 24000 < 4000) atSwitch = std::max (atSwitch, step); else usual = std::max (usual, step); }
+                quiet = std::abs (o[0]) < 1e-4 ? quiet + 1 : 0; if (i > 24000) longest = std::max (longest, quiet);
+            }
+            std::printf ("change of machine: biggest step %.4f, usual %.4f, longest gap %.1f ms\n", atSwitch, usual, 1000.0 * longest / SR);
+            CHECK (atSwitch < usual * 1.6 + 1e-3); CHECK (longest < (int) (0.06 * SR));
+        }
+        // the exported takes: the same as live, and the sweep starts as the voice
+        {
+            std::vector<float> L2, R2; CHECK (renderTake (v.data(), n, SR, full.data(), 1, false, L2, R2));
+            double worst = 0;
+            for (int i = 0; i < n; ++i) worst = std::max (worst, (double) std::abs (base[(size_t) i] - L2[(size_t) i]));
+            CHECK (worst < 1e-6);
+            CHECK (renderTake (v.data(), n, SR, full.data(), 1, true, L2, R2));
+            auto corr = [&] (int a, int b) { double xy = 0, xx = 0, yy = 0; for (int i = a; i < b; ++i) { xy += (double) v[(size_t) i] * L2[(size_t) i]; xx += (double) v[(size_t) i] * v[(size_t) i]; yy += (double) L2[(size_t) i] * L2[(size_t) i]; } return xy / std::sqrt (xx * yy + 1e-18); };
+            std::printf ("The Core's sweep: correlation with the voice %.2f early, %.2f late\n", corr (4000, 14000), corr (n - 20000, n - 4000));
+            CHECK (corr (4000, 14000) > 0.95 && corr (n - 20000, n - 4000) < 0.7);
+        }
+        auto t0 = std::chrono::steady_clock::now(); run (v, full);
+        const double secs = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+        std::printf ("The Core: %.0fx real time\n", (double) n / SR / secs); CHECK ((double) n / SR / secs > 8.0);
     }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

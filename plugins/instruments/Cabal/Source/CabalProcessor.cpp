@@ -35,6 +35,9 @@ CabalProcessor::CabalProcessor()
     store.renamed = [this] (std::uint64_t from, std::uint64_t to) { rewrite ([=] (State& s) { bool hit = false; for (auto& x : s.sound) if (x == from) { x = to; hit = true; } for (auto& l : s.zone) for (auto& z : l) if (z.sound == from) { z.sound = to; hit = true; } return hit; }); };
     st.set (glob (uSubFilter), 1); st.set (glob (uMonoLow), 1);      // a new sound starts with a clean floor; saved work keeps what it had
     work = std::make_unique<Shop> (*this); readAbout(); push(); startTimerHz (30);
+#if CABAL_BENCH
+    benchDefaults();
+#endif
 }
 CabalProcessor::~CabalProcessor() { stopTimer(); sk::closeEditorFirst (*this); work = nullptr; store.stop(); cancelPendingUpdate(); }
 
@@ -566,5 +569,12 @@ bool CabalProcessor::keepInput (std::int64_t from, int layer)
 }
 #endif
 
-juce::AudioProcessorEditor* CabalTraits::createEditor (sk::SkProcessorBase& p) { return cnc::ui::makeWindow (static_cast<CabalProcessor&> (p)); }
+juce::AudioProcessorEditor* CabalTraits::createEditor (sk::SkProcessorBase& p)
+{
+#if CABAL_BENCH
+    return cnc::ui::makeBenchWindow (static_cast<CabalProcessor&> (p));
+#else
+    return cnc::ui::makeWindow (static_cast<CabalProcessor&> (p));
+#endif
+}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new CabalProcessor(); }

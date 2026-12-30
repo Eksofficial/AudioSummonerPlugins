@@ -2,6 +2,7 @@
 #include "RevenantDsp.h"
 #include <chrono>
 #include <cstdio>
+#include <string>
 using namespace rev;
 static const double SR = 48000.0;
 static int fails = 0;
@@ -191,6 +192,16 @@ int main()
         for (int i = 0; i < (int) (SR * 9.0); ++i) { if (i % 4800 == 0) { w[pVoice] = -(float) (i / 48000); d->setParams (w); } d->process (0, 0, o); wrong |= std::abs (o[0] - 0.77) < 1.0e-4 && i < 1000; fin = fin && std::isfinite (o[0]); if (std::abs (o[0]) > 0.02) last = i; }
         check (! wrong && fin && last > (int) ((tail + 0.8) * SR), "another sound's render is not played; turning a knob does not break the audition");
         t.reset(); d->offerTake (nullptr);
+    }
+    // 6. the preset list without Tension (2.9.0), and where a number from the 25 before it stands now
+    {
+        bool none = presets().size() == 16;
+        for (const auto& pr : presets()) for (const auto& c : pr.values) none = none && c.first <= pOutput;
+        check (none, "16 presets, none of them in Tension or setting a control of it");
+        auto is = [] (int old, const char* name) { const int i = presetFromList1 (old); return i >= 0 && std::string (presets()[(size_t) i].name) == name; };
+        check (is (0, "Classic Reverse Reverb") && is (12, "Swell Only (Layer)") && is (21, "Gentle Reverse Verb") && is (22, "Sensitive Whisper Swell") && is (24, "Long Phrases, Live"), "an old preset number finds its preset");
+        bool gone = presetFromList1 (23) == -1 && presetFromList1 (-1) == -1 && presetFromList1 (99) == -1; for (int i = 13; i <= 20; ++i) gone = gone && presetFromList1 (i) == -1;
+        check (gone, "a removed preset's number finds none");
     }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;

@@ -122,7 +122,7 @@ namespace tnk
             case pRattle:   return "Loud hits on your track shake the tank, so the springs slap against the pan by themselves.";
             case pForce:    return "How hard KICK kicks. Soft only shoves the pan; from about 25 the springs slap against it.";
             case pKick:     return "For automation: each time this goes from off to on, the tank is kicked. A MIDI note does the same, with its velocity as the force.";
-            case pPull:     return "Pulls the springs while it is on and lets go when it is switched off: they boing back and forth to rest, bending what rings in them.";
+            case pPull:     return "Pulls the springs while it is on and lets go when it is switched off: they boing back and forth to rest with a twang, and bend what rings in them.";
             case pBoing:    return "How far Pull stretches the springs (to the left it pushes them together).";
             case pKeys:     return "A MIDI note also tunes the springs: C3 is the length you set, an octave up is twice as fast.";
             case pTone:     return "The springs' sound from dark to bright.";

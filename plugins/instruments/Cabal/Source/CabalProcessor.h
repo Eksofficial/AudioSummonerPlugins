@@ -34,8 +34,13 @@ struct CabalTraits
     static const sk::ParamInfo* params() { return cnc::controls(); }
     static bool linkSkips (int p) { return cnc::linkSkips (p); }
     static const std::vector<sk::Preset>& presets();      // Plain, then the factory presets of CabalPresets.h
+#if CABAL_BENCH
+    static const char* name() { return cnc::kFxBuild ? "CabalBenchFX" : "CabalBench"; }
+    static const char* oldName() { return cnc::kFxBuild ? "CabalBench" : "CabalBenchFX"; }
+#else
     static const char* name() { return cnc::kFxBuild ? "CabalFX" : "Cabal"; }
     static const char* oldName() { return cnc::kFxBuild ? "Cabal" : "CabalFX"; }      // the other of the two: each opens the other's projects and presets. What only the effect has is skipped by the instrument
+#endif
     static double tailSeconds() { return 30.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
 };
@@ -50,6 +55,13 @@ public:
 
     // ---- Impact, the front of the plugin (ImpactRig.h). On: notes play its hit and the rest of Cabal, the Workshop, rests
     cnc::impact::Rig& impact() { return front; }
+
+#if CABAL_BENCH
+    // ---- Cabal Bench (CabalBench.cpp): one layer, and at most one filter or one effect
+    enum BenchMode { bSource, bFilter, bEffect };
+    void benchDefaults();                       // a clean bench: one source, everything around it off
+    void benchSet (int mode, int effect);       // what is heard: the source alone, filter 1, or one effect (fx index)
+#endif
 
     // ---- every control by its one index: 0..kNumParams-1 a host parameter, above that a soft control in the state
     float value (int c) const { return c < cnc::kNumParams ? getParam (c) : st.get (c); }

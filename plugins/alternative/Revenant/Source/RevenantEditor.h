@@ -36,7 +36,7 @@ private:
 };
 
 //==============================================================================
-// The three modes, each with what it does in a line.
+// The two modes, each with what it does in a line. (Neither is lit in a project saved in the old Tension mode.)
 class RevenantModes : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -48,16 +48,17 @@ public:
     void follow() { const int m = (int) std::lround (typed.getParam (rev::pMode)); if (m != shown) { shown = m; repaint(); } }
 
 private:
+    static constexpr int kTiles = 2;
     juce::Rectangle<float> tile (int i) const;
-    int at (juce::Point<float> p) const { for (int i = 0; i < 3; ++i) if (tile (i).contains (p)) return i; return -1; }
+    int at (juce::Point<float> p) const { for (int i = 0; i < kTiles; ++i) if (tile (i).contains (p)) return i; return -1; }
     void hoverTo (int i) { if (i != hover) { hover = i; repaint(); } }
     RevenantProcessor& typed;
     int hover = -1, shown = -1;
 };
 
 //==============================================================================
-// Revenant 2.7.0: the wide Rite (SkRiteWide.h). The mode across the top, the vigil and your sound on the left, the swell, the tension and
-// the track on the right. The gear holds only Light mode and Lock random.
+// Revenant 2.9.0: the wide Rite (SkRiteWide.h). The mode across the top, the vigil and your sound on the left; on the right the swell in
+// two rows of dials, what only Live uses, and the levels. The gear holds only Light mode and Lock random.
 class RevenantEditor : public sk::rite::wide::Window
 {
 public:
@@ -78,7 +79,7 @@ private:
     sk::rite::wide::SoundName soundName;
     sk::rite::wide::Label lookName { "Look-ahead" };
     sk::rite::RiteButton *armButton = nullptr, *playButton = nullptr, *forgetButton = nullptr;
-    std::vector<juce::Component*> swell, tension, track, live;   // what the swell uses, what Tension uses, the voice on the track, what only Live uses
+    std::vector<juce::Component*> swell, live;   // what the old Tension mode does not use, what only Live uses
     int lastCaptures = -1;
     int wantPlay = 0;   // AUDITION is asked for: 1 = as soon as the render is ready; more = first give a new file a moment to arrive
     juce::String msg;

@@ -595,7 +595,7 @@ default:                                                                   // to
         if (tab < 2) { const size_t first = p.kids.size(); options (p, l, e, tab == 1); for (size_t i = first; i < p.kids.size(); ++i) p.kids[i]->setBounds (p.kids[i]->getBounds().translated ((int) kPad - 214, (int) oy - 35).withHeight (24)); auto picture = [&] (R where) { auto stage = std::make_shared<Stage>(); stage->L.owner (&h); auto& pic = p.display (where, [&h, l, tab, stage] (G& g, R r) { drawSpirit (g, r, h, l, tab == 1, *stage); }); pic.lit = true; pic.liveWhen = [&h, l, stage] { return stage->wakes (h, l); }; if (CabalProcessor::takesSound (e)) soundHands (p, l, e, tab == 1); };
             if (byHand) drawnEditor (p, big, l);
             else if (tab == 1 && (e == eRelic || e == eFlame)) { const float up = std::round (big.getHeight() * (e == eRelic ? 0.46f : 0.40f)); picture (big.withHeight (up)); const R low = big.withTrimmedTop (up + 6); if (e == eRelic) relicCurve (p, low, l); else flameEnvelopes (p, low, l); }
-            else if (tab == 0 && h.p.desk.toy) { p.add<BigToy> (big, l); p.add<ModulePill> (R (kPad + 6, top + 6, 184, 22), l, -1); } else picture (big);
+            else if (tab == 0 && h.p.desk.toy) { p.add<BigToy> (big, l); if (! CABAL_BENCH) p.add<ModulePill> (R (kPad + 6, top + 6, 184, 22), l, -1); }      // the bench has the presets in its header else picture (big);
             if (tab == 0 && ! byHand) p.seg (R (kPad + in - 110, oy + 1, 110, 21), { "Inside", "Toy" }, [&h] { return h.p.desk.toy; }, [&h] (int v) { h.p.desk.toy = v; h.remake(); }).tip = "The engine as a toy to drag, or what happens inside it."; for (int d = 0; d < 6; ++d) { const auto& i = dialInfo (e, d + 6 * tab, h.mode (l)); const int bd = e == eIdol ? idolBody (h, l) : 0; auto& q = p.dial (layerP (l, d + 6 * tab), kPad + in / 6 * ((float) d + 0.5f), cy, 22, bd > 0 ? Str (body::dialName (bd, d + 6 * tab)) : Str (i.name), k, &i); if (bd > 0) q.tip = body::dialTip (bd, d + 6 * tab); } return; }
         switch (tab)
         {
@@ -826,6 +826,10 @@ default:                                                                   // to
     {
         auto* H = &h; std::vector<Panel::Tab> t;
         auto add = [&] (const char* n, int count, int first, Col k) { for (int i = 0; i < count; ++i) t.push_back ({ Str (n) + Str (i + 1), k, first + i, [H, s = first + i] { return H->rowsFrom (s) > 0; }, i == 0 ? Str() : Str (i + 1) }); };      // Env 1, 2, 3, 4: the family's name once
+#if CABAL_BENCH
+        if (which == 0) { add ("Env ", 2, kFxBuild ? mEnv1 + 1 : mEnv1, col (T().fam[famEnv])); if (kFxBuild) { t[0].name = "Env 1"; t[1].name = "2"; } }      // on a source ENV 1 is the volume; on the track, two free ones
+        else add ("LFO ", 2, mLfo1, col (T().fam[famLfo]));
+#else
         if (which == 0) add ("Env ", 4, mEnv1, col (T().fam[famEnv]));
         else if (which == 1) add ("LFO ", 6, mLfo1, col (T().fam[famLfo]));
         else
@@ -835,11 +839,16 @@ default:                                                                   // to
             t.push_back ({ "Layers", col (T().fam[famLayer]), 0, [H] { for (int s = mLayer1; s < mMacro1; ++s) if (H->rowsFrom (s)) return true; return false; } });
             t.push_back ({ "Plant", srcCol (mPlant1), 0, [H] { for (int s = mPlant1; s < kSources; ++s) if (H->rowsFrom (s)) return true; return false; } });
         }
+#endif
         return t;
     }
     std::unique_ptr<Panel> makeModPanel (Host& h, int which)
     {
-        which = juce::jlimit (0, 2, which); auto u = std::make_unique<Panel> (h, modTabs (h, which), which == 0 ? envs : which == 1 ? lfos : steps);
+        which = juce::jlimit (0, 2, which); std::function<void (Panel&, int)> build = which == 0 ? envs : which == 1 ? lfos : steps;
+#if CABAL_BENCH && CABAL_FX
+        if (which == 0) build = [] (Panel& p, int t) { envs (p, t + 1); };      // the tabs begin at Cabal's ENV 2: its ENV 1 is a layer's volume
+#endif
+        auto u = std::make_unique<Panel> (h, modTabs (h, which), build);
         auto* p = u.get(); p->pad = 10; p->trayY = 10; p->trayH = 24; p->cur = modTab[(size_t) which]; p->onTab = [which] (int t) { modTab[(size_t) which] = t; }; return u;
     }
     void modulatorEditor (Panel& p, int s)

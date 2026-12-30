@@ -19,6 +19,18 @@ struct RevenantTraits
     static double tailSeconds() { return 0.5; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return rev::help (i); }
+
+    // A project from before 2.9.0 counts its preset in the old list of 25 (only the name shown hangs on it: every setting is saved)
+    static void upgradeState (juce::ValueTree& tree)
+    {
+        if ((int) tree.getProperty ("presetList", 1) >= rev::kPresetList) return;
+        tree.setProperty ("preset", rev::presetFromList1 ((int) tree.getProperty ("preset", 0)), nullptr);
+        tree.setProperty ("presetList", rev::kPresetList, nullptr);
+    }
 };
 
-using RevenantProcessor = sk::SkProcessor<RevenantTraits>;
+class RevenantProcessor : public sk::SkProcessor<RevenantTraits>
+{
+public:
+    RevenantProcessor() { apvts.state.setProperty ("presetList", rev::kPresetList, nullptr); }   // saved with the project
+};

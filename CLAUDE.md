@@ -50,6 +50,7 @@ Tune from my listening notes:
 - **Palisade** 0.1.0 (`docs/PALISADE.md`): preset levels, the stones against the hands, Buzz, the yard; its name and moss green are proposals.
 - **Acolyte** 0.2.0 (`docs/ACOLYTE.md`): the 56 melodies against Cabal's presets by ear.
 - **Deathwatch** 0.1.1 (`docs/DEATHWATCH.md`): preset levels, the food sounds and the four woods by ear; free for now.
+- **Cabal Bench** 0.1.0 (`docs/CABAL_BENCH.md`): test each source, filter and effect in it, then fix Cabal from my notes.
 - **Cabal** 1.16.0: the six front instruments' sounds by ear (presets, controls, loops); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Aether** 1.24.0 (`docs/AETHER.md`): the new Voice on real singers (against PSOLA with Keep Formants), its consonants, and Listen on real guitar and amp.
@@ -60,11 +61,12 @@ Tune from my listening notes:
 - **Glacier** 0.1.0 (`docs/GLACIER.md`): preset levels, the five built-in ices, Freeze and the Current by ear; name of its website page and price.
 - **Crema** 2.3.0 (`docs/CANTRIPS.md`): the 16 presets, Follow Level and Roast on real recordings.
 - **Biome** 1.7.0 (`docs/BIOME.md`): the cuts, fades, levels and distances on real recordings.
-- **Tank** 0.1.1 (`docs/TANK.md`): the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
+- **Tank** 0.3.0 (`docs/TANK.md`): the twang of a pull (level, and against the kick), the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
 - **Ono** 2.0.0 (`docs/CANTRIPS.md`): Your Voice on real grunts, Auto Voice's throat, the ten creatures and the 17 presets by ear; grunts of its own for Auto Voice (about 60, recorded by you).
 - **Forsaken** 0.4.0 (`docs/FORSAKEN.md`): Best spot and By itself on real recordings, the 0.4 s between two sounds; the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.
 - **Horizon** 1.7.0 (`docs/CANTRIPS.md`): the live fall on real tracks: how it starts and lands, the last echo's level over the returning track, Repeat While Falling on loops.
 - **Reaver** 2.6.0 (`docs/REAVER.md`): the two modes in a DAW, and its price now that it holds Castbound too (retired 2026-12-28). The gear pop-ups of the other kit plugins still open without `GearPopup` (`docs/KIT.md`).
+- **Reach** 2.0.0 (`docs/CANTRIPS.md`): The Core on real voices, the five new presets and their levels, the gap when you change machine. Release it together with Liturgy: MORE IN LITURGY opens the home page until Liturgy has its own.
 - **Loot** 3.2.0 (`docs/BATCH2_PLUGINS.md`): the eight melodies of each Kind by ear, with your own sounds loaded too.
 - **Farcall** 4.0.0 (`docs/CANTRIPS.md`): the angle in stereo, headphones and surround, how far the place leans, The Abyss without its storm.
 - **Gnomicide** 1.16.0 and **Bonecrawl** 1.19.0 (`docs/CANTRIPS.md`): preset levels, now that Mood works (up to 10 dB quieter) and Battle Sounds is 10 dB lower.
@@ -102,6 +104,7 @@ Known and left:
 - Cabal's Impact plays Testudo, Caltrop, Palisade, Springald and Deadfall (`Cabal/Source/ImpactEngine.h`): a change to their sound bumps `Cabal`.
 - Cabal also plays Forged's and Gurdy's models (`Cabal/Source/SpiritOrganic.h`): a change that alters their sound bumps `Cabal` too.
 - Cabal also runs Anvil, Vault, Warden's limiter, Crema (`CremaBands.h`), Hailstone's patterns (`retired/Hailstone`), Gnomicide's voice (`GnomicideVoice.h`), Reaver and the Springald and Deadfall machines: a change that alters their sound bumps `Cabal` too.
+- Reach plays Liturgy's engine (`rch::Machines` in `ReachDsp.h`): a change to Liturgy's sound bumps `Reach`.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in
