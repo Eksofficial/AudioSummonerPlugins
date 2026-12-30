@@ -36,7 +36,9 @@ namespace cnc::ui
 {
     namespace
     {
-        constexpr int kBenchW = 1280, kBenchH = 864, kTop = 64, kMainH = 562, kModY = 636, kModH = 188;
+        // one column, one thing at a time, about a Rite's size
+        constexpr int kBenchW = 622, kTop = 84, kMainH = 380, kUnderY = kTop + kMainH + 8, kModH = 188;
+        constexpr int kModY = kFxBuild ? kUnderY + 112 : kUnderY, kKeysY = kModY + kModH + 8, kBenchH = kFxBuild ? kModY + kModH + 12 : kKeysY + 44;
 
         struct BenchWindow : juce::Component, juce::FileDragAndDropTarget, private juce::Timer
         {
@@ -54,43 +56,39 @@ namespace cnc::ui
             void build()
             {
                 parts.clear(); panels.clear(); keyboard.reset(); h.layer = 0;
-                const float left = kFxBuild ? 16.0f : 150.0f;
-                if (! kFxBuild) add<Button> (R (left, 16, 100, 32), "Source", [this] { go (CabalProcessor::bSource, effect); }).on = [this] { return mode == CabalProcessor::bSource; };
-                add<Button> (R (254, 16, 100, 32), "Filter", [this] { go (CabalProcessor::bFilter, effect); }).on = [this] { return mode == CabalProcessor::bFilter; };
-                add<Button> (R (358, 16, 100, 32), "Effect", [this] { go (CabalProcessor::bEffect, effect); }).on = [this] { return mode == CabalProcessor::bEffect; };
+                const float bx = kFxBuild ? 196.0f : 160.0f;
+                auto tabAt = [&] (int i, const char* n, int m) { add<Button> (R (bx + 94.0f * (float) i, 12, 88, 30), n, [this, m] { go (m, effect); }).on = [this, m] { return mode == m; }; };
+                int i = 0; if (! kFxBuild) tabAt (i++, "Source", CabalProcessor::bSource);
+                tabAt (i++, "Filter", CabalProcessor::bFilter); tabAt (i++, "Effect", CabalProcessor::bEffect);
+                auto& reset = add<Button> (R (kBenchW - 126, 12, 110, 30), "Clean bench", [this] { h.p.benchDefaults(); mode = kFxBuild ? CabalProcessor::bEffect : CabalProcessor::bSource; effect = xReverb; h.remake(); again = true; });
+                reset.tip = "Everything off again, and the modulation gone.";
                 if (mode == CabalProcessor::bEffect)
                 {
-                    auto& m = add<Menu> (R (474, 16, 200, 32), effectNames(), [this] { return effect; }, [this] (int f) { go (CabalProcessor::bEffect, f); });
+                    auto& m = add<Menu> (R (16, 50, 200, 26), effectNames(), [this] { return effect; }, [this] (int f) { go (CabalProcessor::bEffect, f); });
                     m.tip = "The effect on the bench.";
                 }
-                if (! kFxBuild) add<ModulePill> (R (mode == CabalProcessor::bEffect ? 686.0f : 474.0f, 20, 184, 24), 0, -1);      // the source's presets
-                auto& reset = add<Button> (R (1150, 16, 114, 32), "Clean bench", [this] { h.p.benchDefaults(); mode = kFxBuild ? CabalProcessor::bEffect : CabalProcessor::bSource; effect = xReverb; h.remake(); again = true; });
-                reset.tip = "Everything off again, and the modulation gone.";
+                if (! kFxBuild) add<ModulePill> (R (mode == CabalProcessor::bEffect ? 228.0f : 16.0f, 51, 184, 24), 0, -1);      // the source's presets
 
-                const float fxX = kFxBuild ? 16.0f : 700.0f;
-                if (! kFxBuild)
-                {
-                    auto s = makeSynthPanel (h); s->setBounds (16, kTop, mode == CabalProcessor::bSource ? kBenchW - 32 : 668, kMainH); hold (std::move (s));
-                }
-                if (mode == CabalProcessor::bFilter) { auto f = makeFilterPanel (h); f->setBounds ((int) fxX, kTop, 564, kMainH); hold (std::move (f)); }
-                if (mode == CabalProcessor::bEffect) { cryptShow (effect); auto e = makeEffectPanel (h); e->setBounds ((int) fxX + 2, kTop, kPopW, kMainH); hold (std::move (e)); }
+                if (mode == CabalProcessor::bSource) { auto s = makeSynthPanel (h); s->setBounds (16, kTop, 590, kMainH); hold (std::move (s)); }
+                if (mode == CabalProcessor::bFilter) { auto f = makeFilterPanel (h); f->setBounds (16, kTop, 590, kMainH); hold (std::move (f)); }
+                if (mode == CabalProcessor::bEffect) { cryptShow (effect); auto e = makeEffectPanel (h); e->setBounds ((kBenchW - kPopW) / 2, kTop, kPopW, kMainH); hold (std::move (e)); }
 #if CABAL_FX
                 {
                     auto in = std::make_unique<Panel> (h, std::vector<Panel::Tab> { { "Track", col (T().accent) } }, [] (Panel& q, int)
                     {
                         const Col k = col (T().accent);
-                        q.dial (pInLevel, 112, 90, 30, "Input level", k); q.dial (pInMix, 272, 90, 30, "Mix", k); q.dial (pMain, 432, 90, 30, "Output", k);
-                        q.toggle (R (40, 180, 200, 26), "Hits restart the envelopes", pInTrig);
-                        q.dial (pInThresh, 112, 270, 26, "Hit level", k); q.dial (pInHold, 272, 270, 26, "Hit length", k);
-                        q.note (R (40, 330, 560, 20), "The LFOs run all the time. The envelopes start again on every hit louder than Hit level.", col (T().muted), 12);
+                        q.dial (pInLevel, 52, 52, 20, "Input", k); q.dial (pInMix, 132, 52, 20, "Mix", k); q.dial (pMain, 212, 52, 20, "Output", k);
+                        auto& t = q.toggle (R (264, 40, 144, 24), "Restart on hits", pInTrig);
+                        t.tip = "The envelopes start again on every hit louder than Hit level. The LFOs run all the time.";
+                        q.dial (pInThresh, 458, 52, 20, "Hit level", k); q.dial (pInHold, 538, 52, 20, "Hit length", k);
                     });
-                    in->setBounds (600, kTop, 664, kMainH); hold (std::move (in));
+                    in->setBounds (16, kUnderY, 590, 104); hold (std::move (in));
                 }
 #else
                 keyboard = std::make_unique<juce::MidiKeyboardComponent> (h.p.keys, juce::MidiKeyboardComponent::horizontalKeyboard);
-                keyboard->setKeyWidth (22); keyboard->setLowestVisibleKey (36); keyboard->setBounds (16, 828, 1248, 32); addAndMakeVisible (*keyboard);
+                keyboard->setKeyWidth (20); keyboard->setLowestVisibleKey (36); keyboard->setBounds (16, kKeysY, 590, 32); addAndMakeVisible (*keyboard);
 #endif
-                for (int i = 0; i < 2; ++i) { auto m = makeModPanel (h, i); m->setBounds (16 + 626 * i, kModY, 622, kModH); hold (std::move (m)); }
+                { auto m = makeModPanel (h, 0); m->setBounds (16, kModY, 590, kModH); hold (std::move (m)); }
                 for (auto* q : panels) q->make();
                 repaint();
             }
@@ -98,10 +96,8 @@ namespace cnc::ui
             void paint (G& g) override
             {
                 g.fillAll (col (T().bg));
-                if (! kFxBuild) text (g, "Cabal Bench", R (18, 14, 130, 36), fell (21), col (T().text));
-                else text (g, "Cabal Bench FX", R (480 + 420, 14, 230, 36), fell (21), col (T().text));
-                if (! kFxBuild) text (g, h.status, R (884, 16, 258, 32), plex (11.5f), col (T().muted), Just::centredRight);
-                else text (g, h.status, R (16, kBenchH - 28, kBenchW - 32, 20), plex (11.5f), col (T().muted));
+                text (g, kFxBuild ? "Cabal Bench FX" : "Cabal Bench", R (18, 10, 176, 34), fell (21), col (T().text));
+                text (g, h.status, R (420, 50, kBenchW - 436, 26), plex (11.5f), col (T().muted), Just::centredRight);
             }
             void paintOverChildren (G& g) override
             {
