@@ -396,6 +396,90 @@ int main()
         b.d.setOffline (false); for (int i = 0; i < 4800; ++i) b.run (in, o);
         check (std::abs (o[0] - 0.1) < 1.0e-9 && std::abs (o[1] - 0.1) < 1.0e-9, "and listening folds it again", o[0], o[1]);
     }
+    // 0.6.0: Auto Balance locks (TrimBalance.h)
+    {
+        unsigned rs = 77; auto rnd = [&rs] { rs = rs * 1664525u + 1013904223u; return (double) (int) rs / 2147483648.0; };
+        auto lop = [] (double d) { return std::pow (10.0, d / 20.0); };
+        struct Look { double locked = -1.0, fix = 0.0; int state = 0; };
+        // seconds of noise, the left lDb louder; hitAt: a hit on the left alone at that time, 0.4 s, 10 dB over the noise; common: how much the sides share
+        auto play = [&] (Rig& r, double rate, double secs, double lDb, double hitAt, double common, double rightGain = 1.0)
+        {
+            Look k; double o[8]; Dsp::View vw;
+            for (int i = 0; i < (int) (secs * rate); ++i)
+            {
+                const double c = common * rnd(), t = i / rate - hitAt;
+                double in[8] = { 0.1 * lop (lDb) * (c + (1.0 - common) * rnd()), 0.1 * rightGain * (c + (1.0 - common) * rnd()) };
+                if (hitAt >= 0.0 && t >= 0.0 && t < 0.4) in[0] += 0.32 * lop (lDb) * rnd() * std::exp (-6.0 * t);
+                r.run (in, o);
+                if (i % 480 == 0) { r.d.fillView (vw); if (k.locked < 0.0 && vw.balState == Balance::locked) k.locked = i / rate; }
+            }
+            r.d.fillView (vw); k.fix = vw.balFixDb; k.state = vw.balState; return k;
+        };
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+        {
+            Rig r (rate); r.set (pAutoBal, 1.0f); const auto k = play (r, rate, 3.0, 5.0, -1.0, 0.5);
+            check (k.locked > 0.5 && k.locked < 1.5 && std::abs (k.fix - 5.0) < 0.3, "balance 0.6: steady sound locks within 1.5 s at the right amount", k.locked, k.fix);
+        }
+        {
+            Rig r; r.set (pAutoBal, 1.0f); const auto a = play (r, 48000.0, 0.7, 6.0, -1.0, 0.5);
+            check (a.state == Balance::listening && std::abs (a.fix - 6.0) < 0.7, "balance 0.6: nearly there after 0.7 s, still listening", a.fix, a.state);
+        }
+        for (double at : { 0.0, 0.3, 0.7 })
+        {
+            Rig r; r.set (pAutoBal, 1.0f); const auto k = play (r, 48000.0, 8.0, 4.0, at, 0.5);
+            check (k.state == Balance::locked && std::abs (k.fix - 4.0) < 0.5, "balance 0.6: a hit on one side does not fool the lock", k.fix, at);
+        }
+        {
+            Rig r; r.set (pAutoBal, 1.0f); const auto k = play (r, 48000.0, 3.0, 0.0, -1.0, 0.5, 0.0);
+            check (k.state == Balance::oneSide && std::abs (k.fix) < 1.0e-6, "balance 0.6: one side alone never locks and moves nothing", k.fix, k.state);
+            Rig q; q.set (pAutoBal, 1.0f); const auto z = play (q, 48000.0, 2.0, -200.0, -1.0, 0.5, 0.0);
+            check (z.state == Balance::waiting, "balance 0.6: silence is waiting for sound", z.state);
+        }
+        {   // the sides change places every 0.7 s: at most it locks near the middle
+            Rig r; r.set (pAutoBal, 1.0f); Look k; for (int j = 0; j < 20; ++j) k = play (r, 48000.0, 0.7, j % 2 ? 9.0 : -9.0, -1.0, 0.5);
+            check (std::abs (k.fix) < 1.5, "balance 0.6: a ping-pong is left near the middle", k.fix, k.state);
+        }
+        {   // a slow swing, 12 dB each way every 6 s: no lock in 12 s, and Hold stops it where it is
+            Rig r; r.set (pAutoBal, 1.0f); Look k; double first = -1.0;
+            for (int j = 0; j < 120; ++j) { k = play (r, 48000.0, 0.1, 12.0 * std::sin (6.283185307 * j / 60.0), -1.0, 0.5); if (first < 0.0 && k.state == Balance::locked) first = j * 0.1; }
+            check (k.state == Balance::moving && first < 0.0, "balance 0.6: sides that keep moving never lock", k.state, first);
+            r.set (pBalHold, 1.0f); const auto h = play (r, 48000.0, 0.3, 9.0, -1.0, 0.5);
+            check (h.state == Balance::locked, "balance 0.6: Hold locks it where it is", h.state);
+        }
+        {   // locked: it stays, whatever comes; listen again and off and on start afresh
+            Rig r; r.set (pAutoBal, 1.0f); const auto a = play (r, 48000.0, 3.0, 6.0, -1.0, 0.5); const auto b = play (r, 48000.0, 6.0, -3.0, -1.0, 0.5);
+            check (a.state == Balance::locked && b.fix == a.fix, "balance 0.6: locked stays put on another sound", a.fix, b.fix);
+            const std::string saved = r.d.saveExtra();
+            r.d.command (Dsp::cmdListenAgain); check (r.d.saveExtra().empty(), "balance 0.6: listening again saves nothing");
+            const auto c = play (r, 48000.0, 3.0, -3.0, -1.0, 0.5);
+            check (c.state == Balance::locked && std::abs (c.fix + 3.0) < 0.3, "balance 0.6: listen again finds the new amount", c.fix);
+            r.set (pAutoBal, 0.0f); play (r, 48000.0, 0.02, 2.0, -1.0, 0.5); r.set (pAutoBal, 1.0f); const auto e = play (r, 48000.0, 3.0, 2.0, -1.0, 0.5);
+            check (e.state == Balance::locked && std::abs (e.fix - 2.0) < 0.3, "balance 0.6: off and on starts afresh", e.fix);
+            // stop and play, another sample rate: kept, and right from the first sample
+            r.d.prepare (96000.0); r.d.setParams (r.v); double in[8] = { 0.1, 0.1 }, o[8]; r.run (in, o);
+            check (std::abs (20.0 * std::log10 (o[1] / o[0]) - e.fix) < 0.01, "balance 0.6: the lock outlives a restart, from the first sample", 20.0 * std::log10 (o[1] / o[0]), e.fix);
+            // a saved session
+            Rig q; q.v[pAutoBal] = 1.0f; q.d.reset(); check (q.d.loadExtra (saved), "balance 0.6: a session's amount is taken"); q.d.setParams (q.v); q.run (in, o);
+            check (std::abs (20.0 * std::log10 (o[1] / o[0]) - a.fix) < 0.01 && q.d.saveExtra() == saved, "balance 0.6: a saved session opens locked", 20.0 * std::log10 (o[1] / o[0]), a.fix);
+            // the clean copy Lock Randomness starts from
+            Dsp clean; clean.prepare (48000.0); Dsp::Kept kept; q.d.keepSwap (kept); q.d = clean; q.d.keepSwap (kept); q.d.setParams (q.v); q.run (in, o);
+            check (std::abs (20.0 * std::log10 (o[1] / o[0]) - a.fix) < 0.01, "balance 0.6: the lock outlives Lock Randomness", 20.0 * std::log10 (o[1] / o[0]));
+            // a session from before 0.6.0 (no saved amount), Hold on: it listens, then locks
+            Rig s; s.v[pAutoBal] = 1.0f; s.v[pBalHold] = 1.0f; s.d.reset(); s.d.loadExtra (""); s.d.setParams (s.v); const auto f = play (s, 48000.0, 3.0, 5.0, -1.0, 0.5);
+            check (f.state == Balance::locked && std::abs (f.fix - 5.0) < 0.3, "balance 0.6: an old session with Hold on listens and locks", f.fix);
+            for (const char* bad : { "trimbal1 x", "trimbal1 99999999999", "nonsense" }) { Rig w; w.v[pAutoBal] = 1.0f; w.d.reset(); w.d.loadExtra (bad); w.d.setParams (w.v); check (w.d.saveExtra().empty(), "balance 0.6: damaged text is no lock"); }
+        }
+        {   // a short sound over and over (0.25 s in every 1.5 s) locks after a few
+            Rig r; r.set (pAutoBal, 1.0f); Look k; int hits = 0;
+            for (; hits < 12 && k.state != Balance::locked; ++hits) { k = play (r, 48000.0, 0.25, 5.0, -1.0, 0.7); play (r, 48000.0, 1.25, -200.0, -1.0, 0.5, 0.0); }
+            check (hits <= 6 && std::abs (k.fix - 5.0) < 0.4, "balance 0.6: a repeated one-shot locks", hits, k.fix);
+        }
+        {   // no step: the gain moves at most this much in a sample
+            Rig r; r.set (pAutoBal, 1.0f); double o[8], last = 0.0, mx = 0.0;
+            for (int i = 0; i < 96000; ++i) { double in[8] = { 0.8, 0.2 }; const double s = std::sin (0.05 * i); in[0] *= s; in[1] *= s; r.run (in, o); if (std::abs (s) > 0.5) { const double gg = o[1] / in[1]; if (last > 0.0) mx = std::max (mx, std::abs (gg - last)); last = gg; } else last = 0.0; }
+            check (mx < 0.001, "balance 0.6: the correction glides", mx);
+        }
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

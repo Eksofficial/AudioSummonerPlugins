@@ -1,5 +1,5 @@
 // Afterimage test (offline, synthetic signals; it cannot say how it sounds).
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Ashes/Source plugins/instruments/Ashes/tests/image_test.cpp -o /tmp/image_test && /tmp/image_test
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Ashes/Source retired/Ashes/tests/image_test.cpp -o /tmp/image_test && /tmp/image_test
 #include "AshesDsp.h"
 #include <chrono>
 #include <ctime>

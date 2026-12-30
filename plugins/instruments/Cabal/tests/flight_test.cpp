@@ -1,6 +1,6 @@
 // Cabal Flight: off changes nothing, no clicks, block sizes, Doppler, the hit, surround, seeds, text, the recorder, CPU.
 // Run a part by name (off random hand doppler hit surround path cpu) or all without one.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I .../Cabal/Source -I .../Ashes/Source -I .../Gurdy/Source -I .../Forged/Source .../tests/flight_test.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I .../Cabal/Source -I retired/Ashes/Source -I retired/Gurdy/Source -I .../Forged/Source .../tests/flight_test.cpp
 #define RIG_WATCH_NEW
 #include "rig.h"
 #include "../Source/CabalVary.h"

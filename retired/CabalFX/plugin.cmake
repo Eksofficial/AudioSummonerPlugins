@@ -8,7 +8,7 @@ set(_cabal_dir ${CMAKE_CURRENT_LIST_DIR}/../Cabal)
 file(GLOB _cabalfx_src CONFIGURE_DEPENDS ${_cabal_dir}/Source/*.h ${_cabal_dir}/Source/*.cpp)
 summoner_add_plugin(CabalFX CblX "Modulation|Filter|Spatial" ${_cabalfx_src})
 target_compile_definitions(CabalFX PUBLIC CABAL_FX=1)
-target_include_directories(CabalFX PRIVATE ${_cabal_dir}/Source ${_cabal_dir}/../Ashes/Source ${_cabal_dir}/../Gurdy/Source ${_cabal_dir}/../Forged/Source)
+target_include_directories(CabalFX PRIVATE ${_cabal_dir}/Source ${_cabal_dir}/../../../retired/Ashes/Source ${_cabal_dir}/../../../retired/Gurdy/Source ${_cabal_dir}/../Forged/Source)
 # IBM Plex Sans Condensed for words, IBM Plex Mono for numbers (SIL OFL, Common/Fonts/OFL-IBMPlex.txt), for this window only. The name <Plugin>Assets is what tools/screenshots links.
 juce_add_binary_data(CabalFXAssets HEADER_NAME CabalFonts.h NAMESPACE CabalFonts
     SOURCES ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexSansCondensed-Regular.ttf ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexSansCondensed-Medium.ttf ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Fonts/IBMPlexSansCondensed-SemiBold.ttf

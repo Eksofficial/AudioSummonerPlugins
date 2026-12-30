@@ -1,5 +1,5 @@
 // The pitch wheel: it must bend what you hear by two semitones, once, in every method and in every way Afterimage takes the notes.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Ashes/Source plugins/instruments/Ashes/tests/bend_test.cpp -o /tmp/bend_test
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Ashes/Source retired/Ashes/tests/bend_test.cpp -o /tmp/bend_test
 #include "AshesDsp.h"
 #include <complex>
 #include <cstdio>

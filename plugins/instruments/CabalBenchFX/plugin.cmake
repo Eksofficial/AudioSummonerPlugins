@@ -6,7 +6,7 @@ set(SUMMONER_MIDI_IN_CabalBenchFX TRUE)   # an effect that also takes MIDI
 summoner_add_plugin(CabalBenchFX CbBx "Filter" ${_bench_src})
 target_compile_definitions(CabalBenchFX PUBLIC CABAL_BENCH=1 CABAL_FX=1 CNC_IMPACT_AT_START=0)
 target_include_directories(CabalBenchFX PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../Cabal/Source)
-target_include_directories(CabalBenchFX PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../Ashes/Source ${CMAKE_CURRENT_LIST_DIR}/../Gurdy/Source ${CMAKE_CURRENT_LIST_DIR}/../Forged/Source
+target_include_directories(CabalBenchFX PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Ashes/Source ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Gurdy/Source ${CMAKE_CURRENT_LIST_DIR}/../Forged/Source
     # the Delay's Stones characters are Hailstone's patterns (FxTime.h)
     ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Hailstone/Source
     # Impact plays these instruments' engines (ImpactEngine.h)

@@ -1,3 +1,5 @@
+> **Retired 2026-12-29** (last version 0.8.0). The code is in `retired/Pestilence/`.
+
 # Pestilence (0.4.0)
 
 Swarms for games and film: up to four hundred small creatures moving round the listener in 3D, every sound synthesized from how the

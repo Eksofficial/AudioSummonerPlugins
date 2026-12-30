@@ -953,6 +953,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
         addChildComponent (*c);
     sPreview.setVisible (true);
     modeSwitch.setVisible (true);
+    modeSwitch.setFitNames (false);   // (SLAPBACK nearly touched its pill)
     optionsButton.onClick = [this] { showOptions(); };
     optionsButton.setTooltip ("Extra settings: centre speaker, stereo sources, what a stereo track gets, all channels, number of bounces, LFE send.");
 

@@ -2,9 +2,10 @@
 
 // Scour parameter table and presets: extreme restoration and removal. One shared STFT engine for Denoise, De-reverb and De-ess, and a
 // time stage for De-click and De-crackle and Hum. Every module has Remove (past 100 %, up to 400 %: it keeps cutting after the clean
-// point), Keep (hear only what it removed) and Ghost (what it removed, back in at another level, or out on channels 3 and 4).
+// point), Delta (hear only what it removed; called Keep before 0.8.0, and still in the ids) and Ghost (what it removed, back in at another level, or out on channels 3 and 4).
 
 #include "SkParams.h"
+#include <array>
 #include <vector>
 
 namespace scr
@@ -14,10 +15,12 @@ namespace scr
     constexpr int kOldModules = 5;
     inline const char* const kModuleNames[kModules] = { "Denoise", "De-reverb", "De-click", "De-ess", "Crackle & Hum", "De-clip", "De-plosive", "Wind", "De-bleed" };
 
-    inline const char* const kOrderNames[8] =
+    constexpr int kOldOrders = 8, kOwnOrder = 8;   // 0.8.0: the ninth Order is the one you dragged (pChain says which)
+    inline const char* const kOrderNames[9] =
     {
         "Clicks, Hum, Noise, Reverb, Ess", "Clicks, Hum, Reverb, Noise, Ess", "Hum, Clicks, Noise, Reverb, Ess", "Clicks, Hum, Ess, Noise, Reverb",
-        "Noise, Reverb, Ess, Clicks, Hum", "Reverb, Noise, Ess, Clicks, Hum", "Ess, Noise, Reverb, Hum, Clicks", "Noise, Ess, Reverb, Hum, Clicks"
+        "Noise, Reverb, Ess, Clicks, Hum", "Reverb, Noise, Ess, Clicks, Hum", "Ess, Noise, Reverb, Hum, Clicks", "Noise, Ess, Reverb, Hum, Clicks",
+        "Your own"
     };
     // each order: the time stage (De-click, Crackle & Hum) first or last, clicks before hum or after, the three spectral modules in turn
     struct OrderDef { bool timeFirst, clicksFirst; int spec[3]; };
@@ -27,6 +30,57 @@ namespace scr
         { true,  true,  { mEss, mNoise, mReverb } }, { false, true,  { mNoise, mReverb, mEss } }, { false, true,  { mReverb, mNoise, mEss } },
         { false, false, { mEss, mNoise, mReverb } }, { false, false, { mNoise, mEss, mReverb } }
     };
+
+    // 0.8.0: any order of the nine modules, kept as one number: its place among all 362880 of them, counted from kChainBase
+    // (De-bleed is second in the base because that is where the pre-stage has always run it)
+    using Chain = std::array<int, kModules>;
+    inline constexpr Chain kChainBase { mClip, mBleed, mPlosive, mWind, mClick, mHum, mNoise, mReverb, mEss };
+    constexpr int kChains = 362880;
+    inline Chain chainFromIndex (int idx)
+    {
+        idx = idx < 0 ? 0 : (idx >= kChains ? kChains - 1 : idx);
+        Chain left = kChainBase, out {};
+        int f = kChains;
+        for (int i = 0; i < kModules; ++i)
+        {
+            const int n = kModules - i;
+            f /= n;
+            const int k = idx / f; idx %= f;
+            out[(size_t) i] = left[(size_t) k];
+            for (int j = k; j < n - 1; ++j) left[(size_t) j] = left[(size_t) (j + 1)];
+        }
+        return out;
+    }
+    inline int chainToIndex (const Chain& c)
+    {
+        Chain left = kChainBase;
+        int f = kChains, idx = 0;
+        for (int i = 0; i < kModules; ++i)
+        {
+            const int n = kModules - i;
+            f /= n;
+            int k = 0; while (k < n - 1 && left[(size_t) k] != c[(size_t) i]) ++k;
+            idx += k * f;
+            for (int j = k; j < n - 1; ++j) left[(size_t) j] = left[(size_t) (j + 1)];
+        }
+        return idx;
+    }
+    // the chain an Order runs (its first eight, or your own)
+    inline Chain chainOf (int order, int own)
+    {
+        if (order >= kOldOrders) return chainFromIndex (own);
+        const auto& o = kOrders[order < 0 ? 0 : order];
+        const int t0 = o.clicksFirst ? mClick : mHum, t1 = o.clicksFirst ? mHum : mClick;
+        if (o.timeFirst) return { mClip, mBleed, mPlosive, mWind, t0, t1, o.spec[0], o.spec[1], o.spec[2] };
+        return { mClip, mBleed, mPlosive, mWind, o.spec[0], o.spec[1], o.spec[2], t0, t1 };
+    }
+    // the Order that runs a chain: one of the first eight when it is one of them, else your own
+    inline int orderOf (const Chain& c)
+    {
+        for (int o = 0; o < kOldOrders; ++o) if (chainOf (o, 0) == c) return o;
+        return kOwnOrder;
+    }
+
     inline const char* const kGhostOutNames[2] = { "Mix", "Channels 3-4" };
     inline const char* const kSourceNames[3]   = { "Adaptive", "Learned", "Dropped" };
     inline const char* const kMainsNames[4]    = { "Auto", "50 Hz", "60 Hz", "Learned" };
@@ -56,9 +110,10 @@ namespace scr
         pAB, pHmLearn,                                      // A/B original at the same loudness; learn the hum's fundamental and harmonics
         pBlOn, pBlRemove, pBlKeep, pBlGhost, pBlMax, pBlLen, pBlSpeed,   // De-bleed
         pByp8,
+        pChain,                                             // 0.8.0 (appended): your own order, used while Order is Your own
         kNumParams
     };
-    // a module's four controls: On, Remove, Keep, Ghost
+    // a module's four controls: On, Remove, Keep (shown as Delta), Ghost
     inline constexpr int modBase (int m) { return m < kOldModules ? pNzOn + 4 * m : (m < 8 ? pCpOn + 4 * (m - kOldModules) : pBlOn + 4 * (m - 8)); }
     inline constexpr int modOn (int m) { return modBase (m); }
     inline constexpr int modRemove (int m) { return modBase (m) + 1; }
@@ -66,30 +121,31 @@ namespace scr
     inline constexpr int modGhost (int m) { return modBase (m) + 3; }
     inline constexpr int modBypass (int m) { return m < 8 ? pByp0 + m : pByp8; }
 
+    inline sk::ParamInfo hidden (sk::ParamInfo p) { p.automatable = false; return p; }   // saved, not automated
     inline const sk::ParamInfo kParams[kNumParams] =
     {
         sk::toggle ("nzon",     "Denoise",          true),
         sk::cont   ("nzrem",    "Denoise Remove",   0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
-        sk::toggle ("nzkeep",   "Denoise Keep",     false),
+        sk::toggle ("nzkeep",   "Denoise Delta",     false),
         sk::cont   ("nzghost",  "Denoise Ghost",    kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
         sk::toggle ("rvon",     "De-reverb",        false),
         sk::cont   ("rvrem",    "De-reverb Remove", 0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
-        sk::toggle ("rvkeep",   "De-reverb Keep",   false),
+        sk::toggle ("rvkeep",   "De-reverb Delta",   false),
         sk::cont   ("rvghost",  "De-reverb Ghost",  kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
         sk::toggle ("clon",     "De-click",         false),
         sk::cont   ("clrem",    "De-click Remove",  0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
-        sk::toggle ("clkeep",   "De-click Keep",    false),
+        sk::toggle ("clkeep",   "De-click Delta",    false),
         sk::cont   ("clghost",  "De-click Ghost",   kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
         sk::toggle ("eson",     "De-ess",           false),
         sk::cont   ("esrem",    "De-ess Remove",    0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
-        sk::toggle ("eskeep",   "De-ess Keep",      false),
+        sk::toggle ("eskeep",   "De-ess Delta",      false),
         sk::cont   ("esghost",  "De-ess Ghost",     kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
         sk::toggle ("hmon",     "Crackle & Hum",    false),
         sk::cont   ("hmrem",    "Hum Remove",       0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
-        sk::toggle ("hmkeep",   "Hum Keep",         false),
+        sk::toggle ("hmkeep",   "Hum Delta",         false),
         sk::cont   ("hmghost",  "Hum Ghost",        kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
         sk::cont   ("morph",    "Morph",            0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
-        sk::choice ("order",    "Order",            kOrderNames, 0),
+        sk::choiceGrown ("order", "Order",          kOrderNames, 0, kOldOrders),
         sk::choice ("ghostout", "Ghost Out",        kGhostOutNames, 0),
         sk::cont   ("output",   "Output",           -24.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
         sk::choice ("nzsource", "Noise Print",      kSourceNames, 0),
@@ -114,15 +170,15 @@ namespace scr
         sk::cont   ("hmcrackle", "Crackle",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::toggle ("cpon",     "De-clip",          false),
         sk::cont   ("cprem",    "De-clip Remove",   0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
-        sk::toggle ("cpkeep",   "De-clip Keep",     false),
+        sk::toggle ("cpkeep",   "De-clip Delta",     false),
         sk::cont   ("cpghost",  "De-clip Ghost",    kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
         sk::toggle ("plon",     "De-plosive",       false),
         sk::cont   ("plrem",    "De-plosive Remove", 0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
-        sk::toggle ("plkeep",   "De-plosive Keep",  false),
+        sk::toggle ("plkeep",   "De-plosive Delta",  false),
         sk::cont   ("plghost",  "De-plosive Ghost", kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
         sk::toggle ("wnon",     "Wind",             false),
         sk::cont   ("wnrem",    "Wind Remove",      0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
-        sk::toggle ("wnkeep",   "Wind Keep",        false),
+        sk::toggle ("wnkeep",   "Wind Delta",        false),
         sk::cont   ("wnghost",  "Wind Ghost",       kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
         sk::cont   ("cplevel",  "Clip Level",       -24.0f, 0.0f, 0.1f, -24.0f, 1, "dB"),
         sk::cont   ("cprun",    "Longest Clip",     0.2f, 2.0f, 0.01f, 1.0f, 2, "ms", 1.0f),
@@ -142,12 +198,13 @@ namespace scr
         sk::toggle ("hmlearn",  "Learn Hum",        false),
         sk::toggle ("blon",     "De-bleed",         false),
         sk::cont   ("blrem",    "De-bleed Remove",  0.0f, 400.0f, 1.0f, 100.0f, 0, "%", 100.0f),
-        sk::toggle ("blkeep",   "De-bleed Keep",    false),
+        sk::toggle ("blkeep",   "De-bleed Delta",    false),
         sk::cont   ("blghost",  "De-bleed Ghost",   kGhostOff, 12.0f, 0.1f, kGhostOff, 1, "dB"),
         sk::cont   ("blmax",    "Bleed Limit",      -24.0f, 0.0f, 0.1f, -6.0f, 1, "dB"),
         sk::cont   ("bllen",    "Bleed Length",     1.0f, 20.0f, 0.1f, 6.0f, 1, "ms", 6.0f),
         sk::cont   ("blspeed",  "Bleed Speed",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::toggle ("byp8",     "De-bleed Bypass",  false),
+        hidden (sk::cont ("chain", "Own Order",     0.0f, (float) (kChains - 1), 1.0f, 0.0f, 0, "")),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -219,7 +276,7 @@ namespace scr
             case pNzRemove: case pRvRemove: case pClRemove: case pEsRemove: case pHmRemove: case pCpRemove: case pPlRemove: case pWnRemove: case pBlRemove:
                              return "How much this module takes out. 100 % is the clean point; past it (up to 400 %) it keeps cutting: over-subtraction, gating, transients and wider notches, on purpose.";
             case pNzKeep: case pRvKeep: case pClKeep: case pEsKeep: case pHmKeep: case pCpKeep: case pPlKeep: case pWnKeep: case pBlKeep:
-                             return "Hear only what this module removed (the noise, the room, the clicks, the esses, the hum). Several Keeps add together. Morph and the Ghosts are not used while a Keep is on.";
+                             return "Hear only what this module removed (the noise, the room, the clicks, the esses, the hum). Several Deltas add together. Morph and the Ghosts are not used while a Delta is on.";
             case pNzGhost: case pRvGhost: case pClGhost: case pEsGhost: case pHmGhost: case pCpGhost: case pPlGhost: case pWnGhost: case pBlGhost:
                              return "What this module removed, back in at this level (the bottom is off). With Ghost Out on Channels 3-4 it goes there instead, on its own pair.";
             case pCpOn:      return "De-clip: finds flat-topped runs (a wave pushed into the ceiling for a few samples) and redraws the peak with a curve through the samples either side, so the tops come back round instead of flat. Runs up to Longest Clip are repaired; the module looks about 3 ms ahead. Past 100 % Remove the repair overshoots further.";
@@ -238,9 +295,10 @@ namespace scr
             case pWnFreq:    return "The top of the band Wind turns down (40 to 400 Hz). Higher takes more of a wind that has a rumble above 150 Hz, and some of the voice's body.";
             case pWnSens:    return "How much louder than the middle of the spectrum the low band must be before it is turned down: 0 only a storm, 100 any rumble.";
             case pByp0: case pByp1: case pByp2: case pByp3: case pByp4: case pByp5: case pByp6: case pByp7: case pByp8:
-                             return "Bypass: this module stops working but keeps all its settings (and Denoise keeps following the noise), so you can hear the sound with and without it. Keep and Ghost of a bypassed module are silent too.";
+                             return "Bypass: this module stops working but keeps all its settings (and Denoise keeps following the noise), so you can hear the sound with and without it. Delta and Ghost of a bypassed module are silent too.";
             case pMorph:     return "One control from the original (0) through the scoured sound (50, the normal output) to only what was removed (100).";
-            case pOrder:     return "The order of the chain. De-reverb before or after Denoise changes the result. The time stage (De-click, Crackle & Hum) runs before or after the three spectral modules.";
+            case pOrder:     return "The order the modules run in. Drag them at the top of the window into any order: that is Your own. The first eight are ready-made. De-reverb before or after Denoise changes the result.";
+            case pChain:     return "Which order you dragged the modules into (used while Order is Your own).";
             case pGhostOut:  return "Mix: the Ghosts are blended into the output. Channels 3-4: the Ghosts are added to the track's third and fourth channels (a 4-channel, 5.1 or 7.1 track: on 5.1 that is the Centre and the LFE, so use it on a stereo bed or a quad track), the clean sound stays on 1 and 2. A track without a third and fourth channel (mono, stereo) keeps the Ghosts in the mix.";
             case pOutput:    return "Output level.";
             case pNzSource:  return "Adaptive: follows the noise floor by itself. Learned: the print made with LEARN. Dropped: the average spectrum of a sound you dropped on the window, subtracted as if it were noise.";

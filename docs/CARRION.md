@@ -1,3 +1,5 @@
+> **Retired 2026-12-29** (last version 0.9.0). The code is in `retired/Carrion/`.
+
 # Carrion (0.6.0)
 
 Creature bodies in motion for games and film: the movement, not the voice (it pairs with Beastiary, Lich and Ono). Wings,
