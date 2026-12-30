@@ -121,8 +121,12 @@ namespace sk
 
     // Opt-in: user presets of another plugin that this one took in. Traits `static const char* importsFrom()` (its name and preset folder) and
     // `static const char* importId (const char* id)` (what a parameter of it is called here, null = drop it): the preset menu offers to bring them in.
+    // Optional `static void importMore (const juce::XmlElement& in, juce::XmlElement& out)`: writes what a rename cannot (Ono: a language becomes a creature and its tongue).
     template <class X, class = void> struct Imports : std::false_type {};
     template <class X> struct Imports<X, std::void_t<decltype (X::importsFrom()), decltype (X::importId (""))>> : std::true_type {};
+
+    template <class X, class = void> struct ImportsMore : std::false_type {};
+    template <class X> struct ImportsMore<X, std::void_t<decltype (X::importMore (std::declval<const juce::XmlElement&>(), std::declval<juce::XmlElement&>()))>> : std::true_type {};
 
     // Opt-in: Traits `static constexpr bool kClearMemory = true;`: a state saved without a sound (an older version had no memory) empties the memory.
     template <class X, class = void> struct ClearsMemory : std::false_type {};
@@ -1891,6 +1895,7 @@ namespace sk
                             o->setAttribute ("id", id);
                             o->setAttribute ("value", e->getDoubleAttribute ("value"));
                         }
+                    if constexpr (ImportsMore<T>::value) T::importMore (*in, out);
                     if (folder.createDirectory() && out.writeTo (folder.getChildFile (juce::File::createLegalFileName (name + presetExt)))) ++n;
                 }
                 return n;

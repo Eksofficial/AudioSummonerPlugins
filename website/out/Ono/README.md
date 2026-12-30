@@ -2,11 +2,11 @@
 
 *Creature voices for games: pick who speaks and what it does, and get a set of takes to drag into your project.*
 
-**10** creatures · **6** sounds · **17** presets · **Key** one-time, works offline
+**13** creatures · **7** sounds · **33** presets · **Key** one-time, works offline
 
 ## What it is
 
-ONO makes creature voices for games: pick one of ten creatures and one of six sounds, and get up to eight different takes to drag into your project as WAV files.
+ONO makes creature voices for games: pick one of thirteen creatures and one of seven sounds, talking included, and get up to eight different takes to drag into your project as WAV files.
 
 
 ## Install
@@ -22,11 +22,12 @@ ONO makes creature voices for games: pick one of ten creatures and one of six so
 3. Turn Size, Pitch, Rasp and Body to shape the voice.
 4. Drag the DRAG THE TAKES chip into your DAW or game project (mono 24-bit WAVs).
 5. For the most real sound: press ARM INPUT and grunt up to eight times, or drop sound files on the circle. Each take is built from one of your grunts.
+6. To make it speak: choose TALK and say a line, or let Auto Voice make one up. The arrows under the creature's name change the language.
 
 ## Good to know
 
-- One-time key, works offline. 17 presets.
-- Your Voice builds every take from your own grunts; Auto Voice needs no recording; Retro is the voice of the first ONO.
+- One-time key, works offline. 33 presets. A TONGUES key opens ONO too.
+- Your Voice builds every take from your own grunts; Auto Voice needs no recording; Retro is the voice of the first ONO and of TONGUES.
 - The track's sound is not passed through: you only hear the take you click.
 - Takes are saved in your user data folder (Audio Summoner / Renders / ONO).
 

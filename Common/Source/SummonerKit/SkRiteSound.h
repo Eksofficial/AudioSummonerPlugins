@@ -1,7 +1,7 @@
 #pragma once
 
 // Opt-in helpers for Rites that keep a sound of their own and render files from
-// it (Grindstone, Tongues, Ouroboros, Farcall). Nothing here changes an
+// it (Grindstone, Ouroboros, Farcall). Nothing here changes an
 // existing plugin.
 //
 //   SoundBox<Proc>  "your sound": load a file (drop or browse), forget it,

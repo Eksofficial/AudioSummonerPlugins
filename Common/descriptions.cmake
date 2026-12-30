@@ -26,7 +26,6 @@ set(SUMMONER_DESC_Congregation "A chanting cult in your key, as seamless loops; 
 set(SUMMONER_DESC_Farcall "Distance, walls, corners and water, a sound that approaches, leaves or passes by with Doppler, and an optional haunted place")
 set(SUMMONER_DESC_Grindstone "Scrub through a sound by hand and turn a slice into a drone")
 set(SUMMONER_DESC_Ono "Creature voices for games: pick a creature and a sound, get takes")
-set(SUMMONER_DESC_Tongues "Your voice re-spoken in an invented fantasy language")
 set(SUMMONER_DESC_Ouroboros "Seamless loops from any sound")
 set(SUMMONER_DESC_Wayfarer "Footstep generator for games and film: surfaces, footwear and gaits, walking by itself or triggered by your track")
 set(SUMMONER_DESC_Conflagration "A patch rack you can set on fire: draw fuses between effects, modulators, sequencers and sources, then turn up Fire and a flame runs along them, sending card after card wild until you drop it. Sixteen host Slots automate any dial")

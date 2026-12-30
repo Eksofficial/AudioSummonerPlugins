@@ -10,6 +10,8 @@ summoner_add_plugin(Ono OnoV "Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/OnoVoice.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/OnoThroat.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/OnoTake.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/OnoTalk.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/OnoTongues.h
 )
 
 # light mode (docs/design-system/light-skin.md)

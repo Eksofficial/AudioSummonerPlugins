@@ -42,9 +42,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.17.1 |
 | Legion | 3.8.0 | Corruption | 1.19.3 |
 | Inferno | 1.6.0 | Congregation | 1.18.3 |
-| Liturgy | 1.21.0 | Ono | 2.0.0 |
+| Liturgy | 1.21.0 | Ono | 2.1.0 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.19.4 |
-| | | Tongues | 1.17.1 |
+| | | Tongues (retired) | 1.17.1 |
 | | | Ouroboros | 1.22.4 |
 | | | Farcall | 4.1.0 |
 | | | Changeling (retired) | 1.17.1 |
@@ -146,6 +146,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Ono 2.1.0 (2026-12-30): Talk, and Tongues moves in
+A seventh sound, **Talk**: the creature speaks a language that never was. The creature gives the body and the **tongue** gives the vowels and the consonants. Each creature has a tongue of its own, and any creature can speak any of the seven (Elvish, Dwarvish, Orcish, Goblin, Draconic, Spirit, Critter).
+- **Your Voice**: one line of your speech (ARM INPUT or a dropped file). Its syllables are shuffled, every one gets a new mouth, and the creature's throat, growl and pitch are laid over it. The line has its own place beside the grunts, so neither replaces the other.
+- **Auto Voice**: the simulated throat speaks a line it makes up. No recording needed.
+- **Retro**: the voice of Tongues, sample for sample.
+- **Lilt**, **Mumble** and **Chirp** stand where Pitch Spread, Length and Body are while Talk is chosen (three new parameters, and `tongue`, after the old ones).
+- Three new creatures for every sound: **Elf**, **Dwarf** and **Critter**. The old ten sound exactly as before, and automation written for them still lands on them.
+- 33 presets: the 17 as they were, then 16 for Talk. Tongues' own user presets come in from the preset menu and open in Retro. A Tongues licence key opens Ono.
+- Kit, all opt-in, no other plugin changes: `ImportsMore` (`SkProcessor.h`), `runeShows` (`SkRite.h`), Tongues' key in `sk::lic::unlocks` (`SkLicense.h`).
+
+### Tongues retired (2026-12-30)
+Moved to `retired/Tongues`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-cantrips2.yml` and Build Set 3. Last version 1.17.1. It is Ono's Talk since Ono 2.1.0. Its licence product stays in `SkLicense.h` and `tools/keygen.py`, and its key opens Ono.
+
 ### Deadfall 0.13.0, Caltrop 0.11.0, Springald 0.11.0, Testudo 0.11.0, Palisade 0.8.0 (2026-12-30): a preset brings its pattern
 - **Choosing a preset loads its pattern too**, in the window or from the DAW, with its key, scale, length and swing. It goes into the letter on show; the other three of A to D, Host and Play stay. While it plays it goes on at its place in the bar.
 - **Your edited pattern is one Undo away** (the strip's Edit menu), however many presets you looked through. The new sound stays.

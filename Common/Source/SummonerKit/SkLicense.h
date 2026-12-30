@@ -283,6 +283,7 @@ namespace sk::lic
         switch (keyProd)
         {
             case castbound:       return mine == reaver;   // Castbound went into Reaver 2.5.0 (its Spell mode)
+            case tongues:         return mine == ono;      // Tongues went into Ono 2.1.0 (its Talk sound)
             case bundleConsole:   return mine == prism || mine == vane || mine == chantry || mine == chisel || mine == nimbus || mine == anvil;
             case bundleConsole2:  return mine == temper || mine == warden || mine == vault || mine == fray || mine == thud;
             default:              return false;

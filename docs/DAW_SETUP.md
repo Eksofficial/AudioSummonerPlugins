@@ -43,7 +43,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Farcall | Spatial, Filter, Reverb | Distance, walls, corners and water, a sound that approaches, leaves or passes by with Doppler, and an optional haunted place |
 | Grindstone | Pitch Shift, Generator | Scrub through a sound by hand and turn a slice into a drone |
 | Ono | Generator | Creature voices for games: pick a creature and a sound, get takes |
-| Tongues | Pitch Shift, Generator | Your voice re-spoken in an invented fantasy language |
 | Ouroboros | Tools, Generator | Seamless loops from any sound |
 | Penrose | Pitch Shift, Modulation | Make any sound rise or fall forever, like a Shepard tone |
 | Wayfarer | Generator | Footstep generator for games and film: surfaces, footwear and gaits, walking by itself or triggered by your track |

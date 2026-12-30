@@ -19,7 +19,7 @@
 //     Chirp (every syllable a short blip on its own note), and the language's own voice (register, grit, nasality, body).
 // Variety decides how many of the vowels and consonants differ between takes.
 
-#include "../../Ono/Source/OnoVoice.h"
+#include "../../../plugins/cantrips2/Ono/Source/OnoVoice.h"
 #include "TonguesParams.h"
 #include <algorithm>
 #include <memory>

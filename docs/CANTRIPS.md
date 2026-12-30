@@ -406,8 +406,8 @@ puts them (near in a tight ring, far out in the dark), each with a candle that f
 **Your Voice**: drop a recording of a voice on the circle (or LOAD VOICE in the drawer) and the congregation sings it. The recording is read in 20 ms hops (level and pitch), the steadiest voiced stretch (about 0.8 s) becomes a seamless loop (a phase-matched crossfade), and every person reads that loop through their own pitch shifter at the ratio of their note to the voice's pitch (folded near it, then their own octave, and since 1.4.0 everyone at least an octave under the recording and nobody above it, so it is low and creepy), with a slow chorus drift. Whisper stays breath, murmur is the voice in syllables, chant is it held; Fervour, Swell, Cadence, Distance, Discord, Key and Scale work as before. **Your Voice** (drawer, default 100%) is how much of the chant is yours (0 = the invented voices); Vowel does not apply to it. A held vowel or hum works best. The recording is saved with the session (up to 20 s) and BIND LOOP renders with it.
 
 ## ONO - creature voices for games: pick who and what, get the takes
-(Shown as ONO; 2.0.0; 17 presets; free.) Ten **creatures** stand on the ring (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast,
-Dragon, Gargoyle); under the circle are six **sounds**: Spawn, Hit, Death, Attack Light, Attack Strong, Idle. Choose both
+(Shown as ONO; 2.1.0; 33 presets; paid.) Thirteen **creatures** stand on the ring (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast,
+Dragon, Gargoyle, Elf, Dwarf, Critter); under the circle are seven **sounds**: Spawn, Hit, Death, Attack Light, Attack Strong, Idle and Talk. Choose both
 and a moment later there are up to eight **takes** (cards inside the circle), each a different length and pitch. Click one to
 hear it; drag them all out of the chip (DRAG THE TAKES) as mono 24-bit WAVs. **SUMMON** renders a fresh batch. It makes sound, it does not process your track: you hear only the take you click.
 - **Your Voice** (the parameter is Source, "Your Performance"): the most real one. Up to **eight grunts** (ten seconds in all): ARM INPUT stays armed until 2.5 s of quiet, or drop
@@ -415,7 +415,13 @@ hear it; drag them all out of the chip (DRAG THE TAKES) as mono 24-bit WAVs. **S
   built from. Every take is one grunt (`OnoTake.h`): played slower for a longer throat (17.5 cm against the creature's), the rest of the pitch moved by PSOLA, gated by false folds at a half or a third of its own
   pitch, with the simulated throat following underneath (dark, under 900 Hz) and carrying on where the grunt is quiet or over. The sound type sets the length (0.7 to 1.5 times), leans on pitch (45%) and loudness, and says where the grunt stands (a Spawn ends on it, an Attack Strong breathes in first).
 - **Auto Voice**: no recording. `OnoThroat.h`: two unequal vocal folds (two-mass), false folds pulled towards a fraction of the voice, 44 tube sections whose areas follow the mouth, a nose, noise only while air moves. Every take gets its own body, mouth and gesture.
-- **Retro** (the RETRO key, parameter `retro`): Ono 1 as it was (`OnoVoice.h`, which **Tongues** shares: do not change it for Ono). A session or user preset without `retro` opens with it on; factory presets leave it alone. In Retro one performance is kept, and with several in memory it re-speaks the newest.
+- **Retro** (the RETRO key, parameter `retro`): Ono 1 as it was (`OnoVoice.h`: do not change its sound). A session or user preset without `retro` opens with it on; factory presets leave it alone. In Retro one performance is kept, and with several in memory it re-speaks the newest.
+- **Talk** (2.1.0, from Tongues; `OnoTalk.h`): the creature speaks an invented language. The creature gives the body (throat length, register, growl); the **Tongue** (the bar under the name; parameter `tongue`, 0 = the creature's own) gives the vowels and hisses: Elvish, Dwarvish, Orcish, Goblin, Draconic, Spirit, Critter.
+  - *Your Voice*: one line of speech, up to 10 s, in a slot of its own (`Dsp::LINE`, beside the grunts). It is cut into syllables, these are shuffled per take, each gets a new mouth (the difference between the vowel heard and the tongue's vowel, laid over its spectrum), then the pitch, size, growl and throat of the creature as in Your Voice.
+  - *Auto Voice*: `inventLine` writes a line of syllables and the simulated throat speaks it. *Retro*: Tongues' engine (`OnoTongues.h`), which `t_talk` holds to the retired one sample for sample. Do not change it.
+  - Lilt (how much of the melody is kept), Mumble (slur) and Chirp (every syllable a short blip) take the places of Pitch Spread, Length and Body while Talk is chosen; Variation is how different the takes are.
+  - *Measured, not heard*: how far the tone sits from recorded speech (lower is closer): Your Voice 1.7, Auto Voice 2.0, Tongues 3.1, two real readers 1.4. A speech recogniser found 6 to 8 % of the original words, which is chance.
+  - User presets of Tongues are read from the preset menu (`importMore` in `OnoProcessor.h`) and open in Retro.
 - **Dials** (six, in the corners of the circle): **Size** (a longer throat and a lower voice), **Pitch** (-12 to +12 st), **Pitch Spread** (5 semitones each way at 100% with Auto Voice, 7 with Your Voice),
   **Length**, **Rasp** (the growl, unevenness, heat), **Body** (chest and the bigger voice underneath). **Drawer**: **Takes** (1 to 8, default 8), **Breath**, **Variation** (default 60%), **Output** and **Ceiling** (these two act on the audition only, not the WAV files), LOAD FILES and FORGET VOICE.
   Lock Randomness keeps your grunts: while it is on, ARM INPUT does not add to them. Presets keep your Source choice.
@@ -424,10 +430,11 @@ hear it; drag them all out of the chip (DRAG THE TAKES) as mono 24-bit WAVs. **S
 - **Weak spots**: a noisy or echoing recording gives a noisy or echoing creature; a very rough shout can fool the pitch reading by an octave; one grunt for eight takes stays alike.
 - Takes are kept in the session (memory slots; slot 0 holds the grunts with silence between them) and rendered again whenever a setting changes. Changing the creature, the sound, the source
   or Retro plays the first take when it is ready. Tail 0.5 s; latency 1.5 ms. Eight long takes render in about two seconds.
-- Tests: `tests/t_takes.cpp` (every creature and sound in both new voices, dial ends, seeds, silence, whisper; about 30 s), `tests/t_grunts.cpp` (ARM INPUT, the ninth, a full memory, Retro). Build with `-lpthread`.
+- Tests: `tests/t_takes.cpp` (every creature and sound in both new voices, dial ends, seeds, silence, whisper; about 30 s), `tests/t_grunts.cpp` (ARM INPUT, the ninth, a full memory, Retro), `tests/t_talk.cpp` (every creature in every tongue, dial ends, Retro against Tongues, sample rates, odd recordings, the line's slot, all presets; about 20 s). Build with `-lpthread`.
 - Next, if wanted: grunts of its own for Auto Voice (about 60, recorded by you; roughly 5 MB).
 - Presets: Cave Troll, Hill Troll Small, Bridge Troll, Goblin Scout, Goblin Mob, Grave Walker, Rotting Husk, Warchief, Ogre Slam, Pit Demon, Banshee Ghost, Dire Wolf, Elder
-  Wyrm, Wyrmling, Stone Gargoyle, Quiet Lair, Death Throes.
+  Wyrm, Wyrmling, Stone Gargoyle, Quiet Lair, Death Throes. Talk: Elven Courtier, Dwarf Foreman, Dwarf Tavern Song, Orc Warchief, Orc Grunt Chatter, Goblin Haggler, Goblin Gossip, Dragon Speech, Ghost Murmur,
+  Voices in the Wall, Crowd Babble, Critter Chatter, Tiny Elder, Goblin Blips, Orc Barks, Monotone Cultist.
 
 ## Grindstone - walk through a sound with your hand; moths turn the slice into a drone
 (Shown as GRINDSTONE; 1.5.3; 18 presets; free.) Nine dials on the ring (Position at the top, then clockwise Slice, Pitch, Moths, Wander, Glide, Speed, Stairs, Climb). ARM INPUT and play something (or drop a file on the wheel) and the sound is drawn round the ring with
@@ -453,8 +460,8 @@ the sound slowly, fast, backwards, or stand on one instant. Move at exactly the 
 - Presets: Scrub, Tape Head, Frozen Moment, Slow Reading, Backwards Walk, Moth Drone, Candle Swarm, Low Hive, Choir of Wings, Octave Down Scrub, Chipmunk Reader, Drift
   Through, Grit Stutter, Endless Tone, Endless Rise, Falling Forever, Stairwell Drone, Half a Staircase.
 
-## Tongues - your voice re-spoken in an invented language
-(Shown as TONGUES; 1.5.3; 19 presets; free.) ARM INPUT and say something (or drop a file on the tablets), choose a **language**, and up to eight **takes**
+## Tongues - your voice re-spoken in an invented language (retired 2026-12-30: it is Ono's Talk)
+(Shown as TONGUES; last version 1.17.1; 19 presets; paid. In `retired/Tongues`.) ARM INPUT and say something (or drop a file on the tablets), choose a **language**, and up to eight **takes**
 appear as cards: each says something different, with your timing, rhythm and melody. Click a card to hear it; drag them out of the chip as
 mono 24-bit WAVs (DRAG THE TAKES). **SUMMON** makes a fresh batch. Made for NPC chatter, crowd babble and creature speech.
 - **Languages**: Elvish (soft, open, flowing), Dwarvish (low, round, guttural), Orcish (harsh, flat, barked), Goblin (high, nasal, quick),

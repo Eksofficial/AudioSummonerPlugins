@@ -1186,6 +1186,7 @@ namespace sk::rite
             {
                 const float ang = -kPi * 0.5f + 2.0f * kPi * (float) i / (float) N;
                 const juce::Point<float> c { kCx + std::cos (ang) * R, kCy + std::sin (ang) * R };
+                if (! runeShows (c)) continue;
                 const float on = juce::jlimit (0.0f, 1.0f, lead - (float) i + 0.5f);           // 0 asleep .. 1 awake
                 const float head = juce::jlimit (0.0f, 1.0f, 1.0f - std::abs (lead - 0.5f - (float) i) * 0.7f) * (runeLevel > 0.02f ? 1.0f : 0.0f);
                 const float flick = 0.5f + 0.5f * (float) std::sin (now * (0.7 + 0.13 * (double) (i % 5)) + (double) i * 1.7);
@@ -1209,6 +1210,7 @@ namespace sk::rite
         virtual void update (float dt) = 0;
         virtual bool wantsRepaint() { return true; }   // opt-in: false = nothing on the stage has changed since the last frame
         virtual void draw (juce::Graphics& g) = 0;
+        virtual bool runeShows (juce::Point<float>) const { return true; }   // opt-in: false = no rune of the ring is drawn at this place
         virtual void stageDown (juce::Point<float>, const juce::MouseEvent&) {}
         virtual void stageDrag (juce::Point<float>, const juce::MouseEvent&) {}
         virtual void stageUp (juce::Point<float>, const juce::MouseEvent&) {}
