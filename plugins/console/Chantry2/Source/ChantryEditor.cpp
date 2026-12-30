@@ -273,7 +273,7 @@ void Chantry2Console::drawCrowd (juce::Graphics& g, juce::Rectangle<float> r) co
     const float cn = haveView ? view.crowdN : 0.0f;
     for (int q = 0; q < 16; ++q)
     {
-        const float on = juce::jlimit (0.0f, 1.0f, cn - (float) q), lv = haveView ? view.crowdLvl[(size_t) q] : 0.0f, ang = haveView ? view.crowdAng[(size_t) q] : 0.0f;
+        const float on = juce::jlimit (0.0f, 1.0f, cn - (float) q), lv = haveView ? view.crowdLvl[(size_t) q] : 0.0f, ang = haveView ? view.crowdAng[(size_t) q] : std::fmod (28.6f + 137.5f * (float) q, 360.0f);
         const float rad = R * (0.62f + 0.3f * std::fmod ((float) q * 0.37f, 1.0f));
         const float tr = men * 3.5f;                                                                 // they shake as the menace rises
         const float a = juce::degreesToRadians (ang);

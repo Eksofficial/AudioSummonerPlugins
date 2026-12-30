@@ -24,7 +24,11 @@ namespace chy
             cVoice = at48 (0.0008); cPeak = 1.0 - at48 (0.0003); glide = 1.0 - std::exp (-1.0 / (0.03 * sr)); smK = 1.0 - sk::timeCoef (0.010, sr);
             reset();
         }
-        void reset() { ring.clear(); for (auto& v : cv) v = Voice(); tick = 0; act = 0.0; outPk = 0.0; placed = false; levelS = -1.0; }
+        void reset()
+        {
+            ring.clear(); for (auto& v : cv) v = Voice(); tick = 0; act = 0.0; outPk = 0.0; placed = false; levelS = -1.0;
+            for (int q = 0; q < kVoices; ++q) angDeg[q] = sk::Place::wrap ((0.5 + (double) q * 2.399963229728653) * 57.29577951308232);    // (so the window has places to show before anyone comes)
+        }
         void setParams (const float* p)
         {
             count = p[pCrowd]; type = std::clamp ((int) std::lround (p[pCrowdType]), 0, 3); level = sk::dbToLin (p[pCrowdLvl]);

@@ -427,8 +427,7 @@ namespace chy
         void setTransport (double b, double ppq, bool playing)
         {
             if (b > 20.0 && b < 999.0) bpm = b;
-            if (playing && ! wasPlaying && mode() == 1) { jT = 0.0; running = true; }
-            wasPlaying = playing; Base::setTransport (b, ppq, playing);
+            hostPlays = playing; Base::setTransport (b, ppq, playing);       // (On Play is started in journeyStep: a render's first block brings this before the settings)
         }
         void processMulti (const double* in, int numIn, double* out)
         {
@@ -456,6 +455,8 @@ namespace chy
         void resetOwn() { jT = 0.0; running = false; env = 0.0; quiet = 0; armed = true; jv = -1.0; wasPlaying = false; }
         void journeyStep (double peak)
         {
+            if (hostPlays && ! wasPlaying && mode() == 1) { jT = 0.0; running = true; }
+            wasPlaying = hostPlays;
             env += (peak - env) * (peak > env ? 0.01 : 0.0005);
             if (env > 0.04 && armed) { armed = false; if (mode() == 2) { jT = 0.0; running = true; } }
             if (env < 0.015) { if (quiet <= (int) (0.25 * sr)) ++quiet; else armed = true; } else quiet = 0;
@@ -467,6 +468,6 @@ namespace chy
         }
 
         Crowd crowd; std::array<float, kNumParams> prm {};
-        double sr = 48000.0, bpm = 120.0, jT = 0.0, env = 0.0, jv = -1.0; int quiet = 0; bool armed = true, running = false, wasPlaying = false;
+        double sr = 48000.0, bpm = 120.0, jT = 0.0, env = 0.0, jv = -1.0; int quiet = 0; bool armed = true, running = false, wasPlaying = false, hostPlays = false;
     };
 }
