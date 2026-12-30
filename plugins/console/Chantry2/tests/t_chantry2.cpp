@@ -12,7 +12,7 @@
 #include <string>
 #include <thread>
 #include <atomic>
-using namespace chy; using Eng = sk::PairMulti<Dsp, true>;
+using namespace chy; using Eng = Stage;
 static int fails = 0; static std::mutex mx;
 static void check (bool ok, const std::string& w) { std::lock_guard<std::mutex> g (mx); std::printf ("%s %s\n", ok ? "ok  " : "FAIL", w.c_str()); if (! ok) ++fails; }
 struct Set { float v[kNumParams]; Set() { for (int i = 0; i < kNumParams; ++i) v[i] = params()[i].def; } float& operator[] (int i) { return v[i]; } void only (int f, float amt) { for (int k = 0; k < 4; ++k) v[k] = 0; v[0] = (float) (f + 1); v[fxParam (f, oAmount)] = amt; } };
@@ -68,6 +68,23 @@ int main()
         check (ok, "dice: 25 rolls finite"); check (ceil, "dice: 25 rolls under the ceiling"); });
     jobs.push_back ([&] { bool rep = true, lock = true, near = true; for (unsigned r = 1; r < 400; ++r) { Set s, a, b, n; s[pLock0 + 2] = 1; roll (r, s.v, a.v); roll (r, s.v, b.v); if (std::memcmp (a.v, b.v, sizeof a.v)) rep = false; if (a[pPlace0 + 2] != s[pPlace0 + 2] || a[fxParam (fEcho, oAmount)] != s[fxParam (fEcho, oAmount)]) lock = false; nudge (r, a.v, n.v); for (int k = 0; k < 4; ++k) if (n[k] != a[k]) near = false; for (int f = 0; f < kNumFx; ++f) if (std::abs (n[fxParam (f, oAmount)] - a[fxParam (f, oAmount)]) > 11) near = false;
             for (int i = 0; i < kNumParams; ++i) for (float v : { a[i], n[i] }) if (v < params()[i].lo - 1e-4f || v > params()[i].hi + 1e-4f) rep = false; } check (rep, "dice: the same number gives the same roll, all in range"); check (lock, "dice: a locked place stays"); check (near, "dice: Nudge keeps the effects and stays close"); });
+    // EXTRAS and GAME
+    auto diff = [] (const std::vector<double>& a, const std::vector<double>& b) { double e = 0, r = 0; for (size_t i = 0; i < a.size(); ++i) { e += (a[i] - b[i]) * (a[i] - b[i]); r += b[i] * b[i]; } return std::sqrt (e / (r + 1e-20)); };
+    jobs.push_back ([&] { Set s; const auto a = render (s, snd[0], SR); for (int p : { (int) pLowCut, (int) pHighCut, (int) pEarly, (int) pDiffuse, (int) pCrowd })
+        { Set z; z[p] = p == pLowCut ? 800.0f : (p == pHighCut ? 2000.0f : (p == pCrowd ? 8.0f : 80.0f)); const auto o = render (z, snd[0], SR); bool fin = true; for (double v : o) if (! std::isfinite (v) || std::abs (v) > 0.8915) fin = false; char t[120]; std::snprintf (t, sizeof t, "%s is heard, finite and under the ceiling (%.2f of the sound)", params()[p].name, diff (o, a)); check (fin && diff (o, a) > 0.02, t); }
+        Set m; m[pMenace] = 100; m[pJFrom] = 70; m[pCrowdDetune] = 100; check (render (m, snd[0], SR) == a, "Menace, the journey's ends and the crowd's settings do nothing while Crowd is 0 and the journey is Manual");
+        Set c; c[pCrowd] = 8; Set d = c; d[pMenace] = 90; check (diff (render (d, snd[0], SR), render (c, snd[0], SR)) > 0.02, "Menace changes the crowd");
+        Set z; z[pIntensity] = 0; z[pLowCut] = 900; z[pHighCut] = 1500; z[pDiffuse] = 100; const auto o = render (z, snd[0], SR); bool ok = true; for (size_t i = 144; i < o.size(); ++i) if (std::abs (o[i] - snd[0][i - 144]) > 1.0e-6) ok = false; check (ok, "the tone and diffusion never touch the dry sound"); });
+    jobs.push_back ([&] { auto near = [&] (const std::vector<double>& a, const std::vector<double>& b) { double e = 0, r = 0; for (size_t i = 2 * 48000; i < a.size(); ++i) { e += (a[i] - b[i]) * (a[i] - b[i]); r += b[i] * b[i]; } return std::sqrt (e / (r + 1e-20)); };
+        Set s; s[pJMode] = 1; s[pJFrom] = 0; s[pJTo] = 100; s[pJBars] = 1; const auto a = render (s, tone, SR); Set full; const auto f = render (full, tone, SR); Set none; none[pIntensity] = 0; const auto z = render (none, tone, SR);
+        double early = 0; for (size_t i = 200; i < 9600; ++i) early = std::max (early, std::abs (a[i] - z[i])); check (near (a, f) < near (a, z) && early < 0.05, "On Play: starts at From and has arrived at To after its bar");
+        Set w = s; w[pJFrom] = 0; w[pJTo] = 100; w[pJMode] = 2; const auto b = render (w, tone, SR); check (diff (b, z) > 0.02, "On a Note: a note starts the journey"); });
+    jobs.push_back ([&] { Set s; const auto x = snd[0]; double rear[2], front[2];
+        for (int q = 0; q < 2; ++q) { Set z; z[pRearLvl] = q ? -24.0f : 0.0f; z[pCrowd] = 8; z[pIntensity] = 100; auto e = std::make_unique<Eng>(); e->prepare (SR); e->setParams (z.v); e->reset(); double in[8] = {}, y[8], er = 0, ef = 0; for (size_t i = 0; i < x.size() / 2; ++i) { in[0] = x[2 * i]; in[1] = x[2 * i + 1]; e->processMulti (in, 8, y); er += y[4] * y[4] + y[5] * y[5] + y[6] * y[6] + y[7] * y[7]; ef += y[0] * y[0] + y[1] * y[1]; } rear[q] = er; front[q] = ef; }
+        check (rear[0] > 1.0e-4 && rear[1] < 0.05 * rear[0] && std::abs (front[1] / front[0] - 1.0) < 1.0e-6, "7.1: the crowd reaches the rear speakers, and Rear Level turns only them down"); });
+    jobs.push_back ([&] { Set s; s[pCrowd] = 16; for (int p = pLowCut; p < kNumParams; ++p) if (p != pCrowd) s[p] = params()[p].def; s[pEarly] = 100; s[pDiffuse] = 100; s[pLowCut] = 200; s[pHighCut] = 8000; const auto x = snd[1]; const auto t0 = std::chrono::steady_clock::now(); const auto o = render (s, x, 96000.0); const double load = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / (x.size() / 2 / 96000.0) * 100.0; bool fin = true; for (double v : o) if (! std::isfinite (v)) fin = false; std::printf ("     16 voices with EXTRAS at 96 kHz: %.1f %% of a core\n", load); check (fin, "a full crowd stays finite at 96 kHz"); });
+    click ("the crowd comes in", quiet, [] (Set& s, int i) { if (i != 72000) return false; s[pCrowd] = 8; return true; }, 3.0);
+    click ("tone, early and diffusion switched on", quiet, [] (Set& s, int i) { if (i != 72000) return false; s[pLowCut] = 500; s[pHighCut] = 3000; s[pDiffuse] = 100; s[pEarly] = 60; return true; }, 3.0);
     std::vector<std::thread> th; std::atomic<size_t> next { 0 }; for (int t = 0; t < 4; ++t) th.emplace_back ([&] { for (size_t i; (i = next++) < jobs.size();) jobs[i](); }); for (auto& t : th) t.join();
     std::vector<double> c (cpu, cpu + 200), l (lv, lv + 200); std::sort (c.begin(), c.end()); std::sort (l.begin(), l.end());
     std::printf ("dice: CPU median %.1f %%, worst %.1f %% of a core (rates mixed, four at once); level against the input: 5th %.1f, median %.1f, 95th %.1f dB\n", c[100], c[199], l[10], l[100], l[190]);
