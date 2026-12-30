@@ -1,6 +1,6 @@
 #pragma once
 
-// Sanctum 0.4: the fourteen cards that join the first eight (docs/SANCTUM.md, "Modules"). Same rules as SanctumModules.h:
+// Sanctum 0.4: the fourteen cards that join the first eight (retired/Sanctum/SANCTUM.md, "Modules"). Same rules as SanctumModules.h:
 // plain C++, one frame of up to 8 channels in place, prepare / set / process / reset, meters, an IN key that crossfades
 // over 20 ms, and the analog engine (Analog: parts born off their markings, 1/f drift, the rail's sag). Each one also
 // has a twist of its own, a job no ordinary 500-series card does, so no two behave alike:

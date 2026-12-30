@@ -40,7 +40,7 @@ would change the plugins above; new windows take the `_cards`, `_rite` and `_win
 Anything on the plate must draw with `skc::screenText` and its kind, or inside `beginClip` / `endClip` (both: a missing `endClip` draws the light mode key inside the plate).
 
 On `_cards`: Exorcist, Coven, Colosseum, Glacier, Herald, Liturgy, Puppeteer, Reaver, Forged.
-On `_rite`: Crema, Ono, Revenant, Starchaser, Wayfarer, Farcall, and Sanctum's frame (with `SK_NO_LIGHT`: it has no Light mode).
+On `_rite`: Crema, Ono, Revenant, Starchaser, Wayfarer, Farcall, and Sanctum 2's menus and drawer (with `SK_NO_LIGHT`: it has no Light mode; its window is its own).
 On `_window`: Atlas, Hollow, Masonry, Pan71, Scribe, Apothecary.
 
 ## Pillars: the lettering only

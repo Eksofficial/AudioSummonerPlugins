@@ -74,7 +74,7 @@ Tune from my listening notes:
 - **Cataclysm** 3.0.0 (`docs/CATACLYSM.md`): the one dial by ear on real hits, voices and full mixes, and an old 2.x session opened in a DAW.
 - **Coven** 1.12.0 (`docs/COVEN.md`): Match and Glue on real layers, how fast the memory lets go; next: one Amount for the whole stack. Its PDF manual and picture still show 1.11.
 - **Puppeteer** 2.0.0 (`docs/PUPPETEER.md`): the new window, a duplicated track and a reopened project in a DAW; Masonry, Hollow and Pan71 moved by ear.
-- **Sanctum 2** 2.1.0 (`docs/SANCTUM2.md`): the dials, the 49 presets and their levels, Movement and the chain's order by ear; then retire the first Sanctum.
+- **Sanctum 2** 2.1.0 (`docs/SANCTUM2.md`): the dials, the 49 presets and their levels, Movement and the chain's order by ear. The first Sanctum's 3D renders are in `retired/Sanctum`.
 - **Slumber** 1.0.0 (`docs/SLUMBER.md`): the 16 presets, how wild a dream is, the six accidents and how loud they are; its price, or free.
 - **Scour, Trim, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings. Trim 0.6.0: how soon Auto Balance locks, and on what.
 
@@ -85,7 +85,7 @@ Still to build or decide:
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
-- Glacier is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
+- Glacier is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Palisade, Springald, Testudo. Sanctum 2: price, bundle, licence product 65 not wired. Bonecrawl may become paid.
 - **Conflagration** 0.18.1 (`docs/CONFLAGRATION.md`): tune Fire, the match, the window and the 25 patches made to burn from my notes; left for release: price, bundle, its key and a build.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Marks for Puppeteer's movement on sliders, choices and switches (only knobs show it now): a later round.

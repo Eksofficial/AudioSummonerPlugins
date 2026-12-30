@@ -2,7 +2,7 @@
 
 // Sanctum's module engines (plain C++, no JUCE). Each module is one 500-series card: prepare (rate), set (its own
 // parameter values), process (one frame of up to 8 channels, in place), reset(), and a meter value or two.
-// The kit's planned SkModule.h (docs/SANCTUM.md) will wrap these; they live here until a second plugin needs them.
+// The kit's planned SkModule.h (retired/Sanctum/SANCTUM.md) will wrap these; they live here until a second plugin needs them.
 //
 // The analog part, the same in every module: nothing is perfectly still and nothing is perfectly clean.
 //  - Drift: a slow random walk (a few tenths of a hertz), its own for every channel and every module, nudges cutoffs,

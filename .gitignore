@@ -15,5 +15,5 @@ build-shots/
 build-vessel/
 
 # Sanctum Blender renders (kits are copied to the project files)
-plugins/rack/Sanctum/art/blender/out/
+retired/Sanctum/art/blender/out/
 __pycache__/

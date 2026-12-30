@@ -38,7 +38,7 @@ Flat, no renders (Kristoff, 2026-12-30: "drop the 3d and just keep the style of 
 - `Sanctum2Panel.*`: `Knob` (knob, chooser, switch, fader, big dial), `Hero` (a card's picture), `Picture` (the sound before and after), `Panel`.
 - `Sanctum2Movement.*`: the strip and the pane for one mover. `Sanctum2Editor.*`: the header, the chain, the cable, the frame loop (30 a second).
 - Only what is on screen is redrawn; with nothing playing the pictures rest (about 4% of a core here).
-- `art/emblems.py` makes `Assets/` from the first Sanctum's sigils. The 3D window of 2.0.0 is in the git history (commit "Sanctum 2: six dials...").
+- `art/emblems.py` makes `Assets/` from the first Sanctum's sigils. The first Sanctum's renders and the 3D window of 2.0.0 are kept in `retired/Sanctum` (see its README).
 - The orange dot outside a knob is where a mover has it now. The wheel scrolls the panels; it does not turn knobs.
 
 ## Tests
@@ -49,4 +49,4 @@ The strength figures are measured against synthetic and library sounds and say h
 ## Open
 - Same Loudness is up to 6 dB off on single loud hits (Hit, Trailer Slam and Soft Landing), because peaks are capped.
 - Covenant comes out about 2 dB apart on a very quiet track and a loud one.
-- The first Sanctum is to be retired once Kristoff has judged this one.
+- The first Sanctum was retired on 2026-12-30; only its renders are kept.
