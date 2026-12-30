@@ -63,7 +63,7 @@ namespace cnc::ui
                     auto& m = add<Menu> (R (474, 16, 200, 32), effectNames(), [this] { return effect; }, [this] (int f) { go (CabalProcessor::bEffect, f); });
                     m.tip = "The effect on the bench.";
                 }
-                if (mode == CabalProcessor::bSource) add<ModulePill> (R (474, 20, 184, 24), 0, -1);
+                if (! kFxBuild) add<ModulePill> (R (mode == CabalProcessor::bEffect ? 686.0f : 474.0f, 20, 184, 24), 0, -1);      // the source's presets
                 auto& reset = add<Button> (R (1150, 16, 114, 32), "Clean bench", [this] { h.p.benchDefaults(); mode = kFxBuild ? CabalProcessor::bEffect : CabalProcessor::bSource; effect = xReverb; h.remake(); again = true; });
                 reset.tip = "Everything off again, and the modulation gone.";
 
