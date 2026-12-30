@@ -27,6 +27,7 @@ namespace bio
         pBWide0 = pBLvl0 + kBeds,
         pEnv = pBWide0 + kBeds, pRoom, pAir, pVariation, pActivity, pHeight,
         pLevel, pCeiling,
+        pFollow,
         kNumParams
     };
 
@@ -90,6 +91,7 @@ namespace bio
         sk::cont ("height", "Height", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
         sk::cont ("level", "Level", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling", "Ceiling", -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::toggle ("followTransport", "Follow Timeline", true),
     };
 
     inline std::vector<sk::Preset> makePresets()
@@ -152,6 +154,7 @@ namespace bio
             case pActivity:  return "Every layer's density together. 100 is as set.";
             case pHeight:    return "How high up some sounds are (in 7.1 with height speakers, and in binaural).";
             case pLevel:     return "Output level.";
+            case pFollow:    return "On: the ambience plays only while your DAW's timeline is moving, and falls silent (the room rings out) when it stops. Off: it plays all the time. Presets leave this as you set it.";
             case pCeiling:   return "Maximum output level (look-ahead limiter).";
             default:         return "";
         }

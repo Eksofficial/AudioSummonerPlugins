@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 1.8.0 |
+| | | Biome | 1.9.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 1.9.0 (2026-12-30): follows the timeline, and full names on hover
+- FOLLOW TIMELINE (new, on by default, presets leave it alone): Biome plays only while the DAW's timeline moves; stopped, it fades and the room rings out. The standalone app always plays. A project saved before this opens with it on.
+- Resting on a tile in SOUNDS shows the full name of every file in it, with or without the help tips.
+
 ### Siegecraft 2.16.0, Biome 1.8.0 (2026-12-30): a tile starts on the sound, and the window stops lagging
 - Siegecraft: three planes. Clashes now break through from all sides, dry and bright; a FAR BATTLE (new "Far Battle" control, the field card) plays your hits dark and wide beyond the regiments; Haze spares what is close; the ambience and far battle give way under hits in front; the reverb starts 22 ms late; two clashes never start within 30 ms; Warband's scatter reflections; a little more headroom before the limiter. Reverb Decay moved to the gear panel.
 - Siegecraft: the map plays out what each regiment does (rings, a streak from the Shield Wall to you, dotted trails, landing rings, a siege shock wave).

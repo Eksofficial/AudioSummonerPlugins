@@ -43,6 +43,7 @@ namespace bio
             std::array<float, kBeds> bedLevel {};
             std::array<float, kTiles> slotLen {};      // seconds in each tile (a bed: all its parts)
             float level = 0.0f;
+            bool halted = false;                       // waiting for the timeline (Follow Timeline)
             int fired = 0, files = 0;               // files: the sounds in all the tiles
         };
 
@@ -79,7 +80,10 @@ namespace bio
         // engine has the real settings (after a restart it still holds the defaults here).
         void regenerate (unsigned int s) { seed = s ? s : 1u; rng.seed (seed); bedRng.seed (seed ^ 0x5bd1e995u); newRoll = true; }
         void setOutput (sk::OutMode m, double lfe) { spatial.setLfe (lfe); if (m != spatial.mode()) spatial.setMode (m); }
-        void setTransport (double, double, bool) {}
+        // Follow Timeline: in a host with a timeline (setHostClock; not the standalone app, not a render) it plays only while that moves
+        void setTransport (double, double, bool playing) { hostPlaying = playing; }
+        void setHostClock (bool b) { hostClock = b; }
+        bool halted() const { return prm[(size_t) pFollow] > 0.5f && hostClock && ! hostPlaying; }
         void command (int) {}
         int getLatencySamples() const { return limiter.latency(); }
         int maxLatencySamples() const { return getLatencySamples(); }
@@ -131,7 +135,8 @@ namespace bio
         inline void process (double, double, double* out)
         {
             if (newRoll) roll();
-            if (snap) { snap = false; lvlNow = lvlTgt; bedNow = bedG; wideNow = bedWide; roomNow = roomG; outNow = outG; }
+            const bool still = halted();
+            if (snap) { snap = false; lvlNow = lvlTgt; bedNow = bedG; if (still) bedNow = {}; wideNow = bedWide; roomNow = roomG; outNow = outG; }
             ++clock;
             sk::Bus bus, tail;
             spatial.begin (bus); spatial.begin (tail);
@@ -142,8 +147,8 @@ namespace bio
             {
                 const auto L = (size_t) l;
                 lvlNow[L] += (lvlTgt[L] - lvlNow[L]) * kGlide; flash[L] *= (float) kFlash;
-                due[L] -= rate[L];
-                if (due[L] <= 0.0 && rate[L] > 0.0)
+                if (! still) due[L] -= rate[L];   // (the waits stand with the timeline)
+                if (! still && due[L] <= 0.0 && rate[L] > 0.0)
                 {
                     // speech and footsteps take turns: one waits for the one before it, one average gap at most, then lets this turn go
                     if (takesTurns (l) && busy (l)) { if (due[L] < -1.0) due[L] = gapDraw(); }
@@ -153,6 +158,7 @@ namespace bio
             for (auto& v : voices)
             {
                 if (! v.on) continue;
+                if (still) { if (v.wait > 0) { v.on = false; continue; } if (! v.dying) { v.dying = true; v.leave = 1.0; } }
                 if (v.wait > 0) { --v.wait; continue; }
                 const double x = readPiece (v.slot, v.pos);
                 double f = 1.0;
@@ -172,7 +178,7 @@ namespace bio
             for (int b = 0; b < kBeds; ++b)
             {
                 const auto B = (size_t) b;
-                bedNow[B] += (bedG[B] - bedNow[B]) * kGlide; wideNow[B] += (bedWide[B] - wideNow[B]) * kGlide;
+                bedNow[B] += ((still ? 0.0 : bedG[B]) - bedNow[B]) * kGlide; wideNow[B] += (bedWide[B] - wideNow[B]) * kGlide;
                 if (bedNow[B] < 1.0e-5) { bedLvlNow[B] *= 0.9995; if (bedG[B] <= 0.0) { beds[B].on = false; beds[B].rise = 0.0; } continue; }
                 double l = 0.0, r = 0.0;
                 if (! bedRead (b, l, r)) { bedLvlNow[B] *= 0.9995; continue; }
@@ -212,6 +218,7 @@ namespace bio
             for (int b = 0; b < kBedTiles; ++b) vw.slotLen[(size_t) (kSpotTiles + b)] = (float) (bedInfo (b).len / sr);
             vw.files = 0; for (auto& p : mPrep.spot) vw.files += p.len > 0; for (auto& b : mPrep.bed) vw.files += b.len > 0;
             vw.level = (float) std::min (1.0, level * 1.5); vw.fired = fired;
+            vw.halted = halted();
         }
 
     private:
@@ -519,6 +526,7 @@ namespace bio
         bool newRoll = true, snap = true, ducking = false;
         double kGlide = 0.001, kFlash = 0.9999, kDuck = 0.001, duck = 1.0;
         std::array<float, kNumParams> prm {};
+        bool hostClock = false, hostPlaying = false;
         std::vector<float> mAudio, mMeta;
         Prep mPrep;
         SpotInfo noSpot; BedInfo noBed;

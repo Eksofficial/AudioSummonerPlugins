@@ -150,6 +150,12 @@ void BiomeMap::paint (juce::Graphics& g)
         g.setColour (layerColour (d.layer).withAlpha (0.95f)); g.fillEllipse (p.x - s * 0.5f, p.y - s * 0.5f, s, s);
     }
 
+    if (view.halted)   // (or it looks broken)
+    {
+        g.setColour (skc::brass); g.setFont (captionFont().withHeight (10.0f));
+        g.drawText ("PRESS PLAY IN YOUR DAW", juce::Rectangle<float> (c.x - 100.0f, c.y + 14.0f, 200.0f, 14.0f), juce::Justification::centred, false);
+    }
+
     // you
     g.setColour (skc::text); g.fillEllipse (c.x - 4.0f, c.y - 4.0f, 8.0f, 8.0f);
     g.setColour (skc::text.withAlpha (0.4f)); g.drawEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f, 1.0f);
@@ -161,6 +167,7 @@ BiomeSounds::BiomeSounds (BiomeProcessor& p)
     : bank (p, bankDefs(), kSlotSeconds), folder (p, {}, kTiles, kSlotSeconds)
 {
     folder.tiles = bank.tiles = tileKit(); folder.filesPerTile = kPickFiles;
+    bank.showNamesOnHover();
     folder.targetsFn = [&p]
     {
         std::vector<sk::folder::Target> t;
@@ -208,6 +215,7 @@ BiomeEditor::BiomeEditor (BiomeProcessor& p)
         b->onClick = [this] { proc.reroll(); };
         plate (std::move (b), { 126, 150, 110, 26 });
     }
+    plate (std::make_unique<sk::ui::ToggleRow> (proc, pFollow, "Follow Timeline"), { 14, 88, 222, 20 });
     plate (std::make_unique<sk::ui::Row> (proc, pActivity, "Activity"), { 12, 114, 224, 30 })->setStacked (true);
     plate (std::make_unique<sk::ui::Row> (proc, pLevel, "Level"), { 12, 180, 224, 28 })->setStacked (true);
     {
