@@ -19,7 +19,7 @@ int main()
     {
         int c = 0;
         for (int j = 0; j < kBankCount[bk]; ++j) if (! k.audio[(size_t) (kBankFirst[bk] + j)].empty()) ++c;
-        if (c == 0) { every = false; std::printf ("      bank %s is empty\n", kBankNames[bk]); }
+        if (c == 0 && bk != bDebris && bk != bGate) { every = false; std::printf ("      bank %s is empty\n", kBankNames[bk]); }
     }
     for (int s = 0; s < Dsp::SLOTS; ++s) if (k.audio[(size_t) s] != k2.audio[(size_t) s]) same = false;
     check (every, "every bank gets at least one sound");

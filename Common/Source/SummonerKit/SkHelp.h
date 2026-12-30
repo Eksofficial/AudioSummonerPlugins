@@ -382,7 +382,7 @@ namespace sk::help
     protected:
         bool shows (juce::Component& c) override
         {
-            return enabled() || dynamic_cast<Button*> (&c) != nullptr;
+            return enabled() || dynamic_cast<Button*> (&c) != nullptr || (bool) c.getProperties()["skAlwaysTip"];
         }
     };
 }

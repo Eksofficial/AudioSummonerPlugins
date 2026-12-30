@@ -20,8 +20,8 @@ static void loadSounds (Dsp& d, bool all = true)
     auto& m = d.memMeta();
     const int cap = d.memSlotCap();
     sk::Rng r; r.seed (1234u);
-    static const double lenS[kBanks] = { 0.5, 0.9, 0.3, 0.2, 1.6, 0.7, 2.0, 2.5 };
-    static const double tone[kBanks] = { 1800, 3200, 400, 120, 70, 90, 140, 250 };
+    static const double lenS[kBanks] = { 0.5, 0.9, 0.3, 0.2, 1.6, 0.7, 2.0, 2.5, 0.9, 1.2 };
+    static const double tone[kBanks] = { 1800, 3200, 400, 120, 70, 90, 140, 250, 600, 300 };
     for (int bk = 0; bk < kBanks; ++bk)
         for (int k = 0; k < kBankCount[bk]; ++k)
         {

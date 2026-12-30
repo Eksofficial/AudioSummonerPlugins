@@ -21,6 +21,7 @@ namespace sgc
         pHaze, pEcho,
         pFar,
         pInside,
+        pFollow,
         kNumParams
     };
 
@@ -28,14 +29,14 @@ namespace sgc
     // Your sounds: the engine's memory slots are grouped into banks. Nothing is generated:
     // a bank with no sounds in it is silent.
     // (No voices: Siegecraft is for foley and ambience. The last bank is the ambience: wind, field tone, distant crowd walla.)
-    enum Bank { bSteel = 0, bFlight, bImpact, bHoof, bSiege, bDrum, bHorn, bCrowd, kBanks };
-    inline constexpr int kBankFirst[kBanks] = { 0, 4, 6, 8, 10, 12, 15, 17 };
-    inline constexpr int kBankCount[kBanks] = { 4, 2, 2, 2, 2, 3, 2, 5 };
-    inline const char* const kBankNames[kBanks] = { "Steel", "Flight", "Impacts", "Hooves", "Siege", "Drums", "Horns", "Ambience" };
-    inline constexpr int kSlots = 22;
+    enum Bank { bSteel = 0, bFlight, bImpact, bHoof, bSiege, bDrum, bHorn, bCrowd, bDebris, bGate, kBanks };   // 2.16.0: the last two are for Inside Walls
+    inline constexpr int kBankFirst[kBanks] = { 0, 4, 6, 8, 10, 12, 15, 17, 22, 25 };   // (new banks go at the end: a session keeps its sounds by tile)
+    inline constexpr int kBankCount[kBanks] = { 4, 2, 2, 2, 2, 3, 2, 5, 3, 2 };
+    inline const char* const kBankNames[kBanks] = { "Steel", "Flight", "Impacts", "Hooves", "Siege", "Drums", "Horns", "Ambience", "Debris", "Gate" };
+    inline constexpr int kSlots = 27;
     inline constexpr double kSlotSeconds = 8.0;   // 2.9.0: 8 s (was 3): an ambience bed needs room; a hit plays only its start
     // the premix: how loud each bank's sounds play (K-weighted dB at unit peak, see SkSlotPrep.h): the ambience sits well under a hit
-    inline constexpr float kBankTargetDb[kBanks] = { -12.0f, -20.0f, -16.0f, -19.0f, -15.0f, -16.0f, -18.0f, -26.0f };
+    inline constexpr float kBankTargetDb[kBanks] = { -12.0f, -20.0f, -16.0f, -19.0f, -15.0f, -16.0f, -18.0f, -26.0f, -18.0f, -15.0f };
 
     // Journey: you walk a route through the battlefield. Advance: straight ahead
     // through the lines. Flank: an arc round the side, looking at the fight.
@@ -95,6 +96,7 @@ namespace sgc
         sk::cont ("echo",        "Distant Echo",     0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::cont ("farBattle",   "Far Battle",       0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
         sk::cont ("insideWalls", "Inside Walls",     0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
+        sk::toggle ("followTransport", "Follow Timeline", true),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -188,7 +190,8 @@ namespace sgc
             case pWaveLen: return "How long one wave of the battle takes, from muster to lull (Battle Flow: Waves).";
             case pMurmur: return "A low, dark, steady bed of your Ambience sounds under everything, whatever the fight is doing (Warband's Murmur): far-off wind, a field, a camp. It is there when the Army Roar is off, so a quiet scene is never empty. 0 = none.";
             case pEcho: return "The echo of a far army: everything that is going on comes back dark and late (a third of a second, then a little over half a second) from the hills and the walls, and it rises with the distance. 0 = none.";
-            case pInside: return "Behind castle walls: the army outside is muffled, the stone echoes, arrows and shells pelt the wall around you (some clear it) and the gate rattles. 0 = out in the open field, where one arrow or shell in five comes at you and the rest hit the Shield Wall.";
+            case pFollow: return "On: the battle plays only while your DAW's timeline is moving, and falls silent (the tail rings out) when it stops. Off: it plays all the time. Presets leave this as you set it.";
+            case pInside: return "Behind castle walls: the army outside is muffled, the stone echoes, arrows and shells pelt the wall around you (some clear it), rubble falls and the gate rattles (load your own in Debris and Gate; until then your Impacts stand in). 0 = out in the open field, where one arrow or shell in five comes at you and the rest hit the Shield Wall.";
             case pFar: return "A battle beyond the battle: your own steel, impacts, hooves and siege, far behind the regiments, dark and wet and spread wide. It thickens with Fury and gives way under the hits in front, over a low tread of feet and hooves. 0 = none.";
             case pHaze: return "How far away everything sounds. The far sounds lose their top end and sit back until they are mostly low end; the close ones are spared most of it. Low is a clear, close battle; high is a battle heard across a valley.";
             case pRoar: return "The swell of the whole field: overlapping slices of your Ambience sounds from where the fighting is. It rises with Fury and bursts at the clash.";

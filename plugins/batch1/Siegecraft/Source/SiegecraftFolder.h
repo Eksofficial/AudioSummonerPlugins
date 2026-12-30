@@ -42,6 +42,12 @@ namespace sgc
         add (bCrowd,  "ambience,ambient,wind,roomtone,room tone,distant,walla,murmur,battle,horde,melee,fire,crackle,forest,rural,wilderness,bird",
                       "shout,scream,voice,speech,dialogue",
                       Prof().sec (1.5f).tonal (0, 0.6f).steady (0.35f, 1).hits (1, 3), "AMBWar,AMBHist,AMBFant,AMBForst,AMBRurl,AMBGras,AMBMisc,AMBTown,AMBMrkt,AMBCele,AMBRoom,WINDTonl,WINDInt,WINDGust,WINDDsgn,WINDVege,WINDTurb,BIRDSong,FIRECrkl,CRWDBatl,CRWDWalla,CRWDQuiet,CRWDLoop,CRWDMisc");
+        add (bDebris, "debris,rubble,stones,stone,rocks,rock,crumble,collapse,gravel",
+                      "footstep,walk",
+                      Prof().sec (0.3f, 4).tonal (0, 0.5f).hits (2, 16), "ROCKMvmt,ROCKFric,ROCKCrsh");
+        add (bGate,   "gate,door,rattle,portcullis,latch,hinge,shutter,bolt",
+                      "car,arrow,horn",
+                      Prof().sec (0.4f, 4).attack (0, 0.3f).tonal (0, 0.7f).hits (1, 16), "DOORWood,DOORMetl,DOORGate");
         return t;
     }
 }

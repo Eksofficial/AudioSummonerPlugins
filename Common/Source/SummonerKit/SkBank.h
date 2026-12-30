@@ -74,6 +74,8 @@ namespace sk::ui
         sk::render::Cutter cutter;   // opt-in: a file may hold several sounds; further ones fill the row's empty tiles (SkRender.h)
         // opt-in: set it and each full tile shows a play mark at its left; a click there calls it with the slot
         std::function<void (int slot)> onAudition;
+        // opt-in: resting on a full tile shows the whole name of every file in it (whether or not the help tips are on)
+        void showNamesOnHover() { nameTips = true; getProperties().set ("skAlwaysTip", true); }
         // opt-in: room for the bank names (and their uses) left of the tiles (74 by default)
         void setLabelWidth (int w) { labelW = std::max (40, w); repaint(); }
 
@@ -84,6 +86,10 @@ namespace sk::ui
             if (r < 0) return {};
             for (int k = 0; k < defs[(size_t) r].count; ++k)
                 if (onPlayMark (r, k, p)) return "Play this sound (dry, without Haze, straight ahead)";
+            if (nameTips)
+                for (int k = 0; k < defs[(size_t) r].count; ++k)
+                    if (const int slot = defs[(size_t) r].first + k; tileArea (r, k).contains (p) && lens[(size_t) slot] > 0.0f && ! isForged (slot))
+                        return namesOf (slot).joinIntoString ("\n");
             return {};
         }
 
@@ -257,6 +263,7 @@ namespace sk::ui
         void setHover (int r) { if (r != hover) { hover = r; repaint(); } }
         bool isForged (int slot) const { return (size_t) slot < forged.size() && forged[(size_t) slot]; }
 
+        bool nameTips = false;
         juce::String slotName (int slot) const { return proc.state->state.getProperty ("bankName" + juce::String (slot), "").toString(); }
 
         void clearSlot (int slot)

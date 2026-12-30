@@ -35,7 +35,6 @@
 #include "SkForge.h"
 #include "SkSlotPrep.h"
 #include "SiegecraftParams.h"
-#include "SiegecraftDoor.h"
 #include <array>
 
 namespace sgc
@@ -55,7 +54,7 @@ namespace sgc
             std::array<float, SLOTS> slotLen {}, slotPeak {};
             std::array<unsigned char, SLOTS> slotFlag {};   // 0 empty, 1 loaded, 2 built from your input
             std::array<unsigned char, SLOTS> slotWarn {};   // SlotPrep: 1 clipped, 2 DC offset, 4 very quiet, 8 silent head trimmed
-            bool fromInput = false;
+            bool fromInput = false, halted = false;
             float inputDb = -90.0f;
             float surge = 0, intensityNow = 0;
             std::array<float, kUnits> pulse {};   // 1 when a regiment has just acted
@@ -84,7 +83,6 @@ namespace sgc
             echoRing.init ((int) (0.8 * sr)); echoLp1.c = echoLp2.c = sk::lpCoef (1250.0, sr);
             preRing.init ((int) (0.05 * sr));
             stoneRing.init ((int) (0.15 * sr)); stoneLp.c = sk::lpCoef (3500.0, sr);
-            for (size_t k = 0; k < door.size(); ++k) makeDoorRattle (door[k], sr, 71u + (unsigned int) k);
             scatRing.init ((int) (0.2 * sr));
             {   // Warband's tree scatter: 12 sparse reflections between 8 and 125 ms, side to side, each quieter
                 double ms = 8.0;
@@ -159,6 +157,10 @@ namespace sgc
             if (playing) ppqNow = ppq;   // in step with the host every block (control() moves it on between)
         }
 
+        // 2.16.0: a host with a timeline (not the standalone app, not a render): Follow Timeline plays only while it moves
+        void setHostClock (bool b) { hostClock = b; }
+        bool halted() const { return follow && hostClock && ! hostPlaying; }
+
         // 2.9.0: audition (YOUR SOUNDS): command c plays slot c once, straight ahead, dry, with no Haze and no distance
         // filter, so you hear the sound you gave, at about the level of a default battle. A new one replaces the one playing.
         void command (int c)
@@ -224,6 +226,7 @@ namespace sgc
             drums    = v[pDrums] / 100.0;
             farAmt   = v[pFar] / 100.0;
             inside   = v[pInside] / 100.0;
+            follow   = v[pFollow] > 0.5f;
             horns    = v[pHorns] / 100.0;
             drumSync = v[pDrumSync] > 0.5f;
             double sx = 0.0, sy = 0.0, sw = 0.0, dsum = 0.0, cxs = 0.0, cys = 0.0;
@@ -275,7 +278,7 @@ namespace sgc
             if (captureOk && (int) mAudio.size() >= SLOTS * cap && (int) mMeta.size() >= SLOTS * 3)
                 forge.process (0.5 * (inL + inR), mAudio.data(), mMeta.data(), [this] (int s)
                 {
-                    for (const auto& e : ev) if (e.on && e.src == nullptr && e.slot == s) return true;
+                    for (const auto& e : ev) if (e.on && e.slot == s) return true;
                     return false;
                 });
 
@@ -389,17 +392,18 @@ namespace sgc
             for (int u = 0; u < kUnits; ++u) vw.pulse[(size_t) u] = (float) pulse[(size_t) u];
             vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
             vw.flow = waves ? 1 : 0; vw.phase = phaseNow; vw.phaseU = (float) phaseU;
+            vw.halted = halted();
             vw.fromInput = fromInput; vw.inputDb = forge.getStatus().levelDb;
             vw.drum = (float) drumPulse; vw.horn = (float) hornPulse; vw.roar = (float) std::min (1.0, crowdLvl);
         }
 
     private:
-        static constexpr double kStone = 0.8, kYard = 0.3, kWallR = 22.0, kDoorGain = 0.5;   // inside the walls: echo level, share that clears them, how far they stand
+        static constexpr double kStone = 0.8, kYard = 0.3, kWallR = 22.0, kDoorGain = 1.0;   // inside the walls: echo level, share that clears them, how far they stand
         static constexpr int kCtl = 32;
         static constexpr double kMakeup = 2.3, kAuditionGain = 2.6;   // 2.16.0: the battle leaves the limiter more room (it was 2.6)
         static constexpr double kDuck = 0.55, kFarGain = 2.0, kScatter = 0.38, kRumbleGain = 1.8;
         // 2.16.0: how many of each may sound at once (a new one takes the oldest one's place), so no layer piles into mush
-        static constexpr int kMost[kTypes] = { 5, 14, 6, 3, 4, 10, 3, 1, 1, 8, 4, 14, 5, 3, 6, 2 };   // (heard about 15 dB under the sounds themselves)
+        static constexpr int kMost[kTypes] = { 5, 14, 6, 3, 4, 10, 3, 1, 1, 8, 4, 14, 5, 3, 6, 6 };   // (heard about 15 dB under the sounds themselves)
         static constexpr int kScat = 12;
 
         struct Ev
@@ -419,7 +423,6 @@ namespace sgc
             double wz = 0, vx = 0, vy = 0, r = 1, prevR = -1, baseRate = 1, dop = 1, dgS = 1, apex = 0;
             bool placed = false, flashed = false, releasing = false;
             bool atWall = false;              // a flight that ends on the castle wall
-            const float* src = nullptr; int srcLen = 0;   // a built-in sound (the gate) instead of one of yours
             sk::Lp1 wl, wl2;                  // the castle wall between you and it
             // 2.8.0: the read: your sound through a low-pass that follows the rate (so a sound played faster does not fold its top into the band),
             // then an 8-point windowed-sinc read (the linear read left images 10 to 21 dB under a re-pitched tone)
@@ -469,6 +472,15 @@ namespace sgc
             const double dt = kCtl / sr;
             if (hostPlaying) ppqNow += dt * hostBpm / 60.0;   // the host's position between blocks
             if (++prepTick >= 6) { prepTick = 0; prep.step (mAudio, mMeta, kBankFirst, kBankCount, kBanks); }   // the sounds you gave: DC, clicks, silence, loudness
+            if (halted())   // the timeline stands: nothing new starts, what sounds is let go (the reverb rings out), the battle waits
+            {
+                for (auto& q : queue) q.on = false;
+                for (auto& f : flashes) f.age += dt;
+                for (auto& x : pulse) x = 0.0;
+                journeyAndTide (0.0);
+                for (auto& e : ev) if (e.on) { e.age += dt; if (! e.releasing) release (e); if (e.type == tArrow || e.type == tShell) updatePath (e); }
+                return;
+            }
             surge = surgeDrift.process (rng, kCtl);
             battleArc (dt);
             const double sw = waves ? 0.5 * surgeAmt : surgeAmt;   // in Waves the arc does most of the rising and falling
@@ -501,7 +513,7 @@ namespace sgc
                 {
                     double x, y;
                     wallPoint (x, y);
-                    enqueue (tPelt, 0.0, x, y, 0.8 + 0.5 * rng.uni(), inside * (0.4 + 0.6 * shot), 0.0, 0.0, false);
+                    if (auto* p = enqueue (tPelt, 0.0, x, y, 0.8 + 0.5 * rng.uni(), inside * (0.4 + 0.6 * shot), 0.0, 0.0, false)) p->kind = 1;
                     peltT = (0.3 + 1.4 * rng.uni()) / ((1.2 + 4.0 * iNow) * (0.35 + 0.65 * shot));
                 }
                 doorT -= dt;
@@ -544,7 +556,7 @@ namespace sgc
                 if (haze > 0.0 && e.eRef > 1.0e-12)   // Haze gives back part of the level it took (2.9.0)
                 {
                     e.hzG = std::min (kHazeMax, std::pow ((e.eRef + 1.0e-14) / (e.eOut + 1.0e-14), 0.5 * kHazeBack));
-                    if (e.age > 0.03 && e.src == nullptr) slotHz[(size_t) e.slot] += (e.hzG - slotHz[(size_t) e.slot]) * 0.05;   // where the next play of this sound starts
+                    if (e.age > 0.03) slotHz[(size_t) e.slot] += (e.hzG - slotHz[(size_t) e.slot]) * 0.05;   // where the next play of this sound starts
                 }
                 if (e.type == tArrow || e.type == tShell) updatePath (e);
                 else if (e.vx != 0.0 || e.vy != 0.0 || lMoved)
@@ -724,9 +736,17 @@ namespace sgc
             const double th = meanBear + rng.bip() * 1.7, r = kWallR + 2.0 * rng.bip();
             x = lx + r * std::sin (th); y = ly + r * std::cos (th);
         }
+        // the gate: your Gate sample once; without one, a run of your Impacts that comes faster and weaker, as a door settles
         void rattleGate (double gain, double delayS)
         {
-            enqueue (tDoor, delayS, lx + kWallR * std::sin (meanBear), ly + kWallR * std::cos (meanBear), 1.0, inside * gain, 0.0, 0.0, false);
+            const double x = lx + kWallR * std::sin (meanBear), y = ly + kWallR * std::cos (meanBear);
+            if (bankHas (bGate)) { enqueue (tDoor, delayS, x, y, 0.95 + 0.1 * rng.uni(), inside * gain, 0.0, 0.0, false); return; }
+            double t = delayS, gap = 0.085 + 0.03 * rng.uni(), g = inside * gain;
+            for (int k = 0; k < 6; ++k)
+            {
+                if (auto* p = enqueue (tDoor, t, x, y, 0.55 + 0.15 * rng.uni(), g, 0.0, 0.0, false)) p->kind = 2;
+                t += gap * (0.7 + 0.6 * rng.uni()); gap *= 0.82; g *= 0.76;
+            }
         }
 
         void scheduleBlast()
@@ -887,8 +907,16 @@ namespace sgc
             {
                 case tSteel: return bSteel;   case tArrow: case tShell: return bFlight;   case tImpact: return bImpact;
                 case tBlast: return bSiege;   case tWash: return bCrowd;   case tHoof: return bHoof;
-                case tDrum: return bDrum;     case tPelt: return bImpact;   case tLead: return bFlight;   case tRumble: return bHoof;   default: return bHorn;
+                case tDrum: return bDrum;     case tPelt: return bImpact;   case tDoor: return bGate;     case tLead: return bFlight;   case tRumble: return bHoof;   default: return bHorn;
             }
+        }
+
+        // the walls have their own two banks (Debris, Gate); until you load them your Impacts stand in (kind 1: rubble, 2: a knock on the gate)
+        int bankFor (const Pending& q) const
+        {
+            if (q.type == tPelt) return q.kind == 1 && bankHas (bDebris) ? bDebris : bImpact;
+            if (q.type == tDoor) return q.kind == 2 ? bImpact : bGate;
+            return bankOfType (q.type);
         }
 
         // false: no voice is free yet (try again shortly)
@@ -896,8 +924,8 @@ namespace sgc
         {
             if (q.type == tArrow) return spawnArrow (q);
             if (q.type == tShell) return spawnShell (q);
-            if (q.type == tDoor) return spawnDoor (q);
-            if (! bankHas (bankOfType (q.type))) return true;   // nothing of this kind in your sounds
+            const int bank = bankFor (q);
+            if (! bankHas (bank)) return true;   // nothing of this kind in your sounds
             // two clashes, or two impacts, never start within 30 ms of each other (they smear into one dull hit)
             const bool sharp = q.type == tSteel || q.type == tImpact;
             if (sharp && clockS - lastHit[(size_t) bankOfType (q.type)] < (long long) (0.03 * sr)) return false;
@@ -905,7 +933,7 @@ namespace sgc
             makeRoom (q.type);
             Ev* e = freeEvent();
             if (e == nullptr) return false;
-            const int slot = pickFrom (bankOfType (q.type));
+            const int slot = pickFrom (bank);
             *e = Ev {};
             e->on = true;
             e->type = q.type;
@@ -924,7 +952,8 @@ namespace sgc
                     snappy (*e, 0.022, 0.03 + 0.03 * rng.uni());
                     break;
                 }
-                case tPelt: spawnPelt (*e, slot, q); break;
+                case tPelt: spawnPelt (*e, slot, q, bank == bDebris); break;
+                case tDoor: spawnGate (*e, slot, q); break;
                 case tHoof:
                 {
                     const auto vy = rollVary (bHoof, sk::Vary::Strike, 2.5);
@@ -1267,33 +1296,22 @@ namespace sgc
             e->sendK = 0.2;
         }
 
-        // a stone or an arrow on the castle wall: a short knock of your Impacts, deadened by the stone
-        void spawnPelt (Ev& e, int slot, const Pending& q)
+        // on the castle wall: rubble from your Debris as it is, or a short knock of your Impacts, deadened by the stone
+        void spawnPelt (Ev& e, int slot, const Pending& q, bool debris)
         {
-            const auto vy = rollVary (bImpact, sk::Vary::Strike, 5.0);
-            startSlot (e, slot, q.rateMul, 0.07 + 0.12 * rng.uni(), &vy);
-            e.tl.c = sk::lpCoef (1600.0 + 1800.0 * rng.uni(), sr);
+            const auto vy = rollVary (debris ? bDebris : bImpact, sk::Vary::Strike, debris ? 2.0 : 5.0);
+            startSlot (e, slot, q.rateMul, debris ? 0.6 + 0.8 * rng.uni() : 0.07 + 0.12 * rng.uni(), &vy);
+            e.tl.c = sk::lpCoef (debris ? 5000.0 : 1600.0 + 1800.0 * rng.uni(), sr);
             e.gain *= q.gainMul * (0.35 + 0.65 * rng.uni());
             lowCut (e, 90.0);
         }
-        // the gate in its frame (SiegecraftDoor.h): not one of your sounds, so it rattles whatever is loaded
-        bool spawnDoor (const Pending& q)
+        // the gate in its frame: your Gate sample, or one of the knocks that stand in for it
+        void spawnGate (Ev& e, int slot, const Pending& q)
         {
-            makeRoom (tDoor);
-            Ev* e = freeEvent();
-            if (e == nullptr) return false;
-            const auto& d = door[(size_t) rng.below ((int) door.size())];
-            if (d.empty()) return true;
-            *e = Ev {};
-            e->on = true;
-            e->type = tDoor;
-            place (*e, q.x, q.y);
-            e->src = d.data(); e->srcLen = (int) d.size();
-            e->pos = e->pos0 = 0.0; e->end = (double) e->srcLen; e->fade = 0.05 * sr; e->fadeIn = 1.0;
-            e->rate = e->baseRate = 0.92 + 0.16 * rng.uni();
-            e->fIdx = -8;
-            e->gain = q.gainMul * kDoorGain;
-            return true;
+            const bool knock = q.kind == 2;
+            startSlot (e, slot, q.rateMul, knock ? 0.16 : 3.0);
+            if (knock) e.tl.c = sk::lpCoef (1800.0, sr);
+            e.gain *= q.gainMul * (knock ? 1.0 : kDoorGain);
         }
 
         // a grain of your crowd: overlapping slices of your Crowd sounds from where the fighting is
@@ -1420,6 +1438,12 @@ namespace sgc
             }
             enqueue (tBlast, 0.0, x1, y1, 1.0, 1.0, 0.0, 0.0, false);   // the shell lands
             const int nd = 2 + rng.below (4);
+            if (atWall)   // rubble off the wall
+            {
+                for (int k = 0; k < nd; ++k)
+                    if (auto* p = enqueue (tPelt, 0.15 + 1.4 * rng.uni(), x1 + rng.bip() * 6.0, y1 + rng.bip() * 6.0, 0.85 + 0.3 * rng.uni(), 0.8, 0.0, 0.0, false)) p->kind = 1;
+                return;
+            }
             for (int k = 0; k < nd; ++k)
                 enqueue (tImpact, 0.4 + 2.0 * rng.uni(), x1 + rng.bip() * 12.0, y1 + rng.bip() * 12.0, 1.0, 0.25, 0.0, 0.0, false);
         }
@@ -1466,8 +1490,8 @@ namespace sgc
                 e.aa1.lowpass (48000.0, 21600.0 / rt, 0.5411961); e.aa2.lowpass (48000.0, 21600.0 / rt, 1.3065630);   // (normalised: 21.6 kHz of 48)
             }
             if (i0 + 4 - e.fIdx > 24) e.fIdx = i0 - 10;   // a jump in place (a start inside the sound): pick the filter up close by
-            const float* a = e.src != nullptr ? e.src : mAudio.data();
-            const int lo = e.src != nullptr ? 0 : e.slot * cap, hi = e.src != nullptr ? e.srcLen : (e.slot + 1) * cap;
+            const float* a = mAudio.data();
+            const int lo = e.slot * cap, hi = (e.slot + 1) * cap;
             while (e.fIdx < i0 + 4)
             {
                 ++e.fIdx;
@@ -1569,8 +1593,8 @@ namespace sgc
         double envK = 0.0005;
         sk::Ring preRing, scatRing, stoneRing;
         sk::Lp1 stoneLp;
-        std::array<std::vector<float>, 3> door;
         double inside = 0.0, peltT = 0.0, doorT = 3.0;
+        bool follow = true, hostClock = false;
         std::array<double, kScat> scatDly {}, scatL {}, scatR {};
         double rumbleT = 0.0;
         double farAmt = 0.4, farT = 0.0, duckUp = 0.005, duckDown = 0.0001, bedK = 0.00004, fgEnv = 0.0, bedEnv = 0.0, duckG = 1.0;

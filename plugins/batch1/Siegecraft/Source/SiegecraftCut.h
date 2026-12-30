@@ -29,6 +29,7 @@ namespace sgc::cut
         {
             case bHoof:   return { 0.03, 0.08, true };
             case bHorn:   return { 0.30, 0.50, false };       // a call keeps its breaths
+            case bDebris: return { 0.30, 0.50, false };       // a fall of rubble is one sound
             case bFlight: return { 0.15, 0.30, false };
             case bSiege:  return { 0.15, 0.50, true };
             default:      return { 0.04, 0.18, true };        // Steel, Impacts, Drums
@@ -52,7 +53,7 @@ namespace sgc::cut
         const std::vector<Take> asBefore { { start, std::min (n, start + most), 0.0f } };
 
         const int h = std::max (8, (int) (0.0025 * sr)), m = n / h;
-        if (bank == bCrowd || peak <= 0.0f || m < 40) return asBefore;
+        if (bank == bCrowd || bank == bGate || peak <= 0.0f || m < 40) return asBefore;   // (a rattle is many knocks: one sound)
 
         // the level every 2.5 ms (over 5 ms), the loudest 50 ms and the floor (the level a tenth of the file is under)
         std::vector<double> e ((size_t) m, 0.0);

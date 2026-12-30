@@ -396,9 +396,10 @@ namespace sgc::starter
             for (int k = 0; k < kBankCount[bk]; ++k)
             {
                 if (cancelled()) return false;
+                if (bk == bDebris || bk == bGate) continue;   // the walls' debris and gate are not made: they are for your own samples
                 const int s = kBankFirst[bk] + k;
                 sk::Rng r; r.seed (20261230u + (unsigned) s * 977u);
-                static const double seconds[kBanks] = { 0.55, 1.4, 0.7, 0.28, 3.2, 1.8, 3.6, 7.8 };
+                static const double seconds[kBanks] = { 0.55, 1.4, 0.7, 0.28, 3.2, 1.8, 3.6, 7.8, 0.0, 0.0 };
                 make::Buf b (sr, bk == bHorn && k == 1 ? 2.8 : seconds[bk]);
                 switch (bk)
                 {

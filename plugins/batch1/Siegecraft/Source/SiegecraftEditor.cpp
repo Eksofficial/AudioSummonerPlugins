@@ -449,6 +449,12 @@ void SiegeMap::paint (juce::Graphics& g)
         }
 
     drawFx (g);
+    if (haveView && view.halted)   // (or it looks broken)
+    {
+        g.setColour (skc::brass.withAlpha (0.9f));
+        g.setFont (skc::sans (10.0f, true));
+        g.drawText ("PRESS PLAY IN YOUR DAW", juce::Rectangle<float> (you.x - 100.0f, you.y - youR - 16.0f, 200.0f, 14.0f), juce::Justification::centred, false);
+    }
 
     // the regiment names, each on the side where there is room (name first, its distance small beneath when it fits);
     // 2.9.0: drawn over the events on a dark backing (sparks and arrows hid them)
@@ -592,7 +598,7 @@ void SiegeMap::paint (juce::Graphics& g)
         int have = 0, built = 0;
         const float x0 = strip.getX() + 84.0f;
         const float tw = (strip.getWidth() - 84.0f - 6.0f) / (float) Dsp::SLOTS;
-        const juce::Colour bankColour[kBanks] = { skc::spark, skc::text, skc::steel, skc::brass, skc::rust, skc::rust, skc::brass, skc::steel };
+        const juce::Colour bankColour[kBanks] = { skc::spark, skc::text, skc::steel, skc::brass, skc::rust, skc::rust, skc::brass, skc::steel, skc::brass, skc::rust };
         for (int bk = 0; bk < kBanks; ++bk)
             for (int k = 0; k < kBankCount[bk]; ++k)
             {
@@ -1069,13 +1075,13 @@ namespace
     {
         std::vector<sk::ui::BankDef> defs;
         // 2.9.0: each bank says which regiments play it
-        static const char* const uses[kBanks] = { "Shield Wall, Cavalry", "Archers, Siege shells", "Archers, Siege landings", "Cavalry",
-                                                  "Siege", "Drums", "Horns", "Army Roar, Murmur" };
+        static const char* const uses[kBanks] = { "Shield Wall, Cavalry", "Archers, Siege shells", "Archers, Siege, Walls", "Cavalry",
+                                                  "Siege", "Drums", "Horns", "Army Roar, Murmur", "Inside Walls: rubble", "Inside Walls: gate" };
         for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk], nullptr, uses[bk] });
         return defs;
     }
 
-    // What the old SOUNDS page held: Build From Input and the eight banks of your own sounds.
+    // What the old SOUNDS page held: Build From Input and the ten banks of your own sounds.
     class SoundsPanel : public juce::Component, private juce::Timer
     {
     public:
@@ -1084,7 +1090,7 @@ namespace
               folder (p, folderTargets(), kSlots, kSlotSeconds), starter ("STARTER SOUNDS"),
               note ("FOLDER... points the banks at a folder of your own sounds: each bank takes what fits it (file names, folder names, how the sound behaves), RESHUFFLE picks others. Build From Input listens to this track and fills what is still empty. STARTER SOUNDS fills the empty tiles with a plain kit Siegecraft makes, to try it with. Drop files on a row or a tile to use your own: they always come first. The play mark on a full tile lets you hear it.")
         {
-            starter.setTooltip ("Fill the empty tiles with the starter kit Siegecraft makes itself: sword clashes, arrows, impacts, hooves, siege crashes, war drums, horns, wind, a far army. Sounds you loaded are kept.");
+            starter.setTooltip ("Fill the empty tiles with the starter kit Siegecraft makes itself: sword clashes, arrows, impacts, hooves, siege crashes, war drums, horns, wind, a far army. Debris and Gate are left for your own samples. Sounds you loaded are kept.");
             starter.onClick = [this] { ed.makeStarter(); };
             addAndMakeVisible (starter);
             folder.onChanged = [this] { bank.repaint(); };
@@ -1097,9 +1103,10 @@ namespace
             addAndMakeVisible (folder);
             addAndMakeVisible (bank);
             addAndMakeVisible (note);
+            bank.showNamesOnHover();
             constexpr int w = 640;   // (2.9.0: wider, for what plays each bank)
             noteH = note.heightFor (w - 24);
-            setSize (w, 10 + 22 + 6 + 28 + 6 + 9 * 24 + 8 + noteH + 10);
+            setSize (w, 10 + 22 + 6 + 28 + 6 + 11 * 24 + 8 + noteH + 10);
             update();
             sk::motion::decorateSliders (*this);
             startTimerHz (10);
@@ -1111,8 +1118,8 @@ namespace
             fromInput.setBounds (12, 10, 300, 22);
             starter.setBounds (getWidth() - 12 - 170, 8, 170, 26);
             folder.setBounds (12, 38, getWidth() - 24, 28);
-            bank.setBounds (12, 72, getWidth() - 24, 9 * 24);
-            note.setBounds (12, 72 + 9 * 24 + 8, getWidth() - 24, noteH);
+            bank.setBounds (12, 72, getWidth() - 24, 11 * 24);
+            note.setBounds (12, 72 + 11 * 24 + 8, getWidth() - 24, noteH);
         }
         void paint (juce::Graphics& g) override { g.fillAll (skc::panel); }
 
@@ -1176,11 +1183,12 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     {   // 2.16.0: behind castle walls, on the map's right column under the route
         auto r = std::make_unique<sk::ui::Row> (proc, pInside, "Inside Walls");
         r->setStacked (true);
-        plate (std::move (r), { 672, 126, 172, 36 });
+        plate (std::move (r), { 672, 114, 172, 34 });
     }
+    plate (std::make_unique<sk::ui::ToggleRow> (proc, pFollow, "Follow Timeline"), { 672, 150, 176, 20 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("YOUR SOUNDS...");
-        b->setTooltip ("Load your own sounds into the eight banks, the starter sounds, and Build From Input (which listens to this track and builds the banks from it).");
+        b->setTooltip ("Load your own sounds into the ten banks, the starter sounds, and Build From Input (which listens to this track and builds the banks from it).");
         b->onClick = [this] { openSounds(); };
         soundsButton = plate (std::move (b), { 672, 172, 142, 28 });
     }

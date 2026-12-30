@@ -281,6 +281,11 @@ namespace sk
     // Does the engine want the host's bar lines? (optional Dsp::setMeter (double lastBarStartPpq, double quartersPerBar), called just before setTransport)
     template <class D, class = void> struct HasMeter : std::false_type {};
     template <class D> struct HasMeter<D, std::void_t<decltype (std::declval<D&>().setMeter (0.0, 4.0))>> : std::true_type {};
+    // Does the engine want to know that there is a timeline to follow? (optional Dsp::setHostClock, called after setTransport: true in a
+    // host that gives a position, false in the standalone app)
+    template <class D, class = void> struct HasHostClock : std::false_type {};
+    template <class D> struct HasHostClock<D, std::void_t<decltype (std::declval<D&>().setHostClock (true))>> : std::true_type {};
+
     // Does the engine want the host's tempo? (optional Dsp::setTransport)
     template <class D, class = void> struct HasTransport : std::false_type {};
     template <class D>
@@ -860,6 +865,13 @@ namespace sk
             }
             if constexpr (HasTransport<Dsp>::value)
                 dsp.setTransport (bpm, ppq, playing);
+            if constexpr (HasHostClock<Dsp>::value)
+            {
+                bool clock = false;
+                if (wrapperType != wrapperType_Standalone)
+                    if (auto* ph = getPlayHead()) clock = ph->getPosition().hasValue();
+                dsp.setHostClock (clock);
+            }
             if constexpr (HasPlayhead<Dsp>::value)
             {
                 long long samplePos = 0; bool posValid = false;
