@@ -116,7 +116,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | AshesFX (retired) | 0.8.0 |
 | | | Cabal | 1.26.5 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.5.3 |
+| | | Trim | 0.6.0 |
 | | | Scour | 0.8.0 |
 | | | Effigy (retired) | 0.4.0 |
 | | | Gradient | 0.3.2 |
@@ -150,6 +150,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Moved to `retired/`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-instruments.yml` and Build Sets 4 and 5. Last versions: Ashes 0.8.0, Ashes FX 0.8.0, Carrion 0.9.0, Gurdy 0.8.0, Pestilence 0.8.0.
 - **Cabal and its two benches** read Ashes' FFT (`AshesAnalysis.h`) and Gurdy's Hurdy-gurdy, Shawm and Old lute (`GurdyEngine.h`) from `retired/` now: only the paths changed, they sound the same.
 - The REAPER script's Creature growl, Swarm and Medieval tavern chains start with ReaSynth, since Carrion, Pestilence and Gurdy were their sources; checked by its offline test, not by ear.
+
+### Trim 0.6.0 (2026-12-30): Auto Balance settles sooner and says when it is locked
+- **Faster:** on steady sound the sides are within 1 dB in about 0.4 s (it was 1.2 s). It takes the middle of the differences it has heard (`TrimBalance.h`), so a loud hit on one side no longer pulls it, and it ignores the pauses between words.
+- **It locks:** after about 1 to 2 s of steady sound, 2 to 6 s on a wide piece, it is sure and stops at that amount; before, it kept following for ever. The lock lasts through stop and play and is saved with the session (what it had learned, Hold included, was lost each time the host prepared the plugin). Sides that keep moving never lock.
+- **The sign:** under the goniometer a bar fills while it listens and turns into a solid plate with a padlock and the amount. It also says when it waits for sound, or only one side has any.
+- **Listen again** in the Auto menu starts afresh, and so does switching Auto Balance off and on. **Hold Balance** now locks at once with what it has heard; with nothing heard yet it listens first.
+- **Old sessions:** the same parameters and presets. A session with Auto Balance on listens at the first play and then locks. A track with several recordings that lean differently needs Listen again for each, or a Trim on each clip.
+- Measured on 41 mixes from earlier review rounds with the left raised 6 dB (`tests/t_trim.cpp` has the synthetic cases, 188 checks): on ordinary material the locked amount was within about 1 dB of the whole file's difference. Sounds that pan across, and short sparse sounds that each land elsewhere, lock late, wrongly or never. No listening test.
 
 ### Upmix71 2.9.2, Masonry 1.29.1 (2026-12-30): the mode switch fits its names
 - **Upmix71:** the top row of the sound field is on one line, with room between its parts. Each name in the mode switch has the width it needs, so AMBIENCE BED stays inside its button; the switch and SOURCE have the cut corners of the On / Off buttons; HEADPHONE PREVIEW sits at the right edge. CLEAR SOLO moved down beside the line about soloing, and can be read in Light. The sound is the same.

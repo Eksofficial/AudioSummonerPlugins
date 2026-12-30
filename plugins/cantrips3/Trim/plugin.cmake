@@ -6,6 +6,7 @@ summoner_add_plugin(Trim Trim "Tools|Analyzer"
     ${CMAKE_CURRENT_LIST_DIR}/Source/TrimEditor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/TrimEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/TrimDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/TrimBalance.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/TrimParams.h
 )
 

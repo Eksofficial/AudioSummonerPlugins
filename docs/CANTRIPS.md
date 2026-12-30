@@ -830,7 +830,7 @@ weighed against each other: Skip (stuck loops, ratchets, jumps back), Drag (tape
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Blinkstep/Source plugins/cantrips3/Blinkstep/tests/t_blinkstep.cpp -o t_bks && ./t_bks`
 
 ## Trim - gain, polarity and mid/side, with no latency (cantrips3, 2026-12-21)
-(0.4.0 (see VERSIONS.md: Auto Balance measures plain level and learns at once, Hold, Limiter and Ceiling, a Level and a Delay per channel, M/S on surrounds, LUFS and true peak, a fixed-scale goniometer, a Light skin); free; 27 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic signals.) A small utility for the kit:
+(0.6.0: Auto Balance locks; 0.4.0 (see VERSIONS.md: Auto Balance measures plain level, Hold, Limiter and Ceiling, a Level and a Delay per channel, M/S on surrounds, LUFS and true peak, a fixed-scale goniometer, a Light skin); free; 27 presets; group `cantrips3`; a Rite 2.0 window (`SkRite2.h`); engine tested offline with synthetic signals.) A small utility for the kit:
 no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono, stereo, quad, 5.0, 5.1, 7.1; Traits `kAllLayouts`, channels placed by type).
 - **Chain** (`TrimDsp.h`): Input Gain (silence to +24 dB; the bottom reads -INF) x Fine Trim (+-1 dB in hundredths) -> DC Remove (5 Hz) -> a polarity flip on every
   channel (a 3 ms glide through zero) -> Nudge (the right side later, or the left, up to 10 ms, Hermite fractional delay; never earlier) -> Swap L/R (every left and
@@ -849,10 +849,12 @@ no STFT, no look-ahead, latency 0. Every layout the host offers (LFE only, mono,
   more than 25 dB and leaves the mid and a 2 kHz side tone within 0.1 dB; Nudge 1 ms = 48 samples at 48 kHz, a fractional nudge keeps a 1 kHz tone's level
   within 0.05 dB; Width 200 on wide noise is louder without Auto Gain and within 0.5 dB with it; Lt/Rt cancels a surround sum in Lt + Rt; every preset at 44.1, 48
   and 96 kHz finite; 7.1 at 96 kHz with everything on about 3 % of real time on this machine.
-- **Auto Balance** (0.3.0, off by default): evens out a lopsided recording on the front pair, before the Nudge. (Plain level since 0.4.0, not K-weighted: a bright side is not a loud side.) Each side's 400 ms level
-  is read every 256 samples; while both sides are above the gate the difference is averaged over about 3 s, and the louder
-  side goes down and the quieter up by half of it each (a 0.5 s glide), at most Balance Range apart (1 to 12 dB, default 6). A pause or a silent side holds
-  what it learned, so a dead channel never pulls the other up. Off returns to unity in about 0.1 s. Not for a mix that is meant to lean to one side.
+- **Auto Balance** (off by default; since 0.6.0 in `TrimBalance.h`): evens out a lopsided recording on the front pair, before the Nudge: the louder side goes down and the
+  quieter up by half of the difference each (a 0.12 s glide), at most Balance Range apart (1 to 12 dB, default 12). Plain level after a 60 Hz high-pass, in 48 ms frames; a frame
+  counts when both sides have sound, at most 24 dB apart, within 20 dB of the loudest. The estimate is the middle 40 % of the differences, used from 0.2 s on. **It locks** once
+  0.8 s has counted, the estimate has kept still and its expected error is small (0.25 dB, rising to 0.8 dB on a wide piece); then it stays until Listen again (the Auto menu,
+  `Dsp::cmdListenAgain`), or off and on. Sides that keep moving never lock; Hold Balance locks at once. The locked amount is engine extra state (`saveExtra`, "trimbal1 <milli-dB>"):
+  saved with the session, not with a preset. The sign is `TrimStage::balance`. Not for a mix that is meant to lean to one side.
 - **Window (0.3.0, Rite 2.0, `TrimEditor.cpp`)**: the screen holds the in and out meters of every channel, the goniometer, the correlation bar and the
   Side and mono readouts. Cells: Input Gain, Flip (Off, Left, Right, Both; "Every channel..." opens the gear's second page), Nudge | Mono Below, Check, Auto
   (a menu: Auto Gain and Auto Balance; the sub line shows what each is doing). The Rite's dials: Mid, Width (larger), Side. The switch: Stereo, Encode,
