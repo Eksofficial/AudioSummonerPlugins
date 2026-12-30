@@ -53,6 +53,21 @@ private:
     std::array<juce::Point<float>, MAXE> shown {}, prev {};
     std::array<int, MAXE> lastType {};
     std::array<float, MAXE> flare {};
+
+    // 2.16.0: what a regiment does is played out on the map: rings where it acts, a streak from the Shield Wall to you,
+    // dotted trails behind arrows and shells, a ring where each arrow or hoof lands, a shock wave under siege fire
+    enum FxKind { fxAct = 0, fxStrike, fxLand, fxHoof };
+    struct Fx { int kind = 0; double t0 = -100.0; juce::Point<float> a, b; juce::Colour c; };
+    static constexpr int NFX = 48, TRAIL = 15;
+    std::array<Fx, NFX> fx {};
+    int fxNext = 0;
+    std::array<std::array<juce::Point<float>, TRAIL>, MAXE> trail {};
+    std::array<float, sgc::kUnits> lastPulse {};
+    std::array<double, sgc::kUnits> lastAct { -100.0, -100.0, -100.0, -100.0 };
+    double lastHoof = -100.0, lastNear = -100.0;
+    void addFx (int kind, juce::Point<float> a, juce::Point<float> b, juce::Colour c);
+    void drawFx (juce::Graphics& g);
+    void drawTrail (juce::Graphics& g, int i, juce::Colour c, float headR);
 };
 
 //==============================================================================

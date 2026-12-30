@@ -148,12 +148,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 ### Siegecraft 2.16.0, Biome 1.8.0 (2026-12-30): a tile starts on the sound, and the window stops lagging
+- Siegecraft: three planes. Clashes now break through from all sides, dry and bright; a FAR BATTLE (new "Far Battle" control, the field card) plays your hits dark and wide beyond the regiments; Haze spares what is close; the ambience and far battle give way under hits in front; the reverb starts 22 ms late; two clashes never start within 30 ms; Warband's scatter reflections; a little more headroom before the limiter. Reverb Decay moved to the gear panel.
+- Siegecraft: the map plays out what each regiment does (rings, a streak from the Shield Wall to you, dotted trails, landing rings, a siege shock wave).
+- Siegecraft: STARTER SOUNDS are remade, one sound built for each tile (no recordings), instead of cut from one synthetic take.
 - Siegecraft: a file with several hits in it (ten sword clashes in one take) used to play only the first. Now its takes are found, the best go into the tile and the bank's empty tiles, and each starts on its own attack. Room noise before a hit is left out. Ambience takes the steadiest 8 s of a long file. A clean single sound loads as before (`SiegecraftCut.h`, `tests/t_cut.cpp`).
 - Siegecraft: hits start on their attack. Starting up to 4 % into the sound lost the attack of a long sword clash on most plays.
 - Folder search (both): a word must be the word, an ending of it or a compound. "horn" no longer takes "hornet", "wind" "window", "cat" "cathedral". Siegecraft judges a file with several takes by its best one.
 - Biome: a recording of birds, frogs, animals, voices or footsteps (by its name) with steady background noise is now cut at its pauses, with soft fades; it was read as one flowing sound and cut anywhere.
 - Both windows: the frame, the plate's ground and the card pictures are kept as images instead of being drawn again for every moving speck (`SK_CACHE_CHROME`, opt-in; Siegecraft also `SK_ART_STILL`). They look the same.
-- Presets are untouched and sessions keep their stored sounds. Measured offline and on Linux only, not in a Windows DAW.
+- Sessions keep their stored sounds, but Siegecraft sounds different at the same settings (presets set Far Battle). Processor use about 4 to 10 % of one core here (was 2 to 9). Measured offline and on Linux only, not in a Windows DAW.
 
 ### Sanctum retired (2026-12-30)
 Sanctum 2 takes its place. Its code, presets and tests are gone from the tree (git history: commit `d95f4b6`); its 3D renders, the scripts that made them and Sanctum 2's 3D window of 2.0.0 are kept in `retired/Sanctum`. Out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-rack.yml` and Build Set 4. Last version 0.16.0. Licence product 65 is Sanctum 2's.

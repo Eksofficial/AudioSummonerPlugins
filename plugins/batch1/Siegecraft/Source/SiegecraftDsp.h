@@ -24,6 +24,10 @@
 // is panned live as you and it move. YOU walk a route (Journey), and the whole
 // front surges and ebbs (Tide). Distance gives level, air absorption and
 // Warband's occlusion.
+// 2.16.0: three planes. Close clashes come from all round you, dry and bright; the regiments hold the middle; a FAR
+// BATTLE of your own hits rages beyond them, dark and wet. So that the planes stay clear of each other, the ambience and
+// the far battle give way under the hits in front, the reverb starts 22 ms late, two hits of a kind never start on top of
+// each other, a crowded layer plays each of its sounds a little lower, and only the drums, siege and impacts keep the lows.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
@@ -39,7 +43,7 @@ namespace sgc
     {
     public:
         static constexpr int SLOTS = kSlots, MAXE = 128, MAXQ = 256, NWASH = 5, NFLASH = 8;
-        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tDrum = 9, tHorn = 10 };
+        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tDrum = 9, tHorn = 10, tFar = 11 };
 
         struct EventView { float x = 0, y = 0, energy = 0; int type = -1; };
         struct FlashView { float x = 0, y = 0, age = 99.0f; };
@@ -77,6 +81,19 @@ namespace sgc
             ebbDrift.set (sr, 13.0);
             revHp.c = sk::lpCoef (120.0, sr);
             echoRing.init ((int) (0.8 * sr)); echoLp1.c = echoLp2.c = sk::lpCoef (1250.0, sr);
+            preRing.init ((int) (0.05 * sr));
+            scatRing.init ((int) (0.2 * sr));
+            {   // Warband's tree scatter: 12 sparse reflections between 8 and 125 ms, side to side, each quieter
+                double ms = 8.0;
+                for (int k = 0; k < kScat; ++k)
+                {
+                    scatDly[(size_t) k] = ms * 0.001 * sr;
+                    const double g = 0.6 * std::exp (-ms / 60.0), a = ((k % 2) ? 0.75 + 0.15 * ((k / 2) % 3) : 0.1 + 0.15 * ((k / 2) % 3)) * sk::pi * 0.5;
+                    scatL[(size_t) k] = std::cos (a) * g; scatR[(size_t) k] = std::sin (a) * g;
+                    ms = ms * 1.22 + 1.5;
+                }
+            }
+            duckUp = 1.0 - std::exp (-1.0 / (0.004 * sr)); duckDown = 1.0 - std::exp (-1.0 / (0.22 * sr)); bedK = 1.0 - std::exp (-1.0 / (0.6 * sr));
             forge.prepare (sr, cap);
             prep.prepare (SLOTS, cap, sr);
             prep.setTargets (kBankTargetDb, kBanks);
@@ -102,6 +119,7 @@ namespace sgc
         {
             reverb.reset();
             echoRing.clear(); echoLp1.s = echoLp2.s = 0.0;
+            preRing.clear(); scatRing.clear(); fgEnv = bedEnv = 0.0; duckG = 1.0; farT = 0.0; clockS = 0; lastHit.fill (-1000000);
             limiter.reset();
             for (auto& e : ev) e.on = false;
             audition.on = false;
@@ -199,6 +217,7 @@ namespace sgc
             echoAmt  = v[pEcho] / 100.0;
             air      = 0.3 + 0.9 * haze;
             drums    = v[pDrums] / 100.0;
+            farAmt   = v[pFar] / 100.0;
             horns    = v[pHorns] / 100.0;
             drumSync = v[pDrumSync] > 0.5f;
             double sx = 0.0, sy = 0.0, sw = 0.0, dsum = 0.0, cxs = 0.0, cys = 0.0;
@@ -258,18 +277,28 @@ namespace sgc
 
             spatial.begin (bus);
             const bool bin = spatial.binaural();
-            double rev = 0.0;
+            double rev = 0.0, front = 0.0, bed = 0.0, all = 0.0;
             for (auto& e : ev)
             {
                 if (! e.on) continue;
                 double s = 0.0;
                 if (e.type == tArrow || e.type == tShell) s = renderPath (e);
                 else s = renderSlot (e);
+                if (e.type == tWash || e.type == tFar) { bed += std::abs (s); s *= duckG; }
+                else front += std::abs (s);
+                all += s;
                 sk::approach (e.panNow, e.pan, 0.004, bus.n);   // moving sounds glide, they never jump
                 e.energy = 0.995 * e.energy + 0.005 * std::abs (s);
                 if (bin) objs[(size_t) (&e - &ev[0])].process (s, 1.0, bus.earL, bus.earR);   // straight to the ears
                 else bus.add (s, e.panNow);
                 rev  += s * e.send;
+            }
+            // the ambience and the far battle give way (up to about 7 dB) while something in front is sounding, and come back
+            {
+                fgEnv += (front - fgEnv) * (front > fgEnv ? duckUp : duckDown);
+                bedEnv += (bed - bedEnv) * bedK;
+                const double f2 = fgEnv * fgEnv, b2 = 4.0 * bedEnv * bedEnv;
+                duckG = 1.0 - kDuck * f2 / (f2 + b2 + 1.0e-12);
             }
 
             for (int i = 0; i < bus.n; ++i) bus.v[i] = occ[(size_t) i].process (bus.v[i]) * levelLin * kMakeup;
@@ -280,7 +309,7 @@ namespace sgc
             }
             if (audition.on)   // after the Haze filter, and not into the reverb or the echo
             {
-                const double a = renderSlot (audition) * levelLin * kMakeup;
+                const double a = renderSlot (audition) * levelLin * kAuditionGain;
                 if (bin) { bus.earL += a * 0.7071; bus.earR += a * 0.7071; }
                 else bus.add (a, audition.pan);
             }
@@ -291,12 +320,27 @@ namespace sgc
                 double e = echoRing.read (0.337 * sr) * 0.62 + echoRing.read (0.571 * sr) * 0.38;
                 e = echoLp2.process (echoLp1.process (e));
                 echoRing.push (src * 0.8 + e * 0.42);
+                scatRing.push (all * levelLin * kMakeup);
                 rev *= levelLin * kMakeup * revAmt;
                 rev += e * echoAmt * 18.0;
             }
 
+            preRing.push (rev);
+            rev = preRing.read (0.022 * sr);   // the room answers a little late, so a hit is heard before its tail
             double rl = 0.0, rr = 0.0, lines[8];
             reverb.processMulti (rev - revHp.process (rev), lines, rl, rr);
+            {   // the ground, the trees and the walls answering back, before the tail
+                double sl = 0.0, sr2 = 0.0;
+                for (int k = 0; k < kScat; ++k)
+                {
+                    const double v = scatRing.read (scatDly[(size_t) k]);
+                    sl += v * scatL[(size_t) k]; sr2 += v * scatR[(size_t) k];
+                }
+                const double amt = kScatter * (0.35 + 0.65 * revAmt);
+                sl *= amt; sr2 *= amt;
+                rl += sl; rr += sr2;
+                for (int k = 0; k < 8; ++k) lines[k] += 0.3 * ((k & 1) ? sr2 : sl);   // (surround and headphones hear it through the reverb's places)
+            }
             spatial.reverb (bus, lines, rl, rr);
             dryNow += (dryAmt - dryNow) * 0.003;   // about 7 ms
             bus.dryL = inL * dryNow;
@@ -335,7 +379,9 @@ namespace sgc
 
     private:
         static constexpr int kCtl = 32;
-        static constexpr double kMakeup = 2.6;
+        static constexpr double kMakeup = 2.3, kAuditionGain = 2.6;   // 2.16.0: the battle leaves the limiter more room (it was 2.6)
+        static constexpr double kDuck = 0.55, kFarGain = 2.0, kScatter = 0.38;   // (heard about 15 dB under the sounds themselves)
+        static constexpr int kScat = 12;
 
         struct Ev
         {
@@ -357,6 +403,7 @@ namespace sgc
             // then an 8-point windowed-sinc read (the linear read left images 10 to 21 dB under a re-pitched tone)
             sk::Biquad aa1, aa2; double hb[8] = {}, aaRate = -1.0; int fIdx = 0;
             sk::Pan panNow;   // what is heard (glides toward pan)
+            double floorC = 0.0;   // 2.16.0: the far battle's low-pass never closes below this, so its clashes still read as clashes
             double darkC = 0.0;   // 2.8.2: a low-pass this sound keeps wherever it is (Murmur: place() used to undo it as you moved)
             // 2.9.0: Haze makes up part of what it takes away: the same sound through the air WITHOUT Haze (refC) is followed
             // beside the real one, and the level it lost (in dB) is given back at kHazeBack, so a bright sound gets more back than a dull one
@@ -420,7 +467,14 @@ namespace sgc
                 if (siege > 0.0 && rng.chance ((0.05 + 0.6 * std::pow (iNow, 1.5)) * siege * 0.8 * dt)) { scheduleBlast(); pulse[uSiege] = 1.0; }
             }
 
+            clockS += kCtl;
             hostControl (dt);
+
+            if (farAmt > 0.0 && iNow > 0.02)   // the battle beyond: more of it the fiercer the fight
+            {
+                farT -= dt;
+                if (farT <= 0.0) { spawnFar(); farT = (0.4 + 1.2 * rng.uni()) / (3.0 + 11.0 * iNow); }
+            }
 
             // keep the distant wash going (2.9.0: four pieces overlapping, each new one at least 0.15 s after the last, so they never start together)
             washT -= dt;
@@ -539,11 +593,9 @@ namespace sgc
         void frontPoint (double& x, double& y, bool allowMelee)   // the Shield Wall (the odd one breaks through)
         {
             unitPoint (uWall, x, y);
-            if (allowMelee && rng.chance (0.08 * iNow))
-            {
-                const double th = std::atan2 (x - lx, y - ly) - lh;
-                nearYou (4.0 + 8.0 * rng.uni(), th, x, y);
-            }
+            const double near = sk::clampd ((120.0 - dist[uWall]) / 80.0, 0.0, 1.0);   // a wall far off does not break through
+            if (allowMelee && rng.chance (0.28 * iNow * near))
+                nearYou (3.5 + 8.5 * rng.uni(), rng.bip() * 2.4, x, y);   // from any side
         }
 
         void scheduleFlurry()
@@ -690,11 +742,13 @@ namespace sgc
             e.dg = sk::distanceGain (r, 10.0, 0.75) * (1.0 - 0.2 * rear);
             // Haze: everything is heard from further away than it is (a battle in the open air is mostly dull and far), so the
             // air takes the top off even the near sounds and a far one is nearly all low end
-            const double lp = sk::airCutoff (r + 90.0 * haze, 0.6 + 1.2 * air) * (1.0 - 0.4 * rear);
-            e.lpA.c = e.lpB.c = sk::lpCoef (std::max (lp, 230.0), sr);
+            // 2.16.0: Haze spares what is close (a quarter of it at 8 m, all of it from about 90 m), so near and far stay apart
+            const double hz = sk::clampd ((r - 8.0) / 80.0, 0.0, 1.0);
+            const double lp = sk::airCutoff (r + 90.0 * haze * (0.25 + 0.75 * hz * hz * (3.0 - 2.0 * hz)), 0.6 + 1.2 * air) * (1.0 - 0.4 * rear);
+            e.lpA.c = e.lpB.c = std::max (sk::lpCoef (std::max (lp, 230.0), sr), e.floorC);
             if (e.darkC > 0.0) e.lpB.c = std::max (e.lpB.c, e.darkC);
             e.refC = sk::lpCoef (std::max (sk::airCutoff (r, 0.6 + 1.2 * 0.3) * (1.0 - 0.4 * rear), 230.0), sr);   // the same place with Haze at 0
-            e.send = 0.15 + 0.85 * std::min (r / 160.0, 1.0);
+            e.send = 0.07 + 0.93 * std::min (r / 160.0, 1.0);   // near sounds are nearly dry
             if (! e.placed) { e.placed = true; e.panNow = e.pan; e.prevR = r; e.dgS = e.dg; }
         }
 
@@ -761,6 +815,9 @@ namespace sgc
             if (q.type == tArrow) return spawnArrow (q);
             if (q.type == tShell) return spawnShell (q);
             if (! bankHas (bankOfType (q.type))) return true;   // nothing of this kind in your sounds
+            // two clashes, or two impacts, never start within 30 ms of each other (they smear into one dull hit)
+            const bool sharp = q.type == tSteel || q.type == tImpact;
+            if (sharp && clockS - lastHit[(size_t) bankOfType (q.type)] < (long long) (0.03 * sr)) return false;
             Ev* e = freeEvent();
             if (e == nullptr) return false;
             const int slot = pickFrom (bankOfType (q.type));
@@ -823,6 +880,14 @@ namespace sgc
                     break;
                 }
             }
+            if (sharp) lastHit[(size_t) bankOfType (q.type)] = clockS;
+            if (q.type == tSteel || q.type == tHoof || q.type == tImpact)   // a crowded layer: each of its sounds a little lower
+            {
+                int same = 0;
+                for (const auto& o : ev) if (o.on && ! o.releasing && o.type == q.type && o.age < 0.2) ++same;   // (just started: a real pile-up)
+                e->gain /= std::sqrt (1.0 + std::max (0, same - 3) / 6.0);
+            }
+            if (q.type == tSteel || q.type == tHoof) lowCut (*e, 90.0);
             return true;
         }
 
@@ -1019,6 +1084,38 @@ namespace sgc
             murmurLvl = murmurAmt * 0.45;   // Warband's Murmur: a low, steady bed under it all, whatever the fight is doing
         }
 
+        void lowCut (Ev& e, double hz) { e.hp.c = std::max (e.hp.c, sk::lpCoef (hz, sr)); }
+
+        // 2.16.0 the far battle: one hit of yours, well beyond the regiments, anywhere across the enemy side
+        void spawnFar()
+        {
+            const double u = rng.uni();
+            const int want = u < 0.72 ? bSteel : (u < 0.84 ? bImpact : (u < 0.96 ? bHoof : bSiege));
+            int bank = -1;
+            for (int b : { want, (int) bSteel, (int) bImpact, (int) bHoof })
+                if (bankHas (b)) { bank = b; break; }
+            if (bank < 0) return;
+            // it only takes a voice nobody in front needs
+            Ev* e = nullptr; int free = 0, far = 0;
+            for (auto& x : ev) { if (! x.on) { ++free; if (e == nullptr) e = &x; } else if (x.type == tFar) ++far; }
+            if (e == nullptr || free < 24 || far >= 28) return;
+            const int slot = pickFrom (bank);
+            *e = Ev {};
+            e->on = true;
+            e->type = tFar;
+            const double r = std::max (170.0, farR * 1.15 + 40.0) + 170.0 * rng.uni();
+            const double th = meanBear + rng.bip() * (1.3 + 1.3 * spread);
+            double wx = r * std::sin (th), wy = r * std::cos (th);
+            tidePoint (wx, wy);
+            e->floorC = sk::lpCoef (4400.0 - 2600.0 * haze, sr);
+            place (*e, wx, wy);
+            const auto vy = rollVary (bank, sk::Vary::Strike, 3.5);
+            startSlot (*e, slot, 0.85 + 0.25 * rng.uni(), bank == bSiege ? 2.5 : 0.2 + 0.6 * rng.uni(), &vy);
+            e->gain *= farAmt * kFarGain * (0.35 + 0.65 * rng.uni()) * (bank == bSiege ? 1.0 : 1.2);
+            lowCut (*e, bank == bSiege ? 70.0 : 420.0);   // far off, but it leaves the lows to the drums and the siege
+            e->send = 1.0;
+        }
+
         // a grain of your crowd: overlapping slices of your Crowd sounds from where the fighting is
         void spawnWash (double boost = 0.0)
         {
@@ -1047,6 +1144,7 @@ namespace sgc
             washT = 0.15 + 0.25 * rng.uni();
             e->gain *= std::max (lvlW, murmurLvl) * (murmur ? 1.0 : 0.5 + 0.5 * surge) * kCrowdGain;
             if (murmur) { e->darkC = sk::lpCoef (1400.0, sr); e->lpB.c = std::max (e->lpB.c, e->darkC); }
+            lowCut (*e, murmur ? 110.0 : 180.0);   // the lows belong to the drums and the siege
             e->fade = std::min ((e->end - e->pos) * 0.3, 0.4 * sr * e->rate);
             e->send = std::max (e->send, 0.4);
         }
@@ -1074,6 +1172,7 @@ namespace sgc
             e->child = rng.chance (0.85);
             e->x = e->x0; e->y = e->y0;
             startPathSound (*e, slot, 0.75, 1.5, 0.55 + 0.45 * rng.uni(), 1.5);
+            lowCut (*e, 150.0);
             updatePath (*e);
             return true;
         }
@@ -1212,7 +1311,7 @@ namespace sgc
             if (e.tl.c > 0.0) s = e.tl.process (s);
             if (e.hp.c > 0.0) s -= e.hp.process (s);
             const double y = e.lpB.process (e.lpA.process (s));
-            if (haze <= 0.0) return y;
+            if (haze <= 0.0 || e.floorC > 0.0) return y;
             const double rc = std::max (e.refC, e.darkC);
             e.rA.c = e.rB.c = rc;
             const double ref = e.rB.process (e.rA.process (s));
@@ -1271,6 +1370,11 @@ namespace sgc
         double drumT = 0.0, drumPulse = 0.0, hornPulse = 0.0, hornTimer = 8.0, roarBoost = 0.0;
         static constexpr double kHazeBack = 0.6, kHazeMax = 4.0;   // Haze gives back 60 % of the dB it takes from each sound, 12 dB at most
         double envK = 0.0005;
+        sk::Ring preRing, scatRing;
+        std::array<double, kScat> scatDly {}, scatL {}, scatR {};
+        double farAmt = 0.4, farT = 0.0, duckUp = 0.005, duckDown = 0.0001, bedK = 0.00004, fgEnv = 0.0, bedEnv = 0.0, duckG = 1.0;
+        long long clockS = 0;
+        std::array<long long, kBanks> lastHit {};
         std::array<double, SLOTS> slotHz {};
         double levelLin = 1.0, levelTgt = 1.0, levelK = 0.002, dryAmt = 0.0, surge = 0.5, iNow = 0.5;
         bool captureOk = true, hostPlaying = false;
