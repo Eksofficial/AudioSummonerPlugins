@@ -50,6 +50,8 @@ namespace sk::ui
         sk::render::TileKit tiles;     // opt-in: tiles that hold several files, or take several slots (SkRender.h)
         int filesPerTile = 1;          // opt-in, with tiles: how many files the folder pick puts in a tile at most
         std::function<std::vector<sk::folder::Target>()> targetsFn;   // opt-in: the targets as they are when you click (Biome: each layer's category is a setting)
+        sk::render::Cutter cutter;     // opt-in, without tiles: a picked file may hold several sounds; further ones fill its bank's empty tiles
+        std::function<std::pair<int, int> (const float*, int, double)> takeFn;   // opt-in: the best sound of a file that holds several (samples from, to; 0, 0 = one sound), so the search judges that
 
         void resized() override
         {
@@ -156,7 +158,7 @@ namespace sk::ui
             const uint32_t sd = seed;
             worker.reset();
             worker = std::make_unique<Worker> ([this, dir, tg, freeSlot, fromFolder, maxSec, sd, avoid = usedPaths, own = tiles, per = filesPerTile,
-                                                safe = juce::Component::SafePointer<FolderPicker> (this)] (Worker& w)
+                                                safe = juce::Component::SafePointer<FolderPicker> (this), cut = cutter, takeOf = takeFn] (Worker& w)
             {
                 juce::AudioFormatManager fm;
                 fm.registerBasicFormats();
@@ -195,10 +197,16 @@ namespace sk::ui
                     for (int k = 0; k < 3 && d != dir && d.getFullPathName().length() > dir.getFullPathName().length(); ++k, d = d.getParentDirectory())
                         cd.folders += (cd.folders.empty() ? "" : " ") + sk::folder::normalizeName (d.getFileName().toStdString());
                     cd.f = sk::folder::analyze (mono.data(), (int) mono.size(), rate, fileSec);
+                    if (takeOf)
+                        if (const auto t = takeOf (mono.data(), (int) mono.size(), rate); t.second > t.first)
+                        {
+                            cd.hasTake = true;
+                            cd.take = sk::folder::analyze (mono.data() + t.first, t.second - t.first, rate, (float) ((t.second - t.first) / rate));
+                        }
                     c->cands.push_back (std::move (cd));
                 }
                 if (w.threadShouldExit()) return;
-                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, sd, avoid, own, per, safe);
+                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, sd, avoid, own, per, safe, cut);
             });
             worker->startThread();
         }
@@ -217,9 +225,9 @@ namespace sk::ui
             const double maxSec = maxSeconds;
             worker.reset();
             worker = std::make_unique<Worker> ([c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid = usedPaths, own = tiles, per = filesPerTile,
-                                                safe = juce::Component::SafePointer<FolderPicker> (this)] (Worker& w)
+                                                safe = juce::Component::SafePointer<FolderPicker> (this), cut = cutter] (Worker& w)
             {
-                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid, own, per, safe);
+                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid, own, per, safe, cut);
             });
             worker->startThread();
         }
@@ -228,7 +236,7 @@ namespace sk::ui
         static void pickAndDeliver (Worker& w, std::shared_ptr<Cache> c, const std::vector<sk::folder::Target>& tg,
                                     const std::vector<bool>& freeSlot, const std::vector<bool>& fromFolder,
                                     double maxSec, uint32_t sd, const std::set<std::string>& avoidPaths,
-                                    const sk::render::TileKit& own, int per, juce::Component::SafePointer<FolderPicker> safe)
+                                    const sk::render::TileKit& own, int per, juce::Component::SafePointer<FolderPicker> safe, const sk::render::Cutter& cut)
         {
             // files picked in earlier rounds of this folder are only taken again when nothing new fits
             std::vector<bool> avoid (c->cands.size(), false);
@@ -238,20 +246,55 @@ namespace sk::ui
             std::vector<Loaded> loads;
             std::vector<bool> got (freeSlot.size(), false);
             std::vector<std::string> usedNow;
+            struct Spare { int target; juce::String name; std::vector<sk::render::Piece> pieces; };
+            std::vector<Spare> spare;   // further sounds of the picked files (cutter)
+            auto filled = picks;
             for (auto& p : picks)
             {
                 if (w.threadShouldExit()) return;
                 const juce::File f (juce::String (c->cands[(size_t) p.cand].path));
-                std::vector<float> audio, meta;
-                juce::String err;
-                if (! sk::render::loadPacked (f, maxSec, audio, meta, err)) continue;
-                loads.push_back ({ p.slot, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f, f.getFileNameWithoutExtension() });
+                juce::String err, name = f.getFileNameWithoutExtension();
+                int target = -1;
+                for (int t = 0; t < (int) tg.size(); ++t) if (p.slot >= tg[(size_t) t].first && p.slot < tg[(size_t) t].first + tg[(size_t) t].count) target = t;
+                std::vector<sk::render::Piece> pieces;
+                if (cut && target >= 0)
+                {
+                    if (! cut (f, tg[(size_t) target].first, pieces, err) || pieces.empty()) continue;
+                }
+                else
+                {
+                    std::vector<float> audio, meta;
+                    if (! sk::render::loadPacked (f, maxSec, audio, meta, err)) continue;
+                    pieces.push_back ({ std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f });
+                }
+                loads.push_back ({ p.slot, std::move (pieces.front().audio), pieces.front().rate, pieces.front().peak, pieces.size() > 1 ? name + " #1" : name });
+                pieces.erase (pieces.begin());
+                if (! pieces.empty()) spare.push_back ({ target, name, std::move (pieces) });
                 got[(size_t) p.slot] = true;
                 usedNow.push_back (c->cands[(size_t) p.cand].path);
             }
+            for (size_t round = 0; ; ++round)   // one more from each file in turn, while its bank has an empty tile
+            {
+                bool more = false;
+                for (auto& sp : spare)
+                {
+                    if (round >= sp.pieces.size()) continue;
+                    more = true;
+                    const auto& t = tg[(size_t) sp.target];
+                    for (int s = t.first; s < t.first + t.count; ++s)
+                        if ((size_t) s < freeSlot.size() && freeSlot[(size_t) s] && ! got[(size_t) s])
+                        {
+                            loads.push_back ({ s, std::move (sp.pieces[round].audio), sp.pieces[round].rate, sp.pieces[round].peak, sp.name + " #" + juce::String ((int) round + 2) });
+                            got[(size_t) s] = true;
+                            filled.push_back ({ 0, s, 1.0f });
+                            break;
+                        }
+                }
+                if (! more) break;
+            }
             for (int s = 0; s < (int) fromFolder.size(); ++s)   // an earlier pick nothing replaced goes away
                 if (fromFolder[(size_t) s] && ! got[(size_t) s]) loads.push_back ({ s, {}, 48000.0, 0.0f, {} });
-            const juce::String text = juce::String (sk::folder::summary (picks, tg, freeSlot, (int) c->cands.size()));
+            const juce::String text = juce::String (sk::folder::summary (filled, tg, freeSlot, (int) c->cands.size()));
             juce::MessageManager::callAsync ([safe, loads, text, c, sd, usedNow]() mutable
             {
                 if (safe != nullptr) { for (auto& u : usedNow) safe->usedPaths.insert (u); safe->apply (loads, text, c, sd); }

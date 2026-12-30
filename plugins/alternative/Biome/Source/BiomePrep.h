@@ -50,6 +50,7 @@ namespace bio
         int evA[kMaxEv] = {}, evB[kMaxEv] = {};      // samples: a phrase from just before its onset to where it has died away
         double gain = 1.0, headFade = 0.001, tailFade = 0.02;   // the file's own ends (seconds): soft where it begins or stops in the middle of the sound
         unsigned int key = 0;                        // changes with the sound
+        bool noisy = false;                          // phrases found over background noise: cuts start and stop with soft fades
         int cuts() const { return kind == phrases ? nEv : 1; }
     };
     struct BedInfo { int parts = 0, chans = 0, len = 0; double gain = 1.0; unsigned int key = 0; };   // len: samples a channel
@@ -84,16 +85,39 @@ namespace bio
             return std::sqrt (std::max (0.0, best));
         }
 
-        struct Shape { int kind = SpotInfo::whole; double loud = 0.0; std::vector<std::pair<int, int>> ev; };   // ev in envelope steps
-        inline Shape shapeOf (const std::vector<float>& e)
+        struct Shape { int kind = SpotInfo::whole; double loud = 0.0; std::vector<std::pair<int, int>> ev; bool noisy = false; };   // ev in envelope steps
+        inline Shape shapeOf (const std::vector<float>& e, int cat = -1)   // cat: what the file's name says it is
         {
             Shape s; const int n = (int) e.size(); s.loud = loudest (e); const double L = s.loud;
             if (n < (int) (0.8 * kEnvHop) || L <= 0.0) return s;
             const int gap = (int) (0.22 * kEnvHop);
-            std::vector<std::pair<int, int>> ev; int st = -1, last = -1;
-            for (int i = 0; i < n; ++i)
-                if (e[(size_t) i] > 0.05 * L) { if (st < 0) st = i; else if (i - last > gap) { ev.push_back ({ st, last }); st = i; } last = i; }
-            if (st >= 0) ev.push_back ({ st, last });
+            auto split = [&] (double on)
+            {
+                std::vector<std::pair<int, int>> v; int st = -1, last = -1;
+                for (int i = 0; i < n; ++i)
+                    if (e[(size_t) i] > on) { if (st < 0) st = i; else if (i - last > gap) { v.push_back ({ st, last }); st = i; } last = i; }
+                if (st >= 0) v.push_back ({ st, last });
+                return v;
+            };
+            auto ev = split (0.05 * L);
+            double low = 0.006 * L;                        // where a phrase's tail has died away
+            // a recording with background noise never falls 26 dB: if nothing divides it but a STEADY floor lies well under its
+            // sounds (birds over a stream, voices in a street), the pauses are where the level is back near that floor (2.0 did not)
+            // only where the file's name says birds, frogs, animals, voices or footsteps: rain, fire and streams run on by nature
+            const bool hasPauses = cat == cBirds || cat == cFrogs || cat == cAnimals || cat == cVoices || cat == cSteps;
+            if (ev.size() < 2 && hasPauses)
+            {
+                std::vector<float> o (e); std::sort (o.begin(), o.end());
+                const double fl = o[(size_t) (n / 10)], deep = o[(size_t) (n / 40)];
+                const double on = 2.2 * fl;                // 7 dB over the floor
+                if (deep > 0.6 * fl && on > 0.05 * L && on < 0.4 * L)
+                {
+                    auto v = split (on);
+                    std::vector<int> len; for (auto& q : v) len.push_back (q.second - q.first + 1);
+                    std::sort (len.begin(), len.end());
+                    if (v.size() >= 2 && len[len.size() / 2] >= (int) (0.18 * kEnvHop)) { ev = std::move (v); low = std::max (low, 1.3 * fl); s.noisy = true; }   // (not crackles or drips)
+                }
+            }
             if (ev.size() >= 2)
             {
                 s.kind = SpotInfo::phrases;
@@ -101,8 +125,15 @@ namespace bio
                 {
                     const int a = std::max (0, ev[k].first - 1), lim = k + 1 < ev.size() ? ev[k + 1].first - 1 : n;
                     int b = ev[k].second; const int most = k + 1 < ev.size() ? b + (lim - b) / 2 : n;
-                    while (b < most && b < n && e[(size_t) b] > 0.006 * L) ++b;
-                    s.ev.push_back ({ a, k + 1 < ev.size() ? std::max (a + 1, b) : n });
+                    while (b < most && b < n && e[(size_t) b] > low) ++b;
+                    int from = a, to = k + 1 < ev.size() ? std::max (a + 1, b) : n;
+                    if (s.noisy)                          // room for the noise to fade in and out round the phrase, within the pauses
+                    {
+                        const int room = (int) (0.13 * kEnvHop);
+                        from = std::max ({ 0, a - room, k > 0 ? (ev[k - 1].second + ev[k].first) / 2 : 0 });
+                        to = std::min ({ n, to + room, k + 1 < ev.size() ? (ev[k].second + ev[k + 1].first) / 2 : n });
+                    }
+                    s.ev.push_back ({ from, std::max (from + 1, to) });
                 }
                 return s;
             }
@@ -148,7 +179,7 @@ namespace bio
             SpotInfo o; o.len = n; o.cat = cat; e.clear();
             if (n < 256) { o.len = 0; return o; }
             envelope (x, n, sr, e);
-            const auto sh = shapeOf (e); const double h = sr / kEnvHop; const int m = (int) e.size();
+            const auto sh = shapeOf (e, cat); const double h = sr / kEnvHop; const int m = (int) e.size();
             o.kind = sh.kind;
             for (auto& v : sh.ev) if (o.nEv < kMaxEv) { o.evA[o.nEv] = (int) (v.first * h); o.evB[o.nEv] = v.second >= m ? n : std::min (n, (int) (v.second * h)); ++o.nEv; }
             if (o.kind == SpotInfo::phrases) o.evB[o.nEv - 1] = std::max (o.evB[o.nEv - 1], o.evA[o.nEv - 1] + 1);
@@ -160,6 +191,8 @@ namespace bio
             const bool dies = o.kind == SpotInfo::whole && m > 0 && (int) (std::max_element (e.begin(), e.end()) - e.begin()) < std::max (6, m / 8);
             if (head > 0.1 * L && head > 0.4 * after && ! dies) o.headFade = std::min (0.12, 0.25 * n / sr);
             if (tail > 0.01 * L) o.tailFade = std::min (0.4, 0.25 * n / sr);
+            o.noisy = sh.noisy;
+            if (o.noisy) { o.headFade = std::max (o.headFade, 0.13); o.tailFade = std::max (o.tailFade, 0.13); }
             o.gain = gainFor (loudness (x, n, sr, o.kind == SpotInfo::flowing), peakOf (x, n), kSpotTarget, kSpotPeak);
             o.key = keyOf (x, n);
             return o;
@@ -237,7 +270,7 @@ namespace bio
             const int n = (int) x.size(), want = (int) (seconds * sr);
             if (n <= want) return x;
             std::vector<float> e; envelope (x.data(), n, sr, e);
-            const auto sh = shapeOf (e); const double h = sr / kEnvHop;
+            const auto sh = shapeOf (e, cat); const double h = sr / kEnvHop;
             if (sh.kind == SpotInfo::whole || (sh.kind == SpotInfo::flowing && (cat == cVoices || cat == cSteps)))
             {
                 int end = want, b = (int) (want / h); double q = 1.0e9;                         // stop at the quietest spot of the last 1.5 s

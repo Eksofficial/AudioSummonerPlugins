@@ -445,6 +445,11 @@ namespace sk::render
         explicit operator bool() const { return load != nullptr; }
     };
 
+    // (opt-in, SoundBank and FolderPicker) what a plugin takes from a file for the bank whose first slot is `bank`: its
+    // separate sounds, best first, at least one. False + error: the file can't be read. Runs on a worker thread.
+    struct Piece { std::vector<float> audio; double rate = 48000.0; float peak = 0.0f; };
+    using Cutter = std::function<bool (const juce::File&, int bank, std::vector<Piece>& pieces, juce::String& error)>;
+
     template <class Proc>
     void setMemorySlots (Proc& proc, const std::vector<SlotLoad>& loads)
     {

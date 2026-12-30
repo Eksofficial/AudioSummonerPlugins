@@ -2132,6 +2132,9 @@ namespace sk::ui
         {
             setOpaque (true);
             setInterceptsMouseClicks (false, false);
+           #ifdef SK_CACHE_CHROME
+            setBufferedToImage (true);   // the picture is by far the dearest thing to paint (its glow): keep it until repaint() is called on the box,
+           #endif                        // not every time the drifting motes above it move
             setBounds (box.getSmallestIntegerContainer());
         }
 
@@ -2160,11 +2163,51 @@ namespace sk::ui
                 ig.addTransform (juce::AffineTransform::scale (2.0f));
                 art (ig, juce::Rectangle<float> (0.0f, 0.0f, box.getWidth(), box.getHeight()));
             }
+            g.addTransform (juce::AffineTransform::scale (0.5f).translated (box.getX(), box.getY()));
+           #if defined (SK_CACHE_CHROME) && ! JUCE_WINDOWS
+            paintGlow (g, img, skc::brass.withAlpha (0.55f));
+           #else
             juce::GlowEffect glow;
             glow.setGlowProperties (4.0f, skc::brass.withAlpha (0.55f));
-            g.addTransform (juce::AffineTransform::scale (0.5f).translated (box.getX(), box.getY()));
             glow.applyEffect (img, g, 2.0f, 1.0f);
+           #endif
         }
+
+       #if defined (SK_CACHE_CHROME) && ! JUCE_WINDOWS
+        // juce::GlowEffect outside Windows runs its 16 x 16 blur as 256 taps on four channels of every pixel (about 7 ms a picture). The blur
+        // is a Gaussian and only its alpha is used, so a row pass and a column pass on one channel give the same glow for a small part of that.
+        static void paintGlow (juce::Graphics& g, const juce::Image& img, juce::Colour colour)
+        {
+            constexpr int size = 16, centre = size / 2;                 // (radius 4 at 2x, as GlowEffect makes it)
+            float w[size], sum = 0.0f;
+            for (int i = 0; i < size; ++i) { w[i] = std::exp (-(float) ((i - centre) * (i - centre)) / (2.0f * 8.0f * 8.0f)); sum += w[i]; }
+            for (auto& v : w) v /= sum;
+            const int W = img.getWidth(), H = img.getHeight();
+            std::vector<float> a ((size_t) (W * H), 0.0f), rows (a.size(), 0.0f);
+            juce::Image mask (juce::Image::SingleChannel, W, H, true);
+            {
+                const juce::Image::BitmapData in (img, juce::Image::BitmapData::readOnly);
+                for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) a[(size_t) (y * W + x)] = (float) in.getPixelColour (x, y).getAlpha();
+                for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x)
+                {
+                    float t = 0.0f;
+                    for (int i = juce::jmax (0, centre - x); i < juce::jmin (size, W + centre - x); ++i) t += w[i] * a[(size_t) (y * W + x + i - centre)];
+                    rows[(size_t) (y * W + x)] = t;
+                }
+                juce::Image::BitmapData out (mask, juce::Image::BitmapData::writeOnly);
+                for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x)
+                {
+                    float t = 0.0f;
+                    for (int i = juce::jmax (0, centre - y); i < juce::jmin (size, H + centre - y); ++i) t += w[i] * rows[(size_t) ((y + i - centre) * W + x)];
+                    *out.getPixelPointer (x, y) = (juce::uint8) juce::jlimit (0, 255, juce::roundToInt (t));
+                }
+            }
+            g.setColour (colour);
+            g.drawImageAt (mask, 0, 0, true);
+            g.setOpacity (1.0f);
+            g.drawImageAt (img, 0, 0, false);
+        }
+       #endif
 
     private:
         std::function<void (juce::Graphics&, juce::Rectangle<float>)> art;
@@ -2906,6 +2949,32 @@ namespace sk::ui
 
         float param (int i) const { return proc.getParam (i); }
 
+       #ifdef SK_CACHE_CHROME
+        juce::Image ground;
+        juce::String groundKey;
+       #endif
+
+        void paintGroundOf (juce::Graphics& g)
+        {
+           #ifdef SK_GRIMOIRE_HAND
+            if (sk::lightmode::on())
+            {
+                const auto b = getLocalBounds().toFloat();
+                g.setColour (skc::screenBg); g.fillRect (b);
+                g.setGradientFill (juce::ColourGradient (skc::brass.withAlpha (0.13f), b.getCentreX(), b.getCentreY(), skc::brass.withAlpha (0.0f), b.getCentreX() + 190.0f, b.getCentreY(), true));
+                g.fillRect (b);
+            }
+            else
+           #endif
+            if (skc::softPlate)
+            {
+                const auto b = getLocalBounds().toFloat();
+                g.setGradientFill (juce::ColourGradient (skc::plateBg().interpolatedWith (skc::brass, 0.16f), b.getCentreX(), b.getCentreY(), skc::plateBg().interpolatedWith (skc::brass, 0.04f).darker (0.3f), b.getX(), b.getY(), true));
+                g.fillRect (b);
+                skc::softTexture (g, b, skc::bookNo);
+            }
+        }
+
         void beginClip (juce::Graphics& g)
         {
             juce::Path clip;
@@ -2927,23 +2996,26 @@ namespace sk::ui
                 skc::bg = skc::screenBg; skc::panel = skc::screenPanel; skc::border = skc::screenBorder; skc::line = skc::screenLine; skc::brass = skc::screenBrass;
                #endif
             }
-           #ifdef SK_GRIMOIRE_HAND
-            if (sk::lightmode::on())
+           #ifdef SK_CACHE_CHROME
             {
-                const auto b = getLocalBounds().toFloat();
-                g.setColour (skc::screenBg); g.fillRect (b);
-                g.setGradientFill (juce::ColourGradient (skc::brass.withAlpha (0.13f), b.getCentreX(), b.getCentreY(), skc::brass.withAlpha (0.0f), b.getCentreX() + 190.0f, b.getCentreY(), true));
-                g.fillRect (b);
+                // opt-in: the plate's ground never moves but the map is redrawn thirty times a second: keep it as a picture
+                const float z = juce::jlimit (0.5f, 4.0f, (float) g.getInternalContext().getPhysicalPixelScaleFactor());
+                const juce::String key = juce::String (getWidth()) + " " + juce::String (getHeight()) + " " + juce::String (z, 3) + " " + juce::String ((int) sk::lightmode::on())
+                                         + " " + skc::plateBg().toString() + skc::brass.toString() + skc::screenBg.toString() + " " + juce::String (skc::bookNo);
+                if (key != groundKey || ! ground.isValid())
+                {
+                    groundKey = key;
+                    ground = juce::Image (juce::Image::ARGB, juce::jmax (1, juce::roundToInt ((float) getWidth() * z)), juce::jmax (1, juce::roundToInt ((float) getHeight() * z)), true);
+                    juce::Graphics ig (ground);
+                    ig.addTransform (juce::AffineTransform::scale (z));
+                    paintGroundOf (ig);
+                }
+                g.setOpacity (1.0f);
+                g.drawImageTransformed (ground, juce::AffineTransform::scale (1.0f / z));
             }
-            else
+           #else
+            paintGroundOf (g);
            #endif
-            if (skc::softPlate)
-            {
-                const auto b = getLocalBounds().toFloat();
-                g.setGradientFill (juce::ColourGradient (skc::plateBg().interpolatedWith (skc::brass, 0.16f), b.getCentreX(), b.getCentreY(), skc::plateBg().interpolatedWith (skc::brass, 0.04f).darker (0.3f), b.getX(), b.getY(), true));
-                g.fillRect (b);
-                skc::softTexture (g, b, skc::bookNo);
-            }
             if (sk::motion::on())
             {
                 // this plugin's own graphics, quiet, a little livelier with the sound
@@ -3756,6 +3828,12 @@ namespace sk::ui
         }
 
         double lastParamSum = 0.0;
+
+        #ifdef SK_ART_STILL
+
+        juce::uint32 lastArtSkin = 0;
+
+        #endif
         int artTick = 0;
 
         void timerCallback() override
@@ -3787,7 +3865,14 @@ namespace sk::ui
                 const bool changed = sum != lastParamSum;
                 lastParamSum = sum;
                 bool boxed = false;
-                if (changed || ++artTick % 3 == 0) for (auto& pg : pages) boxed = pg.repaintArt() || boxed;
+               #ifdef SK_ART_STILL   // opt-in: the pictures follow the settings only (no levels or meters in them): redrawn when a value or the skin changes
+                const auto skin = skc::brass.getARGB() ^ (skc::bg.getARGB() << 1) ^ (juce::uint32) sk::lightmode::on();
+                const bool live = skin != lastArtSkin;
+                lastArtSkin = skin;
+               #else
+                const bool live = ++artTick % 3 == 0;
+               #endif
+                if (changed || live) for (auto& pg : pages) boxed = pg.repaintArt() || boxed;
                 if (changed && ! boxed) repaint (0, posterY() - 4, kW, kH - posterY() + 4);
             }
             repaint (0, footY - 6, kW, kH - footY + 6);
@@ -3950,6 +4035,31 @@ namespace sk::ui
         // the grimoire look: the ground (dark keeps the Book's colours, light is parchment), the mark, the name and a fading rule
         void paintHandChrome (juce::Graphics& g)
         {
+           #ifdef SK_CACHE_CHROME
+            // opt-in: the ground, its lattice of 200-odd hairlines, the mark and the name never move, but they were drawn again every time a
+            // mote, a map or a value changed above them (most of the window's time). Kept as a picture at the screen's own pixel scale.
+            const float z = juce::jlimit (0.5f, 4.0f, (float) g.getInternalContext().getPhysicalPixelScaleFactor());
+            const juce::String key = juce::String (getWidth()) + " " + juce::String (getHeight()) + " " + juce::String (z, 3) + " " + juce::String ((int) sk::lightmode::on())
+                                     + " " + skc::bg.toString() + skc::brass.toString() + skc::text.toString() + skc::dim.toString() + skc::softBackColour.toString()
+                                     + skc::grimoireAccent().accent.toString() + " " + juce::String (licenseButton.isVisible() ? licenseButton.getX() : -1);
+            if (key != chromeKey || ! chrome.isValid())
+            {
+                chromeKey = key;
+                chrome = juce::Image (juce::Image::ARGB, juce::jmax (1, juce::roundToInt ((float) getWidth() * z)), juce::jmax (1, juce::roundToInt ((float) getHeight() * z)), true);
+                juce::Graphics ig (chrome);
+                ig.addTransform (juce::AffineTransform::scale (z));
+                drawHandChrome (ig);
+            }
+            g.setOpacity (1.0f);
+            g.drawImageTransformed (chrome, juce::AffineTransform::scale (1.0f / z));
+        }
+
+        juce::Image chrome;
+        juce::String chromeKey;
+
+        void drawHandChrome (juce::Graphics& g)
+        {
+           #endif
             const auto r = getLocalBounds().toFloat();
             const bool day = sk::lightmode::on();
             if (day) sk::gm::paintGround (g, r.getWidth(), r.getHeight());

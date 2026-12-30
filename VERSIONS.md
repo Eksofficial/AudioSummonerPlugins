@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.2 | Loot | 3.2.1 |
 | Beastiary | 1.37.2 | Lich | 4.1.0 |
-| Siegecraft | 2.15.1 |  |  |
+| Siegecraft | 2.16.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.16.0 |
 | Hearth | 1.5.1 | Mimic | 1.17.1 |
@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 1.7.1 |
+| | | Biome | 1.8.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Siegecraft 2.16.0, Biome 1.8.0 (2026-12-30): a tile starts on the sound, and the window stops lagging
+- Siegecraft: a file with several hits in it (ten sword clashes in one take) used to play only the first. Now its takes are found, the best go into the tile and the bank's empty tiles, and each starts on its own attack. Room noise before a hit is left out. Ambience takes the steadiest 8 s of a long file. A clean single sound loads as before (`SiegecraftCut.h`, `tests/t_cut.cpp`).
+- Siegecraft: hits start on their attack. Starting up to 4 % into the sound lost the attack of a long sword clash on most plays.
+- Folder search (both): a word must be the word, an ending of it or a compound. "horn" no longer takes "hornet", "wind" "window", "cat" "cathedral". Siegecraft judges a file with several takes by its best one.
+- Biome: a recording of birds, frogs, animals, voices or footsteps (by its name) with steady background noise is now cut at its pauses, with soft fades; it was read as one flowing sound and cut anywhere.
+- Both windows: the frame, the plate's ground and the card pictures are kept as images instead of being drawn again for every moving speck (`SK_CACHE_CHROME`, opt-in; Siegecraft also `SK_ART_STILL`). They look the same.
+- Presets are untouched and sessions keep their stored sounds. Measured offline and on Linux only, not in a Windows DAW.
+
 ### Sanctum retired (2026-12-30)
 Sanctum 2 takes its place. Its code, presets and tests are gone from the tree (git history: commit `d95f4b6`); its 3D renders, the scripts that made them and Sanctum 2's 3D window of 2.0.0 are kept in `retired/Sanctum`. Out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-rack.yml` and Build Set 4. Last version 0.16.0. Licence product 65 is Sanctum 2's.
 

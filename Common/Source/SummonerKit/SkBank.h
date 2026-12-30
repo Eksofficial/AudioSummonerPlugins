@@ -71,6 +71,7 @@ namespace sk::ui
         int filled() const { int n = 0; for (auto f : lens) if (f > 0.0f) ++n; return n; }
         std::function<void()> onChanged;
         sk::render::TileKit tiles;   // opt-in: tiles that hold several files, or take several slots (SkRender.h)
+        sk::render::Cutter cutter;   // opt-in: a file may hold several sounds; further ones fill the row's empty tiles (SkRender.h)
         // opt-in: set it and each full tile shows a play mark at its left; a click there calls it with the slot
         std::function<void (int slot)> onAudition;
         // opt-in: room for the bank names (and their uses) left of the tiles (74 by default)
@@ -298,11 +299,18 @@ namespace sk::ui
             std::vector<std::pair<int, juce::String>> names;   // tile, name
             std::vector<bool> taken ((size_t) d.count, false);
             juce::String firstError;
+            std::vector<std::pair<juce::String, std::vector<sk::render::Piece>>> spare;   // further sounds of a file (cutter)
+            auto emptyTile = [&]
+            {
+                for (int k = 0; k < d.count; ++k)
+                    if (! taken[(size_t) k] && (lens[(size_t) (d.first + k)] <= 0.0f || isForged (d.first + k))) return d.first + k;
+                return -1;
+            };
             for (auto& f : files)
             {
-                std::vector<float> audio, meta;
+                std::vector<sk::render::Piece> pieces;
                 juce::String err;
-                if (! sk::render::loadPacked (f, maxSeconds, audio, meta, err))
+                if (! read (f, d.first, pieces, err))
                 {
                     if (firstError.isEmpty()) firstError = f.getFileName() + ": " + err;
                     continue;
@@ -310,8 +318,7 @@ namespace sk::ui
                 int target = names.empty() ? slot : -1;
                 if (target < 0)
                 {
-                    for (int k = 0; k < d.count && target < 0; ++k)
-                        if (! taken[(size_t) k] && (lens[(size_t) (d.first + k)] <= 0.0f || isForged (d.first + k))) target = d.first + k;
+                    target = emptyTile();
                     for (int n = 0; n < d.count && target < 0; ++n)
                     {
                         const int k = rolling++ % d.count;
@@ -320,8 +327,26 @@ namespace sk::ui
                     if (target < 0) break;   // more files than tiles: the rest are left out
                 }
                 if (target >= d.first && target < d.first + d.count) taken[(size_t) (target - d.first)] = true;
-                loads.push_back ({ target, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f });
-                names.push_back ({ target, f.getFileNameWithoutExtension() });
+                const auto name = f.getFileNameWithoutExtension();
+                loads.push_back ({ target, std::move (pieces.front().audio), pieces.front().rate, pieces.front().peak });
+                names.push_back ({ target, pieces.size() > 1 ? name + " #1" : name });
+                pieces.erase (pieces.begin());
+                if (! pieces.empty()) spare.push_back ({ name, std::move (pieces) });
+            }
+            for (size_t round = 0; ; ++round)   // one more from each file in turn, while the row has room
+            {
+                bool any = false;
+                for (auto& sp : spare)
+                {
+                    if (round >= sp.second.size()) continue;
+                    const int target = emptyTile();
+                    if (target < 0) break;
+                    any = true;
+                    taken[(size_t) (target - d.first)] = true;
+                    loads.push_back ({ target, std::move (sp.second[round].audio), sp.second[round].rate, sp.second[round].peak });
+                    names.push_back ({ target, sp.first + " #" + juce::String ((int) round + 2) });
+                }
+                if (! any) break;
             }
             if (! loads.empty()) sk::render::setMemorySlots (proc, loads);
             for (auto& nm : names)
@@ -335,6 +360,16 @@ namespace sk::ui
             if (onChanged) onChanged();
             if (firstError.isNotEmpty())
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Sounds", firstError);
+        }
+
+        // a file's sounds: the plugin's own cut (cutter), or the file as one
+        bool read (const juce::File& f, int bank, std::vector<sk::render::Piece>& pieces, juce::String& error) const
+        {
+            if (cutter) return cutter (f, bank, pieces, error) && ! pieces.empty();
+            std::vector<float> audio, meta;
+            if (! sk::render::loadPacked (f, maxSeconds, audio, meta, error)) return false;
+            pieces.push_back ({ std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f });
+            return true;
         }
 
         // ---- tiles that hold several files (tiles)

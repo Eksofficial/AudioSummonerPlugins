@@ -190,6 +190,8 @@ namespace sk::folder
         Features f;
         bool ucs = false;      // the file name starts with a UCS CatID (see parseUcs)
         std::string catId;     // that CatID, lower case ("crwdwalla")
+        bool hasTake = false;  // (opt-in) the file holds several sounds: `take` is what the best of them is like
+        Features take;
     };
 
     // UCS (Universal Category System) file names: CatID_FXName_CreatorID_SourceID_..., where the CatID is a category
@@ -211,7 +213,8 @@ namespace sk::folder
     }
 
     // "Sword_Clash-03.wav" and "SwordClash03" -> "sword clash 03": words split at punctuation and at
-    // capitals, lower case. Keywords match at the start of such a word ("hit" finds "hits", not "white").
+    // capitals, lower case. Keywords match at the start of such a word, with an ending or as the first half of a
+    // compound ("hit" finds "hits", "sword" finds "swordclash"; "horn" no longer finds "hornet", "wind" "window").
     inline std::string normalizeName (const std::string& in)
     {
         std::string o;
@@ -231,6 +234,36 @@ namespace sk::folder
         return o;
     }
 
+    // may `rest` follow the keyword `w` inside one word? An ending (hits, clashes, dripping, windy, rattling), digits,
+    // the second half of a compound (waterfall, hoofbeats), or another keyword of the same list (swordclash)
+    inline bool wordEnds (const std::string& w, const std::string& rest, const char* words)
+    {
+        if (rest.empty() || (rest[0] >= '0' && rest[0] <= '9')) return true;
+        if (w == "bear" && rest == "ing") return false;
+        static const char* const tails[] = { "s", "es", "ing", "ings", "ed", "er", "ers", "y", "fall", "falls", "drop", "drops", "hit", "hits", "clap", "claps", "beat", "beats",
+                                             "step", "steps", "fight", "fights", "shot", "shots", "blow", "blows", "clash", "crash", "swing", "loop", "song", "songs", "bed",
+                                             "call", "calls", "fire", "place", "wood", "work", "slam", "chime", "chimes", "amb", "sfx" };
+        for (const char* t : tails) if (rest == t) return true;
+        const std::string twice = rest.substr (0, 1);                                  // drip -> dripping
+        if (twice[0] == w.back() && (rest.substr (1) == "ing" || rest.substr (1) == "ed" || rest.substr (1) == "er")) return true;
+        std::string k;                                                                 // another keyword (with its own ending)
+        for (const char* p = words;; ++p)
+        {
+            if (*p == ',' || *p == 0)
+            {
+                if (k.size() >= 3 && rest.compare (0, k.size(), k) == 0)
+                {
+                    const std::string after = rest.substr (k.size());
+                    if (after.empty() || after == "s" || after == "es" || after == "ing") return true;
+                }
+                k.clear();
+                if (*p == 0) break;
+            }
+            else if (! (k.empty() && *p == ' ')) k += *p;
+        }
+        return false;
+    }
+
     inline bool anyWord (const std::string& hay, const char* words)
     {
         if (words == nullptr) return false;
@@ -241,8 +274,19 @@ namespace sk::folder
             {
                 while (! w.empty() && w.back() == ' ') w.pop_back();
                 if (! w.empty())
-                    for (size_t at = hay.find (w); at != std::string::npos; at = hay.find (w, at + 1))
-                        if (at == 0 || hay[at - 1] == ' ') return true;
+                {
+                    // as written, and without a last "e" before -ing and -ed (rattle -> rattling)
+                    const bool dropE = w.size() >= 4 && w.back() == 'e';
+                    const std::string stem = dropE ? w.substr (0, w.size() - 1) : w;
+                    for (size_t at = hay.find (stem); at != std::string::npos; at = hay.find (stem, at + 1))
+                    {
+                        if (at != 0 && hay[at - 1] != ' ') continue;
+                        const size_t end = std::min (hay.find (' ', at + stem.size()), hay.size());
+                        const std::string word = hay.substr (at, end - at);
+                        if (word.compare (0, w.size(), w) == 0 && wordEnds (w, word.substr (w.size()), words)) return true;
+                        if (dropE) { const std::string r = word.substr (stem.size()); if (r == "ing" || r == "ed") return true; }
+                    }
+                }
                 w.clear();
                 if (*p == 0) break;
             }
@@ -314,7 +358,7 @@ namespace sk::folder
     // FXName fit. Any other file is judged as before: half from the words in its names, half from the features.
     inline float score (const Candidate& c, const Category& cat)
     {
-        const float p = profileFit (c.f, cat.profile);
+        const float p = std::max (profileFit (c.f, cat.profile), c.hasTake ? profileFit (c.take, cat.profile) : 0.0f);
         float s;
         if (c.ucs)
         {

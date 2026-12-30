@@ -2,6 +2,7 @@
 #include "SkBank.h"
 #include "SkFolderUI.h"
 #include "SiegecraftFolder.h"
+#include "SiegecraftLoad.h"
 
 using namespace sgc;
 
@@ -933,6 +934,9 @@ namespace
             addAndMakeVisible (starter);
             folder.onChanged = [this] { bank.repaint(); };
             bank.setLabelWidth (126);
+            bank.cutter = sgc::cutter();     // 2.16.0: a file with several sounds in it fills several tiles, each from its own attack
+            folder.cutter = sgc::cutter();
+            folder.takeFn = sgc::bestTake;
             bank.onAudition = [this] (int slot) { typed.sendCommand (slot); };   // 2.9.0: hear a sound before the battle uses it
             addAndMakeVisible (fromInput);
             addAndMakeVisible (folder);

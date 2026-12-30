@@ -12,5 +12,5 @@ summoner_add_plugin(Biome Biom "Generator|Spatial|Reverb"
 )
 
 # light mode (docs/design-system/light-skin.md)
-target_compile_definitions(Biome PUBLIC SK_LIGHT_PARCHMENT=1)
+target_compile_definitions(Biome PUBLIC SK_LIGHT_PARCHMENT=1 SK_CACHE_CHROME=1)
 summoner_grimoire_hand(Biome)

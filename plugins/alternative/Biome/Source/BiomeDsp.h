@@ -287,8 +287,8 @@ namespace bio
                 int a = std::clamp (k - rng.below (run), 0, n - run), b = a + run - 1;
                 while (s.evB[b] - s.evA[a] < 0.5 * sr && (b < n - 1 || a > 0)) { if (b < n - 1) ++b; else --a; }   // never a scrap
                 c.from = s.evA[a]; c.to = s.evB[b]; c.a = a; c.b = b;
-                if (a > 0) c.fin = 0.004 * sr;                       // it begins in the pause before the phrase, so the attack keeps its edge
-                if (b < n - 1) c.fout = 0.03 * sr;
+                if (a > 0) c.fin = (s.noisy ? 0.13 : 0.004) * sr;                       // it begins in the pause before the phrase, so the attack keeps its edge
+                if (b < n - 1) c.fout = (s.noisy ? 0.13 : 0.03) * sr;
                 return c;
             }
             const double most = s.len, want = std::min (most, rng.range (3.0, 7.0) * sr), d = want + (1.0 - loose) * (most - want);

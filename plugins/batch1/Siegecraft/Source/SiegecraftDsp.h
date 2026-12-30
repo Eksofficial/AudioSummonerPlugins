@@ -713,7 +713,9 @@ namespace sgc
         // Every play is rolled: pitch, where it starts, how long it lasts, how it fades in and out, level, tone, wobble (SkVary.h)
         sk::Vary rollVary (int bank, int kind, double spreadSt)
         {
-            return sk::Vary::roll (rng, kind, varAmt, spreadSt * pitchMul, sk::Vary::nextSeq (seqPh[(size_t) bank]));
+            auto v = sk::Vary::roll (rng, kind, varAmt, spreadSt * pitchMul, sk::Vary::nextSeq (seqPh[(size_t) bank]));
+            if (kind == sk::Vary::Strike) v.skip = 0.0;   // 2.16.0: a hit starts on its attack (starting up to 4 % in lost it on most plays of a long sword clash)
+            return v;
         }
 
         void startSlot (Ev& e, int slot, double rate, double maxLenS, const sk::Vary* v = nullptr)
