@@ -46,5 +46,21 @@ int main()
         }
         ok (worst < 1.0e-4, "the graph draws the thump the engine plays");
     }
+    // 1.18.0: MAIN's axis (a strip before the hit, then on to the longest Tail) and the layers
+    {
+        const auto ax = graph::kHitAxis; double e = 0.0; for (double t = -1.0; t <= 10.9; t += 0.001) e = std::max (e, std::abs (graph::tOf (graph::xOf (t, ax), ax) - t)); ok (e < 1.0e-9, "MAIN's axis goes there and back, before the hit too");
+        ok (graph::xOf (kParams[pTail].hi, ax) < 0.99 && graph::xOf (-kParams[pWindup].hi * 0.001, ax) >= 0.0 && graph::fallX (kParams[pWindFall].hi * 0.001) < 0.99, "the longest Tail, Wind-up and Fall fit");
+        ok (std::abs (graph::fallOf (graph::fallX (0.4)) - 0.4) < 1.0e-9 && std::abs (graph::windHz (graph::windY (650.0)) - 650.0) < 1.0e-6, "Fall's and the wind's dots go there and back");
+        bool st = true; for (int h = 0; h < 4; ++h) st &= std::abs (graph::dragged (h, s0, 0.0, 0.0, ax) - base[h]) < 1.0e-6 * std::max (1.0, std::abs (base[h])); ok (st, "a press alone changes nothing on MAIN either");
+        big::Set s; bool fin = true, none = true, grows = true; double last = -1.0;
+        for (double z : { 0.0, 0.25, 0.5, 0.75, 1.0 })
+        {
+            s.size = z; const auto f = big::scaleOf (s); double area = 0.0; graph::Shock k[64]; const int n = graph::shocksOf (f, s, k, 64);
+            for (double t = 0.0; t < 11.0; t += 0.01) { const double v = graph::slowAt (f, t) + graph::rumbleAt (f, t) + graph::ringAt (f, t); fin &= std::isfinite (v) && v >= 0.0 && v <= 3.0; area += v; }
+            for (int i = 0; i < n; ++i) fin &= k[i].a >= 0.0 && k[i].a <= 1.0 && k[i].t < 0.85 * f.tail + 0.2;
+            if (z == 0.0) none = area == 0.0 && n == 0; grows &= area > last; last = area;
+        }
+        ok (fin, "every layer is drawn inside the picture"); ok (none, "at Size 0 there is no layer to draw"); ok (grows, "a higher Size is a bigger picture");
+    }
     std::printf (bad ? "%d FAILED\n" : "all passed\n", bad); return bad != 0;
 }

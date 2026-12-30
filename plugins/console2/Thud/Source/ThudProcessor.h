@@ -20,9 +20,10 @@ struct ThudTraits
     static const sk::ParamInfo* params() { return thd::kParams; }
     static const std::vector<sk::Preset>& presets() { return thd::presets(); }
     static const char* presetGroups() { return thd::presetGroups(); }
+    static const char* presetGroupTitle (int n) { return thd::presetGroupTitle (n); }
     static const char* oldId (const char* id) { return id != nullptr && juce::String (id) == "lowLock" ? "lock" : nullptr; }   // (the kit has a parameter called "lock" too: a host moved that one)
     static const char* name() { return "Thud"; }
-    static double tailSeconds() { return 1.2; }
+    static double tailSeconds() { return 10.0; }        // Tail goes to 8 s
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return thd::help (i); }
 };

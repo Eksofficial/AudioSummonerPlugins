@@ -20,8 +20,8 @@ juce::AudioProcessorEditor* ThudTraits::createEditor (sk::SkProcessorBase& p)
 void ThudConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r, bool big)
 {
     using namespace sk::game;
-    title (g, r, typed.getParam (pMode) > 0.5f ? "DETECTOR . WHOOSH RANGE" : "DETECTOR . 8 S");
-    const auto a = r.reduced (14.0f, 28.0f).withTrimmedBottom (big ? 14.0f : 6.0f);
+    title (g, r, typed.getParam (pMode) > 0.5f ? "WHOOSH RANGE" : "DETECTOR . 8 S");
+    const auto a = scopeArea (r); juce::ignoreUnused (big);
     g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
     grid (g, a, 8, 4);
     const float lo = -72.0f, hi = 0.0f;
@@ -60,42 +60,25 @@ void ThudConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r, bool b
     g.setColour (kTextDim); g.setFont (mono (8.0f));
     g.drawText ("0 DB", a.withHeight (11.0f).translated (3.0f, 1.0f), juce::Justification::topLeft, false);
     g.drawText ("-72", a.withTrimmedTop (a.getHeight() - 11.0f).translated (3.0f, -1.0f), juce::Justification::bottomLeft, false);
-    g.setColour (kLit); g.drawText ("BAND", a.withTrimmedLeft (40.0f).withHeight (11.0f), juce::Justification::topLeft, false);
-    g.setColour (kText); g.drawText ("THRESH", a.withTrimmedLeft (74.0f).withHeight (11.0f), juce::Justification::topLeft, false);
-    g.setColour (kTextDim); g.drawText ("SLOW", a.withTrimmedLeft (120.0f).withHeight (11.0f), juce::Justification::topLeft, false);
+    g.setColour (kLit); g.drawText ("BAND", a.withTrimmedLeft (30.0f).withHeight (11.0f), juce::Justification::topLeft, false);
+    g.setColour (kText); g.drawText ("THRESH", a.withTrimmedLeft (56.0f).withHeight (11.0f), juce::Justification::topLeft, false);
+    g.setColour (kTextDim); g.drawText ("SLOW", a.withTrimmedLeft (96.0f).withHeight (11.0f), juce::Justification::topLeft, false);
 }
 
-// the next thump: its waveform with the attack ramp and the decay, and in the lane under it its pitch, falling (or rising) into Pitch. The time axis is fixed.
-void ThudConsole::drawPreview (juce::Graphics& g, juce::Rectangle<float> r, const Grab* gr)
+// the thump itself on a graph's time axis: its waveform, the attack and decay over it, and its pitch in the lane
+void ThudConsole::thumpPaths (const PGeom& pg, juce::Path& wave, juce::Path& env, juce::Path& sweep) const
 {
-    using namespace sk::game;
-    title (g, r, "THE NEXT THUMP");
-    const auto pg = pgeom (r);
     const auto a = pg.a;
-    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
-    // the axis: a line and a label at each time
-    g.setFont (mono (7.5f));
-    static const struct { double t; const char* nm; } marks[7] = { { 0.02, "20" }, { 0.05, "50" }, { 0.1, "100" }, { 0.25, "250" }, { 0.5, "500" }, { 1.0, "1 S" }, { 2.0, "2 S" } };
-    for (const auto& m : marks)
-    {
-        const float x = pg.xOf (m.t);
-        g.setColour (kTextDim.withAlpha (0.16f)); g.fillRect (x, a.getY(), 1.0f, a.getHeight());
-        g.setColour (kTextDim.withAlpha (0.85f)); g.drawText (m.nm, juce::Rectangle<float> (x - 15.0f, a.getBottom() + 1.0f, 30.0f, 11.0f), juce::Justification::centred, false);
-    }
-    g.setColour (kTextDim.withAlpha (0.85f)); g.drawText ("MS", juce::Rectangle<float> (a.getX() - 2.0f, a.getBottom() + 1.0f, 16.0f, 11.0f), juce::Justification::centredLeft, false);
-    g.setColour (kTextDim.withAlpha (0.22f)); g.fillRect (a.getX(), pg.lane.getY() - 5.0f, a.getWidth(), 1.0f);
-
     const double f0 = pg.q.f0, len = std::max (0.02, pg.q.len), drop = pg.q.drop, att = pg.q.att;
     const int shape = juce::roundToInt (live (pShape));
     const float pw = live (pPWidth) * 0.01f, det = live (pDetune), spr = live (pSawSpread) * 0.01f;
     const double dropT = std::max (len / 5.0, drop < 0.0 ? att * 0.5 : 0.0);
     const float mid = pg.wave.getCentreY(), amp = pg.wave.getHeight() * 0.5f;
-    juce::Path wave, env, sweep;
     double ph = 0.0, ph2[3] = { 0.0, 0.31, 0.67 }, t0 = 0.0;
-    const int W = (int) a.getWidth(), sub = 8, steps = W * sub;
+    const float x0 = pg.xOf (0.0), W0 = a.getRight() - x0; const int W = (int) W0, sub = 8, steps = W * sub;
     for (int i = 0; i <= steps; ++i)
     {
-        const double t = thd::graph::tOf ((double) i / (double) steps), dt = t - t0; t0 = t;
+        const double t = thd::graph::tOf (pg.ax.zero + (1.0 - pg.ax.zero) * (double) i / (double) steps, pg.ax), dt = t - t0; t0 = t;
         const double f = f0 * std::pow (2.0, drop * std::exp (-t / dropT) / 12.0);
         const float ramp = t < att ? (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * t / std::max (1.0e-4, att))) : 1.0f;
         const float e = ramp * (float) std::exp (-6.9078 * std::max (0.0, t - att) / len);
@@ -119,7 +102,7 @@ void ThudConsole::drawPreview (juce::Graphics& g, juce::Rectangle<float> r, cons
                 s = sum / 3.0f * 0.85f; break;
             }
         }
-        const float x = a.getX() + a.getWidth() * (float) i / (float) steps, y = mid - amp * e * s;
+        const float x = x0 + W0 * (float) i / (float) steps, y = mid - amp * e * s;
         if (i == 0) wave.startNewSubPath (x, y); else if (e > 0.002f || t < att || i == steps) wave.lineTo (x, i == steps ? mid : y);
         if ((i % sub) == 0)
         {
@@ -127,6 +110,30 @@ void ThudConsole::drawPreview (juce::Graphics& g, juce::Rectangle<float> r, cons
             if (i == 0) { env.startNewSubPath (x, ye); sweep.startNewSubPath (x, fy); } else { env.lineTo (x, ye); sweep.lineTo (x, fy); }
         }
     }
+}
+
+// the next thump: its waveform with the attack ramp and the decay, and in the lane under it its pitch, falling (or rising) into Pitch. The time axis is fixed.
+void ThudConsole::drawPreview (juce::Graphics& g, juce::Rectangle<float> r, const Grab* gr)
+{
+    using namespace sk::game;
+    title (g, r, "THE NEXT THUMP");
+    const auto pg = pgeom (r);
+    const auto a = pg.a;
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
+    // the axis: a line and a label at each time
+    g.setFont (mono (7.5f));
+    static const struct { double t; const char* nm; } marks[7] = { { 0.02, "20" }, { 0.05, "50" }, { 0.1, "100" }, { 0.25, "250" }, { 0.5, "500" }, { 1.0, "1 S" }, { 2.0, "2 S" } };
+    for (const auto& m : marks)
+    {
+        const float x = pg.xOf (m.t);
+        g.setColour (kTextDim.withAlpha (0.16f)); g.fillRect (x, a.getY(), 1.0f, a.getHeight());
+        g.setColour (kTextDim.withAlpha (0.85f)); g.drawText (m.nm, juce::Rectangle<float> (x - 15.0f, a.getBottom() + 1.0f, 30.0f, 11.0f), juce::Justification::centred, false);
+    }
+    g.setColour (kTextDim.withAlpha (0.85f)); g.drawText ("MS", juce::Rectangle<float> (a.getX() - 2.0f, a.getBottom() + 1.0f, 16.0f, 11.0f), juce::Justification::centredLeft, false);
+    g.setColour (kTextDim.withAlpha (0.22f)); g.fillRect (a.getX(), pg.lane.getY() - 5.0f, a.getWidth(), 1.0f);
+
+    const double f0 = pg.q.f0, len = std::max (0.02, pg.q.len), drop = pg.q.drop, att = pg.q.att;
+    juce::Path wave, env, sweep; thumpPaths (pg, wave, env, sweep);
     g.setColour (kLit.withAlpha (0.4f)); g.strokePath (env, juce::PathStrokeType (1.0f));
     g.setColour (kLit); g.strokePath (wave, juce::PathStrokeType (1.3f));
     g.setColour (kText.withAlpha (0.85f)); g.strokePath (sweep, juce::PathStrokeType (1.6f));
@@ -259,7 +266,7 @@ juce::Point<float> ThudConsole::PGeom::handle (int h) const
     {
         case 0: return { xOf (q.att + q.len), wave.getCentreY() };                       // Length: where the thump has died away
         case 1: return { a.getRight() - 8.0f, yOfF (q.f0) };                             // Pitch: where the sweep settles
-        case 2: return { a.getX() + 8.0f, yOfF (q.f0 * std::pow (2.0, q.drop / 12.0)) };  // Drop: where the sweep starts
+        case 2: return { xOf (0.0) + 8.0f, yOfF (q.f0 * std::pow (2.0, q.drop / 12.0)) };  // Drop: where the sweep starts
         default: return { xOf (q.att), wave.getY() };                                    // Attack: the top of the ramp
     }
 }
@@ -268,7 +275,7 @@ juce::Rectangle<float> ThudConsole::weightCol (juce::Rectangle<float> r, int k) 
     const float cw = r.getWidth() / 3.0f;
     return { r.getX() + cw * (float) k + 8.0f, r.getY() + 46.0f, cw - 16.0f, r.getHeight() - 70.0f };   // under the title; the drawing and the mouse share it
 }
-juce::Rectangle<float> ThudConsole::scopeArea (juce::Rectangle<float> r) const { return r.reduced (14.0f, 28.0f).withTrimmedBottom (6.0f); }
+juce::Rectangle<float> ThudConsole::scopeArea (juce::Rectangle<float> r) const { return r.reduced (r.getWidth() < 240.0f ? 7.0f : 14.0f, 28.0f).withTrimmedBottom (-16.0f); }
 // the scope's draggable lines: 0 the threshold (Sensitivity), 1 Gate, 2 Whoosh Floor, 3 Whoosh Top (2 and 3 only in the whoosh modes)
 bool ThudConsole::scopeLine (juce::Rectangle<float> a, int h, float& y) const
 {
@@ -341,6 +348,7 @@ int ThudConsole::hitTest (int kind, juce::Point<float> p, juce::Rectangle<float>
             for (int k = 0; k < 3; ++k) if (weightCol (r, k).expanded (6.0f, 0.0f).contains (p)) { cur = juce::MouseCursor::LeftRightResizeCursor; return k; }
             return -1;
         }
+        case kPicture: return pictureHit (p, r, cur);
         case kPad: cur = juce::MouseCursor::PointingHandCursor; return 0;
         default:
         {
@@ -358,6 +366,7 @@ void ThudConsole::grabDown (Grab& gr, juce::Point<float> p)
     gr.handle = hitTest (gr.kind, p, r, cur);
     if (gr.handle < 0) return;
     if (gr.kind == kPad) { typed.sendCommand (juce::ModifierKeys::currentModifiers.isShiftDown() ? thd::Dsp::cmdFireHard : thd::Dsp::cmdFire); return; }
+    if (gr.kind == kPicture) { pictureDown (gr, p); return; }
     if (gr.kind == kPreview || gr.kind == kScope)                             // these two move by the pointer's travel from the press: a press alone changes nothing
     {
         gr.last = p; gr.travel = {}; gr.at = liveSet();
@@ -393,6 +402,7 @@ void ThudConsole::grabDrag (Grab& gr, juce::Point<float> p)
             gsetLive (prm[gr.handle], (float) thd::graph::dragged (gr.handle, gr.at, gr.travel.x / juce::jmax (1.0f, q.a.getWidth()), -gr.travel.y / juce::jmax (1.0f, q.lane.getHeight())));
             break;
         }
+        case kPicture: pictureDrag (gr, r); break;
         case kWeight:
         {
             const auto c = weightCol (r, gr.handle);
@@ -432,6 +442,7 @@ void ThudConsole::grabWheel (Grab& gr, juce::Point<float> p, float dy)
     switch (gr.kind)
     {
         case kScope: bumpClamped (h == 1 ? pGate : (h == 2 ? pSwFloor : (h == 3 ? pSwTop : pSens)), h >= 1 ? 6.0f : 30.0f); break;   // a line under the pointer, else Sensitivity
+        case kPicture: { const int prm = picturePrm (h, r); if (prm >= 0) { const auto& pi = typed.info (prm); typed.setParamFromUi (prm, juce::jlimit (pi.lo, pi.hi, pi.skewCentre > 0.0f ? typed.getParam (prm) * std::pow (2.0f, dy) : typed.getParam (prm) + dy * 0.25f * (pi.hi - pi.lo))); } break; }
         case kPreview:
             if (h == 0) bumpClamped (pLength, typed.getParam (pLength) * 1.2f);
             else if (h == 1) bumpClamped (pPitch, 10.0f);
@@ -453,6 +464,7 @@ void ThudConsole::grabDouble (Grab& gr, juce::Point<float> p)
     switch (gr.kind)
     {
         case kScope: reset (h == 1 ? pGate : (h == 2 ? pSwFloor : (h == 3 ? pSwTop : pSens))); break;
+        case kPicture: { const int prm = picturePrm (h, r); if (prm >= 0) reset (prm); break; }
         case kPreview: if (h == 0) reset (pLength); else if (h == 1) reset (pPitch); else if (h == 2) reset (pDrop); else if (h == 3) reset (pAttack); break;
         case kWeight: if (h >= 0) reset (juce::ModifierKeys::currentModifiers.isShiftDown() ? (h == 0 ? pPitch : (h == 1 ? pLength : pDrop)) : pWeight); break;
         case kCombo: reset (pLevel); break;
@@ -484,10 +496,10 @@ void ThudConsole::drawOverlay (juce::Graphics& g, juce::Rectangle<float> r, cons
             const int lit = held ? gr.handle : (gr.inside ? gr.hover : -1);
             const float xs[4] = { a.getRight() - 9.0f, a.getX() + 30.0f, a.getX() + 60.0f, a.getX() + 90.0f };
             for (int h = 0; h < 4; ++h) { float y; if (scopeLine (a, h, y)) handleDot ({ xs[h], y }, h == lit); }
-            if (lit == 0 && haveView) readout ("THRESHOLD " + juce::String (view.thrDb, 0) + " DB . SENS " + juce::String (juce::roundToInt (typed.getParam (pSens))) + " %", a);
+            if (lit == 0 && haveView) readout ("SENS " + juce::String (juce::roundToInt (typed.getParam (pSens))) + " %", a);
             else if (lit == 1) readout ("GATE " + juce::String (typed.getParam (pGate), 1) + " DB", a);
-            else if (lit == 2) readout ("WHOOSH FLOOR " + juce::String (typed.getParam (pSwFloor), 1) + " DB", a);
-            else if (lit == 3) readout ("WHOOSH TOP " + juce::String (typed.getParam (pSwTop), 1) + " DB", a);
+            else if (lit == 2) readout ("FLOOR " + juce::String (typed.getParam (pSwFloor), 1) + " DB", a);
+            else if (lit == 3) readout ("TOP " + juce::String (typed.getParam (pSwTop), 1) + " DB", a);
             break;
         }
         case kPreview:
@@ -497,6 +509,7 @@ void ThudConsole::drawOverlay (juce::Graphics& g, juce::Rectangle<float> r, cons
             for (int h = 0; h < 4; ++h) handleDot (q.handle (h), h == lit);         // the value is on the title's line (drawPreview)
             break;
         }
+        case kPicture: for (const auto& d : pictureDots (r)) handleDot (d.at, d.h == (held ? gr.handle : (gr.inside ? gr.hover : -1))); break;
         case kWeight:
         {
             const float wNow = (typed.getParam (pWeight) - 50.0f) / 50.0f;
@@ -585,6 +598,7 @@ void ThudConsole::tick()
         else if (autoShow > 0) --autoShow;
         while (hist.size() > 240) hist.pop_front();
     }
+    layerTick();
     { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     for (auto& gr : grabs) if (gr->inside && gr->isShowing()) gr->repaintUnder();
     for (auto& c : cycles)
@@ -682,13 +696,13 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact a
     // MAIN. The glass: Listen, Auto Sens, Velocity | Shape, Key, Note; in the pad the detector (left) and the next thump (right), the mode and fire keys on top.
     {
         const juce::Rectangle<int> G (30, 72, 840, 264);
-        const int split = 450, top = 104;
+        const int split = 300, top = 104;
         panel ({ 20, 64, 860, 280 });
         glass (G, [this, G, split] (juce::Graphics& g, juce::Rectangle<float> pad)
         {
             g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect ((float) (split - G.getX()), pad.getY() + 32.0f, 1.0f, pad.getHeight() - 40.0f);
             drawOn (g, mScope, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawScope (gg, r, false); });
-            drawOn (g, mPrev, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawPreview (gg, r, mPrev); });
+            drawOn (g, mPrev, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawPicture (gg, r, *mPrev); });
             drawGlassKeys (g, 0, G.getPosition());
         });
         choiceCell (cellRect (G, false, 0), "LISTEN", pListen);
@@ -743,10 +757,10 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact a
         glassKey (0, { 688, ky, 74, 20 }, "WHOOSH TEST", [this] { return haveView && view.whoosh > 0.0f; }, [this] { typed.sendCommand (thd::Dsp::cmdWhoosh); }, "Plays a 2 s rising whoosh of noise into Thud (you hear it too) to try the whoosh modes and the Floor / Top lines.");
         auto* gs = const_cast<sk::con::Screen*> (currentGlass);
         mScope = attachArea ({ 134, top, split - 136, G.getBottom() - 2 - top }, gs, kScope, tipScope);
-        mPrev = attachArea ({ split + 2, top, G.getRight() - 104 - split - 2, G.getBottom() - 2 - top }, gs, kPreview, tipPrev);
+        mPrev = attachArea ({ split + 2, top, G.getRight() - 104 - split - 2, G.getBottom() - 2 - top }, gs, kPicture, "The next hit or whoosh, every layer in its own colour. Drag a layer up or down: its level. Drag a dot: Wind-up, Attack, Length, Tail, and in the lane below Drop and Pitch (or the wind's Low and High). A click on a layer or its name opens its dials below. Shift-drag or the wheel: fine. Double-click: reset.");
     }
 
-    // the cards: TRIGGER, TONE AND MOVEMENT, BLEND
+    // the cards: TRIGGER, THE LAYERS, SIZE
     card ({ 20, 352, 296, 188 }, "TRIGGER", "WHEN IT FIRES");
     const int dw = 56, dh = 82, r1 = 372, r2 = 456;
     auto at = [dw, dh] (int x0, int i, int y) { return juce::Rectangle<int> (x0 + i * dw, y, dw, dh); };
@@ -754,15 +768,14 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact a
     d (pLook, "Look-ahead", at (28, 3, r1), {}); d (pHpf, "Det HP", at (28, 4, r1), {});
     d (pLpf, "Det LP", at (28, 0, r2), {}); d (pSwFloor, "Floor", at (28, 1, r2), whooshOff); d (pSwTop, "Top", at (28, 2, r2), whooshOff); d (pPreroll, "Pre-roll", at (28, 3, r2), whooshOff);
 
-    card ({ 324, 352, 296, 188 }, "TONE AND MOVEMENT", "THE THUMP");
-    dial (pPitch, "Pitch", at (332, 0, r1)); dial (pFine, "Fine", at (332, 1, r1)); dial (pSnap, "Snap", at (332, 2, r1));
-    dial (pWeight, "Weight", at (332, 3, r1)); d (pHardHit, "Hard Hits", at (332, 4, r1), impactOff);
-    dial (pPunch, "Punch", at (332, 0, r2)); dial (pDrop, "Drop", at (332, 1, r2)); dial (pAttack, "Attack", at (332, 2, r2)); dial (pLength, "Length", at (332, 3, r2));
+    d (pBigOver, "Big Over", at (28, 4, r2), [this] { return impactOff_() || sizeOff(); });
+    layerCard ({ 324, 352, 296, 188 });
 
-    card ({ 628, 352, 252, 188 }, "BLEND");
-    screen ({ 636, 374, 118, 158 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBlend (g, r); });
+    card ({ 628, 352, 252, 188 }, "SIZE", "KICK TO COLOSSAL");
+    dial (pSize, "Size", { 634, 376, 122, 150 });
     dial (pLevel, "Level", { 758, r1, 58, dh }); dial (pRoom, "Make Room", { 816, r1, 58, dh });
-    dial (pCeiling, "Ceiling", { 758, r2, 58, dh });
+    { auto* w = d (pWindup, "Wind-up", { 758, r2, 58, dh }, [this] { return impactOff_() || sizeOff(); }); w->rnd = false; }
+    dial (pCeiling, "Ceiling", { 816, r2, 58, dh });
     toggleKey (pWetOnly, "WET ONLY", { 404, 554, 92, 28 }, 9.0f);
 
     //==========================================================================
@@ -824,17 +837,19 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact a
     gameBand (pWeight, "Weight");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
     {
         const juce::Rectangle<int> G (30, 206, 840, 190);
-        const int split = 560;
+        const int split = 470, split2 = 672;
         panel ({ 20, 198, 860, 206 });
-        glass (G, [this, G, split] (juce::Graphics& g, juce::Rectangle<float> pad)
+        glass (G, [this, G, split, split2] (juce::Graphics& g, juce::Rectangle<float> pad)
         {
             g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect ((float) (split - G.getX()), pad.getY() + 8.0f, 1.0f, pad.getHeight() - 16.0f);
             drawOn (g, gCombo, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawCombo (gg, r); });
+            g.fillRect ((float) (split2 - G.getX()), pad.getY() + 8.0f, 1.0f, pad.getHeight() - 16.0f);
             drawOn (g, gHits, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawPad (gg, r); });
+            drawBlend (g, juce::Rectangle<int> (split2 + 2, 210, G.getRight() - 4 - split2 - 2, G.getBottom() - 4 - 210).translated (-G.getX(), -G.getY()).toFloat());
         }, false, false);
         auto* gs = const_cast<sk::con::Screen*> (currentGlass);
         gCombo = attachArea ({ 34, 210, split - 36, G.getBottom() - 4 - 210 }, gs, kCombo, "Drag the dashed line up or down: Level. Wheel: Level. Double-click: reset it. The trace is the thump level of the last 8 seconds.");
-        gHits = attachArea ({ split + 2, 210, G.getRight() - 4 - split - 2, G.getBottom() - 4 - 210 }, gs, kPad, tipPad);
+        gHits = attachArea ({ split + 2, 210, split2 - split - 4, G.getBottom() - 4 - 210 }, gs, kPad, tipPad);
     }
     card ({ 20, 412, 560, 128 }, "SHAPE AND COLOUR", "THE SHAPES' OWN DIALS, ABOVE THE LOW END");
     {
@@ -848,5 +863,6 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact a
     screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
     toggleKey (pWetOnly, "WET ONLY", { 404, 554, 92, 28 }, 9.0f);
     beginPage (0);
+    layerTick(); if (typed.getParam (pSize) > 0.0f && layerSel == thd::graph::lThump) pickLayer (thd::graph::lSlow);
     enable3D (ThudAssets::getNamedResource, "Thud");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

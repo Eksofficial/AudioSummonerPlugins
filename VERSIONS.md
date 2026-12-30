@@ -101,7 +101,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.12.0 |
 | | | Fray | 1.16.0 |
 | | | Vault | 1.17.0 |
-| | | Thud | 1.17.1 |
+| | | Thud | 1.18.0 |
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.2 |
 | | | Sanctum | 0.16.0 |
@@ -150,6 +150,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Surprise me** (Instruments) puts every knob somewhere new: the six big ones, Epic, Bass, OTT, Filter, each card's own knob, Level and Effect, and the handle in the picture. The preset, the sources, the effects, mute, solo and Distance stay. It used to load a random preset and swap sources.
 - **Epic** (Instruments) no longer strikes a crack and a blast of noise at the hit; it only adds the long, dark tail behind the sound. Changed sound: every Instruments preset and saved project with Epic up loses that added hit (Epic at 0 and World are the same as before). The Workshop's Epic never had one and is unchanged.
 - **Open** on a layer (Workshop) shows all of it on one page: engine, envelope, voices, sub, keys, both filters, routing, sends and the modulators. The second page, "Every setting", is gone. The menu on the timeline and Ties lead to the same page. Idol's bodies now have their own dial names there.
+
+### Thud 1.18.0 (2026-12-30): Size, for huge impacts and moving air
+- **Size** (MAIN, the big dial): from a kick to something colossal. At 0 Thud is exactly the Thud you had (the 76 older presets render bit for bit the same), and it is 0 in every old session.
+- **Six layers, each with its own tab and colour.** Thump is what Thud always made. Slow is your own hit again at a fraction of its speed. Rumble is uneven ground noise that rolls on for up to 8 s (Tail). Shocks are the hit again and again, slower and duller by chance, thinning out. Wind is torn air that brightens and grows as a whoosh speeds up, and Push the shove of air under it. Ring lets the thump's note hang on; Held Note turns the whoosh's old steady tone down.
+- **Wind-up** (0 to 1000 ms): in Impact and Whoosh + Impact, wind rises into each hit before it lands. It delays the track by that long and reports it to the host. RND leaves it alone.
+- **Big Over**: hits quieter than this stay a plain thump, so footsteps between two slams do not grow tails.
+- **The picture** on MAIN shows the next hit or whoosh with every layer in its own colour. Drag a layer for its level, or a dot for Wind-up, Attack, Length, Tail, Pitch, Drop, Fall and the wind's Low and High. A line runs along it while a hit plays. FIRE plays the last hit it heard, big layers included.
+- **20 presets**: Huge Impacts (Cliff Falls to Trailer Slam) and Whooshes (Giant Swing to Breath of Something Large), first in the preset menu under their own headings.
+- The LEVELS bars moved from MAIN to the GAME page.
+- Kit, opt-in: a console's own preset headings come first in its menu and start a column of their own (`SkPresetMenu.h`), and a dial can stay out of RND (`Dial::rnd`). No other plugin uses either.
+- Synthetic tests and CC0 recordings: at most 2.5 % of a core, 44.1 to 192 kHz, 1 to 8 speakers, no click when a dial moves (`tests/t_size.cpp`, 28 checks; `t_graph`). They cannot say how it sounds on your material.
 
 ### CabalBench 0.2.0, CabalBenchFX 0.2.0 (2026-12-30): compact windows
 - One narrow column, about a Rite's size: Source, Filter or Effect one at a time, and one modulator panel with Env 1, Env 2, LFO 1 and LFO 2 as tabs. Sound unchanged.
