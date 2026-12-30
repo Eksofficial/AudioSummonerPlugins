@@ -1,4 +1,4 @@
-// Slumber offline test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Slumber/Source plugins/alternative/Slumber/tests/t_slumber.cpp
+// Slumber offline test of the bed itself (Old Sound on: what sessions from before 1.0.0 use; the dreams have t_dream.cpp). g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Slumber/Source plugins/cantrips/Slumber/tests/t_slumber.cpp
 #include "SlumberDsp.h"
 #include <chrono>
 #include <cstdio>
@@ -27,7 +27,7 @@ static double inputAt (long i, double sr, int kind)
 static Out render (Dsp& d, double sr, double secs, int kind, const std::vector<std::pair<double, std::pair<int, float>>>& autom = {})
 {
     Out o; const long n = (long) (secs * sr); o.l.resize ((size_t) n); o.r.resize ((size_t) n);
-    std::array<float, kNumParams> p; for (int i = 0; i < kNumParams; ++i) p[(size_t) i] = kParams[i].def;
+    std::array<float, kNumParams> p; for (int i = 0; i < kNumParams; ++i) p[(size_t) i] = oldDefault (i);
     // (the caller's values are set through d.setParams before; autom changes them at a time)
     double out8[8]; size_t ai = 0;
     for (long i = 0; i < n; ++i)
@@ -45,7 +45,8 @@ static Out render (Dsp& d, double sr, double secs, int kind, const std::vector<s
 
 static void setAll (Dsp& d, const std::vector<std::pair<int, float>>& v)
 {
-    for (int i = 0; i < kNumParams; ++i) cur[(size_t) i] = kParams[i].def;
+    for (int i = 0; i < kNumParams; ++i) cur[(size_t) i] = oldDefault (i);
+    cur[pClassic] = 1.0f;
     for (auto& kv : v) cur[(size_t) kv.first] = kv.second;
     d.setParams (cur.data());
 }
@@ -67,7 +68,7 @@ int main()
             for (int m = 0; m < 3; ++m)
             {
                 Dsp d; d.prepare (SR);
-                std::vector<std::pair<int, float>> v = pr.values; v.push_back ({ pModel, (float) m });
+                std::vector<std::pair<int, float>> v = pr.values; v.push_back ({ pModel, (float) m }); v.push_back ({ pClassic, 1.0f });
                 // the preset's own model wins if it set one and m is the same; otherwise force the loop through all three
                 setAll (d, v);
                 auto o = render (d, SR, 6.0, 1);
@@ -237,7 +238,7 @@ int main()
     {
         auto run = [&] (float wMix, float wDelay, float wReverb, bool freezeShared) -> Out
         {
-            std::array<float, kNumParams> q; for (int i = 0; i < kNumParams; ++i) q[(size_t) i] = kParams[i].def;
+            std::array<float, kNumParams> q; for (int i = 0; i < kNumParams; ++i) q[(size_t) i] = oldDefault (i); q[pClassic] = 1.0f;
             q[pEcho] = 0; q[pFog] = 0; q[pMix] = 0; q[pFollow] = 0;     // the bed passes the input
             q[pW0 + whl::pMix] = wMix; q[pW0 + whl::pDelay] = wDelay; q[pW0 + whl::pReverb] = wReverb;
             if (freezeShared) q[pFreeze] = 1;
@@ -254,7 +255,7 @@ int main()
         bool ok = true;
         for (size_t k = 0; k < presets().size(); ++k)
         {
-            std::array<float, kNumParams> q; for (int i = 0; i < kNumParams; ++i) q[(size_t) i] = kParams[i].def;
+            std::array<float, kNumParams> q; for (int i = 0; i < kNumParams; ++i) q[(size_t) i] = oldDefault (i); q[pClassic] = 1.0f;
             for (auto& kv : presets()[k].values) q[(size_t) kv.first] = kv.second;
             cur = q; Dsp d; d.prepare (48000.0); d.setParams (cur.data());
             const Out o = render (d, 48000.0, 2.0, 2);

@@ -63,7 +63,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aether | 1.24.4 |
 | | | Reaver | 2.6.0 |
 | | | Revenant | 2.9.0 |
-| | | Slumber | 0.20.0 |
+| | | Slumber | 1.0.0 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.11.0 |
 | | | Hallmark (retired) | 1.7.3 |
@@ -146,6 +146,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Slumber 1.0.0 (2026-12-30): a cantrip that dreams
+- **It moved to the cantrips:** a small pixel window with a sleeping beast and three bars, Mix, Restless and Key. The presets set everything else.
+- **Roll Over** gives another dream of the preset. Dreams are numbered from 1 to 999, and the same number is always the same sound. **Go Back** returns to the dream before, **Keep** saves it with your presets, and a click on the beast holds the sound.
+- **Accidents** happen by themselves: backwards, half speed, twice as fast, stuck, a tape slip, a hum. The same place in the song always has the same one; Restless sets how often.
+- **The drone always follows your sound**, and the loop fills itself (seven of the old presets waited for a loop that had to be recorded first).
+- **16 presets** in place of 25: thirteen of the old ones and the Shimmer Bed, reworked, and two new, Moth Fog and Slow Machine.
+- **Projects and presets from 0.20 open with their old sound.** Their dials are out of the window, but automation and Puppeteer still reach them. Choosing a preset switches to the new sound.
+- Still keyed. `Conjurer` (REAPER) now sets Dream and Restless in its Slumber recipes.
+
 ### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
 - **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.
 - **CabalBenchFX** (new, a test tool): the filters and effects on a track's audio.
