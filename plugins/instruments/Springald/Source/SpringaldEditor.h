@@ -204,6 +204,6 @@ private:
     std::unique_ptr<juce::FileChooser> chooser; juce::String waveNote; juce::uint32 noteAt = 0; int stringWas = -1;
     sk::rite::RiteButton *cast = nullptr, *whatB = nullptr, *takesB = nullptr, *formatB = nullptr;
     std::shared_ptr<Out> out = std::make_shared<Out>();
-    juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2;
+    juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2, loadsSeen = 0;
     sk::render::Renderer renderer;                             // last: it stops before anything it uses goes away
 };

@@ -50,7 +50,7 @@ namespace
         "The parts work by hand too. Pull the strings back and let go. The red handles of the windlass are Draw, the bar of nails is Buzz, and the twisted ropes are Twist. The quivers change the chord, and the frame of the target what the bolts land in.\n\n"
         "Notes play it, up to four at a time, or one that slides (Glide). The pitch wheel bends two semitones and the mod wheel opens the filter.\n\n"
         "The row under the buttons: an envelope for each shot that you send to a dial (a second dial and its rise are under the gear), and Attack. For a wavetable of your own, choose Your own in String or drop a file on the window: a wavetable file, a single cycle, or any tone.\n\n"
-        "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
+        "A preset brings its own pattern into the letter on show: Edit, Undo gives you yours back and keeps the sound. A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
         "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo, Palisade): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render the pattern as a loop, or takes of one shot, and drag them into your project: stereo, 5.1 or 7.1.";
 
@@ -850,9 +850,13 @@ void SpringaldEditor::tick()
     for (const auto& k : nodes) k->pollScatter();
     // the settings and the about page stand in front of the machine
     { auto* over = getComponentAt (juce::Point<int> (280, 300)); const bool front = over != nullptr && over != this && over != &stage && ! stage.isParentOf (over); if (stage.isVisible() == front) stage.setVisible (! front); }
-    // another preset: the pattern moves to its key unless the player chose one, and an empty pattern takes its scale too
+    // another preset, or a project: the pattern came with it, key and all; an empty one takes the preset's key and scale
     const int idx = typed.getPresetIndex();
-    if (idx != presetSeen) { if (presetSeen != -2 && idx >= 0 && idx < kNumPresets) { auto& p = typed.engineForUi().pattern(); if (p.empty()) p.scale.store (presetTune (idx).scale); strip.suggestKey (presetTune (idx).key); stage.rootNote(); } presetSeen = idx; }
+    if (const int loads = typed.presetLoads(); idx != presetSeen || loads != loadsSeen)
+    {
+        if (presetSeen != -2) { auto& p = typed.engineForUi().pattern(); if (p.empty() && idx >= 0 && idx < kNumPresets) { p.scale.store (presetTune (idx).scale); strip.suggestKey (presetTune (idx).key); } stage.rootNote(); }
+        presetSeen = idx; loadsSeen = loads;
+    }
     relabel(); chip.repaint();
 }
 

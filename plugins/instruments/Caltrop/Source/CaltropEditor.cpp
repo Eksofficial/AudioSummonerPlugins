@@ -52,7 +52,7 @@ namespace
         "The lid is the whole of open and closed. Shut, it pins the loose things and stills the metal. Open, both ring. Pull the lever or the lid while it rings, and you hear it move. Under changes what is struck, Loose what lies on it: gut strings make a snare, a bare bronze plate makes a hat, and there is a lot between them.\n\n"
         "The parts work by hand. The four shields strike it shut, half open and open, and the last one stamps the lid down. Hit the drum itself anywhere from the middle to the edge. Pull a stick back and let go. Tap the wheel for the list of rolls and drag it for the speed.\n\n"
         "Keys 36 to 47 are pads, with 38 and 46 open, 42 shut, 44 the foot and 37 the rim, as on most drum maps. From key 48 up there is an octave each of shut, half open and open, tuned by the key. The mod wheel opens the lid and a foot pedal shuts it. A ratchet or a shake goes on for as long as the key is down, in time with your project.\n\n"
-        "The steps at the bottom play it as a pattern, in time with your project or from the Play button. The slider under a step is its velocity. Shift-click a step for a ring: it plays open where the row is shut, and shut where it is open.\n\n"
+        "The steps at the bottom play it as a pattern, in time with your project or from the Play button. The slider under a step is its velocity. Shift-click a step for a ring: it plays open where the row is shut, and shut where it is open. A preset brings its own pattern into the letter on show: Edit, Undo gives you yours back and keeps the sound.\n\n"
         "The row under the buttons comes after the machine: a hex with one dial (Ring, Comb, Shards, Rust) and a low cut that can peak. In Under, the circuits (Analog, Slap, FM, Noise, Nine, XOR, Grains) stand under the same lid: Tip is their brightness, Spot their character.\n\n"
         "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
         "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo, Palisade): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
@@ -176,7 +176,7 @@ CaltropStage::CaltropStage (CaltropProcessor& p, CaltropEditor& e) : Stage (p), 
 {
     setOpaque (true);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    lastPad = presetExtra (p.getPresetIndex()).pad; spectrum.assign (1024, 0.0f);
+    followPattern(); spectrum.assign (1024, 0.0f);
     const auto& t = p.engineForUi().motionTrace(); evAt = t.evAt.load(); lid = lidShown = t.lid.load();
 
     // a trough of coals round the drum: each glows with its own band of the sound, low at the front and high at the back
@@ -198,6 +198,13 @@ CaltropStage::~CaltropStage()
     clock.stopTimer();
     if (held.kind == arm || held.kind == lidPart) typed.postEvent (Dsp::evLidGo);
     if (held.kind == pad || wheelOn || offIn > 0) typed.postEvent (Dsp::evOff);
+}
+
+// a window opened, a preset or a project: the pad is the pattern's, and the preset's own while there is no pattern
+void CaltropStage::followPattern()
+{
+    const auto& pat = typed.engineForUi().pattern(); lastPad = presetExtra (typed.getPresetIndex()).pad;
+    if (! pat.empty()) for (int i = 0; i < 4; ++i) if (keyOf (i) == pat.note.load()) lastPad = i;
 }
 
 void CaltropStage::strike (int i, float velocity, bool oneStick)
@@ -929,7 +936,7 @@ void CaltropEditor::tick()
     // the settings and the about page stand in front of the machine
     { auto* over_ = getComponentAt (juce::Point<int> (280, 300)); const bool front = over_ != nullptr && over_ != this && over_ != &stage && ! stage.isParentOf (over_); if (stage.isVisible() == front) stage.setVisible (! front); }
     const int idx = typed.getPresetIndex();
-    if (idx != presetSeen) { if (presetSeen != -2 && idx >= 0 && idx < kNumPresets) { stage.lastPad = presetExtra (idx).pad; strip.suggestKey (keyOf (stage.lastPad)); } presetSeen = idx; }
+    if (const int loads = typed.presetLoads(); idx != presetSeen || loads != loadsSeen) { if (presetSeen != -2) stage.followPattern(); presetSeen = idx; loadsSeen = loads; }
     // the pattern's key: the last shield pressed by hand, or the preset's own
     const auto& pat = typed.engineForUi().pattern(); const int own = row() > 0 ? pat.laneKey[row()].load() : -1, how = padOf (own >= 0 ? own : pat.note.load()).how;
     if (! pat.keyChosen.load() && pat.note.load() != keyOf (stage.lastPad)) strip.suggestKey (keyOf (stage.lastPad));

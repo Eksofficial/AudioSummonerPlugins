@@ -15,6 +15,7 @@ struct CaltropTraits
     static constexpr int kMusterShared[4] = { clt::pVolume, clt::pDrive, clt::pYard, clt::pWidth };
     static void rollDice (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p) { clt::roll (c, v, p); }   // the Muster's dice
     static void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p) { clt::playSong (s, v, p); }
+    static void presetPattern (int i, sk::steps::Pattern& p) { clt::showOff (p, i); }   // a preset brings its pattern
     static constexpr int kNumParams = clt::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

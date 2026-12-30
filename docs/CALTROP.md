@@ -41,7 +41,8 @@ Takes: New each hit, The same, Eight in turn. Vary sets how much strength, tip a
 ## Steps
 The kit's step sequencer under the buttons, one row for the pad of its key. It calls the same code as a MIDI note, so both sound exactly alike.
 A step with a ring (Shift-click) plays the lid the other way: open in a shut row, shut in an open one (`otherLid`). A shield pressed in the
-window becomes the pattern's; until then the pattern follows the preset. It is saved with the project (`saveExtra`), not in presets.
+window becomes the pattern's; until then the pattern follows the preset. It is saved with the project (`saveExtra`), and a preset brings its own
+(`Traits::presetPattern`, `docs/MUSTER.md`): the steps of all three rows, while the sounds of rows 2 and 3 stay as they are, also with a preset of the user's own.
 
 ## Speakers
 The strike stays in the middle. Width spreads the rattle, the high modes of the plates and the yard; the sides cancel in mono.

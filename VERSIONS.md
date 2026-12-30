@@ -122,11 +122,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gradient | 0.3.2 |
 | | | Tank | 0.3.0 |
 | | | Forsaken | 0.4.1 |
-| | | Deadfall | 0.12.3 |
-| | | Caltrop | 0.10.3 |
-| | | Springald | 0.10.3 |
-| | | Testudo | 0.10.3 |
-| | | Palisade | 0.7.3 |
+| | | Deadfall | 0.13.0 |
+| | | Caltrop | 0.11.0 |
+| | | Springald | 0.11.0 |
+| | | Testudo | 0.11.0 |
+| | | Palisade | 0.8.0 |
 | DownmixCheck | 1.16.4 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
@@ -146,6 +146,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Deadfall 0.13.0, Caltrop 0.11.0, Springald 0.11.0, Testudo 0.11.0, Palisade 0.8.0 (2026-12-30): a preset brings its pattern
+- **Choosing a preset loads its pattern too**, in the window or from the DAW, with its key, scale, length and swing. It goes into the letter on show; the other three of A to D, Host and Play stay. While it plays it goes on at its place in the bar.
+- **Your edited pattern is one Undo away** (the strip's Edit menu), however many presets you looked through. The new sound stays.
+- **Your own presets keep all four patterns.** One saved before this version leaves the pattern as it is. Caltrop: rows 2 and 3 keep their sounds.
+- A project opens with the pattern it was saved with, and opening the window no longer moves the key of a saved pattern (Deadfall and Caltrop, when the key was not picked by hand). The Muster's songs and dice give what they did.
+- Test: `plugins/instruments/tests/preset_pattern_test.sh` (the real processors and windows, on Linux). Cabal is unchanged.
+
 ### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
 - **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.
 - **CabalBenchFX** (new, a test tool): the filters and effects on a track's audio.

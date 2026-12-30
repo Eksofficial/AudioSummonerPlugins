@@ -49,7 +49,7 @@ namespace spr
         void regenerate (unsigned int s) { seed = s ? s : 0x9e3779b9u; count = 0; }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; lfe = std::clamp (lfeSend, 0.0, 1.0); }
         void setTransport (double b, double ppq, bool playing) { if (b > 1.0 && std::isfinite (b)) bpm = b; player.begin (steps, bpm, ppq, playing); }
-        // the pattern (SkSteps.h, a note for each step): the window writes it, it is saved with the session and presets leave it alone
+        // the pattern (SkSteps.h, a note for each step): the window writes it, it is saved with the session and presets bring their own (Traits presetPattern)
         sk::steps::Pattern& pattern() const { return steps; }
         std::string saveExtra() const { auto s = steps.save(); std::lock_guard<std::mutex> g (ownLock); if (! ownText.empty()) s += ";own1;" + ownText; return s; }
         bool loadExtra (const std::string& s) { const auto at = s.find (";own1;"); steps.load (at == std::string::npos ? s : s.substr (0, at)); setOwn (OwnWaves::parse (at == std::string::npos ? std::string() : s.substr (at + 6))); return true; }

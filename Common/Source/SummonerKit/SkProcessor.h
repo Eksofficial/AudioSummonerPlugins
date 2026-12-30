@@ -55,6 +55,10 @@
 //   Traits `static constexpr bool kExtraLive = true;`: loadExtra() takes effect at once (not at a block), so what is saved is always the engine's
 //   own state, also while the host runs no audio; and the user's own presets carry the extra state too (Conflagration's patch).
 //   Optional Dsp::extraEdited (int factoryPreset) -> bool, message thread: the extra state has changed since that preset (the star by its name).
+// Optional, for an engine with a step pattern (SkSteps.h, Dsp::pattern()): Traits `static void presetPattern (int factoryPreset, sk::steps::Pattern& p)`
+// writes a factory preset's own pattern into p. Choosing a preset then brings its pattern as well as its sound: a factory preset the pattern on show, a
+// preset of the user's own all four (saved as "steps"; one from before that leaves the patterns alone). The steps' Undo brings back what was there. A
+// session keeps the pattern it was saved with. presetLoads() counts the presets chosen, for a window that follows the pattern's key.
 // Optional: Traits `static int startPreset()`: the factory preset a new instance holds (its number; default 0). The engine must start on it.
 // Optional, with hasMemory: `using MemPrep = ...; static void prepareMemory (std::vector<float>& audio, const std::vector<float>& meta,
 // double sr, MemPrep&); MemPrep& memPrep();`: what the engine wants to know about the sounds, worked out off the audio thread when they are
@@ -490,6 +494,8 @@ namespace sk
     template <class X> struct HasDice<X, std::void_t<decltype (&X::rollDice)>> : std::true_type {};
     template <class X, class = void> struct HasSong : std::false_type {};
     template <class X> struct HasSong<X, std::void_t<decltype (&X::playSong)>> : std::true_type {};
+    template <class X, class = void> struct HasPresetPattern : std::false_type {};
+    template <class X> struct HasPresetPattern<X, std::void_t<decltype (&X::presetPattern)>> : std::true_type {};
     // static float windowStrike (int event, float b): the velocity of a kick (or a falling roof) played from the window, which the others hear; else 0
     template <class X, class = void> struct HasWindowStrike : std::false_type {};
     template <class X> struct HasWindowStrike<X, std::void_t<decltype (&X::windowStrike)>> : std::true_type {};
@@ -1308,7 +1314,7 @@ namespace sk
                 const auto& song = sk::songs::song (which); const juce::String name (song.part[T::kMuster - 1].preset);
                 rollValues.resize ((size_t) N); for (int i = 0; i < N; ++i) rollValues[(size_t) i] = getParam (i);
                 rollSteps = dsp.pattern().save(); rollPreset = currentPreset.load(); rollName = currentUserName;
-                for (int i = 0; i < numFactoryPresets(); ++i) if (presetName (i) == name) { applyPreset (i); break; }
+                for (int i = 0; i < numFactoryPresets(); ++i) if (presetName (i) == name) { const juce::ScopedValueSetter<bool> own (keepSteps, true); applyPreset (i); break; }   // (the song writes the steps itself)
                 rolled = true;                                   // (after the preset, which takes an older Undo away)
                 std::vector<float> v ((size_t) N); for (int i = 0; i < N; ++i) v[(size_t) i] = getParam (i);
                 const auto was = v; T::playSong (song, v.data(), dsp.pattern());
@@ -1403,10 +1409,13 @@ namespace sk
             }
             else currentUserName.clear();
             if constexpr (HasPresetHook<Dsp>::value) { if (! user) dsp.presetApplied (index); }
+            if constexpr (HasPresetPattern<T>::value) if (! keepSteps) bringPattern (index);
             currentPreset.store (index);
             apvts.state.setProperty ("preset", user ? -1 : index, nullptr);
             apvts.state.setProperty ("userPreset", currentUserName, nullptr);
+            presetCount.fetch_add (1);
         }
+        int presetLoads() const { return presetCount.load(); }
 
         int getPresetIndex() const override { return currentPreset.load(); }
 
@@ -1528,7 +1537,7 @@ namespace sk
             juce::StringArray names;
             std::vector<std::vector<float>> values;
             std::vector<unsigned int> seeds;
-            std::vector<std::string> extras;
+            std::vector<std::string> extras, steps;
             auto files = userPresetFolder().findChildFiles (juce::File::findFiles, false, "*" + juce::String (presetExt));
             std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
                        { return a.getFileNameWithoutExtension().compareIgnoreCase (b.getFileNameWithoutExtension()) < 0; });
@@ -1548,11 +1557,13 @@ namespace sk
                 values.push_back (std::move (v));
                 seeds.push_back ((unsigned int) xml->getStringAttribute ("seed", "0").getLargeIntValue());
                 extras.push_back (xml->getStringAttribute ("extra").toStdString());
+                if constexpr (HasPresetPattern<T>::value) steps.push_back (xml->getStringAttribute ("steps").toStdString());
             }
             userNames = names;
             userValues = std::move (values);
             userSeeds = std::move (seeds);
             userExtras = std::move (extras);
+            userSteps = std::move (steps);
             ++userPresetGen;
 
             // keep pointing at the current user preset if it still exists
@@ -1593,6 +1604,7 @@ namespace sk
                 const std::string extra = extraNow();
                 xml.setAttribute ("extra", juce::String::fromUTF8 (extra.c_str(), (int) extra.size()));
             }
+            if constexpr (HasPresetPattern<T>::value) xml.setAttribute ("steps", juce::String (dsp.pattern().save()));
             if (! xml.writeTo (folder.getChildFile (fileName + presetExt))) return false;
 
             currentUserName = clean;
@@ -1745,7 +1757,7 @@ namespace sk
             tellLatency();
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
             rolled = false;                                      // (the dice's Undo and the steps' belong to what was there before)
-            if constexpr (HasMuster<T>::value) { dsp.pattern().forgetUndo(); musterSide->forgetSong(); }
+            if constexpr (HasMuster<T>::value) { dsp.pattern().forgetUndo(); presetSteps.clear(); musterSide->forgetSong(); }
             currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
             apvts.state.removeProperty ("distLink", nullptr);   // (the Distance track link of 1.x sessions is gone)
             monitor.store (juce::jlimit (0, sk::mon::kModes - 1, (int) apvts.state.getProperty ("monitor", (bool) apvts.state.getProperty ("binaural", false) ? 1 : 0)));
@@ -1807,6 +1819,22 @@ namespace sk
         }
         // Summoner Link (only made with Traits kLink; declared after apvts, so it goes first)
         std::unique_ptr<sk::link::LinkSide> linkSide;
+        // (presetPattern) the preset's steps over what is there. Undo goes back to the player's own: presets looked through without touching the steps add nothing to it.
+        void bringPattern (int index)
+        {
+            if constexpr (HasPresetPattern<T>::value)
+            {
+                auto& steps = dsp.pattern(); const bool user = isUserPreset (index);
+                const auto fresh = std::make_unique<sk::steps::Pattern>(); fresh->tuned = steps.tuned; fresh->voices = steps.voices; fresh->strokes = steps.strokes; fresh->markAlone = steps.markAlone;
+                if (! user) T::presetPattern (index, *fresh);
+                else if (! fresh->load (userSteps[(size_t) (index - numFactoryPresets())])) return;      // (saved before presets kept the patterns)
+                const auto before = steps.save(); steps.take (*fresh, user); const auto after = steps.save();
+                if (before != after && before != presetSteps) steps.remember (before);
+                presetSteps = after;
+                if (before != after && juce::MessageManager::existsAndIsCurrentThread()) updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+            }
+            else juce::ignoreUnused (index);
+        }
         std::vector<float> rollValues; std::string rollSteps, rolledSteps; bool rolled = false; int rollPreset = -1; juce::String rollName;   // (what was there before the last roll)
         std::unique_ptr<sk::muster::Host> musterSide;   // (only made with Traits kMuster)
         std::unique_ptr<sk::roomlink::Side> roomSide;   // (only made with Traits kRoomLink)
@@ -2171,6 +2199,8 @@ namespace sk
         juce::StringArray userNames;
         std::vector<std::vector<float>> userValues;
         std::vector<unsigned int> userSeeds;
+        std::vector<std::string> userSteps;                                  // (presetPattern: the patterns in each)
+        std::string presetSteps; bool keepSteps = false; std::atomic<int> presetCount { 0 };   // (presetSteps: the patterns as the last preset left them)
         std::vector<std::string> userExtras;                                 // (kExtraLive: the extra state in each)
         mutable int extraEditedFor = -1; mutable juce::uint32 extraEditedAt = 0; mutable bool extraEditedNow = false;
         juce::String currentUserName;

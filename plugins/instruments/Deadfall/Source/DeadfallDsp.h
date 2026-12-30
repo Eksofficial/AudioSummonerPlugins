@@ -167,7 +167,7 @@ namespace dfl
             player.lead = live.fall && live.fallKind != 3 ? live.beat * bpm / 60.0 : 0.0;
             player.begin (steps, bpm, ppq, playing);
         }
-        // the step sequencer's pattern (SkSteps.h): the window writes it, it is saved with the session and presets leave it alone
+        // the step sequencer's pattern (SkSteps.h): the window writes it, it is saved with the session and presets bring their own (Traits presetPattern)
         sk::steps::Pattern& pattern() const { return steps; }
         double stepLead() const { return player.lead; }
         std::string saveExtra() const { return steps.save(); }

@@ -38,9 +38,9 @@ Takes: New each hit, The same, Eight in turn. Vary sets how much the strength, t
 
 ## Steps (0.2.0)
 The kit's step sequencer (`SkSteps.h`, `SkStepsUI.h`) under the buttons: up to 32 steps with a velocity each, one key. It calls the same `noteOn` and
-`noteOff` as MIDI. The pattern is the engine's extra state (`saveExtra` / `loadExtra`), so it is saved with the project and not in presets. With Hum, Hoist or
+`noteOff` as MIDI. The pattern is the engine's extra state (`saveExtra` / `loadExtra`), so it is saved with the project; a preset brings its own (`Traits::presetPattern`, `docs/MUSTER.md`). With Hum, Hoist or
 Clunk a hit comes early by Lands after, or by 60 % of the gap to the step before when that is shorter, and lands on its step. When playback starts too
-close to such a step, the weight falls in the time that is left (at least 0.03 s). A key pressed in the window becomes the pattern's; until then it follows the preset.
+close to such a step, the weight falls in the time that is left (at least 0.03 s). A key pressed in the window becomes the pattern's; until then it follows the preset. A window that opens takes the key from the pattern (`followPattern`), so a project keeps the one it was saved with.
 
 ## Speakers
 The low note stays in the middle. Width spreads the rubble, the splash, the partials of the bell, the echo and the yard; the sides cancel in mono.

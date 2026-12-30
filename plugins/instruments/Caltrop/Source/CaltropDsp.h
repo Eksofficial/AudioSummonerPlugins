@@ -121,7 +121,7 @@ namespace clt
         void regenerate (unsigned int s) { s = s ? s : 0x9e3779b9u; for (int r = 0; r < kRowsHere; ++r) { core[r].seed = s + (unsigned) r * 7919u; core[r].count = 0; } }
         void setOutput (sk::OutMode m, double lfeSend) { format = m == sk::OutMode::surround71 ? 2 : m == sk::OutMode::surround51 ? 1 : 0; for (auto& c : core) c.setOutput (format, std::clamp (lfeSend, 0.0, 1.0)); }
         void setTransport (double b, double ppq, bool playing) { if (b > 1.0 && std::isfinite (b)) bpm = b; player.begin (steps, bpm, ppq, playing); }
-        // the step sequencer's pattern: the window writes it, it is saved with the session and presets leave it alone
+        // the step sequencer's pattern: the window writes it, it is saved with the session and presets bring their own (Traits presetPattern)
         sk::steps::Pattern& pattern() const { return steps; }
         void nudge (double s) { if (std::isfinite (s)) for (int r = 0; r < kRowsHere; ++r) if (r == 0 || awake[r]) core[r].machine_.nudge (std::clamp (s, 0.0, 1.0)); }   // the ground shakes (a kick in another machine)
 

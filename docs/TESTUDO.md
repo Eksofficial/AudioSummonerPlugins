@@ -46,8 +46,8 @@ A step that also drops the roof does not swell. `evSwell` plays one whole swell 
 ## Steps
 The kit's step sequencer with a row for each shield (`Pattern::voices`): the steps shown are those of the shield struck last, and a step can hold several. The wheel over a step moves it
 to another. Shift-click drops the roof on a step, with a hit or by itself (`Pattern::markAlone`). With a hit, the roof falls 110 ms after it unless Shut
-says otherwise. It calls the same code as a MIDI note, so both sound exactly alike. It is saved with the project (`saveExtra`), not in presets; each
-preset's own pattern is in the Edit menu, and Play uses it when the pattern is empty.
+says otherwise. It calls the same code as a MIDI note, so both sound exactly alike. It is saved with the project (`saveExtra`), and a preset brings its
+own (`Traits::presetPattern`, `docs/MUSTER.md`); each preset's pattern is also in the Edit menu, and Play uses it when the pattern is empty.
 
 ## Speakers
 The shields stand from left to right and the hands spread round them (Width). 5.1 and 7.1: the wall across the front with some of it in the centre, the

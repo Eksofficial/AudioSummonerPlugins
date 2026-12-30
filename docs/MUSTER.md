@@ -36,6 +36,16 @@ their sounds. The dice's Undo is one step; loading a preset or a project forgets
 The history (60 steps) lives in `steps::Pattern`, so the strip, the dice, a song and the panel (`oMark`, once for each gesture) share it; a loaded project or
 set forgets it.
 
+## A preset brings its pattern (2026-12-30)
+Opt-in, `Traits::presetPattern` (`SkProcessor.h`; all five have it). Choosing a preset, in the window or from the host, writes its steps over the pattern on
+show (A to D), with its key, scale, length and swing. The other three letters, Host and Play stay, and while it plays it goes on at its place in the bar.
+- **Undo** (the strip's Edit menu) brings the player's own pattern back and leaves the new sound on. Presets looked through without touching the steps add
+  nothing to it, so one Undo is enough after any number of them.
+- **The user's own presets** keep all four patterns (`steps` in the file). One saved before this leaves the patterns as they are. Caltrop's rows 2 and 3 keep
+  their sounds and Springald its drawn waves.
+- **A project** opens with the pattern it was saved with. **Songs** write their own steps after the preset, as before. **The dice** and Cast lots choose no preset.
+- Test: `plugins/instruments/tests/preset_pattern_test.sh`, the real processors and windows on Linux.
+
 ## Songs and the order line
 `SkSongs.h` holds the twenty-four songs, the last eight medieval (a preset by name and patterns A to D for each machine, key, scale, swing, tempo, order; a bar of
 twelve letters is in 1/8 triplets, for 12/8; new songs go at the end, because a song is asked for by its number); each machine's `playSong`

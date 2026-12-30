@@ -10,7 +10,7 @@ Order: 1 layout, 2 pattern presets, 3 randomize, 4 songs. Existing projects and 
 - Springald: done (0.5.0).
 - Testudo: done (0.5.0).
 - Palisade: done (0.2.0). Testudo and Palisade keep their source dials on the left of Sound; their Detail page holds the row-wide settings. Source left, effects right, playing controls below, the sound settings from the gear on Detail. The gear keeps output, takes and random amounts.
-**2. Pattern presets: done** (Deadfall 0.6.0, Caltrop 0.5.1, the others one patch up): every preset of all five has a pattern, and Edit, "Pattern of a preset" loads its steps without its sound.
+**2. Pattern presets: done** (Deadfall 0.6.0, Caltrop 0.5.1, the others one patch up): every preset of all five has a pattern, and Edit, "Pattern of a preset" loads its steps without its sound. Since 2026-12-30 choosing a preset brings its pattern as well (`docs/MUSTER.md`).
 **3. Randomize: done** (the dice, `docs/MUSTER.md`): in the Muster, tick Patterns, Pitch, Sounds, Feel; Nudge, Vary or All new; one key, scale and rhythm style; the others leave room for the kick; a lock per machine; one Undo for all. It works with windows closed; the same die is beside each plugin's steps.
 **4. Songs: done** (`docs/MUSTER.md`): 16 songs in the Muster (24 with the medieval ones), sounds for all five from built-in presets, patterns A to D as sections, an editable order line (A A B A C D). Missing machines are skipped and named; the tempo is only a suggestion.
 

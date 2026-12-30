@@ -53,6 +53,7 @@ public:
     void mouseExit (const juce::MouseEvent&) override { hover = {}; }
 
     int  lastNote = 31, octave = 0;
+    void followPattern();
     bool slow = false;
     void strike (float velocity, int note);
     void strikeAndLeave (float velocity = 1.0f);               // a click: held for a moment, longer when Hold is up
@@ -184,6 +185,6 @@ private:
     std::unique_ptr<sk::rite::Sources> hangPictures, overPictures; Tabs tabs { *this }; int page = 0; std::array<sk::rite::Node*, 20> onPage {};
     sk::rite::RiteButton *cast = nullptr, *takesB = nullptr, *formatB = nullptr, *watchB = nullptr;
     std::shared_ptr<Out> out = std::make_shared<Out>();
-    juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2;
+    juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2, loadsSeen = 0;
     sk::render::Renderer renderer;                             // last: it stops before anything it uses goes away
 };

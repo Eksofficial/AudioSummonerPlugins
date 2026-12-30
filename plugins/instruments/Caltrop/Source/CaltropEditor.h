@@ -51,6 +51,7 @@ public:
     void mouseExit (const juce::MouseEvent&) override { hover = {}; }
 
     int  lastPad = 2;
+    void followPattern();
     void strike (int pad, float velocity, bool oneStick = false);
     int padNow() const;                                        // the pad of the chosen row
     void strikeAndLeave (float velocity = 1.0f);               // a click: the last pad, held for a moment, longer for a roll that runs on
@@ -200,6 +201,6 @@ private:
     sk::rite::RiteButton *cast = nullptr, *takesB = nullptr, *formatB = nullptr;
     sk::rite::Node *bend = nullptr, *wash = nullptr, *loose = nullptr, *depth = nullptr, *peak = nullptr;
     std::shared_ptr<Out> out = std::make_shared<Out>();
-    juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2;
+    juce::uint64 renderedHash = 0; int renderNo = 0, presetSeen = -2, loadsSeen = 0;
     sk::render::Renderer renderer;                             // last: it stops before anything it uses goes away
 };

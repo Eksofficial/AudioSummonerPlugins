@@ -19,7 +19,7 @@
 // A to D are four patterns: a click changes over at the next bar. MIDI is dragged out into the project (strip.midiMark, strip.midiEdit).
 //
 // Click a step to switch it, drag to paint, right-drag to clear. Drag across the sliders to draw velocities; the wheel moves one; a
-// double click puts it back. Everything the strip changes is saved with the project, not in presets.
+// double click puts it back. Everything the strip changes is saved with the project, and the user's own presets keep the patterns (Traits presetPattern, SkProcessor.h).
 
 #include "SkRite.h"
 #include "SkSteps.h"

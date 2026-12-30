@@ -46,7 +46,7 @@ namespace
         "A pattern has up to 32 steps on every row. Right-click a step for its chance, repeats and more; A to D are four patterns; drag MIDI into your project. Right-drag a dial to let every hit move it a little by chance.\n\n"
         "Muster shows every machine of the project (Deadfall, Caltrop, Springald, Testudo, Palisade): they start together, change patterns together, and can duck, shake or stop each other.\n\n"
         "Click the chip to render takes of this sound, then drag them into your project: stereo, 5.1 or 7.1. On a surround track the rubble and the yard come from all round, and the LFE send feeds the sub.\n\n"
-        "The steps at the bottom play it as a pattern, in time with your project or from the Play button. The slider under a step is its velocity. A weight that falls lands on its step.";
+        "The steps at the bottom play it as a pattern, in time with your project or from the Play button. The slider under a step is its velocity. A weight that falls lands on its step. A preset brings its own pattern into the letter on show: Edit, Undo gives you yours back and keeps the sound.";
 
     juce::String num (int i) { return juce::String (i).paddedLeft ('0', 2); }
     juce::String noteName (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 3); }
@@ -138,7 +138,7 @@ DeadfallStage::DeadfallStage (DeadfallProcessor& p, DeadfallEditor& e) : Stage (
     setOpaque (true);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     wave.assign (2400, 0.0f);
-    lastNote = presetExtra (p.getPresetIndex()).note;
+    followPattern();
     octave = juce::jlimit (0, 5, (int) p.state->state.getProperty ("octave", 0));
     const auto& t = p.engineForUi().motionTrace(); at = t.at.load(); evAt = t.evAt.load();
     clock.startTimerHz (60);
@@ -149,6 +149,13 @@ DeadfallStage::~DeadfallStage()
     clock.stopTimer();
     if (held.kind == weight && dragging) typed.postEvent (Dsp::evLetGo);
     if (held.kind == key || offIn > 0) typed.postEvent (Dsp::evOff, (float) (held.kind == key ? 24 + 12 * octave + keyDown : offNote));
+}
+
+// a window opened, a preset or a project: the key is the pattern's, and the preset's own while there is no pattern
+void DeadfallStage::followPattern()
+{
+    const auto& pat = typed.engineForUi().pattern();
+    lastNote = pat.empty() ? presetExtra (typed.getPresetIndex()).note : pat.note.load();
 }
 
 int DeadfallStage::irons() const { const int h = juce::roundToInt (param (pHang)); return h == 4 ? 2 : h == 5 ? 3 : 1; }
@@ -834,9 +841,9 @@ void DeadfallEditor::tick()
     // the settings and the about page stand in front of the machine
     { auto* over_ = getComponentAt (juce::Point<int> (280, 300)); const bool front = over_ != nullptr && over_ != this && over_ != &stage && ! stage.isParentOf (over_); if (stage.isVisible() == front) stage.setVisible (! front); }
     const int idx = typed.getPresetIndex();
-    if (idx != presetSeen) { if (presetSeen != -2 && idx >= 0 && idx < kNumPresets) stage.lastNote = presetExtra (idx).note; presetSeen = idx; }
-    // the pattern's key: the last one picked by hand, or the preset's own
     const auto& pat = typed.engineForUi().pattern();
+    if (const int loads = typed.presetLoads(); idx != presetSeen || loads != loadsSeen) { if (presetSeen != -2) stage.followPattern(); presetSeen = idx; loadsSeen = loads; }
+    // the pattern's key: the last one picked by hand, or the preset's own
     if (pat.keyChosen.load() && ! pat.empty()) stage.lastNote = pat.note.load(); else if (pat.note.load() != stage.lastNote) strip.suggestKey (stage.lastNote);
     relabel(); chip.repaint();
 }

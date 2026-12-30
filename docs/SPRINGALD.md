@@ -43,7 +43,7 @@ Takes: New each shot, The same, Eight in turn. Vary sets how much strength, spot
 
 ## Steps
 Fifteen rows, two octaves of a scale from the key. The window's target and the strip under the buttons edit the same pattern, which is saved with the
-project (`saveExtra`) and not in presets. A preset moves the pattern to its own key unless the player chose one. Play on an empty pattern takes the
+project (`saveExtra`). A preset brings its own pattern, key and scale (`Traits::presetPattern`, `docs/MUSTER.md`); your own drawn waves stay. Play on an empty pattern takes the
 preset's own (`Strip::ownPattern`). It calls the same code as MIDI notes, so both sound exactly alike.
 
 ## Speakers

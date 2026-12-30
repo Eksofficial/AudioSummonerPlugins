@@ -15,6 +15,7 @@ struct SpringaldTraits
     static constexpr int kMusterShared[4] = { spr::pVolume, spr::pDrive, spr::pYard, spr::pWidth };
     static void rollDice (const sk::roll::Choice& c, float* v, sk::steps::Pattern& p) { spr::roll (c, v, p); }   // the Muster's dice
     static void playSong (const sk::songs::Song& s, float* v, sk::steps::Pattern& p) { spr::playSong (s, v, p); }
+    static void presetPattern (int i, sk::steps::Pattern& p) { spr::showOff (p, i); }   // a preset brings its pattern
     static constexpr int kNumParams = spr::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

@@ -9,9 +9,11 @@
 //   reset()                     player.reset();                          (the pattern stays: never copy or clear it in reset or operator=)
 //   setTransport (bpm, ppq, p)  player.begin (steps, bpm, ppq, p);       (once per block, SkProcessor calls it)
 //   process(), first thing      player.tick (steps, [&] (const sk::steps::Hit& h) { noteOn (h.note, h.velocity / 127.0); }, [&] (int note) { noteOff (note); });
-//   std::string saveExtra() const              { return steps.save(); }  (SkProcessor saves it with the session; presets leave it alone)
+//   std::string saveExtra() const              { return steps.save(); }  (SkProcessor saves it with the session)
 //   bool loadExtra (const std::string& s)      { steps.load (s); return true; }
 //   sk::steps::Pattern& pattern() const        { return steps; }         (steps is mutable: the window writes it, every value is one atomic)
+//
+// Presets bring a pattern too with Traits `static void presetPattern (int factoryPreset, sk::steps::Pattern& p)` (SkProcessor.h): it writes the preset's own into p.
 //
 // The pattern follows the host (bar 1 is step 1, to the sample) while the host plays, and runs by itself from its Play button. An
 // empty pattern plays nothing, so an older session sounds as it did.
@@ -113,6 +115,16 @@ namespace sk { namespace steps
 
         void want (int s, double at = -1.0) { nextAt.store (at); next.store (std::clamp (s, 0, kSlots - 1)); }
         void change (int s) { s = std::clamp (s, 0, kSlots - 1); const int was = slot.load(); if (s != was) { kept[was].copy (*this); copy (kept[s]); slot.store (s); } next.store (-1); nextAt.store (-1.0); }
+        // What a preset brings, over what is here: the pattern on show, or all four with `all` (the user's own presets). Written step by step with nothing empty in
+        // between, so it may play meanwhile. Host, Play and the rows' own keys stay. Never from the audio thread.
+        void take (const Pattern& o, bool all)
+        {
+            const int here = slot.load(), there = o.slot.load();
+            if (! all) copy (o);
+            else for (int i = 0; i < kSlots; ++i) { const Page& from = i == there ? static_cast<const Page&> (o) : o.kept[i]; (i == here ? static_cast<Page&> (*this) : kept[i]).copy (from); }
+            note.store (o.note.load()); scale.store (o.scale.load()); keyChosen.store (o.keyChosen.load());
+            if (all && there != here) { if (now.load() < 0) change (there); else want (there); }      // (while it plays, the letter that was on show when it was saved comes in at the next bar)
+        }
         void copyTo (int s) { if (s != slot.load()) kept[std::clamp (s, 0, kSlots - 1)].copy (*this); }
         bool slotEmpty (int s) const { if (s == slot.load()) return empty(); const auto& p = kept[std::clamp (s, 0, kSlots - 1)]; for (int c = 0; c < lanes() * kMax; ++c) if (p.on[c].load() || p.mark[c].load()) return false; return true; }
 
