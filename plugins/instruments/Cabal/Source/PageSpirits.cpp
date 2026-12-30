@@ -871,8 +871,10 @@ default:                                                                   // to
         auto* H = &h; std::vector<Panel::Tab> t;
         auto add = [&] (const char* n, int count, int first, Col k) { for (int i = 0; i < count; ++i) t.push_back ({ Str (n) + Str (i + 1), k, first + i, [H, s = first + i] { return H->rowsFrom (s) > 0; }, i == 0 ? Str() : Str (i + 1) }); };      // Env 1, 2, 3, 4: the family's name once
 #if CABAL_BENCH
-        if (which == 0) { add ("Env ", 2, kFxBuild ? mEnv1 + 1 : mEnv1, col (T().fam[famEnv])); if (kFxBuild) { t[0].name = "Env 1"; t[1].name = "2"; } }      // on a source ENV 1 is the volume; on the track, two free ones
-        else add ("LFO ", 2, mLfo1, col (T().fam[famLfo]));
+        // one panel holds all four: two envelopes (on a source ENV 1 is the volume; on the track, two free ones) and two LFOs
+        juce::ignoreUnused (which);
+        add ("Env ", 2, kFxBuild ? mEnv1 + 1 : mEnv1, col (T().fam[famEnv])); if (kFxBuild) { t[0].name = "Env 1"; t[1].name = "2"; }
+        add ("LFO ", 2, mLfo1, col (T().fam[famLfo]));
 #else
         if (which == 0) add ("Env ", 4, mEnv1, col (T().fam[famEnv]));
         else if (which == 1) add ("LFO ", 6, mLfo1, col (T().fam[famLfo]));
@@ -889,8 +891,8 @@ default:                                                                   // to
     std::unique_ptr<Panel> makeModPanel (Host& h, int which)
     {
         which = juce::jlimit (0, 2, which); std::function<void (Panel&, int)> build = which == 0 ? envs : which == 1 ? lfos : steps;
-#if CABAL_BENCH && CABAL_FX
-        if (which == 0) build = [] (Panel& p, int t) { envs (p, t + 1); };      // the tabs begin at Cabal's ENV 2: its ENV 1 is a layer's volume
+#if CABAL_BENCH
+        build = [] (Panel& p, int t) { if (t < 2) envs (p, t + (kFxBuild ? 1 : 0)); else lfos (p, t - 2); };      // on the track the envelopes begin at Cabal's ENV 2: its ENV 1 is a layer's volume
 #endif
         auto u = std::make_unique<Panel> (h, modTabs (h, which), build);
         auto* p = u.get(); p->pad = 10; p->trayY = 10; p->trayH = 24; p->cur = modTab[(size_t) which]; p->onTab = [which] (int t) { modTab[(size_t) which] = t; }; return u;

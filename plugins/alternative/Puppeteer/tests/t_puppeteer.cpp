@@ -1,5 +1,5 @@
 // Puppeteer + Summoner Link offline test: one Puppeteer and two real engines (Slumber, Aether) on one bus.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Puppeteer/Source -I plugins/alternative/Slumber/Source -I plugins/alternative/Aether/Source plugins/alternative/Puppeteer/tests/t_puppeteer.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Puppeteer/Source -I plugins/cantrips/Slumber/Source -I plugins/alternative/Aether/Source plugins/alternative/Puppeteer/tests/t_puppeteer.cpp
 #include "PuppeteerDsp.h"
 #include "SlumberDsp.h"
 #include "AetherDsp.h"

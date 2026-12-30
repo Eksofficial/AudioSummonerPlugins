@@ -23,7 +23,7 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 
 **To bring one back:** `git mv retired/<Name> plugins/<group>/<Name>`, add its line to `CMakeLists.txt`, an input to its group's workflow, a row in `VERSIONS.md`, and fix the include paths in Farcall or Conjure if it is one of the four engines above (for Canopy: `plugins/standalones/Upmix71/plugin.cmake` and `plugins/alternative/Conflagration/Source/ConflagrationSurround.h`). Offline tests still compile with the commands in their first line (paths in those lines now start `retired/`).
 | HollowB, MasonryB, AtlasB | (was `plugins/versionb`) | 2026-11-20 retired: version B of the room plugins, built to compare with the originals; the originals (Hollow 1.10.0, Masonry 1.12.0, Atlas 1.2.0) now have every fix, so B was the same sound |
-| Whorl | alternative | 2026-11-23 merged into Slumber (0.10.0): its engine and parameter table are Slumber's second stage (`plugins/alternative/Slumber/Source/WhorlDsp.h`, `WhorlParams.h`: copies, the retired folder keeps the old plugin and its test) |
+| Whorl | alternative | 2026-11-23 merged into Slumber (0.10.0): its engine and parameter table are Slumber's second stage (`plugins/cantrips/Slumber/Source/WhorlDsp.h`, `WhorlParams.h`: copies, the retired folder keeps the old plugin and its test) |
 | TemperOld | cantrip | 2026-11-23 the three-band transient shaper (Temper 1.1.8: its engine, editor and tests), replaced by Temper 2.0.0, a spectral splitter; never built from here |
 | Augur | alternative | 2026-12-02: retired; docs in `retired/Augur/AUGUR.md` |
 | Fracture | Cantrips III | 2026-12-02: retired; docs in `docs/CANTRIPS.md` |

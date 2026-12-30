@@ -220,6 +220,14 @@ namespace thd
         double effLength() const { return length * std::pow (2.0, weight * 1.2) * (1.0 - 0.4 * distance); }
         double effDrop() const { return drop + weight * 4.0; }
         double effLevelDb() const { return levelDb - 6.0 * distance; }
+        // Snap to Key and Fine on a pitch (snap 0..1, fine in cents); the window's graph uses it too
+        static double snapHz (double hz, double snap, int root, int scale, double fine)
+        {
+            double m = 69.0 + 12.0 * std::log2 (hz / 440.0);
+            if (snap > 0.0) m += (quantMidi (m, root, scale) - m) * snap;
+            m += fine * 0.01;
+            return 440.0 * std::pow (2.0, (m - 69.0) / 12.0);
+        }
 
         void processMulti (const double* in, int numIn, double* out)
         {
@@ -447,20 +455,14 @@ namespace thd
         double thrRatio() const { return sk::dbToLin (18.0 - 0.15 * (sens * 100.0)); }
         double lockFor (double f0, double dropSemis) const { return std::clamp (lockMul * f0 * std::pow (2.0, dropSemis / 12.0), 60.0, 400.0); }
 
-        double quantMidi (double m) const
+        static double quantMidi (double m, int root, int scale)
         {
             static const int sc[5][12] = { { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }, { 0, 2, 4, 5, 7, 9, 11, -1 }, { 0, 2, 3, 5, 7, 8, 10, -1 }, { 0, 3, 5, 7, 10, -1 }, { 0, 7, -1 } };
             const double base = std::floor ((m - root) / 12.0) * 12.0 + root; double best = m, bd = 1.0e9;
             for (int j = -1; j <= 1; ++j) for (int k = 0; k < 12 && sc[scale][k] >= 0; ++k) { const double c = base + sc[scale][k] + 12.0 * j, d = std::abs (c - m); if (d < bd) { bd = d; best = c; } }
             return best;
         }
-        double snapPitch (double hz) const
-        {
-            double m = 69.0 + 12.0 * std::log2 (hz / 440.0);
-            if (snap > 0.0) m += (quantMidi (m) - m) * snap;
-            m += fine * 0.01;
-            return 440.0 * std::pow (2.0, (m - 69.0) / 12.0);
-        }
+        double snapPitch (double hz) const { return snapHz (hz, snap, root, scale, fine); }
 
         // 1.7.0: the thump's peak against the hit's peak. Level 0 dB: a thump as loud as the hit (Linear); Soft lifts quiet hits, Hard favours loud ones, Fixed is
         // the same every time (as loud as a -6 dBFS hit).

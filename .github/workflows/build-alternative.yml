@@ -32,10 +32,6 @@ on:
         description: 'Revenant'
         type: boolean
         default: false
-      slumber:
-        description: 'Slumber'
-        type: boolean
-        default: false
       puppeteer:
         description: 'Puppeteer'
         type: boolean
@@ -123,14 +119,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Revenant
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  slumber:
-    if: ${{ inputs.slumber }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Slumber
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

@@ -4,6 +4,9 @@ Two test tools for judging Cabal's parts one at a time. Not for sale: no website
 They run Cabal's own processor, engine and panels (`plugins/instruments/Cabal/Source`, `CABAL_BENCH=1`), so a fix made
 there is a fix in Cabal. The window is `CabalBench.cpp`.
 
+The window is one column (622 wide): Source, Filter or Effect in the main panel, one at a time (in Filter and Effect the source
+keeps playing as set on Source), one modulator panel (ENV 1, ENV 2, LFO 1, LFO 2), then the keyboard or the track controls.
+
 | | Cabal Bench (instrument) | Cabal Bench FX (track effect, `CABAL_FX=1`) |
 |---|---|---|
 | Source | one of the 13, on one layer | none |
