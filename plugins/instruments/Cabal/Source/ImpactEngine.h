@@ -482,7 +482,7 @@ namespace cnc::impact
         int instrument = 0, preset = 0; std::array<PartSet, kParts> part; std::array<float, kBig> big { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };
         float distance = 1.0f, mark = 0.5f;      // metres, 1..50. mark: Whoosh's pass, Creature's bend, Machine's end of the run
         float bend = 0.5f;                       // Whoosh's path: how it curves (see Way)
-        float epic = 0.0f, bass = 0.0f, ott = 0.0f;      // the trailer treatment (trailer()), the sub under it (CabalEpic.h), OTT over it (CabalOtt.h)
+        float epic = 0.0f, bass = 0.0f, ott = 0.0f;      // the long tail behind it (trailer()), the sub under it (CabalEpic.h), OTT over it (CabalOtt.h)
         float cut = 0.5f;                        // the Filter knob: below the middle a low-pass closes, above it a high-pass opens
         int phrase = 0;                          // Creature: what it says (kPhraseName)
         void load (int i)
@@ -498,6 +498,20 @@ namespace cnc::impact
         Settings() { load (0); }
         explicit Settings (int which) : instrument (which) { load (0); }
     };
+    // Surprise me: every knob on the page (and the picture's handle) somewhere new, whatever it was. What is chosen by name stays:
+    // the preset, the four sources, their effects, the phrase; and so do mute, solo and the distance. Knobs that can take the sound
+    // away (a card's Level, the Filter) keep to the part of their travel where it is still there. The same seed gives the same knobs.
+    inline void surprise (Settings& s, std::uint32_t seed)
+    {
+        std::uint32_t x = seed * 2654435761u + 0x9e3779b9u; if (x == 0) x = 1;
+        const auto u = [&x] { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return (float) (x / 4294967296.0); }; for (int i = 0; i < 8; ++i) u();
+        const auto in = [&u] (float lo, float hi) { return lo + (hi - lo) * u(); };
+        for (auto& b : s.big) b = in (0.05f, 0.95f);
+        for (auto& c : s.part) { c.knob = in (0.05f, 0.95f); c.level = in (0.32f, 0.68f); const float amount = in (0.15f, 1.0f); if (c.fx >= 0) c.fxAmount = amount; }
+        s.mark = in (0.15f, 0.85f); s.bend = in (0.1f, 0.9f);
+        const float epic = in (0.0f, 1.0f), bass = in (0.0f, 1.0f), ott = in (0.0f, 0.8f), cut = 0.5f + 0.5f * (in (-0.4f, 0.4f) + in (-0.4f, 0.4f));      // the Filter is mostly near its middle
+        s.cut = cut; if (s.instrument != iWorld) { s.epic = epic; s.bass = bass; s.ott = ott; }      // the World's sound does not use those three
+    }
 
     struct Hit
     {
@@ -912,7 +926,7 @@ namespace cnc::impact
                 cnc::room::tail (send, sr, (float) roomSecs, p.seed);      // Vault's room (CabalVault.h); the 2.2 dB below: its tail is that much thinner under its peak
                 const float wet = std::pow (10.0f, (roomDb + 2.2f + (float) away * 14.0f) / 20.0f) * dryPeak / (peak (send) + 1.0e-9f);
                 for (size_t i = 0; i < len; ++i) mix[i] = mix[i] * (1.0f - 0.6f * (float) away) + send[i] * wet;
-                if (in != iWorld) trailer (mix, sr, s, hitAt, p.seed + (std::uint32_t) take);
+                if (in != iWorld) trailer (mix, sr, s, hitAt);
                 if (away > 0) filter (mix, sr, 18000.0 * std::pow (1.0 / 30.0, away), false);
                 if (s.cut < 0.48f) filter (mix, sr, 18000.0 * std::pow (150.0 / 18000.0, (0.48 - s.cut) / 0.48), false);
                 if (s.cut > 0.52f) filter (mix, sr, 20.0 * std::pow (200.0, (s.cut - 0.52) / 0.48), true);
@@ -983,30 +997,14 @@ namespace cnc::impact
             return x;
         }
 
-        // What a trailer hit has that a struck object has not, laid under the four cards at the moment it lands. Epic: a crack, a blast of
-        // noise that closes as it falls, and the big stage's long ducked tail. Bass: its sub, which swells in without a kick. Then OTT
-        static void trailer (dsp::Wave& x, double sr, const Settings& s, double hitAt, std::uint32_t seed)
+        // What makes it big, laid under the four cards. Epic: the big stage's long ducked tail, and no hit of its own (until 1.26 it also
+        // struck a crack and a blast of noise). Bass: its sub, which swells in without a kick, at the moment the sound lands. Then OTT
+        static void trailer (dsp::Wave& x, double sr, const Settings& s, double hitAt)
         {
             const float top = dsp::peak (x); if (top <= 1.0e-6f) return;
             const int n = (int) x.size() / 2, from = std::clamp ((int) (hitAt * sr), 0, std::max (0, n - 1));
             for (auto& v : x) v *= 0.5f / top;
             const dsp::Wave dry = s.instrument == iWhoosh ? x : dsp::Wave();      // to keep what is added on the side the pass is on
-            if (s.epic > 0.001f)
-            {
-                const double e = s.epic, fall = std::exp (-6.9 / ((0.45 + 1.1 * e) * sr)), crack = std::exp (-6.9 / (0.018 * sr));
-                double g = 1, c = 1, z[2][3] = {};
-                for (int ch = 0; ch < 2; ++ch)
-                {
-                    dsp::Rand r { seed * 2246822519u + 977u * (std::uint32_t) ch + 1u }; g = c = 1;
-                    for (int i = from; i < n && g > 1.0e-4; ++i, g *= fall, c *= crack)
-                    {
-                        const double t = (i - from) / sr, white = r() * 2.0 - 1.0, k = 1.0 - std::exp (-6.283185307 * (160.0 + 7000.0 * std::exp (-t * 9.0)) / sr);
-                        z[ch][0] += (white - z[ch][0]) * k; z[ch][1] += (z[ch][0] - z[ch][1]) * k; z[ch][2] += (z[ch][1] - z[ch][2]) * 0.012;      // the last one takes the rumble out
-                        const double blast = std::tanh (3.0 * (z[ch][1] - z[ch][2])) * g * std::min (1.0, t / 0.004);
-                        x[(size_t) i * 2 + (size_t) ch] += (float) (e * (0.34 * blast + 0.20 * white * c));
-                    }
-                }
-            }
             std::vector<float> l ((size_t) n), r ((size_t) n), none ((size_t) n, 0.0f);
             for (int i = 0; i < n; ++i) { l[(size_t) i] = x[(size_t) i * 2]; r[(size_t) i] = x[(size_t) i * 2 + 1]; }
             float* ch[8] = { l.data(), r.data(), none.data(), none.data(), none.data(), none.data(), none.data(), none.data() };

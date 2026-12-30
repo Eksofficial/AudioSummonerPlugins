@@ -44,6 +44,7 @@ One line each, two at most; detail goes in `docs/OPEN_ITEMS.md` (search it by pl
 Tune from my listening notes:
 - **Rooms** (Masonry, Hollow, Atlas): Masonry 1.28.0's quieter Room (10 dB), materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
 - **Pillars** (Anvil, Nimbus, Prism, Chisel, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
+- **Thud** 1.18.0 (`docs/THUD.md`): Size and its layers on real impacts and whooshes, the 20 new presets and their levels, Wind-up in a DAW.
 - **Chantry 2** 2.0.0 (`docs/CHANTRY2.md`): the ten effects, the 33 presets and their levels, the Moves and the dice by ear; its PDF manual and cover. It replaced Chantry and Conflux.
 - **Instruments** (Caltrop, Deadfall, Forged, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows.
 - **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald, Testudo and Palisade play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.
@@ -51,7 +52,7 @@ Tune from my listening notes:
 - **Acolyte** 0.2.0 (`docs/ACOLYTE.md`): the 56 melodies against Cabal's presets by ear.
 - **Deathwatch** 0.1.1 (`docs/DEATHWATCH.md`): preset levels, the food sounds and the four woods by ear; free for now.
 - **Cabal Bench** 0.1.0 (`docs/CABAL_BENCH.md`): test each source, filter and effect in it, then fix Cabal from my notes.
-- **Cabal** 1.16.0: the six front instruments' sounds by ear (presets, controls, loops); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
+- **Cabal** 1.27.0: the six front instruments' sounds by ear (presets, controls, loops, Epic without its hit, how far Surprise me goes); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Aether** 1.24.0 (`docs/AETHER.md`): the new Voice on real singers (against PSOLA with Keep Formants), its consonants, and Listen on real guitar and amp.
 - **Prism** 4.2.0 (`docs/PRISM.md`): the new stone by ear (surfaces, Shape, the eight terrain presets), preset levels, Feedback and Reverse.
@@ -73,6 +74,7 @@ Tune from my listening notes:
 - **Cataclysm** 3.0.0 (`docs/CATACLYSM.md`): the one dial by ear on real hits, voices and full mixes, and an old 2.x session opened in a DAW.
 - **Coven** 1.12.0 (`docs/COVEN.md`): Match and Glue on real layers, how fast the memory lets go; next: one Amount for the whole stack. Its PDF manual and picture still show 1.11.
 - **Puppeteer** 2.0.0 (`docs/PUPPETEER.md`): the new window, a duplicated track and a reopened project in a DAW; Masonry, Hollow and Pan71 moved by ear.
+- **Slumber** 1.0.0 (`docs/SLUMBER.md`): the 16 presets, how wild a dream is, the six accidents and how loud they are; its price, or free.
 - **Scour, Trim, Warband's Recruits**: on real microphones, noise, bleed, voices and recordings. Trim 0.6.0: how soon Auto Balance locks, and on what.
 
 Still to build or decide:

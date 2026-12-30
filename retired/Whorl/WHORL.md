@@ -1,4 +1,4 @@
-**Merged into Slumber 0.10.0 (2026-11-23): this is now Slumber's second stage (V WHORL card and the second gear). Whorl itself is retired (`retired/Whorl`). What follows describes the engine.**
+**Merged into Slumber 0.10.0 (2026-11-23): this is now Slumber's second stage (hidden behind its presets since Slumber 1.0.0). Whorl itself is retired (`retired/Whorl`). What follows describes the engine.**
 
 # Whorl
 

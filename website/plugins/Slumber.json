@@ -1,25 +1,25 @@
 {
  "name": "Slumber",
- "tagline": "An ambience bed from any sound",
+ "tagline": "A sleeping beast that dreams your sound back",
  "stats": [
   [
-   "25",
+   "16",
    "presets"
   ],
   [
-   "29",
-   "controls"
+   "999",
+   "dreams of each"
   ],
   [
-   "0.18.0",
-   "current version"
+   "6",
+   "kinds of accident"
   ],
   [
    "Key",
    "one-time, works offline"
   ]
  ],
- "caption": "Slumber with the Empty Warehouse preset: the sleeper, the lists and the five cards",
+ "caption": "Slumber with the Ghost Choir preset, in dream 214",
  "cover": {
   "motif": "room",
   "seed": 11
@@ -28,11 +28,9 @@
   {
    "title": "What it is",
    "paras": [
-    "Slumber makes a long, slow bed out of any sound: a field recording, a footstep, a voice, a hit. It is an effect for ambience, dream sequences and anything that should hang in the air.",
-    "The dials. **Drone** is a soft oscillator under your sound; **Pitch** sets its note (and the resonator's); **Drone Follow** makes the drone's level follow the input's, slowly (0 is the steady drone, 100 fades after each phrase). **Loop** mixes in the loop: switch LOOP REC on, play, switch it off, and the last stretch (up to 5 s) repeats at **Speed** (negative is backwards, 0 stops it). **Tone** closes or opens the filter in one dial. **Echo** is the repeats, **Fog** is a big soft reverb, **Mix** is dry and wet.",
-    "**FREEZE** holds the echo and the fog where they are and lets no new sound in; turn it off to let go. **CLEAR** empties the loop. **Drift** moves the drone, filter and echo time very slowly.",
-    "**The window.** The plate is the sleeper under sixteen eyes (they open from the head backward as the bed grows, the pupils widen with the level, and Freeze opens them all), with the echo **Model** and **Spread** lists, the **Filter** list, FREEZE, LOOP REC and CLEAR. Under it are four cards: **I Drone and Loop** (Drone, Drone Follow, Pitch, Drift, Loop, Speed), **II Filter** (Tone, Resonance, Resonator, Ring decay, Drive), **III Echo** (Echo, Time, Wobble depth and rate, Noise) and **IV Fog** (Fog, the echo's high-pass and low-pass, Mix, Output). The gear keeps Wobble Shape, Loop Source, Loop Position and the lock.",
-    "Since version 0.10.0 Slumber has a second stage: the former plugin Whorl (delay, reverb, pitch, modulation, texture, DJ filter, Motion and a modulation matrix) now sits after the bed. Whorl's Mix starts at 0, so nothing changes until you turn it up; the card is **V WHORL**, and a second gear on the plate holds the rest of its settings. The 35 Whorl presets are in the list as \"Whorl: ...\"."
+    "Slumber turns any sound into a long, slow bed: a voice, a footstep, a guitar, a field recording. A beast sleeps in the window, hears what you play and dreams it back as echoes, fog, ringing and a soft low drone that rises and falls with your sound.",
+    "**The presets do the work.** Each one sets nearly a hundred hidden controls, and you are left with three bars. When you want something else, press **Roll Over**: the beast turns in its sleep and dreams another version of the same preset, sometimes close to the first, sometimes strange.",
+    "**Accidents happen.** Every few seconds something slips: a moment plays backwards, at half speed or twice as fast, gets stuck, or slides like a tape. They come at the same place in your song every time, so what you hear is what you render."
    ]
   },
   {
@@ -40,9 +38,26 @@
    "steps": [
     "Copy **Slumber.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
-    "Put it on a track that has sound playing: it is an effect and needs audio.",
-    "Open the preset menu and try **Dream Sequence**, then move the dials.",
-    "The gear opens the last few settings (Wobble Shape, Loop Source, Loop Position), and **?** shows this plugin's help."
+    "Put it on a track that has sound playing: it is an effect and needs something to dream about.",
+    "Pick a preset, set **Key** to the key of your song, and press **Roll Over** until you like what you hear.",
+    "Press **Keep** to save that dream with your own presets."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "Drone, loop and accidents",
+    "Filter and ringing",
+    "Echo",
+    "Fog",
+    "Second echo, pitch and texture",
+    "Level",
+    "Output"
+   ],
+   "paras": [
+    "Slumber remembers the last eight seconds that went in. Presets that use a loop take the newest stretch from that memory, and so do the accidents, so there is nothing to record first.",
+    "The level is held close to the level of your own sound, so one dream is not much louder than the next."
    ]
   },
   {
@@ -55,499 +70,115 @@
     ],
     "rows": [
      [
-      "Drone",
-      "0–100 %",
-      "A soft oscillator bed (a sine and slightly detuned saws) under your sound. 0 is none."
-     ],
-     [
-      "Pitch",
-      "-24–24 st",
-      "Pitch of the drone and the resonator, in semitones from a low C."
-     ],
-     [
-      "Loop",
-      "0–100 %",
-      "How much of the captured loop is mixed in. Switch Loop Rec on, play, switch it off: the last stretch (up to 5 s) loops."
-     ],
-     [
-      "Speed",
-      "-2–2 x",
-      "Loop speed: 1 is normal, negative plays backwards, 0 stops it."
-     ],
-     [
-      "Tone",
-      "0–100 %",
-      "One dial for the filter. Centre is open. Lower closes it (a darker sound), higher thins out the lows."
-     ],
-     [
-      "Echo",
-      "0–100 %",
-      "How much the echo repeats and how loud it is."
-     ],
-     [
-      "Fog",
-      "0–100 %",
-      "A big soft reverb that smears everything. Higher is longer and wider."
-     ],
-     [
       "Mix",
       "0–100 %",
-      "Dry and wet. The drone, loop, echo and fog are all on the wet side."
+      "Dry and wet: your own sound on the left, the dream on the right."
      ],
      [
-      "Freeze",
-      "on / off",
-      "Holds the echo and fog tails where they are, and stops new sound going in. Turn it off to let go."
-     ],
-     [
-      "Loop Rec",
-      "on / off",
-      "On: records into the loop (up to 5 s). Off: the recorded sound starts looping."
-     ],
-     [
-      "Model",
-      "Tape / BBD / Digital",
-      "The character of the echo: Tape (warm, wobbling, darker each repeat), BBD (dark, gritty, old pedal) or Digital (clean)."
-     ],
-     [
-      "Echo Time",
-      "20–2000 ms",
-      "Echo time."
-     ],
-     [
-      "Spread",
-      "Ping-Pong / Dual / Wide",
-      "Ping-Pong bounces left and right. Dual runs two independent echoes (the right one a little shorter). Wide makes a stereo image from one echo."
-     ],
-     [
-      "Wobble Shape",
-      "Sine / Triangle / Smooth Random / Sample & Hold / Wow & Flutter / Follower",
-      "The shape of the wobble on the echo time."
-     ],
-     [
-      "Wobble Rate",
-      "0.05–12 Hz",
-      "How fast the echo time wobbles."
-     ],
-     [
-      "Wobble Depth",
+      "Restless",
       "0–100 %",
-      "How far the echo time wobbles. A little is tape age; a lot is seasick."
+      "How often something happens by itself: about every 7 seconds at 40, every 3 at 100, never at 0. Presets leave it alone."
      ],
      [
-      "Drive",
-      "0–100 %",
-      "Warm saturation inside the echo loop. It builds with the repeats."
+      "Key",
+      "C to B",
+      "The note the drone and the ringing are tuned to. Set it to the key of your song; presets and dreams leave it alone."
      ],
      [
-      "Noise",
-      "0–100 %",
-      "Hiss and crackle inside the echo loop."
+      "Roll Over",
+      "button",
+      "Another dream of this preset, out of 999. The number stands in the corner of the picture, and the same number is always the same sound."
      ],
      [
-      "Echo High-pass",
-      "20–2000 Hz",
-      "Thins the lows out of each repeat so the echo does not turn to mud."
+      "Go Back",
+      "button",
+      "The dream before this one, up to 40 back. The list is saved with your project."
      ],
      [
-      "Echo Low-pass",
-      "500–18000 Hz",
-      "Darkens each repeat. Lower is a softer, older echo."
+      "Keep",
+      "button",
+      "Saves this dream with your presets, under the preset's name and the dream's number."
      ],
      [
-      "Filter",
-      "Sweep / Low-pass / High-pass / Band-pass / Comb",
-      "Sweep: the Tone dial closes or opens the sound. The others are a plain filter with Tone as the cutoff. Comb rings at a pitch."
-     ],
-     [
-      "Resonance",
-      "0–100 %",
-      "How sharp the filter is."
-     ],
-     [
-      "Resonator",
-      "0–100 %",
-      "A ringing tuned body at the Pitch: the sound plays a note."
-     ],
-     [
-      "Resonator Decay",
-      "0.1–6 s",
-      "How long the ring lasts."
-     ],
-     [
-      "Drift",
-      "0–100 %",
-      "A slow random wander of the drone pitch, the filter and the echo time. It stops the bed sounding fixed."
-     ],
-     [
-      "Loop Source",
-      "Input / Output",
-      "What the loop records: the input, or the whole output (to build layers)."
-     ],
-     [
-      "Loop Position",
-      "Before Filter / After Resonator",
-      "Where the loop plays: before the filter (it is shaped by it) or after the resonator."
+      "The beast",
+      "click",
+      "Holds the sound where it is and lets nothing new in. Click again to let go."
      ],
      [
       "Output",
       "-24–12 dB",
-      "Output level."
+      "In the settings (the diamond at the top): the level of everything."
      ],
      [
-      "Drone Follow",
-      "0–100 %",
-      "How much the drone's level follows the level of what goes in, quickly (about 60 ms to rise, half a second to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound."
-     ],
-     [
-      "Whorl Mix",
-      "0–100 %",
-      "The balance between your sound and the effects. In Blend the level stays even all the way across; in Add your sound stays at full level and Mix sets how much effect is laid on top."
-     ],
-     [
-      "Whorl Delay Range",
-      "Long / Mid / Short",
-      "The overall delay range: Long (up to about 10 seconds, for washes and loops), Mid (the usual musical echo) or Short (tight slapback down to metallic tones). The ranges overlap."
-     ],
-     [
-      "Whorl Delay Time",
-      "0–9",
-      "One of ten tempo-synced time steps of the Range. Changing it slides the echoes into the new time like a tape machine speeding up or slowing down."
-     ],
-     [
-      "Whorl Delay",
-      "-100–100 %",
-      "Up: clean echoes with long tails. Centre: no repeats. Down: distorted echoes, each repeat grittier and darker, like a worn tape."
-     ],
-     [
-      "Whorl Reverb",
-      "-100–100 %",
-      "Up: a natural, sustained hall. Centre: no reverb. Down: a gated reverb that sounds while you play and cuts off when you stop."
-     ],
-     [
-      "Whorl Pitch",
-      "-100–100 %",
-      "Up: one octave up. Centre: no shift. Down: one octave down."
-     ],
-     [
-      "Whorl Mod",
-      "-100–100 %",
-      "Up: a wide chorus. Centre: at rest. Down: a deep flanger."
-     ],
-     [
-      "Whorl Texture",
-      "-100–100 %",
-      "Left: a deep grainy rumble. Centre: none. Right: bright white noise."
-     ],
-     [
-      "Whorl Color",
-      "-100–100 %",
-      "A DJ filter with a little resonance. Left: low-pass. Centre: no filtering."
-     ],
-     [
-      "Whorl Motion",
-      "-100–100 %",
-      "Animates the Mix, the delay time, the repeats, the pitch, the mod and the texture at once. Left: random rhythmic steps (0.25 to 8 Hz). Right: a smooth sweep (0.05 to 2 Hz)."
-     ],
-     [
-      "Whorl Freeze",
+      "Lock Random",
       "on / off",
-      "Holds what is in the delay and the reverb right now and loops it for ever. You can keep playing over it and sweep the Color; moving the Delay control afterwards does not lose it."
-     ],
-     [
-      "Whorl Mix Mode",
-      "Blend / Add",
-      "Blend: the classic dry and wet crossfade. Add: your sound stays at full level and Mix adds the effects on top (good under modulation)."
-     ],
-     [
-      "Whorl Texture Route",
-      "Post / Pre",
-      "Post: the texture sits on top of the finished mix. Pre: the texture feeds the effects, so the delay and reverb work on it. With nothing playing in, Pre makes Whorl a sound source: bring up Texture and sweep Color."
-     ],
-     [
-      "Whorl Color Acts On",
-      "Master / Wet Only",
-      "Master: the filter sweeps the whole mix, dry included. Wet Only: it shapes just the effects and leaves your sound alone."
-     ],
-     [
-      "Whorl Delay Tone",
-      "800–18000 Hz",
-      "How dark each repeat gets (a low-pass in the echo loop)."
-     ],
-     [
-      "Whorl Delay Spread",
-      "0–100 %",
-      "0: two separate echoes, one for each side. 100: the echoes bounce from left to right."
-     ],
-     [
-      "Whorl Reverb Size",
-      "0–100 %",
-      "The size of the room: small to a huge hall."
-     ],
-     [
-      "Whorl Reverb Damping",
-      "0–100 %",
-      "How much the reverb darkens as it fades."
-     ],
-     [
-      "Whorl Color Resonance",
-      "0–100 %",
-      "How much the Color filter sings at its cutoff."
-     ],
-     [
-      "Whorl Mod Rate",
-      "2 bars / 1 bar / 1/2 bar / 1 beat / 1/2 beat / 1/4 beat",
-      "How long one sweep of the chorus or flanger takes, in tempo divisions."
-     ],
-     [
-      "Whorl Output",
-      "-24–12 dB",
-      "Output level."
-     ],
-     [
-      "Whorl Follow Host Tempo",
-      "on / off",
-      "On: the delay and the tempo-synced modulation follow the host's tempo. Off, or if the host gives none: Free Tempo."
-     ],
-     [
-      "Whorl Free Tempo",
-      "40–240 bpm",
-      "The tempo used when Follow Host Tempo is off."
-     ],
-     [
-      "Whorl LFO 1–2 Shape",
-      "Sine / Triangle / Saw Up / Saw Down / Square / Smooth Random / Sample & Hold",
-      "The shape of the LFO: sine, triangle, saw up or down, square, smooth random (a wandering line) or sample and hold (random steps)."
-     ],
-     [
-      "Whorl LFO 1–2 Rate",
-      "0.02–20 Hz",
-      "The LFO speed in Hz (when Sync is off)."
-     ],
-     [
-      "Whorl LFO 1–2 Sync",
-      "on / off",
-      "On: the LFO runs in time with the tempo (Division) instead of in Hz."
-     ],
-     [
-      "Whorl LFO 1–2 Division",
-      "8 bars / 4 bars / 2 bars / 1 bar / 1/2 / 1/4 / 1/8 / 1/16",
-      "The length of one LFO cycle in tempo divisions (when Sync is on)."
-     ],
-     [
-      "Whorl LFO 1–2 Phase",
-      "0–100 %",
-      "Where in its cycle the LFO starts when playback starts, or the shift between the two LFOs."
-     ],
-     [
-      "Whorl Env Attack",
-      "1–500 ms",
-      "How fast the envelope follower rises when your sound gets louder."
-     ],
-     [
-      "Whorl Env Release",
-      "20–3000 ms",
-      "How fast the envelope follower falls when your sound gets quieter."
-     ],
-     [
-      "Whorl Env Sensitivity",
-      "0–100 %",
-      "How sensitive the envelope follower is. Higher reaches full from a quieter sound."
-     ],
-     [
-      "Whorl Random Rate",
-      "8 bars / 4 bars / 2 bars / 1 bar / 1/2 / 1/4 / 1/8 / 1/16",
-      "How often the random source picks a new value, in tempo divisions."
-     ],
-     [
-      "Whorl Random Glide",
-      "0–100 %",
-      "How much the random source glides between its values (0 steps, 100 a slow wander)."
-     ],
-     [
-      "Whorl LFO 1–2 > Mix",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl LFO 1–2 > Time",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl LFO 1–2 > Delay",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl LFO 1–2 > Reverb",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl LFO 1–2 > Pitch",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl LFO 1–2 > Mod",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl LFO 1–2 > Texture",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl LFO 1–2 > Color",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Envelope > Mix",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Envelope > Time",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Envelope > Delay",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Envelope > Reverb",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Envelope > Pitch",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Envelope > Mod",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Envelope > Texture",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Envelope > Color",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Random > Mix",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Random > Time",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Random > Delay",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Random > Reverb",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Random > Pitch",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Random > Mod",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Random > Texture",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
-     ],
-     [
-      "Whorl Random > Color",
-      "-100–100 %",
-      "How much this source moves this destination (up or down, as a percentage of the destination's range). 0 is not connected."
+      "In the settings: every render uses the same random numbers, so two bounces match."
      ]
     ]
    }
   },
   {
-   "title": "New in 0.18.0",
+   "title": "The six accidents",
    "bullets": [
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "**Backwards:** the last moment plays in reverse.",
+    "**Half speed:** it plays slowly, an octave down.",
+    "**Twice as fast:** it plays quickly, an octave up.",
+    "**Stuck:** the last moment repeats, over and over.",
+    "**Tape slip:** the pitch slides away and comes back.",
+    "**Hum:** the room starts to ring on a note that fits your Key."
    ]
   },
   {
-   "title": "Presets and version 0.18.0",
-   "paras": [
-    "**25 presets** ship with Slumber 0.18.0."
-   ],
+   "title": "Good to know",
    "bullets": [
-    "Empty Warehouse",
-    "Submarine Hull",
-    "Old Cassette",
-    "Frozen Moment",
-    "Ghost Choir",
-    "Machine Lullaby",
-    "Backwards Dream",
-    "Dust Storm",
-    "Deep Space",
-    "Alarm Under Water",
-    "Telephone Ghost",
-    "Slow Motion City",
-    "Heartbeat Drone",
-    "Crystal Cave",
-    "Burnt Tape",
-    "Wind Through Pipes",
-    "Held Breath",
-    "Cathedral Never Ends",
-    "Sleeping Giant",
-    "Bright Room Tone",
-    "Whorl Shimmer Bed",
-    "Whorl Motion Tape",
-    "Whorl Granular Fog",
-    "Whorl Envelope Duck",
-    "Resampling Loop, Post Resonator"
+    "**Every render is the same.** Accidents are worked out from the place in the song and the dream's number. Move a clip to another bar and its accidents change with it.",
+    "**Dreams can be automated.** Dream, Restless, Key and Mix are in your DAW's list, so a new dream can start at every chorus.",
+    "**Projects made before 1.0 keep their sound.** They open with the old engine and all their old settings, and the picture says so. Roll Over, Go Back and Keep are off there; choosing a preset switches to the new sound.",
+    "**Puppeteer** can still move every control, the hidden ones too."
+   ]
+  },
+  {
+   "title": "New in 1.0.0",
+   "bullets": [
+    "A new window in pixels, with three bars in place of a hundred controls.",
+    "Roll Over, Go Back and Keep: numbered dreams of every preset.",
+    "Six accidents that come by themselves, at the same place every time.",
+    "The drone always follows your sound, and the loop fills itself.",
+    "Sixteen presets, reworked, in place of twenty-five."
+   ]
+  },
+  {
+   "title": "Presets and version 1.0.0",
+   "paras": [
+    "**16 presets** ship with Slumber 1.0.0.",
+    "Empty Warehouse · Submarine Hull · Frozen Moment · Ghost Choir · Machine Lullaby · Backwards Dream · Deep Space · Slow Motion City · Crystal Cave · Burnt Tape · Wind Through Pipes · Cathedral Never Ends · Sleeping Giant · Shimmer Bed · Moth Fog · Slow Machine."
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Slumber is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 0.18.0."
+    "Slumber is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.0.0."
    ]
   }
  ],
  "readme": {
-  "intro": "An ambience bed from any sound: a soft drone, a 5 s looper, a filter and resonator, a Tape / BBD / Digital echo, a big soft fog, and Freeze to hold it all",
+  "intro": "Slumber turns any sound into a long, slow bed. A beast sleeps in the window and dreams your sound back; Roll Over gives another dream, and accidents happen by themselves.",
   "install": [
-   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
-   "Rescan plugins in your DAW."
+   "Copy Slumber.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Slumber on a track that carries audio."
   ],
   "quickstart": [
-   "Put it on a track with sound.",
-   "Try the preset Dream Sequence.",
-   "Turn Drone Follow up to let the drone breathe with your sound.",
-   "Open the gear for the last few settings."
+   "Pick a preset and set Key to the key of your song.",
+   "Press Roll Over until you like the dream.",
+   "Turn Restless up for more accidents, down for none.",
+   "Press Keep to save the dream with your presets."
   ],
   "notes": [
-   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 0.8.2."
+   "One-time key, works offline. 16 factory presets, 999 dreams of each.",
+   "The same dream number and the same place in the song always sound the same.",
+   "Projects made before 1.0 open with their old sound.",
+   "Version 1.0.0."
   ]
  }
 }

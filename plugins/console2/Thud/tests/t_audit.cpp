@@ -163,7 +163,7 @@ int main()
                     const double x = (i / 2000) % 3 == 0 ? nz[i] : 0.0; for (int c = 0; c < 8; ++c) in[c] = c < n ? x : 0.0;
                     a.d->processMulti (in, n, o); b.d->processMulti (in, n, o2);
                     for (int c = 0; c < 8; ++c) { if (! std::isfinite (o[c])) ++nonf; if (std::abs (o[c]) > cl) ++over; if (c >= n && o[c] != 0.0) ++stray; if (o[c] != o2[c]) ++rep; }
-                    if (a.v[pShape] < 3.5f && o[0] != o[1]) ++lean;
+                    if (a.v[pShape] < 3.5f && a.v[pSize] <= 0.0f && o[0] != o[1]) ++lean;   // Size's layers are wide on purpose
                     if (pass == 0) first.push_back (o[0]); else if (first[i] != o[0]) ++rep;
                 }
                 if (pass == 0) { a.d->prepare (sr); b.d->prepare (sr); a.d->setParams (a.v); b.d->setParams (b.v); }

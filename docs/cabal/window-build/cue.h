@@ -1,3 +1,4 @@
+#include <set>
 static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor& p, std::function<void (int)> run, juce::File out, juce::String what)
 {
     auto* e = dynamic_cast<Editor*> (ed.get()); auto win = [&] () -> Window& { return e->inner(); };
@@ -21,7 +22,7 @@ static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor
             ask ((n + " tab").toRawUTF8(), p.impact().settings().instrument == in);
             e->theme (false); made(); snap (n.toLowerCase() + "-dark"); e->theme (true); hand.pump (1200); snap (n.toLowerCase() + "-light"); e->theme (false); hand.pump (800);
             hand.click (at (338, 87)); made(); ask ((n + " next preset").toRawUTF8(), p.impact().settings().preset == 1);
-            const float big0 = p.impact().settings().big[0]; hand.drag (at (128, 680), at (128, big0 < 0.7f ? 640.0f : 720.0f)); made(); ask ((n + " big knob").toRawUTF8(), std::abs (p.impact().settings().big[0] - big0) > 0.1f);
+            const float big0 = p.impact().settings().big[0]; hand.drag (at (82, 680), at (82, big0 < 0.7f ? 640.0f : 720.0f)); made(); ask ((n + " big knob").toRawUTF8(), std::abs (p.impact().settings().big[0] - big0) > 0.1f);
             const int fx0 = p.impact().settings().part[1].fx; hand.click (at (610, 536)); made(); ask ((n + " effect key").toRawUTF8(), p.impact().settings().part[1].fx != fx0);
             hand.click (at (610, 511)); made();
             hand.click (at (95, 788)); const float top = play (60); ask ((n + " play").toRawUTF8(), top > 0.01f);
@@ -33,6 +34,11 @@ static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor
                 play (1500); ask ((n + " note on and off").toRawUTF8(), held > 0.01f && play (20) < 0.001f);
             }
             snap (n.toLowerCase() + "-changed");
+            {   // Surprise me turns every knob and leaves what is chosen by name
+                const auto was = p.impact().settings(); const auto called = p.impact().name(); hand.click (at (503, 87)); made(); const auto got = p.impact().settings(); bool kept = got.preset == was.preset && p.impact().name() == called; int moved = 0;
+                for (int q = 0; q < im::kParts; ++q) { const auto &a = got.part[(size_t) q], &b = was.part[(size_t) q]; kept = kept && a.source.group == b.source.group && a.source.item == b.source.item && a.fx == b.fx && a.fxPreset == b.fxPreset; moved += a.knob != b.knob && a.level != b.level; }
+                for (int k = 0; k < im::kBig; ++k) moved += got.big[(size_t) k] != was.big[(size_t) k]; ask ((n + " Surprise me: knobs move, sources stay").toRawUTF8(), kept && moved == im::kParts + im::kBig); snap (n.toLowerCase() + "-surprise");
+            }
         }
         {   // a file of one's own, the project's memory, a 1.14 project, a project from before
             const auto f = out.getChildFile ("own.wav"); ask ("wrote a file", im::writeWav (f, *p.impact().takeOf (0)));
@@ -73,6 +79,32 @@ static void cue (std::unique_ptr<juce::AudioProcessorEditor>& ed, CabalProcessor
     if (what.contains ("input")) { p.playGesture (true); win().go (0); H().lookInput(); settle (900); for (int t = 0; t < 3; ++t) { Panel* sp = nullptr; for (auto& c : win().page[0]->parts) if ((sp = dynamic_cast<Panel*> (c.get()))) break; sp->open (t); settle (500); shot ("input-" + juce::String (t)); } }
 #endif
     if (what.contains ("engines")) { win().go (0); for (int en = 0; en <= kEngines; ++en) { H().setEngine (0, en); H().look (0, 0); settle (700); auto* q = dynamic_cast<Page*> (win().page[0].get()); Panel* sp = nullptr; for (auto& c : q->parts) if ((sp = dynamic_cast<Panel*> (c.get()))) break; for (int t = 0; t < (int) sp->tabs.size(); ++t) { sp->open (t); if (p.gestureReady()) p.playGesture (true); settle (500); shot ("engine-" + juce::String (en) + "-" + juce::String (t) + "-" + sp->tabs[(size_t) t].name); } sp->open (0); win().go (kMain); settle (400); shot ("main-engine-" + juce::String (en)); win().go (0); } p.applyPreset (best); settle (400); }
+    if (what.contains ("opened"))      // a layer opened: every engine's sound, at its fullest
+    {
+        win().go (kMain); settle (300);
+        for (int en = 0; en < kEngines; ++en)
+        {
+            H().setEngine (0, en); H().look (0, 0); settle (300); if (en == eDust || en == eWitness || en == eRelic) p.importSounds ({ out.getChildFile ("own.wav").getFullPathName() }, 0);
+            settle (900); p.playGesture (true); settle (500); drawer (9); settle (500); shot ("opened-" + juce::String (names::engine[en]).toLowerCase());
+            if (what.contains ("every")) { drawer (10); settle (400); shot ("every-" + juce::String (names::engine[en]).toLowerCase()); }
+            // every control of the two panels with tabs that SPIRITS had is on the page, whatever the engine
+            std::set<int> here, tabbed; std::function<void (juce::Component&, std::set<int>&)> gather = [&] (juce::Component& c, std::set<int>& to) { for (auto* k : c.getChildren()) { if (auto* v = dynamic_cast<ValueCtl*> (k)) to.insert (v->c); else if (auto* q = dynamic_cast<Ctl*> (k); q != nullptr && q->ctl >= 0) to.insert (q->ctl); gather (*k, to); } };
+            gather (*win().page[(size_t) kMain], here);
+            for (int k = 0; k < 2; ++k) { auto q = k == 0 ? makeSynthPanel (H()) : makeFilterPanel (H()); q->setBounds (0, 0, 590, 562); for (int t = 0; t < (k == 0 ? 7 : 3); ++t) { q->open (t); gather (*q, tabbed); } }
+            int missing = 0; for (int c : tabbed) if (here.count (c) == 0) { ++missing; std::printf ("  MISSING %s: %s\n", names::engine[en], H().destName (c).toRawUTF8()); }
+            std::printf ("%s %s: %d controls behind tabs, %d of them not on the page\n", missing == 0 ? "ok  " : "FAIL", names::engine[en], (int) tabbed.size(), missing);
+            drawer (0);
+        }
+        // Open is one page: its key, the timeline's menu and Ties lead to it, and nothing on it leads to another
+        for (int en : { (int) eIron }) { H().setEngine (0, en); H().look (0, 0); settle (400); }
+        hand.click ({ 842, 409 + (float) (win().getHeight() - 820) }); settle (500); std::printf ("%s Open opens the layer\n", p.desk.drawer == 9 ? "ok  " : "FAIL");
+        std::printf ("%s no key to a second page\n", seek<Button> (win(), [] (Button& b) { return b.label.containsIgnoreCase ("every setting") || b.label == "< Layer"; }) == nullptr ? "ok  " : "FAIL");
+        { const float was = H().get (layerP (0, lUniDetune)); auto* d = seek<ValueCtl> (win(), [] (ValueCtl& v) { return v.c == layerP (0, lUniDetune); }); if (d != nullptr) { const auto at = win().getLocalPoint (d, P2 ((float) d->getWidth() * 0.5f, 24)); hand.drag (at, at + P2 (0, -50)); settle (300); } std::printf ("%s a dial on it moves\n", d != nullptr && H().get (layerP (0, lUniDetune)) > was ? "ok  " : "FAIL"); }
+        { const bool on = H().on (layerS (0, sToF2)); auto* b = seek<Button> (win(), [] (Button& q) { return q.label == "Filter 2"; }); if (b != nullptr) { hand.click (win().getLocalPoint (b, P2 (20, 10))); settle (400); } std::printf ("%s its Filter 2 key routes the layer\n", H().on (layerS (0, sToF2)) != on ? "ok  " : "FAIL"); }
+        hand.click ({ 1245, 89 }); settle (400); std::printf ("%s the cross closes it\n", p.desk.drawer == 0 ? "ok  " : "FAIL");
+        H().setEngine (0, eLegion); H().change (layerS (0, sOpt), (float) 20); drawer (9); shot ("opened-legion-2"); H().setEngine (0, eCodex); H().change (layerS (0, sOpt), (float) SpiritCodex::kDrawn); drawer (9); shot ("opened-codex-drawn");
+        H().change (layerP (0, lUniVoices), 5); H().change (filterS (1, gOn), 1); drawer (9); shot ("opened-both"); drawer (0);
+    }
     if (what.contains ("sheets"))
     {
         win().go (kMain); settle (500);

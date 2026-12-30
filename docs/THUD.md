@@ -1,5 +1,16 @@
 # Thud (1.8.0: a bass impact and whoosh designer)
 
+**1.18.0 (2026-12-30): Size.** `ThudSize.h` (plain C++, `thd::big`) adds the layers that make a hit huge or a whoosh organic; the thump is untouched.
+- **Size 0 runs nothing.** `scaleOf (Set)` gives every layer's level and character at a Size: the dials are what a layer is at 100, a lower Size takes it back toward the hit itself (Slow nearer its own speed, a shorter Tail, Shocks only from 30 up).
+- **Hit layers** (4 voices): Slow plays a kept copy (1.7 s) of the hit's own sound at Slow Speed; Rumble is band noise with an uneven, slow gate; Shocks play the same copy again, slower and duller by chance; Ring is the thump's note, an octave down at Size 100. All die with `twoStage()`: fast at first, then hanging. An older hit makes way in 0.3 s only for one of comparable strength, so a pebble after a slam does not cut its tail.
+- **Whoosh layers**: `blow` (0 to 1 between Whoosh Floor and Top) drives Wind (two moving bands of noise a side, Low to High), Push (a resonance near 50 Hz) and Slow (the whoosh's own air in overlapping reads, lower). Held Note scales the old steady tone.
+- **Wind-up** delays the dry sound (as Pre-roll does), so a hit the detector took is known that long before it is heard; Wind rises into it. Not used in Whoosh alone. Puppeteer still offers it (its list of controls that change the delay names only Look-ahead for Thud).
+- **The picture** (`ThudPicture.cpp`, arithmetic in `ThudGraph.h`) draws from the same `scaleOf` and `twoStage`, on `kHitAxis` (a strip of 1 s before the hit, then a log scale to 11 s). SOUND keeps the thump alone on `kThumpAxis`. The tabs' dials sit in panes of their own, so they are drawn flat over the 3D plate; the two rows under Thump are the nine dials the TONE AND MOVEMENT card had, and Ring.
+- New parameters go at the end of `ThudParams.h`; a new layer dial needs a line in `liveBig()`, in `setParams` and in the tab.
+- Verdict rules: the 76 older presets must hash the same as 1.17.1; t_thd and t_audit judge the thump with Size at 0.
+
+**1.17.1 (2026-12-30)**: the graph's axes are fixed and its mouse arithmetic is in `ThudGraph.h` (never read the engine's view while dragging: it is a block old). A longer Length or Attack needs a larger `kLongest` there (`tests/t_graph.cpp` checks it).
+
 **1.8.0 (2026-12-12)** gives Thud Prism's path pad window (900 x 624): a glass screen with three cells down each side (MAIN: Listen, Auto Sens, Velocity |
 Shape, Key, Note; SOUND: Route, Phase Align, LFE Send | Shape, Humanize, Seed), the graphs in the middle (MAIN: the detector and the next thump, with the mode
 and fire keys on the glass; SOUND: the Weight graphs and the next thump; GAME: the combo and the hits), a row of cards under it (TRIGGER, TONE AND MOVEMENT,

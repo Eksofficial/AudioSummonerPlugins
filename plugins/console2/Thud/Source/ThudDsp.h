@@ -14,6 +14,7 @@
 #include "SkSpatial.h"
 #include "ThudBass.h"
 #include "ThudParams.h"
+#include "ThudSize.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -128,7 +129,7 @@ namespace thd
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            maxDelay = (int) std::lround (0.2605 * sr) + 16;
+            maxDelay = (int) std::lround (1.2605 * sr) + 16; aDly.assign ((size_t) maxDelay + 1, 0.0f); size.prepare (sr);
             for (auto& d : dly) d.assign ((size_t) maxDelay + 1, 0.0);
             lim.prepareBassSafe (sr, 3.0, 120.0); bass.prepare (sr);
             ampA = 1.0 - std::exp (-1.0 / (0.002 * sr));
@@ -155,15 +156,16 @@ namespace thd
             duckSm = 0.0; thumpEnv = 0.0; hits = 0; lastStrength = 0.0; lastPitch = 0.0; inPk = outPk = 0.0; limGr = 1.0;
             fireReq = fireStrongReq = fireHardReq = whooshReq = false; autoReq = 0; autoLeft = 0; lastHard = 0.0; lastPeak = 0.0; whooshT = -1.0; whLp = 0.0; vThump = vSwell = 0.0; pitchNow = 0.0;
             lim.reset(); rng.s = 2463534242u ^ (uint32_t) (seedV * 2654435761u); if (rng.s == 0) rng.s = 1;
-            detLast = 0.0;
+            detLast = 0.0; std::fill (aDly.begin(), aDly.end(), 0.0f); size.reset (seedV);
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
         void command (int c) { if (c == cmdFire) fireReq = true; else if (c == cmdFireStrong) fireStrongReq = true; else if (c == cmdWhoosh) whooshReq = true; else if (c == cmdFireHard) fireHardReq = true; else if (c == cmdAutoSens) autoReq = 1; else if (c == cmdAutoStop) autoReq = 2; }
         void setTransport (double, double, bool) {}
-        int dryDelay() const { return lookS + (mode >= 1 ? preS : 0); }
+        int dryDelay() const { return lookS + (mode >= 1 ? preS : 0) + windS(); }
+        int windS() const { return mode != 1 ? windupS : 0; }                 // Wind-up: the sound waits this long, so the wind can rise into a hit it knows is coming
         int getLatencySamples() const { return dryDelay() + lim.latency(); }
-        int maxLatencySamples() const { return (int) std::lround (0.005 * sr) + (int) std::lround (0.250 * sr) + lim.latency(); }
+        int maxLatencySamples() const { return (int) std::lround (0.005 * sr) + (int) std::lround (0.250 * sr) + (int) std::lround (1.0 * sr) + lim.latency(); }
 
         void setParams (const float* v)
         {
@@ -190,6 +192,12 @@ namespace thd
             bass.toneAmt.t = v[pToneAmt] * 0.01; bass.tube = v[pToneType] < 0.5f; bass.stabAmt.t = v[pStabAmt] * 0.01; swapAmt.t = v[pSwapAmt] * 0.01; bassSolo = std::clamp ((int) (v[pBassSolo] + 0.5f), 0, 5);
             bass.setBands(); for (auto& b : swapLp) b.highpass (sr, v[pSwapFreq]); for (auto& b : swapLp2) b.highpass (sr, v[pSwapFreq]);
             distance = v[pDistance] * 0.01; swellSet = v[pSwell] * 0.01; hardAmt = v[pHardHit] * 0.01; wetOnly = v[pWetOnly] > 0.5f;
+            {
+                auto& b = size.set; b.size = v[pSize] * 0.01; b.tail = v[pTail]; b.over = v[pBigOver]; b.slow = v[pSlowLv] * 0.01; b.speed = v[pSlowSpeed]; b.tone = v[pSlowTone]; b.late = v[pLate] * 0.001; b.wide = v[pWide] * 0.01;
+                b.rumble = v[pRumbleLv] * 0.01; b.rumbleHz = v[pRumbleHz]; b.uneven = v[pUneven] * 0.01; b.shocks = v[pShockLv] * 0.01; b.many = v[pShockMany] * 0.01; b.ring = v[pRingLv] * 0.01;
+                b.wind = v[pWindLv] * 0.01; b.windLo = v[pWindLo]; b.windHi = v[pWindHi]; b.gust = v[pGust] * 0.01; b.fall = v[pWindFall] * 0.001; b.push = v[pPushLv] * 0.01; b.windup = v[pWindup] * 0.001;
+                windupS = (int) std::lround (v[pWindup] * 0.001 * sr); held = v[pHeldLv] * 0.01;
+            }
             detHp.highpass (sr, v[pHpf]); detLp.lowpass (sr, v[pLpf]);
             for (auto& b : roomLp) { b.lowpass (sr, std::clamp (pitch * 4.0, 150.0, 400.0)); }
             for (auto& b : hp25) { b.highpass (sr, 25.0); }
@@ -197,7 +205,7 @@ namespace thd
             fa = 1.0 - std::exp (-1.0 / (0.0003 * sr)); fr = 1.0 - std::exp (-1.0 / (0.008 * sr)); sa = 1.0 - std::exp (-1.0 / (0.020 * sr)); srl = 1.0 - std::exp (-1.0 / (0.120 * sr));
             swLin.t = sk::dbToLin (effLevelDb()); lockDirty = true;
             if (firstTime || ! ran) { mixS = mix; outS = outG; roomG.snap(); swLin.snap(); swapAmt.snap(); bass.snap(); stateA = stateNow(); routeA = route; yDip = thDip = 1.0; dNow = -1; dFade = 0; }
-            if (firstTime || seedV != oldSeed) { rng.s = 2463534242u ^ (uint32_t) (seedV * 2654435761u); if (rng.s == 0) rng.s = 1; }
+            if (firstTime || seedV != oldSeed) { rng.s = 2463534242u ^ (uint32_t) (seedV * 2654435761u); if (rng.s == 0) rng.s = 1; size.reset (seedV); }
         }
 
         void fillView (View& v) const
@@ -220,6 +228,14 @@ namespace thd
         double effLength() const { return length * std::pow (2.0, weight * 1.2) * (1.0 - 0.4 * distance); }
         double effDrop() const { return drop + weight * 4.0; }
         double effLevelDb() const { return levelDb - 6.0 * distance; }
+        // Snap to Key and Fine on a pitch (snap 0..1, fine in cents); the window's graph uses it too
+        static double snapHz (double hz, double snap, int root, int scale, double fine)
+        {
+            double m = 69.0 + 12.0 * std::log2 (hz / 440.0);
+            if (snap > 0.0) m += (quantMidi (m, root, scale) - m) * snap;
+            m += fine * 0.01;
+            return 440.0 * std::pow (2.0, (m - 69.0) / 12.0);
+        }
 
         void processMulti (const double* in, int numIn, double* out)
         {
@@ -251,7 +267,7 @@ namespace thd
                 const double w = (double) dFade / (fadeN + 1); --dFade;
                 for (int c = 0; c < n; ++c) { int rp = wp - dOld; if (rp < 0) rp += maxDelay + 1; dry[c] += (dly[c][(size_t) rp] - dry[c]) * w; }
             }
-            if (++wp > maxDelay) wp = 0;
+            const int wp0 = wp; if (++wp > maxDelay) wp = 0;
             // the detector
             const double a = detLp.process (detHp.process (m)), aa = std::abs (a);
             f += (aa - f) * (aa > f ? fa : fr); s += (aa - s) * (aa > s ? sa : srl);
@@ -278,9 +294,11 @@ namespace thd
                 }
             }
             else { if (nPend > 0) { for (auto& p : pend) p.on = false; nPend = 0; } if (! armed && f < s * 1.3) armed = true; }
+            firing = true;
             if (fireReq) { fireReq = false; startVoice (0.5, 1.0, -1.0, 0.5); }          // a typical hit (-6 dB, as in 1.0)
             if (fireStrongReq) { fireStrongReq = false; startVoice (1.0, 1.0, -1.0, 1.0); }
             if (fireHardReq) { fireHardReq = false; startVoice (1.0, 1.0, 1.0, 1.0); }
+            firing = false;
             const double am = std::abs (m);
             // the thump voices
             double tl = 0.0, tc = 0.0, tr = 0.0, envSum = 0.0, pn = 0.0, duckT = 0.0;
@@ -328,13 +346,18 @@ namespace thd
             const bool swells = mode >= 1;
             if (! swells) { swFade -= 1.0 / (0.005 * sr); if (swFade <= 0.0 || ! swellOn) { swellOn = false; lvlSm = 0.0; eS = 0.0; swFade = 1.0; } }   // leaving a whoosh mode: the tone goes in 5 ms, and starts from nothing next time
             else if (swFade < 1.0) swFade = std::min (1.0, swFade + 1.0 / (0.005 * sr));
+            double blowNow = 0.0;
+            aDly[(size_t) wp0] = (float) std::abs (a); const int wpA = wp0;
             if (swells)
             {
-                const double aE = std::abs (a); eS += (aE - eS) * (aE > eS ? eUp : eDn);
+                double aE = std::abs (a);
+                if (windS() > 0) { int rp = wpA - windS(); if (rp < 0) rp += maxDelay + 1; aE = aDly[(size_t) rp]; }     // the swell keeps to the sound, not to the Wind-up
+                eS += (aE - eS) * (aE > eS ? eUp : eDn);
                 const double lvDb = 20.0 * std::log10 (eS + 1.0e-9);
                 // 1.13.0: a Swell value is a ceiling for the whoosh, not a tone of its own: it only sounds while the input is above the floor
                 const double present = std::clamp ((lvDb - swFloor) / 6.0, 0.0, 1.0);
                 double target = swellSet > 0.0 ? swellSet * present : std::pow (std::clamp ((lvDb - swFloor) / (swTop - swFloor), 0.0, 1.0), 1.2);
+                blowNow = std::pow (std::clamp ((lvDb - swFloor) / (swTop - swFloor), 0.0, 1.0), 1.1); if (swellSet > 0.0) blowNow = swellSet * present;
                 const double att = std::max (0.005, attack), len = std::max (0.02, effLength());
                 lvlSm += (target - lvlSm) * (target > lvlSm ? 1.0 - std::exp (-1.0 / (att * sr)) : 1.0 - std::exp (-1.0 / (len * sr)));
             }
@@ -347,11 +370,19 @@ namespace thd
                     if (! swellOn) { swellOn = true; swLock = swLockT; swellOsc.start (nullptr, sr, swLock); static const double ph[7] = { 0.1, 0.23, 0.37, 0.0, 0.52, 0.68, 0.84 }; for (int i = 0; i < 7; ++i) swellOsc.sp[i] = ph[i]; }
                     const double semis = effDrop() * (1.0 - lvlSm), fs = snapPitch (effPitch()) * std::pow (2.0, semis / 12.0);
                     double l, c, r; swellOsc.process (shape, fs, sr, pwidth, pwmDepth, pwmRate, detune, spread, small, l, c, r);
-                    const double g = std::pow (lvlSm, 1.5) * 0.5 * swLin.v * swFade;   // 1.7.0: Level 0 dB here is the old -6 dB
+                    const double g = std::pow (lvlSm, 1.5) * 0.5 * swLin.v * swFade * held;   // 1.7.0: Level 0 dB here is the old -6 dB
                     tl += l * g; tc += c * g; tr += r * g; envSum += g; pn = std::max (pn, fs); vSwell = lvlSm;
                     duckT = std::max (duckT, lvlSm * std::min (1.0, 0.5 * swLin.v * 4.0) * swFade);
                 }
                 else { swellOn = false; vSwell = 0.0; }
+            }
+            // Size: the big layers, from the sound as it is heard now
+            {
+                double wu = 0.0;
+                if (nPend > 0 && windS() > 0) for (const auto& p : pend) if (p.on && p.left < windS()) wu = std::max (wu, std::pow (1.0 - (double) p.left / windS(), 1.9) * std::min (1.0, 2.9 * std::min (1.0, p.dry) * swLin.v) * (20.0 * std::log10 (p.dry + 1.0e-9) > size.set.over ? 1.0 : 0.0));
+                const double cc = n >= 6 ? 0.7071 * dry[2] : 0.0, dl = n == 1 ? dry[0] : dry[0] + cc + (n >= 6 ? 0.5 * (dry[4] + (n == 8 ? dry[6] : 0.0)) : 0.0), dr = n == 1 ? dry[0] : dry[1] + cc + (n >= 6 ? 0.5 * (dry[5] + (n == 8 ? dry[7] : 0.0)) : 0.0);
+                size.process (dl, dr, am, blowNow, wu, swLin.v, tl, tr);
+                if (size.level > 1.0e-5) envSum += size.level;
             }
             tl = hp25[0].process (tl); tc = hp25[1].process (tc); tr = hp25[2].process (tr);
             // Bass (1.13.0): Sub 1, Sub 2, Tone, Stabilise from the delayed dry sound's lows; Swap takes those lows out of the dry sound below
@@ -418,7 +449,7 @@ namespace thd
 
         // a hit the detector took, waiting for its place in the delayed sound
         struct Pend { bool on = false; int left = 0, age = 0, win = 1; double pk = 0.0, dry = 0.0, lf = 0.0; };
-        std::array<Pend, 32> pend;                     // the longest wait over the shortest Retrigger is 26
+        std::array<Pend, 160> pend;                    // the longest wait (Pre-roll and Wind-up) over the shortest Retrigger is 126
         // what is heard: 0 all, 1 the thump alone, 2 the detector, 11 to 15 one of the Bass parts
         int stateNow() const { return bassSolo > 0 && (bass.any() || swapAmt.on()) ? 10 + bassSolo : (wetOnly && listen == 0) ? 1 : listen; }
 
@@ -447,20 +478,14 @@ namespace thd
         double thrRatio() const { return sk::dbToLin (18.0 - 0.15 * (sens * 100.0)); }
         double lockFor (double f0, double dropSemis) const { return std::clamp (lockMul * f0 * std::pow (2.0, dropSemis / 12.0), 60.0, 400.0); }
 
-        double quantMidi (double m) const
+        static double quantMidi (double m, int root, int scale)
         {
             static const int sc[5][12] = { { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }, { 0, 2, 4, 5, 7, 9, 11, -1 }, { 0, 2, 3, 5, 7, 8, 10, -1 }, { 0, 3, 5, 7, 10, -1 }, { 0, 7, -1 } };
             const double base = std::floor ((m - root) / 12.0) * 12.0 + root; double best = m, bd = 1.0e9;
             for (int j = -1; j <= 1; ++j) for (int k = 0; k < 12 && sc[scale][k] >= 0; ++k) { const double c = base + sc[scale][k] + 12.0 * j, d = std::abs (c - m); if (d < bd) { bd = d; best = c; } }
             return best;
         }
-        double snapPitch (double hz) const
-        {
-            double m = 69.0 + 12.0 * std::log2 (hz / 440.0);
-            if (snap > 0.0) m += (quantMidi (m) - m) * snap;
-            m += fine * 0.01;
-            return 440.0 * std::pow (2.0, (m - 69.0) / 12.0);
-        }
+        double snapPitch (double hz) const { return snapHz (hz, snap, root, scale, fine); }
 
         // 1.7.0: the thump's peak against the hit's peak. Level 0 dB: a thump as loud as the hit (Linear); Soft lifts quiet hits, Hard favours loud ones, Fixed is
         // the same every time (as loud as a -6 dBFS hit).
@@ -488,6 +513,7 @@ namespace thd
             double ph[7]; for (auto& p : ph) p = rng.uni();
             v.lockBase = std::clamp (lockMul * (1.0 - 0.35 * distance) * v.f0 * std::pow (2.0, std::max (0.0, v.drop) / 12.0), 60.0, 400.0);
             v.osc.start (ph, sr, v.punch > 0.0 ? std::clamp (lockMul * v.f0 * std::pow (2.0, (v.drop + 24.0 * v.punch) / 12.0), v.lockBase, 1600.0) : v.lockBase);
+            size.hit (! firing, peak, sk::dbToLin (effLevelDb() + hl), v.ampK, follow, snapPitch (effPitch() * std::pow (2.0, -size.set.size)));
             ++hits; lastStrength = s01; lastPitch = v.f0; lastPeak = peak;
         }
 
@@ -501,6 +527,7 @@ namespace thd
         std::array<double, 256> autoWins {};
         Osc swellOsc; bool swellOn = false; double lvlSm = 0.0, eS = 0.0;
         sk::Rng rng;
+        big::Engine size; std::vector<float> aDly; int windupS = 0; double held = 1.0; bool firing = false;
         Bass bass; std::array<sk::Biquad, 8> swapLp, swapLp2; Glide swapAmt { 0.0 }; int bassSolo = 0;
         Glide roomG { 1.0 }, swLin { 1.0 };            // Make Room and the whoosh's Level, without steps
         int leadS = 12, followN = 720, fadeN = 480, dNow = -1, dOld = 0, dFade = 0, stateA = 0, stateT = 0, routeA = 0; bool lockDirty = false;

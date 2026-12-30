@@ -352,7 +352,7 @@ namespace cnc::ui
                 m.addItem ("Change the engine...", [s, l] { if (s) openEnginePicker (s->h, *s, l); });
                 m.addItem ("Start at 0", [s, l] { if (s) s->h.change (layerS (l, sDelay), 0); });
                 m.addItem ("Start at the hit", [s, l] { if (s) { s->h.change (layerS (l, sFromDelay), 1); s->h.change (layerS (l, sDelay), s->delayValue (l, hitSec (s->h))); } });
-                m.addItem ("Every setting", [s, l] { if (s) { s->h.look (l, s->h.tie); s->h.p.desk.drawer = 10; s->h.remake(); } });
+                m.addItem ("Open this layer", [s, l] { if (s) { s->h.look (l, s->h.tie); s->h.p.desk.drawer = 9; s->h.remake(); } });
                 m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (h.root).withMousePosition());
             }
             bool keyPressed (const juce::KeyPress& k) override
@@ -914,7 +914,7 @@ namespace cnc::ui
                 if (en >= kEngines) { button (R (500, 560 + e, 200, 34), "+ Choose an engine", [this, H] { openEnginePicker (*H, *this, H->layer); }); return; }
                 put<ModulePill> (R (556, 398 + e, 190, 22), l, -1);
                 button (R (752, 398 + e, 50, 22), "Roll", [this] { roll(); }, "New values for this layer's six source dials.");
-                button (R (808, 398 + e, 68, 22), "Open >", [H] { H->p.desk.drawer = 9; H->remake(); }, "Everything about this layer's sound.").primary = true;
+                button (R (808, 398 + e, 68, 22), "Open >", [H] { H->p.desk.drawer = 9; H->remake(); }, "Every control of this layer, on one page.").primary = true;
                 auto& toy = put<BigToy> (R (332, 428 + e, 190, 240), l); toy.corner = true;
                 juce::StringArray items; int c = 0; bool redial = false;
                 if (model (l, items, c, redial)) { auto& m = put<Menu> (R (332, 674 + e, 190, 21), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { if (H->engineOf (l) == eFlame) pickAlgorithm (*H, l, v); else H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
@@ -1084,59 +1084,79 @@ namespace cnc::ui
                 }, "Where the files are written."); fo.icon = [fmt] (G& g, R r, Col k) { const Str n = fmt().place().getFileName(); ui::text (g, ".../" + n + "  v", r.reduced (5, 0), plex (11, 1), k, Just::centred); };
                 button (R (1193, 763 + e, 68, 31), "Render...", [H] { openRender (*H); }, "Render to a file: notes, loops, stems and chords.");
             }
-            // ---- everything about the chosen layer's synth, and nothing else
+            // ---- everything about the chosen layer, all of it in sight: its engine, its envelope, voices, sub and keys, the two filters, its level and
+            // where it goes. No tabs and no second page (until 1.26 half of this was behind "Every setting")
             void layerPop()
             {
-                Host* H = &h; const int l = h.layer, en = h.engineOf (l); if (en >= kEngines) { h.p.desk.drawer = 0; return; }
-                const float e = extra() * 0.5f; const Col own = slotPage (l);
-                put<Drawer> (R (100, 76 + e, 1080, 690), Str (l + 1) + " " + engineWord (h, l), l); closeKey (R (1148, 86 + e, 22, 22));
-                put<ModulePill> (R (420, 90 + e, 260, 24), l, -1);
-                button (R (690, 90 + e, 60, 24), "Roll", [this] { roll(); }, "New values for the six source dials.");
-                auto& toy = put<BigToy> (R (118, 140 + e, 300, 330), l); toy.corner = true;
-                juce::StringArray items; int c = 0; bool redial = false;
-                if (model (l, items, c, redial)) { auto& m = put<Menu> (R (118, 478 + e, 300, 22), items, [H, c] { return H->geti (c); }, [H, c, l, redial] (int v) { if (H->engineOf (l) == eFlame) pickAlgorithm (*H, l, v); else H->change (c, (float) v); if (redial) { const int en2 = H->engineOf (l); for (int d = 0; d < kDials; ++d) { const auto& i = dialInfo (en2, d, v); H->change (layerP (l, d), unwarp (i.def, i.lo, i.hi, i.centre)); } } H->audition(); H->remake(); }); m.colour = col (T().text); }
-                auto head = [this] (R r, const char* t) { put<Star> (R (r.getX(), r.getY() + 4, 12, 12)); put<Note> (r.withTrimmedLeft (16), t, 13.0f, col (T().text2), Just::centredLeft, 0).f = fell (16); };
-                auto dial = [this, own] (float cx, float cy, int ctl, const Str& n, const DialInfo* di = nullptr) { auto& d = put<Dial> (R (cx - 42, cy - 30, 84, 74), ctl, n, own, di); d.rad = 21; d.nameSize = 11; d.numSize = 10.5f; d.setTitle (n); d.tip = n + "."; };
-                head (R (440, 140 + e, 200, 20), "Sound");
-                { int at = 0; for (int i = 0; i < kDials; ++i) { const DialInfo& di = dialInfo (en, i, h.mode (l)); const Str n (di.name); if (n.isEmpty() || n == "-") continue; dial (482 + 92.0f * (float) (at % 8), 188 + e + 74.0f * (float) (at / 8), layerP (l, i), n, &di); ++at; } }
-                head (R (440, 312 + e, 200, 20), "Envelope"); shapeKeys (l, 440, 336 + e);
+                Host* H = &h; const int l = h.layer, en = h.engineOf (l); const float e = extra() * 0.5f; const Col own = slotPage (l), page = col (T().value);
+                put<Drawer> (R (13, 68 + e, 1254, 738), used (h, l) ? Str (l + 1) + " " + engineWord (h, l) : Str (l + 1) + " Empty", l); closeKey (R (1234, 78 + e, 22, 22));
+                if (en >= kEngines) { button (R (540, 400 + e, 200, 34), "+ Choose an engine", [this, H] { openEnginePicker (*H, *this, H->layer); }); return; }
+                auto head = [this] (float x, float y, const char* t) { put<Star> (R (x, y + 4, 12, 12)); put<Note> (R (x + 16, y, 150, 20), t, 13.0f, col (T().text2), Just::centredLeft, 0).f = fell (16); };
+                auto dial = [this, e] (float cx, float cy, int ctl, const Str& n, Col k, const DialInfo* di = nullptr, float rad = 15, float w = 46) -> Dial& { auto& d = put<Dial> (R (cx - w * 0.5f, cy + e - rad - 9, w, 2 * rad + 34), ctl, n, k, di); d.rad = rad; d.nameSize = rad < 18 ? 10.5f : 11.5f; d.numSize = rad < 18 ? 9.5f : 10.5f; d.setTitle (n); d.tip = n + "."; return d; };
+                auto part = [this, e] (R r, std::function<void (Panel&)> b) -> Panel& { auto u = std::make_unique<Panel> (h, std::vector<Panel::Tab> {}, [b] (Panel& q, int) { b (q); }); u->bare = true; auto& q = *u; deep (std::move (u), r.translated (0, e)); return q; };
+                auto flip = [this, H, e] (R r, const char* n, int c, const char* tip) -> Button& { auto& b = toggle (r.translated (0, e), n, [H, c] { H->change (c, H->on (c) ? 0.0f : 1.0f); H->remake(); }, [H, c] { return H->on (c); }, tip); b.ctl = c; return b; };
+                auto number = [this, e] (float x, float y, int c, const char* n, const char* tip, bool note) { auto& q = put<Num> (R (x, y + e, 87, 20), c, n, col (T().text)); q.tip = tip; if (note) q.fmt = [] (float v) { return noteName (juce::roundToInt (v)); }; };
+                auto pick = [this, e] (R r, int c, juce::StringArray items, const char* tip) { auto& m = put<Menu> (r.translated (0, e), std::move (items), [this, c] { return h.geti (c); }, [this, c] (int v) { h.change (c, (float) v); }); m.ctl = c; m.arrows = false; m.tip = tip; };
+
+                // the title line
+                button (R (250, 77 + e, 104, 24), "Change engine", [this, H] { openEnginePicker (*H, *this, H->layer); }, "Another engine for this layer.");
+                put<ModulePill> (R (362, 77 + e, 250, 24), l, -1);
+                button (R (668, 77 + e, 56, 24), "Roll", [this] { roll(); }, "New values for the first six dials of the sound.");
+                flip (R (742, 77, 60, 24), "Mute", layerP (l, lMute), "Silence this layer.").fill = col (T().mute); flip (R (808, 77, 60, 24), "Solo", layerP (l, lSolo), "Hear this layer alone.").fill = col (T().solo);
+
+                // the engine
+                head (29, 112 + e, "Sound"); part (R (29, 134, 440, 306), [l] (Panel& q) { layerSound (q, l); });
+                for (int i = 0; i < kDials; ++i) { const DialInfo& di = dialInfo (en, i, h.mode (l)); const Str n = layerDialName (h, l, i); if (n.isEmpty() || n == "-") continue; auto& d = dial (65.7f + 73.3f * (float) (i % 6), 473 + 79.0f * (float) (i / 6), layerP (l, i), n, own, &di, 21, 73); if (const Str t = layerDialTip (h, l, i); t.isNotEmpty()) d.tip = t; }
+
+                // the envelope
+                head (487, 112 + e, "Envelope"); flip (R (719, 112, 72, 20), "In beats", layerS (l, sAmpSync), "The envelope's times follow the tempo."); flip (R (797, 112, 60, 20), "Loop", layerS (l, sAmpLoop), "The envelope goes round while the key is held.");
+                shapeKeys (l, 487, 136 + e); part (R (487, 194, 370, 118), [l] (Panel& q) { layerEnvelope (q, l); });
                 { const struct { int c; const char* n; } q[8] = { { layerS (l, sDelay), "Delay" }, { layerP (l, lA), "Attack" }, { layerS (l, sHold), "Hold" }, { layerP (l, lD), "Decay" }, { layerP (l, lS), "Sustain" }, { layerP (l, lR), "Release" }, { layerS (l, sCurve), "Curve" }, { layerS (l, sVel), "Velocity" } };
-                  for (int i = 0; i < 8; ++i) dial (482 + 92.0f * (float) i, 428 + e, q[i].c, q[i].n); }
-                head (R (118, 516 + e, 200, 20), "Mix");
-                { const struct { int c; const char* n; } q[10] = { { layerP (l, lLevel), "Level" }, { layerP (l, lPan), "Pan" }, { layerP (l, lOct), "Octave" }, { layerP (l, lSemi), "Tune" }, { layerP (l, lFine), "Fine" }, { layerP (l, lDrive), "Drive" }, { layerP (l, lUniVoices), "Voices" }, { layerP (l, lUniDetune), "Detune" }, { layerP (l, lUniWidth), "Width" }, { layerS (l, sSub), "Sub" } };
-                  for (int i = 0; i < 10; ++i) dial (160 + 90.0f * (float) (i % 5), 566 + e + 82.0f * (float) (i / 5), q[i].c, q[i].n); }
-                toggle (R (118, 726 + e, 70, 24), "Mute", [H, l] { H->change (layerP (l, lMute), H->on (layerP (l, lMute)) ? 0.0f : 1.0f); }, [H, l] { return H->on (layerP (l, lMute)); }, "Silence this layer.");
-                toggle (R (194, 726 + e, 70, 24), "Solo", [H, l] { H->change (layerP (l, lSolo), H->on (layerP (l, lSolo)) ? 0.0f : 1.0f); }, [H, l] { return H->on (layerP (l, lSolo)); }, "Hear this layer alone.");
-                head (R (600, 516 + e, 200, 20), h.on (layerS (l, sToF2)) && ! h.on (layerS (l, sToF1)) ? "Filter 2" : "Filter 1");
-                toggle (R (600, 540 + e, 90, 22), "Filter 1", [this, H, l] { if (H->on (layerS (l, sToF1)) && H->on (filterS (0, gOn))) outOfFilter (l, 0); else intoFilter (l, 0); H->remake(); }, [H, l] { return H->on (layerS (l, sToF1)) && H->on (filterS (0, gOn)); }, "Run this layer through filter 1 (shared with every layer sent there).");
-                toggle (R (694, 540 + e, 90, 22), "Filter 2", [this, H, l] { if (H->on (layerS (l, sToF2)) && H->on (filterS (1, gOn))) outOfFilter (l, 1); else intoFilter (l, 1); H->remake(); }, [H, l] { return H->on (layerS (l, sToF2)) && H->on (filterS (1, gOn)); }, "Run this layer through filter 2 (shared with every layer sent there).");
-                { const int f = h.on (layerS (l, sToF2)) && ! h.on (layerS (l, sToF1)) ? 1 : 0; const size_t first = into->size(); dial (642, 604 + e, filterP (f, fCutoff), "Cutoff"); dial (734, 604 + e, filterP (f, fReso), "Reso"); dial (642, 684 + e, filterP (f, fDrive), "Drive"); dial (734, 684 + e, filterP (f, fMix), "Mix"); for (size_t k = first; k < into->size(); ++k) if (auto* v = dynamic_cast<ValueCtl*> ((*into)[k].get())) v->wake = [this, l, f] { intoFilter (l, f); }; }
-                head (R (820, 516 + e, 200, 20), "Goes to");
-                effectsKey (l, R (820, 540 + e, 90, 22));
-                toggle (R (914, 540 + e, 90, 22), "Direct", [H, l] { H->change (layerS (l, sToDir), H->on (layerS (l, sToDir)) ? 0.0f : 1.0f); H->remake(); }, [H, l] { return H->on (layerS (l, sToDir)); }, "Send this layer straight out, past the effects.");
-                slider (R (820, 580 + e, 340, 20), layerSend (l, 0), "Send A", 90, T().value);
-                slider (R (820, 608 + e, 340, 20), layerSend (l, 1), "Send B", 90, T().value);
-                slider (R (820, 640 + e, 340, 20), layerTone (l), "This layer's filter", 110, T().value);
-                slider (R (820, 676 + e, 340, 20), pSendA, "All to A", 90, T().value);
-                slider (R (820, 700 + e, 340, 20), pSendB, "All to B", 90, T().value);
-                button (R (1010, 726 + e, 150, 24), "Every setting >", [H] { H->p.desk.drawer = 10; H->remake(); }, "Every setting of this layer's sound, and the two filters.");
+                  for (int i = 0; i < 8; ++i) dial (510 + 46.2f * (float) i, 342, q[i].c, q[i].n, own); }
+
+                // voices, the sub under them, the keys it answers
+                head (487, 390 + e, "Voices"); { const struct { int c; const char* n; } q[4] = { { layerP (l, lUniVoices), "Voices" }, { layerP (l, lUniDetune), "Detune" }, { layerP (l, lUniBlend), "Blend" }, { layerP (l, lUniWidth), "Width" } }; for (int i = 0; i < 4; ++i) dial (510 + 46.2f * (float) i, 436, q[i].c, q[i].n, own); }
+                head (679, 390 + e, "Sub"); dial (702, 436, layerS (l, sSub), "Level", own); dial (748, 436, layerS (l, sSubDrive), "Drive", own);
+                pick (R (775, 414, 82, 22), layerS (l, sSubShape), list (names::subShape), "The shape of the wave under the layer.");
+                { auto& m = put<Menu> (R (775, 440 + e, 82, 22), juce::StringArray { "1 octave", "2 octaves", "3 octaves" }, [H, l] { return H->geti (layerS (l, sSubOct)) - 1; }, [H, l] (int v) { H->change (layerS (l, sSubOct), (float) (v + 1)); }); m.ctl = layerS (l, sSubOct); m.arrows = false; m.tip = "How far below the layer's note the sub sits."; }
+                head (487, 486 + e, "Notes"); { const struct { int c; const char* n; } q[4] = { { layerP (l, lOct), "Octave" }, { layerP (l, lSemi), "Semitone" }, { layerP (l, lFine), "Fine" }, { layerP (l, lKeyFollow), "Follow" } }; for (int i = 0; i < 4; ++i) { auto& d = dial (510 + 46.2f * (float) i, 532, q[i].c, q[i].n, own); if (i == 3) d.tip = "Key follow: how far the pitch goes with the keys."; } }
+                number (679, 510, layerS (l, sRoot), "Root", "The key that plays the sound as it is.", true); flip (R (770, 510, 87, 20), "Takes notes", layerS (l, sRouteNotes), "Off: this layer does not answer the keys.");
+                number (679, 534, layerS (l, sKeyLo), "From", "The lowest key it answers.", true); number (770, 534, layerS (l, sKeyHi), "To", "The highest key it answers.", true);
+                number (679, 558, layerS (l, sVelLo), "Softest", "The softest key it answers.", false); number (770, 558, layerS (l, sVelHi), "Loudest", "The hardest key it answers.", false);
+
+                // the two filters, shared with every layer sent there
+                for (int f = 0; f < 2; ++f)
+                {
+                    const float y = 112 + 194.0f * (float) f;
+                    toggle (R (875, y + e, 90, 22), f == 0 ? "Filter 1" : "Filter 2", [this, H, l, f] { if (H->on (layerS (l, sToF1 + f)) && H->on (filterS (f, gOn))) outOfFilter (l, f); else intoFilter (l, f); H->remake(); }, [H, l, f] { return H->on (layerS (l, sToF1 + f)) && H->on (filterS (f, gOn)); }, "Run this layer through filter " + Str (f + 1) + ". Every layer sent there shares it.").ctl = layerS (l, sToF1 + f);
+                    part (R (973, y, 278, 22), [f] (Panel& q) { layerFilter (q, f); }); const size_t first = into->size();
+                    auto& view = part (R (875, y + 28, 376, 92), [f] (Panel& q) { mainFilterView (q, q.getLocalBounds().toFloat(), f); });
+                    if (auto* d = dynamic_cast<Display*> (view.kids.back().get())) d->mouse = [this, l, f, was = d->mouse] (const juce::MouseEvent& m, int w) { if (w == 0 && ! m.mods.isPopupMenu()) intoFilter (l, f); was (m, w); };
+                    std::vector<std::pair<int, Str>> q { { fCutoff, filterDialName (h, f, fCutoff) }, { fReso, "Reso" }, { fDrive, "Drive" }, { fOwn, filterDialName (h, f, fOwn) }, { -1, "Spread" }, { fMix, "Mix" }, { fPan, "Pan" }, { fLevel, "Level" } };
+                    if (h.geti (filterS (f, gType)) != flt::stWide) q.erase (q.begin() + 4); const float step = 376.0f / (float) q.size();
+                    for (size_t i = 0; i < q.size(); ++i) { auto& d = dial (875 + step * ((float) i + 0.5f), y + 150, q[i].first < 0 ? spreadP (f) : filterP (f, q[i].first), q[i].second, page, nullptr, 15, step); if (q[i].first >= 0) if (auto w = filterDialWords (h, f, q[i].first)) d.fmt = w; }
+                    for (size_t k = first; k < into->size(); ++k) if (auto* v = dynamic_cast<ValueCtl*> ((*into)[k].get())) v->wake = [this, l, f] { intoFilter (l, f); };
+                }
+                part (R (875, 502, 376, 22), [] (Panel& q) { layerRouting (q); });
+                dial (900, 556, pFilterBalance, "Balance", page).enabled = [H] { return H->geti (glob (uRouting)) > 0; }; { auto& d = dial (954, 556, layerP (l, lBalance), "F1 / F2", own); d.tip = "How this layer is shared between the two filters."; }
+                flip (R (992, 546, 92, 22), "Match level", glob (uMatch), "A filter's resonance and drive do not make the sound louder."); { auto& m = put<Menu> (R (1092, 546 + e, 159, 22), list (names::over), [H] { return H->geti (glob (uDriveQuality)); }, [H] (int v) { H->change (glob (uDriveQuality), (float) v); }); m.ctl = glob (uDriveQuality); m.prefix = "Drive: "; m.tip = "How cleanly the filters' drive is worked out."; }
+
+                // its level, and where it goes
+                head (29, 608 + e, "Mix"); { const struct { int c; const char* n; } q[3] = { { layerP (l, lLevel), "Level" }, { layerP (l, lPan), "Pan" }, { layerP (l, lDrive), "Drive" } }; for (int i = 0; i < 3; ++i) dial (56 + 56.0f * (float) i, 653, q[i].c, q[i].n, own, nullptr, 16, 56); }
+                head (214, 608 + e, "Goes to"); effectsKey (l, R (214, 628 + e, 86, 21)); flip (R (214, 652, 86, 21), "Direct", layerS (l, sToDir), "Send this layer straight out, past the effects.");
+                { auto& b = flip (R (214, 676, 86, 21), "Also dry", layerS (l, sToFx), "Send it to the effects unfiltered too, beside the filters."); b.enabled = [H, l] { return H->on (layerS (l, sToF1)) || H->on (layerS (l, sToF2)); }; b.on = [H, l] { return H->on (layerS (l, sToFx)) && (H->on (layerS (l, sToF1)) || H->on (layerS (l, sToF2))); }; }
+                { const struct { float x, w, nw; int c; const char* n; } q[5] = { { 318, 290, 50, layerSend (l, 0), "Send A" }, { 318, 290, 50, layerSend (l, 1), "Send B" }, { 626, 290, 56, pSendA, "All to A" }, { 626, 290, 56, pSendB, "All to B" }, { 934, 317, 104, layerTone (l), "This layer's filter" } };
+                  for (int i = 0; i < 5; ++i) slider (R (q[i].x, 633 + 26.0f * (float) (i % 2) + e, q[i].w, 20), q[i].c, q[i].n, q[i].nw, T().value); }
+                put<Note> (R (934, 659 + e, 317, 20), "Modulators, below: drag one onto a dial.", 11.0f, col (T().muted), Just::centredRight, 0);
+                sourceRow (708 + e, 29, 1222);
             }
             // ---- the modulators there are, in a row, to drag onto a dial
-            void sourceRow (float y)      // two rows, so that every name is whole
+            void sourceRow (float y, float x = 118, float wide_ = 1044)      // two rows, so that every name is whole
             {
-                const auto all = stripSources(); const size_t half = (all.size() + 1) / 2; const float one = 1044.0f / (float) half;
-                for (size_t i = 0; i < all.size(); ++i) { auto u = sourceCell (h, all[i]); u->setBounds (R (118 + one * (float) (i % half), y + 38.0f * (float) (i / half), one - 2, 36).toNearestInt()); addAndMakeVisible (*u); into->push_back (std::move (u)); }
+                const auto all = stripSources(); const size_t half = (all.size() + 1) / 2; const float one = wide_ / (float) half;
+                for (size_t i = 0; i < all.size(); ++i) { auto u = sourceCell (h, all[i]); u->setBounds (R (x + one * (float) (i % half), y + 38.0f * (float) (i / half), one - 2, 36).toNearestInt()); addAndMakeVisible (*u); into->push_back (std::move (u)); }
             }
             void deep (std::unique_ptr<Panel> u, R r) { u->setBounds (r.toNearestInt()); addAndMakeVisible (*u); u->make(); into->push_back (std::move (u)); }
-            // ---- every setting of the chosen layer's sound, and the two filters
-            void settingsPop()
-            {
-                const float e = extra() * 0.5f; const int l = h.layer;
-                put<Drawer> (R (100, 76 + e, 1080, 690), "Layer " + Str (l + 1) + ": every setting", l); closeKey (R (1148, 86 + e, 22, 22));
-                button (R (1020, 85 + e, 110, 24), "< Layer", [this] { h.p.desk.drawer = 9; h.remake(); }, "Back to the layer's own pop-up.");
-                deep (makeSynthPanel (h), R (118, 116 + e, 590, 562)); deep (makeFilterPanel (h), R (718, 116 + e, 444, 562));
-                sourceRow (682 + e);
-            }
             // ---- the envelopes, the LFOs and the rest
             void modsPop()
             {
@@ -1148,7 +1168,7 @@ namespace cnc::ui
             void buildPop()      // what a key opens over the page
             {
                 pop.clear(); shownDrawer = h.p.desk.drawer; if (shownDrawer < 6 || shownDrawer > 11) return; into = &pop;
-                if (shownDrawer == 10) settingsPop(); else if (shownDrawer == 11) modsPop(); else if (shownDrawer == 6) weightPanel(); else if (shownDrawer == 7) takesPanel(); else if (shownDrawer == 8) deliverPanel(); else layerPop();
+                if (shownDrawer == 11) modsPop(); else if (shownDrawer == 6) weightPanel(); else if (shownDrawer == 7) takesPanel(); else if (shownDrawer == 8) deliverPanel(); else layerPop();
                 into = &dyn; for (auto& c : pop) c->tick();
             }
             void moveStrip (float e)

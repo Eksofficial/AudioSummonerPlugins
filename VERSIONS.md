@@ -63,7 +63,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aether | 1.24.4 |
 | | | Reaver | 2.6.0 |
 | | | Revenant | 2.9.0 |
-| | | Slumber | 0.20.0 |
+| | | Slumber | 1.0.0 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.11.0 |
 | | | Hallmark (retired) | 1.7.3 |
@@ -101,7 +101,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.12.0 |
 | | | Fray | 1.16.0 |
 | | | Vault | 1.17.0 |
-| | | Thud | 1.17.0 |
+| | | Thud | 1.18.0 |
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.2 |
 | | | Sanctum | 0.16.0 |
@@ -114,7 +114,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | | | Ashes (retired) | 0.8.0 |
 | | | AshesFX (retired) | 0.8.0 |
-| | | Cabal | 1.26.5 |
+| | | Cabal | 1.27.0 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.6.0 |
 | | | Scour | 0.8.0 |
@@ -137,8 +137,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.6.0 | | |
 | | | Acolyte | 0.3.3 |
 | | | Deathwatch | 0.1.4 |
-| | | CabalBench (test tool) | 0.1.1 |
-| | | CabalBenchFX (test tool) | 0.1.1 |
+| | | CabalBench (test tool) | 0.2.0 |
+| | | CabalBenchFX (test tool) | 0.2.0 |
 
 ## Acolyte
 
@@ -152,6 +152,41 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Your own presets keep all four patterns.** One saved before this version leaves the pattern as it is. Caltrop: rows 2 and 3 keep their sounds.
 - A project opens with the pattern it was saved with, and opening the window no longer moves the key of a saved pattern (Deadfall and Caltrop, when the key was not picked by hand). The Muster's songs and dice give what they did.
 - Test: `plugins/instruments/tests/preset_pattern_test.sh` (the real processors and windows, on Linux). Cabal is unchanged.
+
+### Cabal 1.27.0 (2026-12-30): Surprise me turns the knobs, Epic is only a tail, Open is one page
+- **Surprise me** (Instruments) puts every knob somewhere new: the six big ones, Epic, Bass, OTT, Filter, each card's own knob, Level and Effect, and the handle in the picture. The preset, the sources, the effects, mute, solo and Distance stay. It used to load a random preset and swap sources.
+- **Epic** (Instruments) no longer strikes a crack and a blast of noise at the hit; it only adds the long, dark tail behind the sound. Changed sound: every Instruments preset and saved project with Epic up loses that added hit (Epic at 0 and World are the same as before). The Workshop's Epic never had one and is unchanged.
+- **Open** on a layer (Workshop) shows all of it on one page: engine, envelope, voices, sub, keys, both filters, routing, sends and the modulators. The second page, "Every setting", is gone. The menu on the timeline and Ties lead to the same page. Idol's bodies now have their own dial names there.
+
+### Thud 1.18.0 (2026-12-30): Size, for huge impacts and moving air
+- **Size** (MAIN, the big dial): from a kick to something colossal. At 0 Thud is exactly the Thud you had (the 76 older presets render bit for bit the same), and it is 0 in every old session.
+- **Six layers, each with its own tab and colour.** Thump is what Thud always made. Slow is your own hit again at a fraction of its speed. Rumble is uneven ground noise that rolls on for up to 8 s (Tail). Shocks are the hit again and again, slower and duller by chance, thinning out. Wind is torn air that brightens and grows as a whoosh speeds up, and Push the shove of air under it. Ring lets the thump's note hang on; Held Note turns the whoosh's old steady tone down.
+- **Wind-up** (0 to 1000 ms): in Impact and Whoosh + Impact, wind rises into each hit before it lands. It delays the track by that long and reports it to the host. RND leaves it alone.
+- **Big Over**: hits quieter than this stay a plain thump, so footsteps between two slams do not grow tails.
+- **The picture** on MAIN shows the next hit or whoosh with every layer in its own colour. Drag a layer for its level, or a dot for Wind-up, Attack, Length, Tail, Pitch, Drop, Fall and the wind's Low and High. A line runs along it while a hit plays. FIRE plays the last hit it heard, big layers included.
+- **20 presets**: Huge Impacts (Cliff Falls to Trailer Slam) and Whooshes (Giant Swing to Breath of Something Large), first in the preset menu under their own headings.
+- The LEVELS bars moved from MAIN to the GAME page.
+- Kit, opt-in: a console's own preset headings come first in its menu and start a column of their own (`SkPresetMenu.h`), and a dial can stay out of RND (`Dial::rnd`). No other plugin uses either.
+- Synthetic tests and CC0 recordings: at most 2.5 % of a core, 44.1 to 192 kHz, 1 to 8 speakers, no click when a dial moves (`tests/t_size.cpp`, 28 checks; `t_graph`). They cannot say how it sounds on your material.
+
+### CabalBench 0.2.0, CabalBenchFX 0.2.0 (2026-12-30): compact windows
+- One narrow column, about a Rite's size: Source, Filter or Effect one at a time, and one modulator panel with Env 1, Env 2, LFO 1 and LFO 2 as tabs. Sound unchanged.
+
+### Thud 1.17.1 (2026-12-30): a steady graph
+- **The Next Thump graph no longer runs away.** While a dot was held, every mouse move scaled the setting by the engine's own picture of the thump, which is a block or more old (and stands still when the host is stopped): several moves in one block multiplied, so Length leapt to 1000 ms and back to 20, and Pitch and Drop did the same. A drag now starts from the settings at the press and adds the pointer's travel (`ThudGraph.h`, plain C++). Pressing a dot changes nothing; out and back returns to the start.
+- **The axes stand still.** Time is one fixed log scale with labels (20 ms to 2 s) instead of a scale that followed Length, so a dot stays where you let go. Length's dot is where the thump has died away. Pitch has a lane of its own on a log scale (about 5 octaves; it was 30 pixels for 180 Hz). Shift-drag is fine.
+- The values are on the title's line, clear of the dots and the curve, and no help card opens over a dot. NOTE and the graph follow the dials with the host stopped.
+- The detector's lines (Sensitivity, Gate, Whoosh Floor and Top) move from where they were at the press too; the Weight graphs' rings sit on their curves (they were 14 pixels above).
+- The sound is unchanged: every preset renders bit for bit the same as 1.17.0. New test `tests/t_graph.cpp`.
+
+### Slumber 1.0.0 (2026-12-30): a cantrip that dreams
+- **It moved to the cantrips:** a small pixel window with a sleeping beast and three bars, Mix, Restless and Key. The presets set everything else.
+- **Roll Over** gives another dream of the preset. Dreams are numbered from 1 to 999, and the same number is always the same sound. **Go Back** returns to the dream before, **Keep** saves it with your presets, and a click on the beast holds the sound.
+- **Accidents** happen by themselves: backwards, half speed, twice as fast, stuck, a tape slip, a hum. The same place in the song always has the same one; Restless sets how often.
+- **The drone always follows your sound**, and the loop fills itself (seven of the old presets waited for a loop that had to be recorded first).
+- **16 presets** in place of 25: thirteen of the old ones and the Shimmer Bed, reworked, and two new, Moth Fog and Slow Machine.
+- **Projects and presets from 0.20 open with their old sound.** Their dials are out of the window, but automation and Puppeteer still reach them. Choosing a preset switches to the new sound.
+- Still keyed. `Conjurer` (REAPER) now sets Dream and Restless in its Slumber recipes.
 
 ### Ashes, Ashes FX, Carrion, Gurdy and Pestilence retired; Cabal 1.26.5, CabalBench 0.1.1, CabalBenchFX 0.1.1 (2026-12-29)
 - Moved to `retired/`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-instruments.yml` and Build Sets 4 and 5. Last versions: Ashes 0.8.0, Ashes FX 0.8.0, Carrion 0.9.0, Gurdy 0.8.0, Pestilence 0.8.0.

@@ -56,6 +56,9 @@ namespace cnc::ui
     void modulatorEditor (Panel&, int source);      // one modulator's picture and dials, as on SPIRITS (PageSpirits.cpp)
     void forcesShowSource (Host&, int source);      // FORCES, its Source tab (PageForces.cpp)
     // the small pictures beside MAIN's dials (PageSpirits.cpp)
+    // the parts of an opened layer that are its engine's own, and the two filters' (PageSpirits.cpp)
+    void layerSound (Panel&, int layer); void layerEnvelope (Panel&, int layer); Str layerDialName (Host&, int layer, int dial); Str layerDialTip (Host&, int layer, int dial);
+    void layerFilter (Panel&, int filter); void layerRouting (Panel&); Str filterDialName (Host&, int filter, int which); std::function<Str (float)> filterDialWords (Host&, int filter, int which);
     void mainInsideView (Panel&, R, int layer); void mainFilterView (Panel&, R, int filter); void mainEnvView (Panel&, R, int layer);
     void openKeys (Host&);
     void openBrowser (Host&); void openHelp (Host&);      // the preset browser from the header (PageGrimoire.cpp), and "?"

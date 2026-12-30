@@ -241,6 +241,7 @@ namespace sk::con
         // opt-in: drawn as a vertical fader (the lit channel, standing up) instead of a knob; the mouse works the same (Anvil: the band Drives)
         bool fader = false;
         bool plated = false;                                   // the 3D look: the collar and the cap are on the plate (never a fader)
+        bool rnd = true;                                       // opt-out: RND leaves this dial alone (Thud: Wind-up, which delays the track)
         Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), baseIndex (idx), label (lbl), baseLabel (lbl)
         {
             prm = proc.state->getParameter (proc.info (idx).id);
@@ -1058,7 +1059,7 @@ namespace sk::con
             for (auto& e : pageOf)
             {
                 if (! shows (e.page) || (e.page == kTabs && ! rndShared())) continue;
-                if (auto* d = dynamic_cast<Dial*> (e.c)) { if (d->active()) out.push_back (d->currentIndex()); continue; }
+                if (auto* d = dynamic_cast<Dial*> (e.c)) { if (d->active() && d->rnd) out.push_back (d->currentIndex()); continue; }
                 if (auto* h = dynamic_cast<GlassHit*> (e.c)) { if (h->rnd && h->paramIndex() >= 0) out.push_back (h->paramIndex()); continue; }
                 if (auto* f = dynamic_cast<Fader*> (e.c)) { if (f->rnd) out.push_back (f->currentIndex()); continue; }
                 for (auto& ck : rndChoices) if (ck.first == e.c) out.push_back (ck.second);

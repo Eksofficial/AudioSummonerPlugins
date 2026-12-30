@@ -31,6 +31,9 @@ namespace thd
         pS1On, pS1Gain, pS1Freq, pS1Mode, pS1Att, pS1Dec,                                                                            // 1.13.0: Bass, Sub 1
         pS2On, pS2Gain, pS2Freq, pS2Width, pS2Smooth, pS2Inv,                                                                        // Sub 2
         pToneAmt, pToneType, pStabAmt, pSwapAmt, pSwapFreq, pBassSolo,                                                               // Tone, Stabilise, Swap, Solo
+        pSize, pTail, pBigOver, pWindup,                                                                                             // 1.18.0: Size and what it brings in (ThudSize.h)
+        pSlowLv, pSlowSpeed, pSlowTone, pLate, pWide, pRumbleLv, pRumbleHz, pUneven, pShockLv, pShockMany, pRingLv,                  // on a hit (Slow, Wide: on a whoosh too)
+        pWindLv, pWindLo, pWindHi, pGust, pWindFall, pPushLv, pHeldLv,                                                               // on a whoosh
         kNumParams
     };
 
@@ -101,6 +104,28 @@ namespace thd
         sk::cont   ("swapamt",  "Low-End Swap", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("swapfreq", "Swap Below",   40.0f, 200.0f, 1.0f, 100.0f, 0, "Hz", 100.0f),
         sk::choice ("basssolo", "Solo Added",   kSoloNames, 0),
+        sk::cont   ("size",     "Size",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("tail",     "Tail",         0.3f, 8.0f, 0.05f, 5.5f, 2, "s", 2.0f),
+        sk::cont   ("bigover",  "Big Over",     -60.0f, 0.0f, 0.5f, -36.0f, 1, "dB"),
+        sk::cont   ("windup",   "Wind-up",      0.0f, 1000.0f, 5.0f, 0.0f, 0, "ms"),
+        sk::cont   ("slowlv",   "Slow",         0.0f, 100.0f, 1.0f, 75.0f, 0, "%"),
+        sk::cont   ("slowspd",  "Slow Speed",   0.1f, 1.0f, 0.01f, 0.25f, 2, "x", 0.35f),
+        sk::cont   ("slowtone", "Slow Tone",    200.0f, 6000.0f, 10.0f, 1300.0f, 0, "Hz", 1200.0f),
+        sk::cont   ("late",     "Late",         0.0f, 120.0f, 1.0f, 45.0f, 0, "ms", 40.0f),
+        sk::cont   ("wide",     "Wide",         0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("rumblelv", "Rumble",       0.0f, 100.0f, 1.0f, 55.0f, 0, "%"),
+        sk::cont   ("rumblehz", "Rumble Pitch", 28.0f, 140.0f, 1.0f, 52.0f, 0, "Hz", 60.0f),
+        sk::cont   ("uneven",   "Uneven",       0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("shocklv",  "Shocks",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("shockmany", "How Many",    0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("ringlv",   "Ring",         0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("windlv",   "Wind",         0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("windlo",   "Wind Low",     30.0f, 400.0f, 1.0f, 70.0f, 0, "Hz", 100.0f),
+        sk::cont   ("windhi",   "Wind High",    150.0f, 4000.0f, 10.0f, 650.0f, 0, "Hz", 800.0f),
+        sk::cont   ("gust",     "Gusts",        0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("windfall", "Fall",         20.0f, 1500.0f, 1.0f, 80.0f, 0, "ms", 200.0f),
+        sk::cont   ("pushlv",   "Push",         0.0f, 100.0f, 1.0f, 65.0f, 0, "%"),
+        sk::cont   ("heldlv",   "Held Note",    0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -188,6 +213,27 @@ namespace thd
             { "Bass: Fatten Thin Bass",  { { pS1On, 1 }, { pS1Mode, 1 }, { pS1Gain, -6 }, { pS1Att, 15 }, { pS1Dec, 180 }, { pS2On, 1 }, { pS2Gain, -8 }, { pToneAmt, 35 }, { pStabAmt, 40 }, { pSens, 0 }, { pGate, -20 }, { pLevel, -24 }, { pRoom, 0 } } },
             { "Bass: Swap Muddy Lows",   { { pS1On, 1 }, { pS1Mode, 1 }, { pS1Gain, -3 }, { pS2On, 1 }, { pS2Gain, -6 }, { pSwapAmt, 100 }, { pSwapFreq, 90 }, { pStabAmt, 35 }, { pSens, 0 }, { pGate, -20 }, { pLevel, -24 }, { pRoom, 0 } } },
             { "Bass: Tape Warmth",       { { pToneAmt, 55 }, { pToneType, 1 }, { pStabAmt, 30 }, { pSens, 0 }, { pGate, -20 }, { pLevel, -24 }, { pRoom, 0 } } },
+            // 1.18.0: Size
+            { "Cliff Falls", { { pSize, 90 }, { pTail, 6 }, { pSlowSpeed, 0.3f }, { pSlowLv, 85 }, { pShockLv, 85 }, { pShockMany, 80 }, { pRumbleLv, 65 }, { pRingLv, 35 }, { pUneven, 80 }, { pPitch, 48 }, { pDrop, 9 }, { pLength, 420 }, { pPunch, 20 }, { pSens, 48 }, { pRetrig, 350 }, { pRoom, 4 }, { pLfeSend, -3 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Giant's Fist", { { pSize, 70 }, { pTail, 3.5f }, { pSlowSpeed, 0.28f }, { pSlowTone, 1800 }, { pSlowLv, 80 }, { pShockLv, 20 }, { pRumbleLv, 45 }, { pRingLv, 65 }, { pPitch, 50 }, { pDrop, 14 }, { pLength, 380 }, { pPunch, 45 }, { pHardHit, 40 }, { pSens, 52 }, { pRetrig, 300 }, { pRoom, 5 }, { pLfeSend, -3 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Cannon in a Valley", { { pSize, 88 }, { pTail, 7 }, { pSlowSpeed, 0.35f }, { pSlowLv, 90 }, { pSlowTone, 1000 }, { pShockLv, 45 }, { pShockMany, 30 }, { pRumbleLv, 80 }, { pRingLv, 30 }, { pLate, 60 }, { pWide, 80 }, { pPitch, 45 }, { pDrop, 12 }, { pLength, 500 }, { pPunch, 35 }, { pSens, 45 }, { pRetrig, 450 }, { pRoom, 4 }, { pLfeSend, -2 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Castle Gate", { { pSize, 65 }, { pTail, 3 }, { pSlowSpeed, 0.45f }, { pSlowLv, 90 }, { pSlowTone, 2400 }, { pShockLv, 35 }, { pShockMany, 40 }, { pRumbleLv, 35 }, { pRingLv, 40 }, { pLate, 20 }, { pPitch, 52 }, { pDrop, 7 }, { pLength, 360 }, { pPunch, 25 }, { pSens, 48 }, { pRetrig, 300 }, { pRoom, 4 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Meteor", { { pLevel, -3 }, { pSize, 100 }, { pTail, 8 }, { pSlowSpeed, 0.18f }, { pSlowLv, 90 }, { pSlowTone, 1600 }, { pShockLv, 60 }, { pShockMany, 65 }, { pRumbleLv, 85 }, { pRingLv, 60 }, { pLate, 70 }, { pWide, 90 }, { pPitch, 42 }, { pDrop, 18 }, { pLength, 700 }, { pPunch, 30 }, { pWindup, 900 }, { pWindLv, 80 }, { pWindLo, 45 }, { pWindHi, 1400 }, { pSens, 42 }, { pRetrig, 500 }, { pRoom, 5 }, { pLfeSend, 0 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Titan Step", { { pSize, 62 }, { pTail, 2.4f }, { pSlowSpeed, 0.25f }, { pSlowLv, 70 }, { pSlowTone, 900 }, { pShockLv, 15 }, { pRumbleLv, 60 }, { pRumbleHz, 46 }, { pRingLv, 60 }, { pUneven, 40 }, { pPitch, 44 }, { pDrop, 8 }, { pLength, 420 }, { pPunch, 15 }, { pSens, 50 }, { pRetrig, 350 }, { pHuman, 20 }, { pRoom, 5 }, { pLfeSend, -2 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Hull Breach", { { pLevel, -2 }, { pSize, 80 }, { pTail, 5 }, { pSlowSpeed, 0.4f }, { pSlowLv, 100 }, { pSlowTone, 3200 }, { pShockLv, 65 }, { pShockMany, 45 }, { pRumbleLv, 50 }, { pRumbleHz, 66 }, { pRingLv, 45 }, { pGust, 80 }, { pPitch, 46 }, { pDrop, -6 }, { pAttack, 12 }, { pLength, 520 }, { pShape, 2 }, { pSens, 46 }, { pRetrig, 400 }, { pRoom, 4 }, { pWide, 75 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Falling Tower", { { pSize, 95 }, { pTail, 8 }, { pSlowSpeed, 0.34f }, { pSlowLv, 75 }, { pShockLv, 100 }, { pShockMany, 100 }, { pRumbleLv, 90 }, { pUneven, 90 }, { pRingLv, 20 }, { pLate, 55 }, { pWide, 80 }, { pPitch, 45 }, { pDrop, 8 }, { pLength, 450 }, { pSens, 45 }, { pRetrig, 500 }, { pRoom, 3 }, { pLfeSend, -2 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Thunder Under It", { { pSize, 85 }, { pTail, 7 }, { pSlowLv, 25 }, { pSlowTone, 700 }, { pShockLv, 0 }, { pRumbleLv, 100 }, { pRumbleHz, 58 }, { pUneven, 100 }, { pRingLv, 10 }, { pLate, 90 }, { pWide, 60 }, { pPitch, 50 }, { pDrop, 5 }, { pLength, 300 }, { pLevel, -4 }, { pSens, 45 }, { pRetrig, 500 }, { pRoom, 2 }, { pLfeSend, -3 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Trailer Slam", { { pSize, 78 }, { pTail, 4.5f }, { pSlowSpeed, 0.22f }, { pSlowLv, 70 }, { pSlowTone, 1500 }, { pShockLv, 0 }, { pRumbleLv, 45 }, { pUneven, 30 }, { pRingLv, 90 }, { pLate, 15 }, { pPitch, 55 }, { pDrop, 17 }, { pLength, 600 }, { pPunch, 35 }, { pShape, 1 }, { pSens, 50 }, { pRetrig, 500 }, { pRoom, 6 }, { pSmall, 25 }, { pLfeSend, -1 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Giant Swing", { { pMode, 1 }, { pSize, 85 }, { pWindLv, 80 }, { pWindLo, 55 }, { pWindHi, 600 }, { pPushLv, 80 }, { pSlowLv, 80 }, { pSlowSpeed, 0.35f }, { pGust, 65 }, { pWindFall, 90 }, { pHeldLv, 0 }, { pSwFloor, -42 }, { pSwTop, -12 }, { pRoom, 2 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Staff to Tree Trunk", { { pMode, 1 }, { pSize, 100 }, { pWindLv, 60 }, { pWindLo, 40 }, { pWindHi, 420 }, { pPushLv, 100 }, { pSlowLv, 100 }, { pSlowSpeed, 0.28f }, { pGust, 55 }, { pWindFall, 60 }, { pHeldLv, 0 }, { pSwFloor, -40 }, { pSwTop, -11 }, { pRoom, 2 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Dragon Wing", { { pMode, 1 }, { pLevel, -2 }, { pSize, 95 }, { pWindLv, 75 }, { pWindLo, 38 }, { pWindHi, 380 }, { pPushLv, 100 }, { pSlowLv, 70 }, { pSlowSpeed, 0.3f }, { pGust, 90 }, { pWindFall, 220 }, { pHeldLv, 0 }, { pSwFloor, -44 }, { pSwTop, -14 }, { pRoom, 3 }, { pPreroll, 60 }, { pLfeSend, -3 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Heavy Cloak", { { pMode, 1 }, { pSize, 55 }, { pWindLv, 55 }, { pWindLo, 90 }, { pWindHi, 1100 }, { pPushLv, 50 }, { pSlowLv, 100 }, { pSlowSpeed, 0.5f }, { pGust, 100 }, { pWindFall, 110 }, { pHeldLv, 0 }, { pSwFloor, -46 }, { pSwTop, -14 }, { pRoom, 1 }, { pWide, 80 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Boulder Past", { { pMode, 1 }, { pLevel, -1 }, { pSize, 90 }, { pWindLv, 65 }, { pWindLo, 45 }, { pWindHi, 320 }, { pPushLv, 90 }, { pSlowLv, 90 }, { pSlowSpeed, 0.3f }, { pGust, 40 }, { pWindFall, 350 }, { pHeldLv, 25 }, { pPitch, 40 }, { pDrop, -4 }, { pAttack, 200 }, { pLength, 400 }, { pSwFloor, -46 }, { pSwTop, -12 }, { pRoom, 3 }, { pPreroll, 120 }, { pLfeSend, -3 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Storm Gust", { { pMode, 1 }, { pLevel, -4 }, { pSize, 80 }, { pWindLv, 100 }, { pWindLo, 70 }, { pWindHi, 1600 }, { pPushLv, 45 }, { pSlowLv, 40 }, { pSlowSpeed, 0.5f }, { pGust, 100 }, { pWindFall, 700 }, { pHeldLv, 0 }, { pSwFloor, -50 }, { pSwTop, -14 }, { pRoom, 0 }, { pWide, 90 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Slow Pass", { { pMode, 1 }, { pLevel, -1.5f }, { pSize, 75 }, { pWindLv, 80 }, { pWindLo, 60 }, { pWindHi, 700 }, { pPushLv, 60 }, { pSlowLv, 60 }, { pSlowSpeed, 0.4f }, { pGust, 35 }, { pWindFall, 900 }, { pHeldLv, 15 }, { pPitch, 45 }, { pDrop, -5 }, { pAttack, 400 }, { pLength, 700 }, { pSwFloor, -50 }, { pSwTop, -14 }, { pRoom, 2 }, { pPreroll, 200 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Three Great Swings", { { pMode, 1 }, { pSize, 80 }, { pWindLv, 85 }, { pWindLo, 60 }, { pWindHi, 900 }, { pPushLv, 75 }, { pSlowLv, 85 }, { pSlowSpeed, 0.35f }, { pGust, 60 }, { pWindFall, 45 }, { pHeldLv, 0 }, { pSwFloor, -38 }, { pSwTop, -11 }, { pRoom, 2 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Wind-up and Slam", { { pMode, 0 }, { pSize, 85 }, { pTail, 5 }, { pWindup, 750 }, { pWindLv, 85 }, { pWindLo, 55 }, { pWindHi, 1300 }, { pSlowLv, 80 }, { pSlowSpeed, 0.27f }, { pShockLv, 35 }, { pRumbleLv, 60 }, { pRingLv, 55 }, { pPitch, 48 }, { pDrop, 14 }, { pLength, 480 }, { pPunch, 40 }, { pSens, 48 }, { pRetrig, 500 }, { pRoom, 5 }, { pLfeSend, -2 }, { pHpf, 50 }, { pLpf, 5000 } } },
+            { "Breath of Something Large", { { pMode, 1 }, { pLevel, -1 }, { pSize, 90 }, { pWindLv, 70 }, { pWindLo, 80 }, { pWindHi, 480 }, { pPushLv, 55 }, { pSlowLv, 100 }, { pSlowSpeed, 0.4f }, { pGust, 75 }, { pWindFall, 260 }, { pHeldLv, 10 }, { pPitch, 42 }, { pDrop, -3 }, { pAttack, 90 }, { pLength, 260 }, { pSwFloor, -48 }, { pSwTop, -14 }, { pRoom, 2 }, { pHpf, 90 }, { pLpf, 4000 } } },
         };
         return p;
     }
@@ -261,10 +307,33 @@ namespace thd
             case pSwapAmt:  return "Takes the sound's own lows out so the added bass can stand in for them.";
             case pSwapFreq: return "Low-End Swap takes out what is below this.";
             case pBassSolo: return "Plays only what one part of the bass adds, without the sound or the thumps. It needs at least one part switched on.";
+            case pSize:     return "From a kick to something colossal. At 0 Thud is only its thump. Turned up, it brings in the layers under Slow, Rumble, Shocks and Ring (Wind and Push on a whoosh), slows and lowers them and lets them last; their dials say what they are at 100.";
+            case pTail:     return "How long the big layers take to die away at Size 100. A lower Size shortens it.";
+            case pBigOver:  return "Only hits with a peak over this get the big layers. Quieter ones keep the plain thump. Raise it when small sounds between the hits set off a long rumble.";
+            case pWindup:   return "Wind that rises into each hit, starting this long before it. The sound is held back by the same time, reported to the host, so it lines up on playback but not when you play live. It needs Size above 0, and Whoosh alone does not use it.";
+            case pSlowLv:   return "The sound's own hit, played at a fraction of its speed: a pebble becomes a boulder and is still your recording. On a whoosh, its own air, lower.";
+            case pSlowSpeed: return "How slow. 0.5x is an octave down and twice as long, 0.25x is two octaves and four times.";
+            case pSlowTone: return "How bright the slowed sound opens. It closes as it dies away.";
+            case pLate:     return "How long after the hit the big layers start. The bigger the thing, the later its weight arrives.";
+            case pWide:     return "How far apart the left and right of the slowed sound and the shocks are.";
+            case pRumbleLv: return "Ground noise under the hit, swelling in uneven waves.";
+            case pRumbleHz: return "Where the rumble sits. Under 45 Hz needs a subwoofer.";
+            case pUneven:   return "How much the rumble comes and goes. At 0 it is an even roar.";
+            case pShockLv:  return "Smaller blows after the first: the hit itself again, slower and duller by chance, thinning out. They start above Size 30.";
+            case pShockMany: return "How many shocks there are.";
+            case pRingLv:   return "The thump's note hangs on, sinking up to an octave below Pitch and never quite steady.";
+            case pWindLv:   return "Torn air made for the whoosh, different on each side. It gets louder and brighter as your sound blows harder (between Whoosh Floor and Top). Wind-up uses it too.";
+            case pWindLo:   return "The wind's colour when the whoosh is quiet.";
+            case pWindHi:   return "The wind's colour when the whoosh is at its hardest.";
+            case pGust:     return "How much the wind tears and flutters.";
+            case pWindFall: return "How fast the wind dies when the whoosh does. Short keeps separate swings apart.";
+            case pPushLv:   return "The shove of air under a big swing: low, soft and moving, with no note.";
+            case pHeldLv:   return "The low note that follows the whoosh (Pitch, Drop and Shape), as Thud did it before Size.";
             default:        return "";
         }
     }
-    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), H Huge impacts, W Whooshes (1.18.0), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG" "MMMMMMMMPPPPPP" "GGGGGGGGG" "GG" "MMMPP"; }
+    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG" "MMMMMMMMPPPPPP" "GGGGGGGGG" "GG" "MMMPP" "HHHHHHHHHH" "WWWWWWWWWW"; }
+    inline const char* presetGroupTitle (int n) { static const char* const t[] = { "H HUGE IMPACTS", "W WHOOSHES" }; return n >= 0 && n < 2 ? t[n] : nullptr; }
 }
