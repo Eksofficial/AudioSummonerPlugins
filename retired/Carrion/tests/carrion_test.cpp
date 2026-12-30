@@ -1,5 +1,5 @@
 // Carrion offline test (no JUCE). Build and run from the repo root:
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Carrion/Source plugins/instruments/Carrion/tests/carrion_test.cpp -o carrion_test
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Carrion/Source retired/Carrion/tests/carrion_test.cpp -o carrion_test
 //   ./carrion_test [wav folder]        every check below; writes WAVs of the factory pads when given a folder
 //   ./carrion_test calibrate           prints a new calibration table (CarrionModels.h, calGain), measured through the
 //                                      current one; paste it in and run it again: the second run should change nothing

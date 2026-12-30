@@ -1,6 +1,6 @@
 // Cabal: every modulation preset loads over several sounds (every name known, nothing dropped), reaches the sound, stays finite and under the
 // ceiling, keeps the macro rows, and capture() reads back as the same modulation.
-// g++ -std=c++17 -O2 -pthread -I Common/Source/SummonerKit -I plugins/instruments/{Cabal,Ashes,Gurdy,Forged}/Source plugins/instruments/Cabal/tests/modpresets_test.cpp
+// g++ -std=c++17 -O2 -pthread -I Common/Source/SummonerKit -I retired/{Ashes,Gurdy}/Source -I plugins/instruments/{Cabal,Forged}/Source plugins/instruments/Cabal/tests/modpresets_test.cpp
 //   -v: a line for each preset and sound.
 #include "rig.h"
 #include "CabalModPresets.h"

@@ -1,6 +1,6 @@
 // Ashes preset audit (offline, built-in sounds): renders every factory preset on a note and a chord, reports
 // silence, non-finite output, peak over the ceiling, loudness spread and near-duplicate pairs.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Ashes/Source plugins/instruments/Ashes/tests/preset_audit.cpp -o /tmp/ashes_presets
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Ashes/Source retired/Ashes/tests/preset_audit.cpp -o /tmp/ashes_presets
 #include "AshesDsp.h"
 #include <cstdio>
 #include <cstdlib>

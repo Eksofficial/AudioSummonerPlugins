@@ -1,3 +1,5 @@
+> **Retired 2026-12-29** (last version 0.8.0, both). The code is in `retired/Ashes/` and `retired/AshesFX/`; Cabal still uses the FFT in `AshesAnalysis.h`.
+
 # Ashes and Ashes FX (0.7.0)
 
 A resynthesis instrument in the spirit of Harmor: drop up to two sounds (pages A and B, up to 30 s each, saved with the session),
@@ -7,7 +9,7 @@ any sound and remakes it in various possible ways ... a little more like Harmor,
 experimental UI and animations", and "make sure the quality is high enough that words would still be audible".
 
 Since 0.6.0 one source makes two plugins: **Ashes** (the instrument) and **Ashes FX** (an effect for a track, code `AshX`,
-`plugins/instruments/AshesFX`). Both have Afterimage; see "0.6.0" below.
+`retired/AshesFX`). Both have Afterimage; see "0.6.0" below.
 
 ## Files
 - `Source/AshesAnalysis.h`: the analysis, plain C++, run on the audio thread a little each block with nothing allocated after
@@ -23,8 +25,8 @@ Since 0.6.0 one source makes two plugins: **Ashes** (the instrument) and **Ashes
 - `Source/AshesParams.h`: 64 parameters (41 and Afterimage's 23), 36 presets for Ashes and 17 for Ashes FX, help for every control (it says which methods each one acts on).
 - `Source/AshesImage.h`: Afterimage (0.6.0), plain C++: the snapshots, the tones, the repeats.
 - `Source/AshesProcessor.*`, `Source/AshesEditor.*`: the plugin and the window.
-- `tests/ashes_test.cpp`: the offline test. `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Ashes/Source
-  plugins/instruments/Ashes/tests/ashes_test.cpp -o ashes_test && ./ashes_test` runs the checks; `./ashes_test speech.wav outdir [semitones]`
+- `tests/ashes_test.cpp`: the offline test. `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Ashes/Source
+  retired/Ashes/tests/ashes_test.cpp -o ashes_test && ./ashes_test` runs the checks; `./ashes_test speech.wav outdir [semitones]`
   also renders a spoken file through every method (`orig.wav` and one WAV per method).
 
 ## The methods
@@ -132,7 +134,7 @@ Owner's brief: "meld ashes with afterimage so it can be both an fx or a sound ma
 one back as at most 33 tones, smears one into the next, and sends them round an echo whose repeats remember fewer tones each time, until
 a ghost of three is left. The idea comes from Rossum's Panharmonium; the engine and controls are our own.
 
-**Two plugins from one source.** `plugins/instruments/AshesFX/plugin.cmake` builds `Ashes/Source` with `ASHES_FX=1`: `FxDsp` instead of
+**Two plugins from one source.** `retired/AshesFX/plugin.cmake` builds `Ashes/Source` with `ASHES_FX=1`: `FxDsp` instead of
 `Dsp`, audio in, optional MIDI in, its own names, presets and VERSION. A change in `Ashes/Source` changes both, so bump both. In Ashes,
 Afterimage is off by default and works on what the notes play and on the optional input (which is ignored while it is off). In Ashes FX it is on, the window opens on its
 page, and the two pages are only heard with Notes on Pages. The gear's COPY and PASTE move a whole setup between them through the

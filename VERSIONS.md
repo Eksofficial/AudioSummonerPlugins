@@ -105,16 +105,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.2 |
 | | | Sanctum | 0.16.0 |
-| | | Gurdy | 0.8.0 |
+| | | Gurdy (retired) | 0.8.0 |
 | | | Forged | 0.8.0 |
-| | | Pestilence | 0.8.0 |
-| | | Carrion | 0.9.0 |
+| | | Pestilence (retired) | 0.8.0 |
+| | | Carrion (retired) | 0.9.0 |
 | | | Blinkstep | 0.8.3 |
 | | | Crema | 2.3.2 |
 | | | Thalassa | 1.1.0 |
-| | | Ashes | 0.8.0 |
-| | | AshesFX | 0.8.0 |
-| | | Cabal | 1.26.4 |
+| | | Ashes (retired) | 0.8.0 |
+| | | AshesFX (retired) | 0.8.0 |
+| | | Cabal | 1.26.5 |
 | | | CabalFX (retired) | 1.3.1 |
 | | | Trim | 0.5.3 |
 | | | Scour | 0.7.3 |
@@ -137,8 +137,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.6.0 | | |
 | | | Acolyte | 0.3.3 |
 | | | Deathwatch | 0.1.4 |
-| | | CabalBench (test tool) | 0.1.0 |
-| | | CabalBenchFX (test tool) | 0.1.0 |
+| | | CabalBench (test tool) | 0.1.1 |
+| | | CabalBenchFX (test tool) | 0.1.1 |
 
 ## Acolyte
 
@@ -146,6 +146,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Ashes, Ashes FX, Carrion, Gurdy and Pestilence retired; Cabal 1.26.5, CabalBench 0.1.1, CabalBenchFX 0.1.1 (2026-12-29)
+- Moved to `retired/`; out of `CMakeLists.txt`, `names.cmake`, `descriptions.cmake`, `DAW_SETUP.md`, the REAPER tags, `build-instruments.yml` and Build Sets 4 and 5. Last versions: Ashes 0.8.0, Ashes FX 0.8.0, Carrion 0.9.0, Gurdy 0.8.0, Pestilence 0.8.0.
+- **Cabal and its two benches** read Ashes' FFT (`AshesAnalysis.h`) and Gurdy's Hurdy-gurdy, Shawm and Old lute (`GurdyEngine.h`) from `retired/` now: only the paths changed, they sound the same.
+- The REAPER script's Creature growl, Swarm and Medieval tavern chains start with ReaSynth, since Carrion, Pestilence and Gurdy were their sources; checked by its offline test, not by ear.
+
 ### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
 - **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.
 - **CabalBenchFX** (new, a test tool): the filters and effects on a track's audio.

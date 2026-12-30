@@ -1,5 +1,5 @@
 // Ashes engine test (offline, no JUCE).
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Ashes/Source plugins/instruments/Ashes/tests/ashes_test.cpp -o /tmp/ashes_test
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Ashes/Source retired/Ashes/tests/ashes_test.cpp -o /tmp/ashes_test
 // /tmp/ashes_test [speech.wav outdir [semitones]]   (with a WAV of speech: renders it back through each method for an intelligibility check)
 
 #include "AshesDsp.h"

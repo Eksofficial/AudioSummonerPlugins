@@ -45,7 +45,7 @@ Tune from my listening notes:
 - **Rooms** (Masonry, Hollow, Atlas): Masonry 1.28.0's quieter Room (10 dB), materials, After Masonry's amount, the surface tone, Coupling, the drier object scenes. Atlas CPU at 96 kHz: `docs/ATLAS_CPU_HANDOFF.md`. After Masonry does not read Masonry's Mix, Exaggerate or Reflect.
 - **Pillars** (Anvil, Nimbus, Prism, Chisel, Vane) and **Pillars II** (Fray, Temper, Thud, Vault, Warden): the 2026-12-22 audits, Distance, shimmer level, the auto keys.
 - **Chantry 2** 2.0.0 (`docs/CHANTRY2.md`): the ten effects, the 33 presets and their levels, the Moves and the dice by ear; its PDF manual and cover. It replaced Chantry and Conflux.
-- **Instruments** (Ashes, Caltrop, Carrion, Deadfall, Forged, Gurdy, Pestilence, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows; Ashes' Likeness default; Carrion's five bodies.
+- **Instruments** (Caltrop, Deadfall, Forged, Springald, Testudo): levels and presets; Testudo's bronze; Deadfall's, Caltrop's, Springald's and Testudo's drawing speed on Windows.
 - **The Muster** (`docs/MUSTER.md`): Deadfall, Caltrop, Springald, Testudo and Palisade play together; name to be picked, Play without the host in a real DAW, how strong the reactions are.
 - **Palisade** 0.1.0 (`docs/PALISADE.md`): preset levels, the stones against the hands, Buzz, the yard; its name and moss green are proposals.
 - **Acolyte** 0.2.0 (`docs/ACOLYTE.md`): the 56 melodies against Cabal's presets by ear.
@@ -57,7 +57,6 @@ Tune from my listening notes:
 - **Prism** 4.2.0 (`docs/PRISM.md`): the new stone by ear (surfaces, Shape, the eight terrain presets), preset levels, Feedback and Reverse.
 - **Nimbus** 1.26.0 (`docs/CANTRIPS.md`): Notes and In a Key on a real voice or lead, how hard Rhythm pulses (12 dB on the dry sound), Follow's Auto Range.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
-- **Afterimage** (Ashes 0.7.0, Ashes FX; `docs/ASHES.md`): Loss, Smear, levels; its worst settings with 6 notes on Play overrun at 96 kHz.
 - **Glacier** 0.1.0 (`docs/GLACIER.md`): preset levels, the five built-in ices, Freeze and the Current by ear; name of its website page and price.
 - **Crema** 2.3.0 (`docs/CANTRIPS.md`): the 16 presets, Follow Level and Roast on real recordings.
 - **Biome** 1.7.0 (`docs/BIOME.md`): the cuts, fades, levels and distances on real recordings.
@@ -83,7 +82,7 @@ Still to build or decide:
 - Thud 1.15.0 (Click and Air follow the hit, a new Tube curve) and Warden 1.10.0 (presets set the Ceiling).
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
-- Glacier is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Gurdy, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
+- Glacier is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Palisade, Springald, Testudo. Sanctum: price, bundle, names, licence product 65 not wired. Bonecrawl may become paid.
 - **Conflagration** 0.18.1 (`docs/CONFLAGRATION.md`): tune Fire, the match, the window and the 25 patches made to burn from my notes; left for release: price, bundle, its key and a build.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Marks for Puppeteer's movement on sliders, choices and switches (only knobs show it now): a later round.
@@ -99,11 +98,11 @@ Known and left:
 - UI look: `docs/design-system/README.md` (and `light-skin.md` for the parchment Light skin) (tokens in `tokens.json`, a page per control in `components/`). Read it before any editor or UI work and use its token names. Don't restyle existing plugins unprompted.
 - Docs in `docs/`: most plugins have `<NAME>.md` (design, API, verdict rules); small ones are in `CANTRIPS.md`, the ones without the kit in `STANDALONES.md`, Pillars II in `CONSOLE2.md`, older books in `NEW_PLUGINS.md`, `BATCH2_PLUGINS.md` and `BATCH4_PLUGINS.md`. Also `KIT.md`, `DAW_SETUP.md` (VST3 categories, descriptions, REAPER and Live tags), `AUDIT_ROOMS.md`. `VERSIONS.md` (versions and changelog) stays at root. The React studio app lives in `web/`.
 - Text size and window size: `sk::kTextScale` (`Common/Source/SkText.h`) and `sk::kDefaultUiScale` scale every window.
-- Plugins live in `plugins/<group>/<Plugin>/` (list the folder for what is in a group); each group has a workflow `Build <group>`. `console` is sold as Pillars (bundle key `console` 206), `console2` as Pillars II (`console2` 207), both 25 USD a plugin. Retired plugins live in `retired/<Plugin>/`, are never built, and some engines there are still included by live plugins (Farcall, Upmix71, Conflagration), so don't delete them.
-- Ashes FX (`plugins/instruments/AshesFX`) is built from `Ashes/Source`: a change there bumps both VERSION files. Cabal FX is retired; its `CABAL_FX` code is still in `Cabal/Source` and is not built.
+- Plugins live in `plugins/<group>/<Plugin>/` (list the folder for what is in a group); each group has a workflow `Build <group>`. `console` is sold as Pillars (bundle key `console` 206), `console2` as Pillars II (`console2` 207), both 25 USD a plugin. Retired plugins live in `retired/<Plugin>/`, are never built, and some engines there are still included by live plugins (Farcall, Upmix71, Conflagration, Cabal), so don't delete them.
+- Cabal FX is retired; its `CABAL_FX` code is still in `Cabal/Source` and is not built.
 - Cabal's Impact plays Testudo, Caltrop, Palisade, Springald and Deadfall (`Cabal/Source/ImpactEngine.h`): a change to their sound bumps `Cabal`.
-- Cabal also plays Forged's and Gurdy's models (`Cabal/Source/SpiritOrganic.h`): a change that alters their sound bumps `Cabal` too.
-- Cabal also runs Anvil, Vault, Warden's limiter, Crema (`CremaBands.h`), Hailstone's patterns (`retired/Hailstone`), Gnomicide's voice (`GnomicideVoice.h`), Reaver and the Springald and Deadfall machines: a change that alters their sound bumps `Cabal` too.
+- Cabal also plays Forged's models and the retired Gurdy's (`retired/Gurdy/Source/GurdyEngine.h`), in `Cabal/Source/SpiritOrganic.h`: a change that alters their sound bumps `Cabal` too.
+- Cabal also runs Anvil, Vault, Warden's limiter, Crema (`CremaBands.h`), Hailstone's patterns (`retired/Hailstone`), Ashes' FFT (`retired/Ashes`), Gnomicide's voice (`GnomicideVoice.h`), Reaver and the Springald and Deadfall machines: a change that alters their sound bumps `Cabal` too.
 - Reach plays Liturgy's engine (`rch::Machines` in `ReachDsp.h`): a change to Liturgy's sound bumps `Reach`.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`

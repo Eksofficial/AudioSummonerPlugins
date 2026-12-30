@@ -1,31 +1,15 @@
 name: Build Instruments
 
-# The instruments (Gurdy, the medieval groovebox; Forged, the cinematic hit designer; Pestilence, the swarm generator;
-# Carrion, creature bodies in motion; Ashes, the resynth; Deadfall, the weight on a spring; Caltrop, the lidded snare and hat machine; Springald, the bolt thrower; Testudo, the wall of shields for claps, toms and cymbals; Palisade, the row of stakes for tuned hand percussion with bouncing stones; Cabal, the layered sound design synth). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
+# The instruments (Forged, the cinematic hit designer;
+# Deadfall, the weight on a spring; Caltrop, the lidded snare and hat machine; Springald, the bolt thrower; Testudo, the wall of shields for claps, toms and cymbals; Palisade, the row of stakes for tuned hand percussion with bouncing stones; Cabal, the layered sound design synth). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
 # tick the plugins you want (Windows always builds), and optionally macOS / Linux. Each ticked plugin is its
 # own job with its own download.
 
 on:
   workflow_dispatch:
     inputs:
-      gurdy:
-        description: 'Gurdy'
-        type: boolean
-        default: false
       forged:
         description: 'Forged'
-        type: boolean
-        default: false
-      pestilence:
-        description: 'Pestilence'
-        type: boolean
-        default: false
-      carrion:
-        description: 'Carrion'
-        type: boolean
-        default: false
-      ashes:
-        description: 'Ashes'
         type: boolean
         default: false
       deadfall:
@@ -46,10 +30,6 @@ on:
         default: false
       palisade:
         description: 'Palisade'
-        type: boolean
-        default: false
-      ashesfx:
-        description: 'Ashes FX'
         type: boolean
         default: false
       cabal:
@@ -82,39 +62,11 @@ on:
         default: false
 
 jobs:
-  gurdy:
-    if: ${{ inputs.gurdy }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Gurdy
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
   forged:
     if: ${{ inputs.forged }}
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Forged
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-  pestilence:
-    if: ${{ inputs.pestilence }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Pestilence
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-  carrion:
-    if: ${{ inputs.carrion }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Carrion
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-  ashes:
-    if: ${{ inputs.ashes }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Ashes
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
   deadfall:
@@ -130,14 +82,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Caltrop
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  ashesfx:
-    if: ${{ inputs.ashesfx }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: AshesFX
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

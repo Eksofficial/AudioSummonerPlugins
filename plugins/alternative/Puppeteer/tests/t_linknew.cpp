@@ -1,13 +1,10 @@
-// The four instruments linked in 2026-12 (Carrion, Forged, Gurdy, Pestilence): every parameter is routed from a
+// Forged, the one instrument linked in 2026-12 that is still built: every parameter is routed from a
 // Puppeteer macro in turn (both ends of the range, 100 %) while the engine plays, every 32 samples, as the kit does.
 // Checks: the modulated value is inside the parameter's range and differs from the host's, nothing goes non-finite,
 // the engine still makes sound, and a 10 s render costs about what an unmodulated one does.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Puppeteer/Source -I plugins/instruments/Carrion/Source -I plugins/instruments/Forged/Source -I plugins/instruments/Gurdy/Source -I plugins/instruments/Pestilence/Source plugins/alternative/Puppeteer/tests/t_linknew.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Puppeteer/Source -I plugins/instruments/Forged/Source plugins/alternative/Puppeteer/tests/t_linknew.cpp
 #include "PuppeteerDsp.h"
-#include "CarrionDsp.h"
 #include "ForgedDsp.h"
-#include "GurdyDsp.h"
-#include "PestilenceDsp.h"
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -125,10 +122,7 @@ int main()
     bus = std::make_unique<Bus>();
     std::memset (static_cast<void*> (bus.get()), 0, sizeof (Bus));
     globalBus() = bus.get();
-    run<crn::Dsp, crn::kNumParams> ("Carrion", crn::kParams, 11);
     run<fgd::Dsp, fgd::kNumParams> ("Forged", fgd::kParams, 12);
-    run<gdy::Dsp, gdy::kNumParams> ("Gurdy", gdy::kParams, 13);
-    run<pst::Dsp, pst::kNumParams> ("Pestilence", pst::kParams, 14);
     std::printf (fails ? "%d FAILED\n" : "all checks pass\n", fails);
     return fails ? 1 : 0;
 }
