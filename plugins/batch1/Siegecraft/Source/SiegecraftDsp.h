@@ -97,6 +97,8 @@ namespace sgc
             forge.prepare (sr, cap);
             prep.prepare (SLOTS, cap, sr);
             prep.setTargets (kBankTargetDb, kBanks);
+            // 2.16.0: a clash is cut short in the battle, so it is levelled on the part that is heard (a ringing sword came out up to 8 dB quieter)
+            for (int k = 0; k < kBankCount[bSteel]; ++k) prep.setHitWindow (kBankFirst[bSteel] + k, 0.05f);
             {
                 using F = sk::Forge;
                 const int H = F::kHit, V = F::kVoice, T = F::kTexture;
@@ -810,7 +812,7 @@ namespace sgc
             e.fade = std::min (playLen * (v != nullptr ? 0.5 : 0.3), (v != nullptr ? v->release : 0.012) * sr * rate);
             e.fadeIn = std::max (1.0, (v != nullptr ? v->attack : 0.0008) * sr * rate);
             e.rate = e.baseRate = rate;
-            e.gain = (v != nullptr ? v->gain : 1.0) * prep.gainOf (slot) / std::max ((double) meta (slot, 1), 0.05);   // (distance is applied as it plays, so a moving sound gets louder and quieter)
+            e.gain = (v != nullptr ? v->gain : 1.0) * prep.gainOf (slot) / std::max ((double) meta (slot, 1), 0.005);   // (2.16.0: 0.05 left a very quiet file quiet)   // (distance is applied as it plays, so a moving sound gets louder and quieter)
             e.hp.s = 0.0; e.hp.c = v != nullptr && v->thinHz > 0.0 ? sk::lpCoef (v->thinHz, sr) : 0.0;
             e.tl.s = 0.0; e.tl.c = v != nullptr && v->brightHz > 0.0 ? sk::lpCoef (v->brightHz, sr) : 0.0;
             e.wobSt = v != nullptr ? v->wobSt : 0.0;

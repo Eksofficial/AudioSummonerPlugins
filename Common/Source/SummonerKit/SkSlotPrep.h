@@ -56,7 +56,11 @@ namespace sk
             const int blk = std::max (64, (int) (0.4 * sr)), hop = std::max (32, blk / 4);
             be.assign ((size_t) (std::max (0, cap) / hop + 2), 0.0); sorted = be;
             rank.assign ((size_t) std::max (0, n), 0.0f);
+            hitWindow.assign ((size_t) std::max (0, n), 0.35f);
         }
+        // opt-in: how long a hit's loudness is measured for in one slot (s). A plugin that plays only the start of a sound gives that
+        // length here, so that a long ring does not count against a sound whose ring is never heard; call after prepare()
+        void setHitWindow (int slot, float seconds) { if (slot >= 0 && slot < (int) hitWindow.size()) hitWindow[(size_t) slot] = seconds; }
         void reset() { for (auto& i : info) i = Info {}; next = 0; job = Job {}; }
         void recheck (const std::vector<float>& audio, const std::vector<float>& meta)
         {
@@ -227,7 +231,7 @@ namespace sk
                     }
                     case 6:   // a hit: its loudest 0.35 s
                     {
-                        const int L = length(), win = std::max (64, std::min (L, (int) (0.35 * sr))), hop = std::max (32, win / 8);
+                        const int L = length(), win = std::max (64, std::min (L, (int) (hitWindow[(size_t) next] * sr))), hop = std::max (32, win / 8);
                         if (j.i + win <= L) { j.loud = std::max (j.loud, energy (j.i, win) / (win / 2)); j.i += hop; left -= win / 2; break; }
                         if (j.loud <= 0.0) j.loud = j.mx;
                         j.phase = 7;
@@ -281,6 +285,7 @@ namespace sk
         Space y;
         std::vector<double> be, sorted;
         std::vector<float> rank;
+        std::vector<float> hitWindow;
         std::vector<float> targets;
     };
 }

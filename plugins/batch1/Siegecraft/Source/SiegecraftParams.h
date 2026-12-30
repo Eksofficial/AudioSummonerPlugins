@@ -34,7 +34,7 @@ namespace sgc
     inline constexpr int kSlots = 22;
     inline constexpr double kSlotSeconds = 8.0;   // 2.9.0: 8 s (was 3): an ambience bed needs room; a hit plays only its start
     // the premix: how loud each bank's sounds play (K-weighted dB at unit peak, see SkSlotPrep.h): the ambience sits well under a hit
-    inline constexpr float kBankTargetDb[kBanks] = { -18.0f, -20.0f, -16.0f, -19.0f, -15.0f, -16.0f, -18.0f, -26.0f };
+    inline constexpr float kBankTargetDb[kBanks] = { -12.0f, -20.0f, -16.0f, -19.0f, -15.0f, -16.0f, -18.0f, -26.0f };
 
     // Journey: you walk a route through the battlefield. Advance: straight ahead
     // through the lines. Flank: an arc round the side, looking at the fight.
