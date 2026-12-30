@@ -681,11 +681,15 @@ namespace sgc
 
         // siege fire: it leaves the engines (a thump, heard after its time of flight), the shell
         // tumbles overhead, and lands among the lines (or, now and then, near you)
+        // 2.16.0: are you among the lines the Shield Wall holds (at it, or walked through it)? Until then what is shot at
+        // the other side mostly lands on the wall: only one in five comes at you
+        bool insideWall() const { return lx * std::sin (bear[uWall]) + ly * std::cos (bear[uWall]) > dist[uWall] - 12.0; }
+
         void scheduleBlast()
         {
             double sx, sy, px, py;
             unitPoint (uSiege, sx, sy, 1.0);
-            if (lvl[uWall] > 0.0 && rng.chance (0.7)) unitPoint (uWall, px, py, 1.0);
+            if (! rng.chance (insideWall() ? 0.6 : 0.2)) unitPoint (uWall, px, py, 1.0);   // on the wall
             else nearYou (25.0 + 65.0 * rng.uni(), rng.bip() * 1.4, px, py);
             addFlash (sx, sy);
             enqueue (tBlast, rangeTo (sx, sy) / 343.0, sx, sy, 1.0, 1.0, 0.0, 0.0, false);
@@ -1254,9 +1258,14 @@ namespace sgc
             e->type = tArrow;
             e->x0 = q.x; e->y0 = q.y;
             double r1, th1;
-            if (rng.chance (0.3)) { r1 = 10.0 + 30.0 * rng.uni(); th1 = (rng.chance (0.5) ? 1.0 : -1.0) * (2.6 + 0.5 * rng.uni()); }
-            else { r1 = 2.0 + std::max (3.0, std::min (dist[uArchers], 120.0) * 0.5) * rng.uni(); th1 = rng.bip() * 2.6; }
-            nearYou (r1, th1, e->x1, e->y1);
+            if (rng.chance (insideWall() ? 0.85 : 0.2))   // at you
+            {
+                if (rng.chance (0.3)) { r1 = 10.0 + 30.0 * rng.uni(); th1 = (rng.chance (0.5) ? 1.0 : -1.0) * (2.6 + 0.5 * rng.uni()); }
+                else { r1 = 2.0 + std::max (3.0, std::min (dist[uArchers], 120.0) * 0.5) * rng.uni(); th1 = rng.bip() * 2.6; }
+                nearYou (r1, th1, e->x1, e->y1);
+            }
+            else unitPoint (uWall, e->x1, e->y1);   // on the wall
+            r1 = rangeTo (e->x1, e->y1);
             const double len = std::hypot (e->x1 - e->x0, e->y1 - e->y0);
             e->dur = sk::clampd (len / (55.0 + 35.0 * rng.uni()) + (r1 - rangeTo (e->x0, e->y0)) / 343.0, 0.45, 3.4);
             e->apex = len * 0.18 * (0.6 + 0.8 * rng.uni());
