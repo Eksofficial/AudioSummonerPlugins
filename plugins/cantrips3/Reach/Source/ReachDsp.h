@@ -13,6 +13,11 @@
 // line up, and the machine); where the gap is smallest, around 50, a Spark jumps: short noise-and-tone crackles with a random place,
 // more of them the louder the voice. Latency is one frame (512 samples).
 //
+// That machine is Pixel. The other one is The Core (2.0): Liturgy's own engine (LiturgyDsp.h) on its opening preset, Ancient Core, with
+// Reach as its Awakening, Machine Pitch as its note, Grit as its Crush, and Intone, Depth and Chamber as they are there. The rest of the
+// preset is fixed. The Spark is added on top. Its latency is Liturgy's (33.5 ms); Pixel keeps its one frame. So a change to Liturgy's
+// sound changes Reach too, and bumps it.
+//
 // ARM INPUT records the next thing you play on the track into the one slot; AUDITION plays it through the machine in place of the
 // track. The same sound is exported at several Reach settings and as a sweep from the voice to the machine over its length
 // (renderTake). No allocation in process().
@@ -20,6 +25,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
+#include "LiturgyDsp.h"
 #include "ReachParams.h"
 #include <algorithm>
 #include <array>
@@ -118,6 +124,7 @@ namespace rch
         }
         int latency() const { return N; }
         const Pixels& pixels() const { return pix; }
+        double sparkL = 0.0, sparkR = 0.0;   // the spark alone, for The Core
         double sparkFlash() const { return flash; }
         double reachNow() const { return rbTarget; }
 
@@ -186,7 +193,8 @@ namespace rch
                 if (++s.age > (int) (s.tau * 7.0)) s.on = false;
             }
             flash = std::max (flash * 0.9995, std::min (1.0, std::abs (sl) + std::abs (sr_)));
-            outL = y[0] + sl * st.spark * 0.5; outR = y[1] + sr_ * st.spark * 0.5;
+            sparkL = sl * st.spark * 0.5; sparkR = sr_ * st.spark * 0.5;
+            outL = y[0] + sparkL; outR = y[1] + sparkR;
         }
 
     private:
@@ -310,24 +318,125 @@ namespace rch
         Pixels pix;
     };
 
+    // The note The Core stands on: the nearest one to Machine Pitch (MIDI number)
+    inline int coreNote (float hz) { return (int) std::lround (69.0 + 12.0 * std::log2 (std::max (20.0, (double) hz) / 440.0)); }
+
+    // Liturgy's Ancient Core with Reach's dials on it
+    using CoreValues = std::array<float, ltg::kNumParams>;
+    inline const CoreValues& corePreset()
+    {
+        static const CoreValues v = []
+        {
+            CoreValues q {};
+            for (int i = 0; i < ltg::kNumParams; ++i) q[(size_t) i] = ltg::kParams[i].def;
+            for (const auto& p : ltg::presets())
+                if (std::strcmp (p.name, "Ancient Core") == 0) { for (const auto& x : p.values) q[(size_t) x.first] = x.second; break; }
+            return q;
+        }();
+        return v;
+    }
+    inline void coreSettings (const float* p, CoreValues& q)
+    {
+        q = corePreset();
+        const int midi = coreNote (p[pPitch]);
+        q[ltg::pRoot] = (float) (midi % 12);
+        q[ltg::pOctave] = (float) std::max (1, std::min (4, midi / 12 - 1));
+        q[ltg::pAwakening] = std::max (0.0f, std::min (100.0f, p[pReach]));
+        q[ltg::pIntone] = p[pIntone]; q[ltg::pDepth] = p[pDepth]; q[ltg::pChamber] = p[pChamber]; q[ltg::pCrush] = p[pGrit];
+    }
+
+    // The Core's latency before any engine exists (the host asks as a session loads): Liturgy's limiter (1.5 ms) and its 32 ms of look-ahead
+    inline int latencyOf (const float* p, double sr)
+    {
+        if (std::lround (p[pMachine]) != mCore) return N;
+        return std::max (1, (int) std::round (1.5 * 0.001 * sr)) + (int) std::ceil (0.032 * sr);
+    }
+
+    // Both machines and the change from one to the other. Pixel's engine always runs (it draws the picture and makes the spark); The Core
+    // only while it is chosen or fading out.
+    class Machines
+    {
+    public:
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            (void) corePreset();                       // (built here, not on the audio thread)
+            pixel.prepare (sr);
+            core.prepare (sr); core.setOutput (sk::OutMode::stereo, 0.0);
+            coreLat = core.getLatencySamples();
+            for (auto& d : late) d.init (coreLat + 8);
+            fadeStep = 1.0 / (0.01 * sr);
+            reset();
+        }
+        void reset()
+        {
+            pixel.reset(); core.reset();
+            for (auto& d : late) d.clear();
+            now = want; fade = 1.0; fresh = true;
+        }
+        void seed (unsigned s) { pixel.seed (s); core.regenerate (s); }
+        void set (const float* p, const Settings& s)
+        {
+            pixel.set (s);
+            want = std::lround (p[pMachine]) == mCore ? mCore : mPixel;
+            if (want == mCore || now == mCore) { coreSettings (p, values); core.setParams (values.data()); }
+            if (fresh) now = want;                     // nothing has sounded yet: no fade
+        }
+        int latency() const { return want == mCore ? coreLat : N; }
+        int maxLatency() const { return std::max (N, coreLat); }
+        const Engine& picture() const { return pixel; }
+
+        inline void process (double inL, double inR, double& l, double& r)
+        {
+            fresh = false;
+            pixel.process (inL, inR, l, r);
+            late[0].push (pixel.sparkL); late[1].push (pixel.sparkR);
+            if (now == mCore)
+            {
+                double o[8] = {};
+                core.process (inL, inR, o);
+                l = o[0] + late[0].readInt (coreLat - N); r = o[1] + late[1].readInt (coreLat - N);
+            }
+            if (now != want)
+            {   // 10 ms out, the change at silence, 10 ms in
+                fade -= fadeStep;
+                if (fade <= 0.0) { fade = 0.0; now = want; if (now == mCore) core.reset(); }
+            }
+            else if (fade < 1.0) fade = std::min (1.0, fade + fadeStep);
+            if (fade < 1.0) { l *= fade; r *= fade; }
+        }
+
+    private:
+        Engine pixel;
+        ltg::Dsp core;
+        CoreValues values {};
+        std::array<sk::Ring, 2> late;
+        double sr = 48000.0, fade = 1.0, fadeStep = 0.002;
+        int coreLat = 1608, now = mPixel, want = mPixel;
+        bool fresh = true;
+    };
+
     // A whole take, now (the editor's render thread): the sound through the machine at one Reach, or swept from the voice to the machine
     // over its length (mode 1). Fills L and R; false if cancelled or too short.
     inline bool renderTake (const float* x, int n, double sr, const float* prm, unsigned seed, bool sweep, std::vector<float>& L, std::vector<float>& R,
                             const std::atomic<bool>* cancel = nullptr)
     {
         if (x == nullptr || n < 256) return false;
-        auto e = std::make_unique<Engine>();
+        auto e = std::make_unique<Machines>();
+        std::vector<float> p (prm, prm + kNumParams);
+        const bool core = std::lround (p[pMachine]) == mCore;
+        if (sweep) p[pReach] = 0.0f;
+        Settings s = Settings::from (p.data());
         e->prepare (sr); e->seed (seed);
-        Settings s = Settings::from (prm);
-        e->set (s);
-        const int tail = (int) (0.35 * sr), total = n + N + tail;
+        e->set (p.data(), s);
+        const int lat = e->latency(), tail = (int) ((core ? 1.5 : 0.35) * sr), total = n + lat + tail;   // (The Core rings on in its chamber)
         L.assign ((size_t) (n + tail), 0.0f); R.assign ((size_t) (n + tail), 0.0f);
         for (int i = 0; i < total; ++i)
         {
-            if (sweep && (i & 255) == 0) { s.reach = std::min (1.0, (double) i / (double) std::max (1, n)); e->set (s); }
+            if (sweep && (i & 255) == 0) { p[pReach] = 100.0f * std::min (1.0f, (float) ((double) i / (double) std::max (1, n))); s = Settings::from (p.data()); e->set (p.data(), s); }
             const double v = i < n ? (double) x[i] : 0.0;
             double l, r; e->process (v, v, l, r);
-            if (i >= N) { L[(size_t) (i - N)] = (float) softLimit (l * s.outG); R[(size_t) (i - N)] = (float) softLimit (r * s.outG); }
+            if (i >= lat) { L[(size_t) (i - lat)] = (float) softLimit (l * s.outG); R[(size_t) (i - lat)] = (float) softLimit (r * s.outG); }
             if ((i & 0xffff) == 0 && cancel != nullptr && cancel->load()) return false;
         }
         return true;
@@ -368,8 +477,8 @@ namespace rch
         void regenerate (unsigned int s) { seed = s ? s : 1u; eng.seed (seed); }
         void setOutput (sk::OutMode, double) {}
         void setTransport (double, double, bool) {}
-        int getLatencySamples() const { return N; }
-        int maxLatencySamples() const { return N; }
+        int getLatencySamples() const { return eng.latency(); }
+        int maxLatencySamples() const { return eng.maxLatency(); }
 
         void command (int c)
         {
@@ -416,7 +525,7 @@ namespace rch
             {   // the loaded sound stands in for the track
                 const int len = std::min ((int) mMeta[0], cap);
                 if (audPos < len) { inL = inR = (double) mAudio[(size_t) audPos++]; }
-                else { inL = inR = 0.0; if (++audPos > len + N + (int) (0.4 * sr)) playing = false; }
+                else { inL = inR = 0.0; if (++audPos > len + eng.latency() + (int) ((eng.latency() > N ? 1.5 : 0.4) * sr)) playing = false; }
             }
             double l, r; eng.process (inL, inR, l, r);
             l *= cfg.outG; r *= cfg.outG;
@@ -428,15 +537,15 @@ namespace rch
 
         void fillView (View& v) const
         {
-            const auto& px = eng.pixels();
+            const auto& px = eng.picture().pixels();
             v.pix = px.v; v.pixHead = px.head; v.pixCount = px.count;
-            v.level = (float) std::min (1.0, lvl * 1.5); v.inLevel = (float) std::min (1.0, inLvl * 1.5); v.reach = (float) cfg.reach; v.spark = (float) eng.sparkFlash();
+            v.level = (float) std::min (1.0, lvl * 1.5); v.inLevel = (float) std::min (1.0, inLvl * 1.5); v.reach = (float) cfg.reach; v.spark = (float) eng.picture().sparkFlash();
             v.memVersion = memVersion; v.hasSound = mMeta.size() >= 3 && mMeta[0] >= 512.0f;
             v.armed = capture.armed; v.recording = capture.recording; v.playing = playing; v.captures = capture.captures;
         }
 
     private:
-        void derive() { cfg = Settings::from (prm.data()); eng.set (cfg); }
+        void derive() { cfg = Settings::from (prm.data()); eng.set (prm.data(), cfg); }
 
         double sr = 48000.0, lvl = 0.0, inLvl = 0.0;
         int cap = 0, memVersion = 0, audPos = 0;
@@ -444,7 +553,7 @@ namespace rch
         std::array<float, kNumParams> prm {};
         std::vector<float> mAudio, mMeta;
         Settings cfg;
-        Engine eng;
+        Machines eng;
         bool captureAllowed = true, playing = false;
         sk::Capture capture;
     };

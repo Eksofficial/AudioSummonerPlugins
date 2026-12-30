@@ -21,6 +21,9 @@ namespace cnc::ui
     };
     static Skin& skin() { static Skin s; return s; }
     static void wear (bool light) { setLight (light); skin().dress(); }
+#if CABAL_BENCH
+    juce::LookAndFeel& benchSkin() { wear (savedLight()); return skin(); }
+#endif
 
     static const char* const kPageName[kPages] = { "Mods & Ties", "Ties", "Crypt", "Forces", "Rites", "Grimoire", "Main" };
     static const char* const kPageSub[kPages] = { "modulators, ties and mix pad", "routing", "effects", "modulation", "sequence", "presets", "the whole sound on one screen" };
@@ -539,9 +542,16 @@ namespace cnc::ui
             const int d = k.isKeyCode (K::rightKey) || k.isKeyCode (K::downKey) ? 1 : k.isKeyCode (K::leftKey) || k.isKeyCode (K::upKey) ? -1 : 0; if (d == 0) return false; sel = (sel + d + kEngines + 1) % (kEngines + 1); repaint(); return true;
         }
     };
-    void openEnginePicker (Host& h, juce::Component&, int layer)
+    void openEnginePicker (Host& h, juce::Component& from, int layer)
     {
+#if CABAL_BENCH
+        juce::PopupMenu m; juce::Component::SafePointer<juce::Component> root (h.root); auto* hp = &h;
+        for (int e = 0; e < kEngines; ++e) m.addItem (Str (names::engine[e]) + "  -  " + kEngineKind[e], true, h.engineOf (layer) == e, [hp, root, layer, e] { if (root != nullptr) { hp->setEngine (layer, e); hp->remake(); } });
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&from).withParentComponent (h.root));
+#else
+        juce::ignoreUnused (from);
         if (auto* w = dynamic_cast<Window*> (h.root)) { w->picker = std::make_unique<InkWheel> (h, layer); w->addAndMakeVisible (*w->picker); w->picker->grabKeyboardFocus(); }
+#endif
     }
 
     //========================================================================== the host's window

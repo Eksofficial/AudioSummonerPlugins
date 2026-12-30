@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.1 | Castbound (retired) | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
-| Warband | 2.5.2 | Loot | 3.2.0 |
+| Warband | 2.5.2 | Loot | 3.2.1 |
 | Beastiary | 1.37.2 | Lich | 4.0.0 |
 | Siegecraft | 2.15.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -40,12 +40,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble (retired) | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.17.1 |
-| Legion | 3.8.0 | Corruption | 1.19.2 |
-| Inferno | 1.6.0 | Congregation | 1.18.2 |
+| Legion | 3.8.0 | Corruption | 1.19.3 |
+| Inferno | 1.6.0 | Congregation | 1.18.3 |
 | Liturgy | 1.21.0 | Ono | 2.0.0 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.3 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.4 |
 | | | Tongues | 1.17.1 |
-| | | Ouroboros | 1.22.3 |
+| | | Ouroboros | 1.22.4 |
 | | | Farcall | 4.1.0 |
 | | | Changeling (retired) | 1.17.1 |
 | | | Wayfarer | 1.15.1 |
@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.10.0 |
 | | | Coven | 1.12.0 |
 | | | Masquerade (retired) | 2.5.1 |
-| | | Aether | 1.24.3 |
+| | | Aether | 1.24.4 |
 | | | Reaver | 2.6.0 |
 | | | Revenant | 2.9.0 |
 | | | Slumber | 0.20.0 |
@@ -88,8 +88,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.8.1 |
-| | | Horizon | 1.7.0 |
-| | | Reach | 1.6.2 |
+| | | Horizon | 1.7.1 |
+| | | Reach | 2.0.0 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.2.0 |
 | | | Vane | 1.27.0 |
@@ -103,30 +103,30 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.17.0 |
 | | | Thud | 1.17.0 |
 | | | Throng (retired) | 1.3.1 |
-| | | Conflagration | 0.18.1 |
+| | | Conflagration | 0.18.2 |
 | | | Sanctum | 0.16.0 |
 | | | Gurdy | 0.8.0 |
 | | | Forged | 0.8.0 |
 | | | Pestilence | 0.8.0 |
 | | | Carrion | 0.9.0 |
-| | | Blinkstep | 0.8.2 |
+| | | Blinkstep | 0.8.3 |
 | | | Crema | 2.3.2 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes | 0.8.0 |
 | | | AshesFX | 0.8.0 |
-| | | Cabal | 1.26.3 |
+| | | Cabal | 1.26.4 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.5.2 |
+| | | Trim | 0.5.3 |
 | | | Scour | 0.8.0 |
 | | | Effigy (retired) | 0.4.0 |
-| | | Gradient | 0.3.1 |
-| | | Tank | 0.2.2 |
-| | | Forsaken | 0.4.0 |
-| | | Deadfall | 0.12.2 |
-| | | Caltrop | 0.10.2 |
-| | | Springald | 0.10.2 |
-| | | Testudo | 0.10.2 |
-| | | Palisade | 0.7.2 |
+| | | Gradient | 0.3.2 |
+| | | Tank | 0.3.0 |
+| | | Forsaken | 0.4.1 |
+| | | Deadfall | 0.12.3 |
+| | | Caltrop | 0.10.3 |
+| | | Springald | 0.10.3 |
+| | | Testudo | 0.10.3 |
+| | | Palisade | 0.7.3 |
 | DownmixCheck | 1.16.4 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.12.0 | | |
@@ -135,8 +135,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Pan71 | 1.15.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.6.0 | | |
-| | | Acolyte | 0.3.2 |
-| | | Deathwatch | 0.1.3 |
+| | | Acolyte | 0.3.3 |
+| | | Deathwatch | 0.1.4 |
+| | | CabalBench (test tool) | 0.1.0 |
+| | | CabalBenchFX (test tool) | 0.1.0 |
 
 ## Acolyte
 
@@ -151,6 +153,27 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The chain now shows De-bleed second, where it has always run. The latency in the footer is a whole number.
 - Fixed: changing the Order again while the last change was still settling could leave Scour silent.
 - Old projects, presets and automated Orders sound the same: 256 renders and 40 saved projects bit for bit. The setting `order` grew a ninth choice (Your own) without moving the first eight; the dragged order is `chain`. Tests: `t_order` (new), `t_scour`.
+
+### CabalBench 0.1.0, CabalBenchFX 0.1.0, Cabal 1.26.4 (2026-12-29): the bench
+- **CabalBench** (new, a test tool): Cabal's 13 sources one at a time, its two filters or one of its ten effects behind them, 2 envelopes and 2 LFOs.
+- **CabalBenchFX** (new, a test tool): the filters and effects on a track's audio.
+- **Cabal:** no change in sound or window. Its code now holds the switches the bench is built with.
+### Tank 0.3.0 (2026-12-29): a pulled spring is heard
+- **Pull, and a spring dragged on the screen:** the springs twang when they are pulled and louder when they are let go, in all 26 presets. With nothing ringing in them they used to move in silence; only the presets that howl by themselves were heard. The further the pull, the louder; Pull Amount 0 stays silent.
+- Springs that already ring loudly only bend, as before. Your track, kicks, notes, plucks and the dragged-out takes sound the same (all 26 presets bit for bit, stereo and 7.1). New test `tests/t_pull.cpp`.
+
+### Reach 2.0.0 (2026-12-29): a second machine, from Liturgy
+- **Pixel or The Core** answers, on two buttons under the picture. Pixel is Reach as it was. The Core is Liturgy's opening preset, Ancient Core, played by Liturgy's own engine:
+  the Reach dial is its Awakening, Pitch picks the nearest note, Grit is its Crush, and Intone, Depth and Chamber take the place of Bands, Hold and Colours. Still free, no key.
+- **More in Liturgy** shows only while The Core is on, and opens the website.
+- Five new presets: Ancient Core (the same as in Liturgy, sample for sample), Half Awake, Deep Core, Far Chamber, Broken Core. DRAG THE STEPS exports the machine that is on.
+- **Old sessions and presets** open on Pixel and are bit-identical (all ten presets, two voices). The first new parameter, Machine, is saved but hidden from automation, because
+  the two machines have different latencies (Pixel 11 ms as before, The Core 34 ms); a change fades out and in.
+- The picture asked for ARM INPUT, a button this window does not have; it asks for a voice to be dropped now. Machine Level is called Pixel level in the gear.
+- A change to Liturgy's sound now bumps Reach too. Tests: `t_rch.cpp` (420 checks). The window was compiled with JUCE 8.0.6 and drawn on Linux in both looks; not built for a DAW.
+
+### Tank 0.2.3, Blinkstep 0.8.3, Forsaken 0.4.1, Gradient 0.3.2, Scour 0.7.3, Trim 0.5.3, Acolyte 0.3.3, Aether 1.24.4, Conflagration 0.18.2, Loot 3.2.1, Congregation 1.18.3, Corruption 1.19.3, Grindstone 1.19.4, Ouroboros 1.22.4, Horizon 1.7.1, Reach 1.6.3, Caltrop 0.10.3, Deadfall 0.12.3, Deathwatch 0.1.4, Palisade 0.7.3, Springald 0.10.3, Testudo 0.10.3 (2026-12-29): the preset arrows stay in one place
+- The two arrows beside the preset name stand at the ends of the box (they moved with the length of the name), so one spot steps through every preset. All the room beside the name steps; the name opens the list, as before. The other Rites already drew them there.
 
 ### Throng retired (2026-12-29)
 Moved to `retired/Throng`; out of `CMakeLists.txt`, `descriptions.cmake`, `DAW_SETUP.md`, `build-cantrips3.yml` and Build Set 4. Last version 1.3.1. The REAPER script's Choir and crowd chain starts with Chantry 2's Choir now, and its Alien and monster voice chain no longer offers Throng.
