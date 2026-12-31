@@ -140,7 +140,7 @@ BiomeFrame::BiomeFrame (BiomeProcessor& p)
       env (p, pEnv, "Environment")
 {
     enableLightMode (ritePalette);
-    const int iw[3] = { 92, 82, 118 };
+    const int iw[3] = { 86, 106, 130 };
     for (int i = 0, ix = 194; i < 3; ix += iw[i] + 4, ++i)
         isles[i] = key (kIslandNames[i], { ix, 15, iw[i], 26 }, [this, i] { proc.setParamFromUi (pIsland, (float) i); tick(); }, "The scenery. Your sounds stay.");
     int x = 54;

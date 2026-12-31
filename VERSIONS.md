@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 2.3.0 |
+| | | Biome | 2.4.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.4.0 (2026-12-31): three fantasy places
+- The three islands are new: **City wall** (gatehouse, market, fountain, a wizard's spire and a dragon over the roofs), **Forest falls** (a cliff and waterfall, an elder tree, glowing mushrooms, crystals and spirit lights) and **Mountain ruins** (snow peaks, broken walls and an arch, a rune circle, floating stones, a stone king and a frost dragon).
+- Camera views are named for each place, and `Island layout` sets out sounds to suit it.
+- A project saved with the old watch, harbour or shrine opens on the city, forest or ruins; its sounds keep their places.
+
 ### Biome 2.3.0 (2026-12-31): each sound bounces off the place
 - New early reflections, a small cousin of Atlas's: every sound bounces off the ground and the surfaces of its Environment, from where it stands. Canyon has two far walls, Cave a box, Hall a larger one, Streets the house fronts and a far one, Forest five trunks, Open Field and Swamp the ground only.
 - A one-shot keeps the reflections of the moment it fires; a loop's follow you as you walk and turn.

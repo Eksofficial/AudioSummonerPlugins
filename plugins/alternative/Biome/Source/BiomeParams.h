@@ -79,9 +79,9 @@ namespace bio
     inline const char* const kLoopNames[] = { "One-shots", "Loop" };
     inline const char* const kSpreadNames[] = { "In the middle", "Random in range" };
     inline const char* const kWhenNames[] = { "Day and night", "Day only", "Night only" };
-    inline const char* const kIslandNames[] = { "Old watch", "Harbour", "Frozen shrine" };
+    inline const char* const kIslandNames[] = { "City wall", "Forest falls", "Mountain ruins" };
 
-    // a new instance: the old watch's five places (silent until sounds are loaded)
+    // a new instance: the city wall's five places (silent until sounds are loaded)
     struct Start { int cat; bool loop; float level, den, rng, pit; bool spread; int when; float x, z, lift; };
     inline constexpr Start kStart[5] = {
         { cFire,    false,  0, 40,  9, 15, false, 0, -1.5f, -4.2f, 0.6f },
