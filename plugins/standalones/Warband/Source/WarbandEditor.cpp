@@ -1148,12 +1148,33 @@ void WarbandAudioProcessorEditor::styleChanged()
             c->repaint();
 }
 
+// 2.5.3: a little "v2!" sticker stuck on the end of the title: a scalloped paper edge, turned a few degrees.
+static void paintV2Sticker (juce::Graphics& g, juce::Point<float> c)
+{
+    const juce::Graphics::ScopedSaveState save (g);
+    g.addTransform (juce::AffineTransform::rotation (-0.24f, c.x, c.y));
+
+    juce::Path edge;
+    edge.addStar (c, 16, 11.6f, 13.2f);
+    g.setColour (juce::Colours::black.withAlpha (wt::light() ? 0.22f : 0.55f));
+    g.fillPath (edge, juce::AffineTransform::translation (0.8f, 1.6f));
+    const juce::Colour paper (0xfff7edd8);
+    g.setColour (paper);
+    g.fillPath (edge);
+    g.setColour (wt::brass);
+    g.fillEllipse (juce::Rectangle<float> (20.0f, 20.0f).withCentre (c));
+    g.setColour (paper);
+    g.setFont (grimoire::display (13.0f).boldened());
+    g.drawText ("v2!", juce::Rectangle<float> (28.0f, 18.0f).withCentre (c.translated (0.0f, -0.8f)), juce::Justification::centred, false);
+}
+
 void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
 {
     if (grimoire::on())
     {
         grimoire::background (g, getLocalBounds().toFloat());
         grimoire::title (g, "War", "band", juce::Rectangle<float> (20.0f, 12.0f, 200.0f, 40.0f), 32.0f);
+        paintV2Sticker (g, { 148.0f, 18.0f });
         g.setColour (wt::dim);
         g.setFont (grimoire::italic (16.0f));
        #ifdef SK_GRIMOIRE_STAND
