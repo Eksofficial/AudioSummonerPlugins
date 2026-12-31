@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 2.5.0 |
+| | | Biome | 2.5.1 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.5.1 (2026-12-31): desert pieces, snow and flames
+- Eight desert pieces (flat-roofed and domed houses, tower, arch, palm, cactus, pots, well), 29 in all; snow sits on the rims of the pines and on top of the trees; flames flicker. Still not loaded by the window.
+
 ### Biome 2.5.0 (2026-12-31): scenery pieces for picture import
 - `web/pieces.js`: 21 detailed scenery pieces in four palettes. The window does not load them yet, so nothing looks or sounds different.
 
