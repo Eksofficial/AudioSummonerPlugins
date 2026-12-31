@@ -113,7 +113,7 @@ namespace sgc
             { "Cavalry Charge",     { { pFury, 85 }, { pSpread, 70 }, { pWall, 40 }, { pWallDist, 30 }, { pArchers, 10 }, { pCavalry, 100 }, { pCavDist, 70 }, { pCavBear, 0 }, { pSiege, 0 }, { pSwell, 60 }, { pPitchSpread, 55 }, { pVariation, 65 }, { pMurmur, 15 }, { pHaze, 35 }, { pEcho, 30 }, { pArchBear, 15 }, { pWallBear, 10 } } },
             { "Duel",               { { pFar, 0 },  { pHaze, 30 }, { pMurmur, 10 },{ pFlow, 0 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 0 }, { pFury, 55 }, { pSpread, 10 }, { pWall, 40 }, { pWallDist, 6 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 15 }, { pEcho, 10 }, { pSwell, 50 }, { pPitchSpread, 25 }, { pVariation, 35 }, { pWallBear, -10 } } },
             { "Aftermath",          { { pFar, 20 },  { pMurmur, 55 }, { pHaze, 85 },{ pFlow, 0 }, { pRoar, 15 }, { pDrums, 0 }, { pHorns, 15 }, { pFury, 15 }, { pSpread, 80 }, { pWall, 25 }, { pWallDist, 140 }, { pArchers, 5 }, { pCavalry, 0 }, { pSiege, 10 },
-                                      { pSiegeDist, 260 }, { pReverb, 45 }, { pDecay, 4.0f }, { pLevel, 4.0f }, { pSwell, 30 }, { pPitchSpread, 60 }, { pVariation, 70 }, { pEcho, 45 }, { pArchBear, 30 }, { pWallBear, 20 } } },
+                                      { pSiegeDist, 260 }, { pReverb, 45 }, { pDecay, 4.0f }, { pLevel, 10.0f }, { pSwell, 30 }, { pPitchSpread, 60 }, { pVariation, 70 }, { pEcho, 45 }, { pArchBear, 30 }, { pWallBear, 20 } } },
             { "Night Raid",         { { pFar, 20 }, { pDrums, 0 }, { pHorns, 25 }, { pRoar, 30 }, { pFury, 50 }, { pSwell, 80 }, { pSpread, 60 }, { pWall, 60 }, { pWallDist, 35 }, { pArchers, 50 }, { pArchDist, 100 }, { pCavalry, 15 },
                                       { pCavBear, 80 }, { pSiege, 10 }, { pReverb, 30 }, { pPitchSpread, 50 }, { pVariation, 60 }, { pMurmur, 25 }, { pHaze, 35 }, { pEcho, 35 }, { pArchBear, -35 }, { pWallBear, 0 } } },
             { "Endless War",        { { pFar, 65 }, { pFlow, 0 }, { pRoar, 70 }, { pDrums, 60 }, { pFury, 100 }, { pSpread, 90 }, { pWall, 100 }, { pWallDist, 80 }, { pArchers, 70 }, { pArchDist, 160 }, { pCavalry, 55 },
@@ -151,7 +151,7 @@ namespace sgc
             { "Roar of Ten Thousand", { { pFar, 75 }, { pFlow, 0 }, { pFury, 85 }, { pRoar, 100 }, { pDrums, 40 }, { pSpread, 80 }, { pWall, 100 }, { pWallDist, 90 },
                                       { pArchers, 30 }, { pCavalry, 30 }, { pSiege, 0 }, { pReverb, 35 }, { pDecay, 3.0f }, { pSwell, 60 }, { pPitchSpread, 60 }, { pVariation, 70 }, { pMurmur, 15 }, { pHaze, 50 }, { pEcho, 40 }, { pArchBear, 30 }, { pWallBear, 20 } } },
             { "Field of the Wounded", { { pFar, 10 },  { pMurmur, 60 }, { pHaze, 80 },{ pFlow, 0 }, { pFury, 8 }, { pSwell, 20 }, { pRoar, 10 }, { pDrums, 0 }, { pHorns, 15 }, { pWall, 30 }, { pWallDist, 120 },
-                                      { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 5 }, { pSiegeDist, 280 }, { pReverb, 45 }, { pDecay, 4.2f }, { pLevel, 5 }, { pPitchSpread, 40 }, { pVariation, 50 }, { pEcho, 45 }, { pWallBear, 0 } } },
+                                      { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 5 }, { pSiegeDist, 280 }, { pReverb, 45 }, { pDecay, 4.2f }, { pLevel, 12 }, { pPitchSpread, 40 }, { pVariation, 50 }, { pEcho, 45 }, { pWallBear, 0 } } },
             { "Drummers' Duel",      { { pFlow, 1 }, { pWaveLen, 80 }, { pDrums, 100 }, { pDrumSync, 1 }, { pHorns, 35 }, { pRoar, 40 }, { pFury, 60 }, { pWall, 45 },
                                       { pArchers, 15 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 35 }, { pSwell, 50 }, { pPitchSpread, 40 }, { pVariation, 50 }, { pMurmur, 15 }, { pHaze, 40 }, { pEcho, 40 }, { pArchBear, 10 }, { pWallBear, 10 } } },
             { "Rout",               { { pFury, 70 }, { pTide, -55 }, { pEbb, 30 }, { pSpread, 70 }, { pWall, 40 }, { pWallDist, 60 }, { pArchers, 20 }, { pCavalry, 85 },
@@ -167,15 +167,24 @@ namespace sgc
             { "Pushed Back",           { { pFury, 65 }, { pTide, -100 }, { pEbb, 75 }, { pSpread, 55 }, { pWall, 90 }, { pWallDist, 50 }, { pCavalry, 50 }, { pHaze, 65 }, { pEcho, 55 }, { pSwell, 60 } } },
             { "Advance of the Host",   { { pFury, 60 }, { pTide, 100 }, { pEbb, 10 }, { pSpread, 45 }, { pWall, 100 }, { pWallDist, 25 }, { pDrums, 70 }, { pHorns, 55 }, { pHaze, 30 }, { pEcho, 20 }, { pSwell, 50 } } },
             { "Siege From The Rear",   { { pFury, 50 }, { pSiege, 90 }, { pSiegeDist, 60 }, { pSiegeBear, 170 }, { pWall, 40 }, { pWallDist, 150 }, { pWallBear, -150 }, { pArchers, 15 }, { pCavalry, 0 }, { pReverb, 40 }, { pDecay, 4.5f }, { pHaze, 55 } } },
-            { "Whisper Before Dawn",   { { pFar, 0 }, { pFlow, 0 }, { pFury, 3 }, { pSwell, 10 }, { pSpread, 20 }, { pMurmur, 100 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 5 }, { pWall, 10 }, { pWallDist, 200 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 55 }, { pDecay, 6.0f }, { pLevel, 6 }, { pHaze, 90 }, { pEcho, 55 } } },
+            { "Whisper Before Dawn",   { { pFar, 0 }, { pFlow, 0 }, { pFury, 3 }, { pSwell, 10 }, { pSpread, 20 }, { pMurmur, 100 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 5 }, { pWall, 10 }, { pWallDist, 200 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 55 }, { pDecay, 6.0f }, { pLevel, 8 }, { pHaze, 90 }, { pEcho, 55 } } },
             { "Close and Clear",       { { pFlow, 0 }, { pFury, 100 }, { pSwell, 85 }, { pSpread, 10 }, { pRoar, 100 }, { pMurmur, 0 }, { pWall, 100 }, { pWallDist, 8 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 12 }, { pDecay, 0.3f }, { pLevel, 0 }, { pHaze, 5 }, { pEcho, 0 } } },
             { "Short Wave, Fast Battle", { { pFlow, 1 }, { pWaveLen, 20 }, { pFury, 70 }, { pDrums, 80 }, { pDrumSync, 1 }, { pHorns, 60 }, { pRoar, 60 }, { pWall, 70 }, { pHaze, 45 } } },
             { "One Long Campaign",     { { pFlow, 1 }, { pWaveLen, 240 }, { pFury, 55 }, { pDrums, 60 }, { pHorns, 50 }, { pRoar, 50 }, { pWall, 60 }, { pWallDist, 120 }, { pSiege, 30 }, { pSiegeDist, 240 }, { pHaze, 60 }, { pEcho, 45 }, { pDecay, 5.0f } } },
             { "Battle Under Your Sound", { { pFromInput, 1 }, { pDry, 50 }, { pFury, 45 }, { pWall, 60 }, { pArchers, 20 }, { pCavalry, 15 }, { pHaze, 55 }, { pEcho, 35 }, { pSwell, 40 } } },
             { "Loaded Sounds Only",    { { pFromInput, 0 }, { pFury, 55 }, { pWall, 80 }, { pHaze, 50 }, { pEcho, 40 } } },
-            { "Safe Ceiling",          { { pFury, 90 }, { pSwell, 70 }, { pRoar, 90 }, { pDrums, 70 }, { pWall, 100 }, { pCeiling, -6 }, { pLevel, 6 }, { pHaze, 40 } } },
+            { "Safe Ceiling",          { { pFury, 90 }, { pSwell, 70 }, { pRoar, 90 }, { pDrums, 70 }, { pWall, 100 }, { pCeiling, -6 }, { pLevel, 3 }, { pHaze, 40 } } },
         };
         return p;
+    }
+
+    // does this factory preset say what the parameter should be? (and if so, what)
+    inline bool presetNames (int preset, int param, float* value = nullptr)
+    {
+        if (preset < 0 || preset >= (int) presets().size()) return false;
+        for (const auto& v : presets()[(size_t) preset].values)
+            if (v.first == param) { if (value != nullptr) *value = v.second; return true; }
+        return false;
     }
 
     // One line of help per parameter (hover tooltips).

@@ -568,14 +568,14 @@ void SiegeMap::paint (juce::Graphics& g)
         {
             g.setColour (skc::dim);
             g.setFont (skc::sans (8.5f));
-            g.drawText ("Set Journey or Walk Time to walk it", juce::Rectangle<float> (680.0f, 101.0f, 170.0f, 11.0f), juce::Justification::centredLeft, false);
+            g.drawText ("Set Journey or Walk Time to walk it", juce::Rectangle<float> (680.0f, 99.0f, 170.0f, 11.0f), juce::Justification::centredLeft, false);
         }
         if (haveView)
         {
             const char* const labels[3] = { "DRUMS", "HORNS", "ROAR" };
             const float vals[3] = { view.drum, view.horn, view.roar };
             g.setFont (skc::sans (8.5f, true));
-            const float left = expanded ? 680.0f : 204.0f, top = expanded ? 114.0f : 10.0f, wide = expanded ? 114.0f : 62.0f;
+            const float left = expanded ? 680.0f : 204.0f, top = expanded ? 28.0f : 10.0f, wide = expanded ? 114.0f : 62.0f;   // (big map: under the route, clear of the siege engines)
             for (int k = 0; k < 3; ++k)
             {
                 const float y = top + 15.0f * (float) k;
@@ -598,8 +598,8 @@ void SiegeMap::paint (juce::Graphics& g)
         g.setColour (skc::bg.withAlpha (0.85f));
         g.fillRoundedRectangle (strip, 6.0f);
         int have = 0, built = 0;
-        const float x0 = strip.getX() + 84.0f;
-        const float tw = (strip.getWidth() - 84.0f - 6.0f) / (float) Dsp::SLOTS;
+        const float x0 = strip.getX() + 100.0f;   // (clear of the YOUR SOUNDS label)
+        const float tw = (strip.getWidth() - 100.0f - 6.0f) / (float) Dsp::SLOTS;
         const juce::Colour bankColour[kBanks] = { skc::spark, skc::text, skc::steel, skc::brass, skc::rust, skc::rust, skc::brass, skc::steel, skc::brass, skc::rust };
         for (int bk = 0; bk < kBanks; ++bk)
             for (int k = 0; k < kBankCount[bk]; ++k)
@@ -623,7 +623,7 @@ void SiegeMap::paint (juce::Graphics& g)
             }
         g.setColour (skc::text);
         g.setFont (skc::title (9.5f));
-        g.drawText ("YOUR SOUNDS", juce::Rectangle<float> (strip.getX() + 8.0f, strip.getY() + 3.0f, 78.0f, 12.0f), juce::Justification::centredLeft, false);
+        g.drawText ("YOUR SOUNDS", juce::Rectangle<float> (strip.getX() + 8.0f, strip.getY() + 3.0f, 90.0f, 12.0f), juce::Justification::centredLeft, false);
         g.setColour (skc::dim);
         g.setFont (skc::sans (8.5f));
         g.drawText (built > 0 ? juce::String (have - built) + " + " + juce::String (built) + " input" : juce::String (have) + " of " + juce::String (Dsp::SLOTS),
@@ -632,7 +632,7 @@ void SiegeMap::paint (juce::Graphics& g)
         // Siegecraft makes no sounds of its own: say so in the strip until it has some
         if (have == 0)
         {
-            const auto hint = strip.withTrimmedLeft (92.0f).reduced (3.0f, 3.0f);
+            const auto hint = strip.withTrimmedLeft (102.0f).reduced (3.0f, 3.0f);
             g.setColour (skc::bg.withAlpha (0.92f));
             g.fillRoundedRectangle (hint, 3.0f);
             g.setColour (skc::dim);
@@ -1007,7 +1007,7 @@ namespace
     public:
         ExtrasPanel (SiegecraftProcessor& p, SiegecraftEditor& e)
             : proc (p), ed (e), reach (p, pReach, "Route Length"), sync (p, pDrumSync, "Drums on Tempo"), decay (p, pDecay, "Reverb Decay"),
-              lfe (p, p.lfeParam(), "LFE Send"), render ("RENDER 60 S")
+              lfe (p, p.lfeParam(), "LFE Send"), render ("RENDER"), length ("60 S")
         {
             for (int u = 0; u < kUnits; ++u)
             {
@@ -1015,14 +1015,16 @@ namespace
                 places.push_back (std::make_unique<Row> (p, unitBear (u), juce::String()));
             }
             render.onClick = [this] { ed.renderBed(); };
-            render.setTooltip ("Play the battle as it is set now, with your sounds, for 60 s offline and save it as a WAV to drag into your DAW: stereo, binaural with Headphones on, 5.1 or 7.1, like your track. With Lock Randomness on, the same take every time.");
+            render.setTooltip ("Play the battle as it is set now, with your sounds, offline and save it as a WAV to drag into your DAW: stereo, binaural with Headphones on, 5.1 or 7.1, like your track, at your song's tempo. The battle then winds down and its tail rings out, so the file runs a little longer than the length. With Lock Randomness on, the same take every time; off, a new one.");
+            length.setTooltip ("How long RENDER makes the battle: 30, 60, 120 or 240 s. Click to change it.");
+            length.onClick = [this] { ed.nextBedSeconds(); timerCallback(); };
             chip.readyText = "DRAG THE TAKE TO YOUR DAW";
             chip.busyText = "RENDERING...";
             chip.file = [this] { return ed.bedFile(); };
             chip.busy = [this] { return ed.bedBusy(); };
             for (auto& r : places) addAndMakeVisible (*r);
             for (juce::Component* c : { (juce::Component*) &reach, (juce::Component*) &sync, (juce::Component*) &decay, (juce::Component*) &lfe,
-                                        (juce::Component*) &render, (juce::Component*) &chip })
+                                        (juce::Component*) &render, (juce::Component*) &length, (juce::Component*) &chip })
                 addAndMakeVisible (c);
             setSize (582, 250);
             timerCallback();
@@ -1040,7 +1042,7 @@ namespace
             sync.setBounds (298, y, 272, 22);   y += 26;
             decay.setBounds (298, y, 272, 22);  y += 26 + 30;
             lfe.setBounds (298, y, 272, 22);    y += 30;
-            render.setBounds (298, y, 272, 28); y += 34;
+            render.setBounds (298, y, 180, 28); length.setBounds (486, y, 84, 28); y += 34;
             chip.setBounds (298, y, 272, 28);
         }
 
@@ -1058,6 +1060,7 @@ namespace
             const bool surround = proc.getOutputMode() >= 2;
             lfe.setDimmed (! surround, "5.1 / 7.1 only");
             render.setEnabled (! ed.bedBusy());
+            length.setButtonText (juce::String (ed.bedSeconds()) + " S");
             chip.readyText = ed.bedFile().existsAsFile() ? "DRAG THE TAKE TO YOUR DAW" : "NO TAKE YET: PRESS RENDER";
             chip.repaint();
         }
@@ -1069,7 +1072,7 @@ namespace
         ToggleRow sync;
         Row decay;
         Row lfe;
-        sk::ui::TextButton render;
+        sk::ui::TextButton render, length;
         sk::render::DragChip chip;
     };
 
@@ -1083,19 +1086,66 @@ namespace
         return defs;
     }
 
+    // "starter" on the tiles the starter kit filled (they read "sound", like anything without a name). It lies over the
+    // bank and lets every click through; the tile sizes are the bank's own (SkBank.h).
+    class StarterNames : public juce::Component
+    {
+    public:
+        StarterNames (SiegecraftProcessor& p, int labelWidth) : proc (p), labelW (labelWidth) { setInterceptsMouseClicks (false, false); }
+
+        void set (const sgc::Dsp::View& v)
+        {
+            std::array<bool, Dsp::SLOTS> now {};
+            for (int s = 0; s < Dsp::SLOTS; ++s)
+                now[(size_t) s] = v.slotFlag[(size_t) s] == 1
+                                  && proc.state->state.getProperty ("starterName" + juce::String (s), "").toString().isNotEmpty()
+                                  && proc.state->state.getProperty ("bankName" + juce::String (s), "").toString().isEmpty();
+            if (now != shown) { shown = now; repaint(); }
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            constexpr int gap = 4, playW = 14, widest = 5;
+            const int h = std::max (18, std::min (26, getHeight() / (int) kBanks));
+            const int w = (getWidth() - labelW - gap * widest) / widest;
+            g.setFont (skc::sans (9.0f));
+            for (int bk = 0; bk < kBanks; ++bk)
+                for (int k = 0; k < kBankCount[bk]; ++k)
+                {
+                    if (! shown[(size_t) (kBankFirst[bk] + k)]) continue;
+                    const auto t = juce::Rectangle<int> (labelW + k * (w + gap), bk * h, w, h - 2).toFloat();
+                    const auto a = t.reduced (4.0f, 2.0f).withTrimmedRight (26.0f).withTrimmedLeft ((float) playW);
+                    g.setColour (skc::panel.overlaidWith (skc::brass.withAlpha (0.22f)));
+                    g.fillRect (a);
+                    g.setColour (skc::dim);
+                    g.drawText ("starter", a, juce::Justification::centredLeft, true);
+                }
+        }
+
+    private:
+        SiegecraftProcessor& proc;
+        int labelW;
+        std::array<bool, Dsp::SLOTS> shown {};
+    };
+
     // What the old SOUNDS page held: Build From Input and the ten banks of your own sounds.
     class SoundsPanel : public juce::Component, private juce::Timer
     {
     public:
         SoundsPanel (SiegecraftProcessor& p, SiegecraftEditor& e)
             : typed (p), ed (e), fromInput (p, pFromInput, "Build From Input"), bank (p, bankDefs(), kSlotSeconds),
-              folder (p, folderTargets(), kSlots, kSlotSeconds), starter ("STARTER SOUNDS"),
+              folder (p, folderTargets(), kSlots, kSlotSeconds), names (p, 126), starter ("STARTER SOUNDS"), undo ("UNDO SOUNDS"),
               note ("FOLDER... points the banks at a folder of your own sounds: each bank takes what fits it (file names, folder names, how the sound behaves), RESHUFFLE picks others. Build From Input listens to this track and fills what is still empty. STARTER SOUNDS fills the empty tiles with a plain kit Siegecraft makes, to try it with. Drop files on a row or a tile to use your own: they always come first. The play mark on a full tile lets you hear it.")
         {
             starter.setTooltip ("Fill the empty tiles with the starter kit Siegecraft makes itself: sword clashes, arrows, impacts, hooves, siege crashes, war drums, horns, wind, a far army. Debris and Gate are left for your own samples. Sounds you loaded are kept.");
-            starter.onClick = [this] { ed.makeStarter(); };
+            starter.onClick = [this] { mark(); ed.makeStarter(); };
             addAndMakeVisible (starter);
-            folder.onChanged = [this] { bank.repaint(); };
+            undo.setTooltip ("Take back the last change to your sounds: a clear, a drop, a folder pick or the starter sounds. Up to three steps, while this window is open.");
+            undo.onClick = [this] { stepBack(); };
+            undo.setEnabled (false);
+            addAndMakeVisible (undo);
+            bank.onChanged = [this] { touched = true; };
+            folder.onChanged = [this] { touched = true; bank.repaint(); };
             bank.setLabelWidth (126);
             bank.cutter = sgc::cutter();     // 2.16.0: a file with several sounds in it fills several tiles, each from its own attack
             folder.cutter = sgc::cutter();
@@ -1104,6 +1154,7 @@ namespace
             addAndMakeVisible (fromInput);
             addAndMakeVisible (folder);
             addAndMakeVisible (bank);
+            addAndMakeVisible (names);   // (over the bank)
             addAndMakeVisible (note);
             bank.showNamesOnHover();
             constexpr int w = 640;   // (2.9.0: wider, for what plays each bank)
@@ -1119,14 +1170,68 @@ namespace
         {
             fromInput.setBounds (12, 10, 300, 22);
             starter.setBounds (getWidth() - 12 - 170, 8, 170, 26);
+            undo.setBounds (getWidth() - 12 - 170 - 8 - 112, 8, 112, 26);
             folder.setBounds (12, 38, getWidth() - 24, 28);
             bank.setBounds (12, 72, getWidth() - 24, 11 * 24);
+            names.setBounds (bank.getBounds());
             note.setBounds (12, 72 + 11 * 24 + 8, getWidth() - 24, noteH);
         }
         void paint (juce::Graphics& g) override { g.fillAll (skc::panel); }
 
+        // the sounds as they are now: what the next change can be taken back to (called as the panel opens, and before the starter sounds)
+        void mark() { commit(); now = take(); }
+        // the starter sounds went in
+        void changedElsewhere() { touched = true; }
+        // a folder dropped on the window
+        void dropFolder (const juce::StringArray& files) { folder.filesDropped (files, 0, 0); }
+
     private:
-        void timerCallback() override { update(); starter.setEnabled (! ed.starterBusy()); starter.setButtonText (ed.starterBusy() ? "MAKING..." : "STARTER SOUNDS"); }
+        struct Shot { std::vector<float> audio, meta; juce::StringArray props; };
+        static constexpr int kSteps = 3;
+
+        Shot take()
+        {
+            Shot s;
+            typed.readLatestMemory (s.audio, s.meta);
+            for (const char* key : { "bankName", "bankFiles", "bankFolder", "starterName" })
+                for (int i = 0; i < Dsp::SLOTS; ++i) s.props.add (typed.state->state.getProperty (key + juce::String (i), "").toString());
+            return s;
+        }
+        // several changes at once (a cleared row) are one step
+        void commit()
+        {
+            if (! touched) return;
+            touched = false;
+            steps.push_back (std::move (now));
+            if ((int) steps.size() > kSteps) steps.erase (steps.begin());
+            now = take();
+            undo.setEnabled (true);
+        }
+        void stepBack()
+        {
+            commit();
+            if (steps.empty()) return;
+            now = std::move (steps.back());
+            steps.pop_back();
+            if (now.meta.size() >= 2) typed.loadMemory (now.audio, now.meta);
+            int n = 0;
+            for (const char* key : { "bankName", "bankFiles", "bankFolder", "starterName" })
+                for (int i = 0; i < Dsp::SLOTS; ++i) typed.state->state.setProperty (key + juce::String (i), now.props[n++], nullptr);
+            std::vector<float> lens ((size_t) Dsp::SLOTS, 0.0f);   // (the tiles at once, also while the host runs no audio)
+            if (now.meta.size() >= 2 && now.meta[0] > 1000.0f)
+                for (int i = 0; i < Dsp::SLOTS && (size_t) (2 + i * 3) < now.meta.size(); ++i) lens[(size_t) i] = now.meta[(size_t) (2 + i * 3)] / now.meta[0];
+            bank.setLengths (lens);
+            bank.repaint();
+            undo.setEnabled (! steps.empty());
+        }
+
+        void timerCallback() override
+        {
+            commit();
+            update();
+            starter.setEnabled (! ed.starterBusy());
+            starter.setButtonText (ed.starterBusy() ? "MAKING..." : "STARTER SOUNDS");
+        }
         void update()
         {
             sgc::Dsp::View v;
@@ -1136,6 +1241,7 @@ namespace
             for (int i = 0; i < Dsp::SLOTS; ++i) { lens[(size_t) i] = v.slotLen[(size_t) i]; forged[(size_t) i] = v.slotFlag[(size_t) i] == 2; }
             bank.setLengths (lens);
             bank.setForged (forged);
+            names.set (v);
         }
 
         SiegecraftProcessor& typed;
@@ -1143,9 +1249,55 @@ namespace
         ToggleRow fromInput;
         sk::ui::SoundBank<SiegecraftProcessor> bank;
         sk::ui::FolderPicker<SiegecraftProcessor> folder;
-        sk::ui::TextButton starter;
+        StarterNames names;
+        sk::ui::TextButton starter, undo;
         sk::ui::Note note;
         int noteH = 30;
+        Shot now;
+        std::vector<Shot> steps;
+        bool touched = false;
+    };
+
+    // YOUR SOUNDS over the window: it stays until you close it (the cross button, a click beside it, or Escape), so you can go to
+    // your file browser and drag from it, and a folder scan carries on.
+    class SoundsSheet : public juce::Component
+    {
+    public:
+        SoundsSheet (SiegecraftProcessor& p, SiegecraftEditor& e) : panel (p, e), close ("CLOSE")
+        {
+            addAndMakeVisible (panel);
+            addAndMakeVisible (close);
+            close.onClick = [this] { setVisible (false); };
+            setWantsKeyboardFocus (true);
+        }
+        void open()
+        {
+            panel.mark();
+            setVisible (true);
+            toFront (true);
+        }
+        void resized() override
+        {
+            panel.setCentrePosition (getWidth() / 2, getHeight() / 2 + 14);
+            close.setBounds (panel.getRight() - 84, panel.getY() - 28, 84, 24);
+        }
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (juce::Colours::black.withAlpha (0.6f));
+            g.setColour (skc::brass);
+            g.drawRect (panel.getBounds().expanded (1), 1);
+        }
+        void mouseDown (const juce::MouseEvent& e) override { if (! panel.getBounds().contains (e.getPosition())) setVisible (false); }
+        bool keyPressed (const juce::KeyPress& k) override
+        {
+            if (k != juce::KeyPress::escapeKey) return false;
+            setVisible (false);
+            return true;
+        }
+        SoundsPanel panel;
+
+    private:
+        sk::ui::TextButton close;
     };
 }
 
@@ -1157,6 +1309,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
 {
     setMap (map);
     setTightRows();   // the FIELD card now holds six rows
+    setPosterArtHeight (42);   // (its first row touched the picture)
     map.onSounds = [this] { openSounds(); };
 
     // ---- the plate (860 x 212): Battle Flow on the left, Route on the right, the sounds button and the gear (plate coordinates)
@@ -1170,7 +1323,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pRoute, 1);
         cg->setListStyle (true);
-        routeList = plate (std::move (cg), { 672, 28, 172, 75 });
+        routeList = plate (std::move (cg), { 672, 28, 172, 69 });
     }
     // 2.14.0: what matters for a take, out of the gear panel and onto the plate's left column: headphones,
     // Lock Randomness (the same battle every time) and NEW BATTLE (a new one)
@@ -1258,16 +1411,40 @@ void SiegecraftEditor::openExtras()
 
 void SiegecraftEditor::openSounds()
 {
-    if (soundsButton == nullptr || soundsBox != nullptr) return;
-    soundsBox = &juce::CallOutBox::launchAsynchronously (std::make_unique<SoundsPanel> (typed, *this), getLocalArea (soundsButton, soundsButton->getLocalBounds()), this);
+    if (sheet == nullptr)
+    {
+        sheet = std::make_unique<SoundsSheet> (typed, *this);
+        addChildComponent (*sheet);
+        sheet->setBounds (getLocalBounds());
+    }
+    if (! sheet->isVisible()) static_cast<SoundsSheet*> (sheet.get())->open();
 }
+
+SiegecraftEditor::~SiegecraftEditor() = default;
 
 bool SiegecraftEditor::isInterestedInFileDrag (const juce::StringArray& files)
 {
-    for (auto& f : files) if (sk::render::isAudioFile (f)) return true;
+    for (auto& f : files) if (sk::render::isAudioFile (f) || juce::File (f).isDirectory()) return true;
     return false;
 }
 void SiegecraftEditor::fileDragEnter (const juce::StringArray&, int, int) { openSounds(); }
+void SiegecraftEditor::filesDropped (const juce::StringArray& files, int, int)
+{
+    openSounds();
+    for (auto& f : files)
+        if (juce::File (f).isDirectory()) { static_cast<SoundsSheet*> (sheet.get())->panel.dropFolder (files); return; }
+}
+
+int SiegecraftEditor::bedSeconds() const
+{
+    const int s = (int) typed.state->state.getProperty ("renderSeconds", 60);
+    return s == 30 || s == 120 || s == 240 ? s : 60;
+}
+void SiegecraftEditor::nextBedSeconds()
+{
+    const int s = bedSeconds();
+    typed.state->state.setProperty ("renderSeconds", s == 30 ? 60 : s == 60 ? 120 : s == 120 ? 240 : 30, nullptr);
+}
 
 // 2.14.0: STARTER SOUNDS: the kit is made on a thread (about 1 s at 48 kHz) and loaded by tick() on the message thread
 void SiegecraftEditor::makeStarter()
@@ -1285,15 +1462,19 @@ void SiegecraftEditor::makeStarter()
     });
 }
 
-// 2.14.0: RENDER: 60 s of the battle as set now (a private engine, offline), saved as a WAV for the drag chip
+// 2.14.0: RENDER: the battle as set now (a private engine, offline; SiegecraftRender.h), saved as a WAV for the drag chip
 // (2.17.0: in the track's own output: stereo, binaural with Headphones on, 5.1 or 7.1, not stereo only)
 void SiegecraftEditor::renderBed()
 {
     std::vector<float> params ((size_t) proc.numParams());
     for (int i = 0; i < proc.numParams(); ++i) params[(size_t) i] = proc.getParam (i);
     std::vector<float> a, m;
-    typed.readMemory (a, m);
-    const unsigned int sd = typed.currentSeed();
+    typed.readLatestMemory (a, m);   // (also sounds loaded while the host runs no audio)
+    // Lock Randomness on: the take you have; off: a new one each time (it gave the same file again)
+    const unsigned int sd = proc.getParam (typed.lockParam()) > 0.5f ? typed.currentSeed()
+                                                                      : (unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u;
+    const double bpm = typed.hostBpm.load();
+    const double seconds = (double) bedSeconds();
     const double rate = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0;
     const int pi = typed.getPresetIndex();
     const juce::String label = juce::isPositiveAndBelow (pi, typed.numPresets()) && ! typed.presetIsEdited() ? typed.presetName (pi) : juce::String ("Custom");
@@ -1303,10 +1484,17 @@ void SiegecraftEditor::renderBed()
     const juce::String layout = mode == sk::OutMode::surround71 ? " 7.1" : mode == sk::OutMode::surround51 ? " 5.1"
                               : mode == sk::OutMode::binaural ? " binaural" : "";
     const auto name = juce::File::createLegalFileName ("Siegecraft - " + label + layout + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S"));
-    bedJob.request ([params, a, m, sd, rate, folder, name, mode, lfe] (juce::File& out, const std::atomic<bool>& cancel)
+    bedJob.request ([params, a, m, sd, rate, bpm, seconds, folder, name, mode, lfe] (juce::File& out, const std::atomic<bool>& cancel)
     {
+        auto d = std::make_unique<sgc::Dsp>();
+        d->prepare (rate);
+        d->regenerate (sd);
+        sk::render::loadSlots (*d, a, m, rate);
+        d->memoryReady();
+        d->setOutput (mode, lfe);
+        const int chans = mode == sk::OutMode::surround71 ? 8 : (mode == sk::OutMode::surround51 ? 6 : 2);
         std::vector<std::vector<float>> ch;
-        if (! sk::render::renderBed<sgc::Dsp> (params, sd, rate, a, m, mode, lfe, kBedSeconds, cancel, ch)) return false;
+        if (! sgc::take::render (*d, params.data(), rate, bpm, seconds, chans, [&cancel] { return cancel.load(); }, ch)) return false;
         out = folder.getChildFile (name + ".wav");
         if (! sk::render::writeSpeakerWav (out, ch, rate)) return false;
         sk::render::pruneRenders (folder, 12);
@@ -1326,13 +1514,25 @@ void SiegecraftEditor::tick()
         }
         if (got)
         {
-            sgc::Dsp::View v;
-            const bool haveV = typed.copyView (v);
+            // what is in the tiles now, loads the engine has not taken in yet counted too (the window's picture of them is stale while
+            // the host runs no audio, and the starter sounds went over yours)
+            std::vector<float> a, m;
+            typed.readLatestMemory (a, m);
+            auto yours = [&m] (int s)
+            {
+                const auto i = (size_t) (2 + s * 3);
+                return i + 2 < m.size() && m[i] > 64.0f && std::lround (m[i + 2]) == 1;
+            };
             std::vector<sk::render::SlotLoad> loads;
             for (int s = 0; s < Dsp::SLOTS && s < (int) kit.audio.size(); ++s)
-                if (! kit.audio[(size_t) s].empty() && ! (haveV && v.slotFlag[(size_t) s] == 1))   // never over a sound you loaded
+                if (! kit.audio[(size_t) s].empty() && ! yours (s))   // never over a sound you loaded
                     loads.push_back ({ s, std::move (kit.audio[(size_t) s]), kit.rate, kit.peak[(size_t) s] });
-            if (! loads.empty()) sk::render::setMemorySlots (typed, loads);
+            if (! loads.empty())
+            {
+                sk::render::setMemorySlots (typed, loads);
+                for (const auto& l : loads) typed.state->state.setProperty ("starterName" + juce::String (l.slot), "starter", nullptr);
+                if (sheet != nullptr) static_cast<SoundsSheet*> (sheet.get())->panel.changedElsewhere();
+            }
         }
     }
     // (2.14.0: Route does nothing until you walk it: dimmed, still clickable)

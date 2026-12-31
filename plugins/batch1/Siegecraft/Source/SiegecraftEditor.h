@@ -5,6 +5,7 @@
 #include "SkBank.h"
 #include "SkRender.h"
 #include "SiegecraftStarter.h"
+#include "SiegecraftRender.h"
 #include <memory>
 
 //==============================================================================
@@ -79,10 +80,11 @@ class SiegecraftEditor : public sk::ui::Editor, public juce::FileDragAndDropTarg
 public:
     explicit SiegecraftEditor (SiegecraftProcessor& p);
 
-    // files dragged over the window open the sounds panel; drop them on a row or a tile there
+    // files or a folder dragged over the window open the sounds panel; drop files on a row or a tile there
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
     void fileDragEnter (const juce::StringArray& files, int x, int y) override;
-    void filesDropped (const juce::StringArray&, int, int) override {}
+    void filesDropped (const juce::StringArray& files, int x, int y) override;
+    ~SiegecraftEditor() override;
 
 private:
     void tick() override;
@@ -97,7 +99,8 @@ public:
     bool starterBusy() const { return starterJob.busy(); }
     bool bedBusy() const { return bedJob.busy(); }
     juce::File bedFile() const { return bedJob.latest(); }
-    static constexpr double kBedSeconds = 60.0;
+    int bedSeconds() const;        // the length RENDER makes: 30, 60, 120 or 240 s, saved with the session
+    void nextBedSeconds();
 
 private:
     struct StarterResult { juce::CriticalSection lock; bool ready = false; sgc::starter::Kit kit; };
@@ -112,5 +115,6 @@ private:
     juce::Component* journeyDial = nullptr;
     juce::Component* gearButton = nullptr;
     juce::Component* soundsButton = nullptr;
-    juce::Component::SafePointer<juce::CallOutBox> soundsBox;
+    // YOUR SOUNDS stands over the window until you close it (it was a pop-up that shut when you switched to your file browser)
+    std::unique_ptr<juce::Component> sheet;
 };

@@ -38,7 +38,7 @@
    "steps": [
     "Windows: copy **Siegecraft.vst3** from the Windows folder into C:\\Program Files\\Common Files\\VST3, then rescan plugins in your DAW. macOS (beta, Apple silicon): copy **Siegecraft.vst3** from the macOS folder into ~/Library/Audio/Plug-Ins/VST3, and see \"macOS - read me first.txt\".",
     "Put Siegecraft on a stereo track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output may be stereo, 5.1 or 7.1. The track can be silent: once the banks have sounds, the battle plays while your timeline moves.",
-    "First test: choose the preset **The Battle Unfolds**, then press **YOUR SOUNDS...**. Drop a few sound files on the Steel row, the Drums row and the Ambience row, or press **FOLDER...** and pick a folder of your own sounds: Siegecraft sorts them into the banks by their names and by how they sound. To try it before you have sounds, press **STARTER SOUNDS**. Then close the popup.",
+    "First test: choose the preset **The Battle Unfolds**, then press **YOUR SOUNDS...**. Drop a few sound files on the Steel row, the Drums row and the Ambience row, or press **FOLDER...** and pick a folder of your own sounds: Siegecraft sorts them into the banks by their names and by how they sound. To try it before you have sounds, press **STARTER SOUNDS**. **YOUR SOUNDS** stays over the window while you go to your file browser and back; close it with **CLOSE**, a click beside it, or Escape.",
     "Press play. The map shows each sound as it happens. With the timeline stopped the battle falls silent and the map says PRESS PLAY IN YOUR DAW (switch **Follow Timeline** off to play it anyway; the standalone app and RENDER always play). Raise **Fury** to make the whole battle fiercer, or drag a regiment on the map to move it. The small map shows only the essentials; press the expand button in its corner for the full map with distances, legend and gauges.",
     "Or leave **Build From Input** on and play drums, hits and ambience into the track. Siegecraft builds its banks from what it hears."
    ]
@@ -63,7 +63,7 @@
   {
    "title": "The controls",
    "paras": [
-    "The window is a plate over a row of six cards (The Lines, The Fury, The Host, The March, The Field, The Spoils). On the plate: the battle map, **Battle Flow** (Endless or Waves, default Waves) on the left, with **FURY NOW** (how fierce the battle is at this moment), **Headphones**, **Lock Randomness** and **NEW BATTLE** under it, and **Route** (Advance, Flank Left, Flank Right) on the right, with **Inside Walls** and **Follow Timeline** under it. The sound strip under the map says when Siegecraft is listening to the track and how loud the input is; the footer shows the input level, how many sounds the banks hold and whether the battle is locked. Hover over the map for a reminder that it can be dragged. Drag a regiment to set its distance and bearing; drag YOU along the dotted route to set Journey (not while Walk Time is above 0); double-click resets. **Endless** rages on with Swell. **Waves** repeats muster, clash, melee, falter and lull. **YOUR SOUNDS...** (or clicking the map's sound strip, or dropping files on the window) opens the banks. The gear opens the extras below (with Reverb Decay and RENDER), and the button beside it blows the map up to fill the window (and back)."
+    "The window is a plate over a row of six cards (The Lines, The Fury, The Host, The March, The Field, The Spoils). On the plate: the battle map, **Battle Flow** (Endless or Waves, default Waves) on the left, with **FURY NOW** (how fierce the battle is at this moment), **Headphones**, **Lock Randomness** and **NEW BATTLE** under it, and **Route** (Advance, Flank Left, Flank Right) on the right, with **Inside Walls** and **Follow Timeline** under it. The sound strip under the map says when Siegecraft is listening to the track and how loud the input is; the footer shows the input level, how many sounds the banks hold and whether the battle is locked. Hover over the map for a reminder that it can be dragged. Drag a regiment to set its distance and bearing; drag YOU along the dotted route to set Journey (not while Walk Time is above 0); double-click resets. **Endless** rages on with Swell. **Waves** repeats muster, clash, melee, falter and lull. **YOUR SOUNDS...** (or clicking the map's sound strip, or dragging files or a folder onto the window) opens the banks; drop files on a row or a tile. The gear opens the extras below (with Reverb Decay and RENDER), and the button beside it blows the map up to fill the window (and back)."
    ],
    "table": {
     "cols": [
@@ -100,7 +100,7 @@
      [
       "Journey",
       "0–100 %",
-      "Where you stand on your route through the battlefield: 0 at the start, 100 at the end. The regiments stay put and you walk past them. Automate it, or use Walk Time."
+      "Where you stand on your route through the battlefield: 0 at the start, 100 at the end. The regiments stay put and you walk past them. Automate it, or use Walk Time. You move smoothly, so automating it does not bend the pitch of the battle; a big leap cuts you there."
      ],
      [
       "Route",
@@ -125,7 +125,7 @@
      [
       "Walk Time",
       "0–120 s",
-      "Walk the route by itself, there and back, in this many seconds each way. 0 = you place yourself with Journey."
+      "Walk the route by itself, there and back, in this many seconds each way. 0 = you place yourself with Journey. Change it while you walk and you keep your place; set it to 0 and you walk back to where Journey puts you."
      ],
      [
       "Tide",
@@ -255,12 +255,12 @@
      [
       "Ceiling",
       "-12–0 dB",
-      "Maximum output level (look-ahead limiter)."
+      "Maximum output level (look-ahead limiter). A single close hit that stands far over it is rounded off first, so it does not pull the whole mix down. Presets leave it as you set it; Safe Ceiling is the one that sets it (-6 dB), and the next preset gives yours back."
      ],
      [
       "Build From Input",
       "on / off",
-      "Siegecraft listens to its track and builds its banks from what it hears: hits become steel, impacts, hooves, drums and siege booms, pads and tones become horns and the ambience, noise becomes arrows in flight; renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds."
+      "Siegecraft listens to its track and builds its banks from what it hears: hits become steel, impacts, hooves, drums and siege booms, pads and tones become horns and the ambience, noise becomes arrows in flight; renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds. Presets leave it as you set it, except the two about it (Battle Under Your Sound, Loaded Sounds Only)."
      ],
      [
       "Haze",
@@ -278,7 +278,13 @@
       "A battle beyond the battle: your own steel, impacts, hooves and siege far behind the regiments, dark, wet and wide, over a low tread of feet and hooves. It thickens with Fury and gives way under the hits in front. 0 = none."
      ]
     ]
-   }
+   },
+   "figures": [
+    {
+     "src": "Siegecraft/map.png",
+     "caption": "The map blown up to fill the window"
+    }
+   ]
   },
   {
    "title": "Gear popup and Your Sounds",
@@ -327,7 +333,7 @@
      [
       "Lock Randomness (on the map, left)",
       "off / on",
-      "Every playback from the same point is the same battle."
+      "Every press of play is the same battle from its beginning, and a loop or a jump back on the timeline starts it again."
      ],
      [
       "NEW BATTLE (on the map, left)",
@@ -335,14 +341,19 @@
       "Rolls new random choices for every sound."
      ],
      [
-      "RENDER 60 S",
-      "button",
-      "Plays the battle as set now for 60 s offline and saves a WAV like your track (stereo, binaural with Headphones on, 5.1 or 7.1); drag it from the chip below onto a track (right-click to save a copy). With Lock Randomness on, the same take every time."
+      "RENDER",
+      "30 / 60 / 120 / 240 s (60)",
+      "Plays the battle as set now offline, at your song's tempo, and saves a WAV like your track (stereo, binaural with Headphones on, 5.1 or 7.1); drag it from the chip below onto a track (right-click to save a copy). After the chosen length the battle winds down and its tail rings out. With Lock Randomness on, the same take every time; off, a new one."
      ],
      [
       "STARTER SOUNDS",
       "button",
-      "Fills the empty tiles with a kit of modelled sounds: struck blades, drum skins and hooves, horns blown through a tube, siege blasts, arrows, wind and a far army. Debris and Gate stay empty for your own recordings. Sounds you loaded are kept."
+      "Fills the empty tiles with a kit of modelled sounds: struck blades, drum skins and hooves, horns blown through a tube, siege blasts, arrows, wind and a far army. Debris and Gate stay empty for your own recordings. Sounds you loaded are kept. Its tiles read starter."
+     ],
+     [
+      "UNDO SOUNDS",
+      "button",
+      "Takes back the last change to your sounds (a clear, a drop, a folder pick, the starter sounds), up to three steps, while the window is open."
      ],
      [
       "Build From Input",
@@ -366,7 +377,17 @@
      ]
     ]
    },
-   "note": "Files: wav, aif, aiff, flac, ogg, mp3, m4a, caf, wma. Sounds built from input show paler."
+   "note": "Files: wav, aif, aiff, flac, ogg and mp3 on both systems; m4a and caf on macOS only; wma on Windows only. Drag caf and wma files onto a tile (the file window does not list them). Sounds built from input show paler.",
+   "figures": [
+    {
+     "src": "Siegecraft/sounds.png",
+     "caption": "Your Sounds, filled with the starter kit"
+    },
+    {
+     "src": "Siegecraft/gear.png",
+     "caption": "The gear panel"
+    }
+   ]
   },
   {
    "title": "Presets and tips",
@@ -381,7 +402,7 @@
     "For a story, use Waves and set Wave Length to the length of your cue.",
     "To walk the front, set Route and Walk Time, or automate Journey. Tide pushes the fight toward or away.",
     "For a distant war, raise Haze and Distant Echo, add Reverb and Decay and lift Battle Level (try War in the Far Hills).",
-    "Turn on Lock Randomness before you bounce so playback repeats, or use RENDER 60 S in the gear panel.",
+    "Turn on Lock Randomness before you bounce so playback repeats, or use RENDER in the gear panel.",
     "Press the expand button in the map's corner to read distances, the colour legend, Tide, and the drums, horns and roar meters."
    ],
    "note": "Undo and Redo (Ctrl/Cmd + Z) step back through what you did in the window, not host automation."
@@ -402,59 +423,50 @@
    ]
   },
   {
-   "title": "Presets and version 2.17.0",
+   "title": "Presets and version 2.18.0",
    "paras": [
-    "**47 presets** ship with Siegecraft 2.17.0."
+    "**47 presets** ship with Siegecraft 2.18.0."
    ],
-   "bullets": [
-    "Init",
-    "Shield Wall Clash",
-    "Distant Siege",
-    "Arrow Storm",
-    "Castle Breach",
-    "Cavalry Charge",
-    "Duel",
-    "Aftermath",
-    "Night Raid",
-    "Endless War",
-    "Siege Engines Only",
-    "Skirmish at Dawn",
-    "Gate Battering",
-    "Trebuchet Barrage",
-    "Tournament Melee",
-    "Ambush in the Forest",
-    "Last Stand",
-    "Boarding the Ship",
-    "Raid on the Village",
-    "War in the Far Hills",
-    "March Through the Lines",
-    "Flanking the Wall",
-    "The Tide Turns",
-    "Besieged",
-    "The Battle Unfolds",
-    "War Drums at Dawn",
-    "Horns of the Host",
-    "Roar of Ten Thousand",
-    "Field of the Wounded",
-    "Drummers' Duel",
-    "Rout",
-    "Arena Gladiators",
-    "March To The Gates",
-    "Uniform Drilled Line",
-    "Ragged Mob, Wild Pitch",
-    "Flank Left, Slow Walk",
-    "Flank Right, Short Dash",
-    "Pushed Back",
-    "Advance of the Host",
-    "Siege From The Rear",
-    "Whisper Before Dawn",
-    "Close and Clear",
-    "Short Wave, Fast Battle",
-    "One Long Campaign",
-    "Battle Under Your Sound",
-    "Loaded Sounds Only",
-    "Safe Ceiling"
-   ]
+   "table": {
+    "cols": [
+     "Kind",
+     "Presets"
+    ],
+    "rows": [
+     [
+      "Great battles",
+      "The Battle Unfolds, Init, Endless War, Last Stand, Roar of Ten Thousand, Besieged, The Tide Turns, Rout, Advance of the Host, Pushed Back, One Long Campaign, Short Wave, Fast Battle, Ragged Mob, Wild Pitch, Uniform Drilled Line"
+     ],
+     [
+      "Close combat",
+      "Shield Wall Clash, Duel, Tournament Melee, Arena Gladiators, Boarding the Ship, Close and Clear"
+     ],
+     [
+      "Arrows, horses, raids",
+      "Arrow Storm, Cavalry Charge, Ambush in the Forest, Raid on the Village, Night Raid, Skirmish at Dawn"
+     ],
+     [
+      "Siege and walls",
+      "Castle Breach, Gate Battering, Trebuchet Barrage, Siege Engines Only, Siege From The Rear, Distant Siege"
+     ],
+     [
+      "Drums and horns",
+      "War Drums at Dawn, Horns of the Host, Drummers' Duel"
+     ],
+     [
+      "Far off and quiet",
+      "War in the Far Hills, Aftermath, Field of the Wounded, Whisper Before Dawn"
+     ],
+     [
+      "Walking the battle",
+      "March Through the Lines, March To The Gates, Flanking the Wall; Flank Left, Slow Walk; Flank Right, Short Dash"
+     ],
+     [
+      "About one control",
+      "Battle Under Your Sound, Loaded Sounds Only, Safe Ceiling"
+     ]
+    ]
+   }
   },
   {
    "title": "Dark and Light",
@@ -465,7 +477,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Siegecraft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.17.0."
+    "Siegecraft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.18.0."
    ]
   }
  ],

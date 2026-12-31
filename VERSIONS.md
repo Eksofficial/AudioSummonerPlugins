@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.3 | Loot | 3.2.1 |
 | Beastiary | 1.37.2 | Lich | 4.1.0 |
-| Siegecraft | 2.17.0 |  |  |
+| Siegecraft | 2.18.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.16.0 |
 | Hearth | 1.5.1 | Mimic | 1.17.1 |
@@ -216,6 +216,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Biome 1.9.0 (2026-12-30): follows the timeline, and full names on hover
 - FOLLOW TIMELINE (new, on by default, presets leave it alone): Biome plays only while the DAW's timeline moves; stopped, it fades and the room rings out. The standalone app always plays. A project saved before this opens with it on.
 - Resting on a tile in SOUNDS shows the full name of every file in it, with or without the help tips.
+
+### Siegecraft 2.18.0 (2026-12-31): the audit's fixes
+- Journey automation no longer warbles the pitch of the battle: you move smoothly (at most 40 m/s, or what a short Walk Time needs); a big leap cuts you there. Walk Time changes no longer teleport you, and turning it off walks you back.
+- Loading, clearing or switching Headphones while it plays no longer clicks or restarts the battle: it fades for 5 ms, and sounds whose tile did not change carry on. Loaded sounds are level-matched before they are first heard (it took 3 s).
+- Drums on Tempo sounds the same at any buffer size. With Lock Randomness on, a loop or a jump back starts the battle again. A siege shell with no Flight sound no longer lands at once. A stopped timeline rests the meters.
+- A single close hit is rounded off before the limiter, so it no longer pulls the mix (and your Dry) down. Aftermath, Field of the Wounded and Whisper Before Dawn are louder; Safe Ceiling is a little quieter.
+- Safe Ceiling now sets the -6 dB Ceiling (and the next preset gives yours back). Presets leave Build From Input as you set it, except the two about it.
+- YOUR SOUNDS stays open over the window (it closed when you switched to another app) and takes a dragged folder. New UNDO SOUNDS. Starter tiles read "starter". STARTER SOUNDS no longer goes over sounds loaded while the host runs no audio.
+- RENDER: 30, 60, 120 or 240 s, at the song's tempo, ending with the battle's tail; a new take each time unless Lock Randomness is on.
+- Window: three crowded spots given room; the big map's meters moved clear of the siege engines.
+- Manual: pictures of Your Sounds, the gear panel and the big map; the preset list is grouped; file types listed per system.
 
 ### Siegecraft 2.17.0 (2026-12-30): RENDER and Dry follow the track
 - RENDER 60 S writes what the track plays: stereo, binaural with Headphones on, 5.1 or 7.1 (WAV speaker order, LFE Send included). It wrote stereo only and ignored Headphones. Quad and 5.0 tracks render as 5.1. (Kit: new, opt-in `sk::render::renderBed` and `writeSpeakerWav`; other plugins' renders are unchanged.)
