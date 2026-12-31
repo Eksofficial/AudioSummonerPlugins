@@ -82,6 +82,40 @@ int main()
         CHECK (fin, "finite in layout %d", (int) m);
         if (m != sk::OutMode::binaural) CHECK (rear > 0.05 * front, "rear channels used in layout %d", (int) m);
     }
+    // every Environment: finite, under the ceiling, and Room adds the place; with Room at 0 the Environment changes nothing
+    {
+        auto w = defs(); w[pActivity] = 150;
+        auto dry = w; dry[pRoom] = 0;
+        R first;
+        for (int e = 0; e < 7; ++e)
+        {
+            auto a1 = w; a1[pEnv] = (float) e; a1[pRoom] = 100; auto a0 = dry; a0[pEnv] = (float) e;
+            const R wet = run (a1, 20), none = run (a0, 20); if (e == 0) first = none;
+            const double gain = 20.0 * std::log10 (rms (wet.L, 0, wet.L.size()) / rms (none.L, 0, none.L.size()));
+            std::printf ("env %d: Room 100 adds %.1f dB, peak %.3f\n", e, gain, wet.peak);
+            CHECK (wet.fin && wet.peak <= 0.9, "env %d peak %.3f", e, wet.peak);
+            CHECK (gain > (e == 0 ? 0.1 : 0.3) && gain < 9.0, "env %d: room adds %.1f dB", e, gain);
+            CHECK (none.L == first.L && none.R == first.R, "env %d: Room 0 is dry", e);
+        }
+    }
+    // the reflections come from where the sound stands, and walking past a loop never clicks
+    {
+        sk::Spatial sp; sp.prepare (SR); room::Set l, r;
+        room::work (l, 6, sp, SR, 16000, -8, 1, -3, 0, 0, 0); room::work (r, 6, sp, SR, 16000, 8, 1, -3, 0, 0, 0);
+        CHECK (l.n == 4 && r.n == 4 && l.t[1].delay != r.t[1].delay, "a moved sound has other reflections (%d %d)", l.t[1].delay, r.t[1].delay);
+        Dsp d; d.prepare (SR); loop (d, 6, 4.0, 100.0); ready (d);
+        auto pp = defs(); for (int k = 0; k < kSounds; ++k) pp[(size_t) (pOn0 + k)] = k == 6; pp[pEnv] = 3; pp[pRoom] = 100; pp[pLvl0 + 6] = 0; pp[pRng0 + 6] = 100;
+        d.setParams (pp.data()); d.reset();
+        double o[8], last = 0, still = 0, walking = 0;
+        for (long i = 0; i < 6 * 48000; ++i)
+        {
+            if (i >= 3 * 48000 && i % 2400 == 0) { pp[pEarX] += 0.15f; pp[pYaw] += 2.0f; d.setParams (pp.data()); }
+            d.process (0, 0, o); const double step = std::abs (o[0] - last); last = o[0];
+            if (i > 48000 && i < 3 * 48000) still = std::max (still, step); else if (i >= 3 * 48000) walking = std::max (walking, step);
+        }
+        std::printf ("largest step: standing %.5f, walking %.5f\n", still, walking);
+        CHECK (walking < still * 2.0, "walking clicks");
+    }
     // cost
     const auto t0 = std::chrono::steady_clock::now(); run (hi, 20, sk::OutMode::surround71); const double sec = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
     std::printf ("cost: %.0f x real time (7.1, busy)\n", 20.0 / sec); CHECK (20.0 / sec > 15.0, "too slow");

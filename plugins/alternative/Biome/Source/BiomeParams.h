@@ -155,8 +155,8 @@ namespace bio
         if (i < pEnv) return "How wide a loop is: 0 comes from its place alone, 100 spreads to both sides of it.";
         switch (i)
         {
-            case pEnv:       return "The kind of place: sets the size, the decay and the damping of the reverb.";
-            case pRoom:      return "How much of the place you hear.";
+            case pEnv:       return "The kind of place: the surfaces your sounds bounce off, and the size, decay and damping of the reverb.";
+            case pRoom:      return "How much of the place you hear: the first echoes off its surfaces, and its reverb.";
             case pAir:       return "How much the air eats the highs of far sounds.";
             case pVariation: return "How different each play is: pitch, volume, and how much of the sound is played. 0 always plays the whole sound.";
             case pActivity:  return "Every sound's density together. 100 is as set.";

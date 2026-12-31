@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 2.2.0 |
+| | | Biome | 2.3.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.3.0 (2026-12-31): each sound bounces off the place
+- New early reflections, a small cousin of Atlas's: every sound bounces off the ground and the surfaces of its Environment, from where it stands. Canyon has two far walls, Cave a box, Hall a larger one, Streets the house fronts and a far one, Forest five trunks, Open Field and Swamp the ground only.
+- A one-shot keeps the reflections of the moment it fires; a loop's follow you as you walk and turn.
+- The tail is now diffused, and Room is much louder: at its default of 35 the place sits about 11 to 17 dB under the dry sounds (it was about 24 to 28 dB under, measured on test tones), at 100 about 3 to 10 dB under.
+- A project saved before this will sound wetter at the same Room setting.
+
 ### Biome 2.2.0 (2026-12-31): a wide Rite, mostly island
 - The window is a wide Rite (880 x 640). Header: the three islands, undo and redo, presets, the gear, help. Foot: Activity, Variation, Height, Room, Air, Level, then Environment, Sounds and New Roll. The island takes 68% of the window (55% in 2.1.0).
 - The gear holds Ceiling, Headphones, Follow Timeline, Lock Randomness and Light mode. The header has no bypass button (the host's bypass still works).

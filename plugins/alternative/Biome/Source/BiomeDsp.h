@@ -10,7 +10,8 @@
 //          played, and what comes back comes with another pitch, level, bearing and distance. Voices and Footsteps of a layer take turns.
 //   Loops: a loop (a bed below) plays sections of 8 to 20 s, crossfaded over 3 s, always the part unheard for longest; a stereo file keeps its
 //          sides, a mono one plays another section on each side. A short one (under 12 s) is a seamless loop, one side 37 % round from the other.
-//   Everything goes to one bus (stereo, binaural, 5.1 or 7.1 by SkSpatial), a reverb sized by the Environment, and a limiter.
+//   Everything goes to one bus (stereo, binaural, 5.1 or 7.1 by SkSpatial), with each sound's early reflections (BiomeRoom.h) and a diffused
+//   reverb sized by the Environment, then a limiter. Room sets how much of both.
 //
 // Nothing is generated. With no sound in a layer, the layer is silent. The view hands the editor every live voice (bearing, distance, level)
 // so the window can show the simulation: you in the middle, the sounds where they are.
@@ -19,6 +20,7 @@
 #include "SkSpatial.h"
 #include "BiomeParams.h"
 #include "BiomePrep.h"
+#include "BiomeRoom.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -62,6 +64,8 @@ namespace bio
             spatial.prepare (sr);
             limiter.prepare (sr);
             reverb.prepare (sr, 2.0, 7717u);
+            reverb.setDiffusion (0.6);
+            echoes.prepare (sr);
             for (auto& v : voices) v = Voice();
             for (auto& b : beds) b = Bed();
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
@@ -74,7 +78,9 @@ namespace bio
         {
             for (auto& v : voices) v.on = false;
             for (auto& b : beds) { b.on = false; b.rise = 0.0; }
-            reverb.reset(); limiter.reset();
+            reverb.reset(); limiter.reset(); echoes.clear();
+            for (auto& p : bedEcho) p.clear();
+            moved = true;   // the loops find their reflections again
             level = 0.0; fired = 0; for (auto& f : flash) f = 0.0f;
             for (auto& p : playLog) p = Play();
             clock = 0; duck = 1.0; ducking = false; snap = true;
@@ -84,7 +90,7 @@ namespace bio
         // A new roll: other times, places and cuts, from now on (what is sounding ends by itself). The times are drawn at the next sample, when the
         // engine has the real settings (after a restart it still holds the defaults here).
         void regenerate (unsigned int s) { seed = s ? s : 1u; rng.seed (seed); bedRng.seed (seed ^ 0x5bd1e995u); newRoll = true; }
-        void setOutput (sk::OutMode m, double lfe) { spatial.setLfe (lfe); if (m != spatial.mode()) { spatial.setMode (m); moved = true; } }
+        void setOutput (sk::OutMode m, double lfe) { spatial.setLfe (lfe); if (m != spatial.mode()) { spatial.setMode (m); moved = true; echoes.clear(); for (auto& v : voices) v.echo.n = 0; } }
         // Follow Timeline: in a host with a timeline (setHostClock; not the standalone app, not a render) it plays only while that moves
         void setTransport (double, double, bool playing) { hostPlaying = playing; }
         void setHostClock (bool b) { hostClock = b; }
@@ -142,7 +148,7 @@ namespace bio
             if (newRoll) roll();
             const bool still = halted();
             if (moved) place();
-            if (snap) { snap = false; lvlNow = lvlTgt; bedNow = bedG; if (still) bedNow = {}; wideNow = bedWide; roomNow = roomG; outNow = outG; bedPanL = bedTgtL; bedPanR = bedTgtR; }
+            if (snap) { snap = false; lvlNow = lvlTgt; bedNow = bedG; if (still) bedNow = {}; wideNow = bedWide; roomNow = roomG; echoNow = echoG; outNow = outG; bedPanL = bedTgtL; bedPanR = bedTgtR; }
             ++clock;
             sk::Bus bus, tail;
             spatial.begin (bus); spatial.begin (tail);
@@ -176,6 +182,8 @@ namespace bio
                 v.lp += v.lpC * (x - v.lp);
                 const double s = v.lp * v.gain * f * lvlNow[(size_t) v.layer];
                 bus.add (s, v.pan);
+                v.elp += echoC * (s - v.elp);
+                echoes.add (v.elp, v.echo, bus.n);
                 send += s * v.send;
                 if (v.pos >= v.endAt || v.pos >= (double) v.len) v.on = false;
             }
@@ -185,16 +193,23 @@ namespace bio
             {
                 const auto B = (size_t) b;
                 bedNow[B] += ((still ? 0.0 : bedG[B]) - bedNow[B]) * kGlide; wideNow[B] += (bedWide[B] - wideNow[B]) * kGlide;
-                if (bedNow[B] < 1.0e-5) { bedLvlNow[B] *= 0.9995; if (bedG[B] <= 0.0) { beds[B].on = false; beds[B].rise = 0.0; } continue; }
+                if (bedNow[B] < 1.0e-5) { if (bedEcho[B].has && bedG[B] <= 0.0) bedEcho[B].clear(); bedLvlNow[B] *= 0.9995; if (bedG[B] <= 0.0) { beds[B].on = false; beds[B].rise = 0.0; } continue; }
                 double l = 0.0, r = 0.0;
                 if (! bedRead (b, l, r)) { bedLvlNow[B] *= 0.9995; continue; }
                 const double g = bedNow[B], w = wideNow[B], mono = 0.5 * (l + r);
                 l = mono + w * (l - mono); r = mono + w * (r - mono);
                 sk::approach (bedPanL[B], bedTgtL[B], 0.002, bus.n); sk::approach (bedPanR[B], bedTgtR[B], 0.002, bus.n);
                 bus.add (l * g, bedPanL[B]); bus.add (r * g, bedPanR[B]);
+                auto& ep = bedEcho[B];
+                ep.lp += echoC * (0.5 * (l + r) * g - ep.lp);
+                echoes.add (ep.lp, ep, bus.n);
                 send += 0.25 * g * (l + r);
                 bedLvlNow[B] += (std::abs (l + r) * g - bedLvlNow[B]) * 0.0005;
             }
+
+            // the early reflections that arrive now (Room sets how loud)
+            echoNow += (echoG - echoNow) * kGlide;
+            echoes.read (bus, echoNow);
 
             // new sounds are coming: down, they are swapped in, and up again
             if (ducking) duck = std::max (0.0, duck - kDuck); else if (duck < 1.0) duck = std::min (1.0, duck + 0.4 * kDuck);
@@ -235,6 +250,7 @@ namespace bio
             bool on = false, dying = false;
             int slot = 0, len = 0, layer = 0, wait = 0;
             unsigned int key = 0;
+            room::Set echo; double elp = 0;
             double pos = 0, from = 0, inc = 1, endAt = 0, gain = 0, lp = 0, lpC = 1, send = 0, wx = 0, wz = 0, age = 0, fin = 1, fout = 1, leave = 1;
             sk::Pan pan;
         };
@@ -402,6 +418,8 @@ namespace bio
             v->wait = (int) (std::min (dist, 250.0) / 343.0 * sr);
             v->wx = x; v->wz = z;
             spatial.placePan (v->pan, az, el, std::sin (az));
+            const double up = el > 0.05 ? room::kEar + dist * std::tan (el) : kGrounded[cat] ? 0.3 : std::max (0.3, (double) prm[(size_t) (pLift0 + l)]);
+            reflect (v->echo, x, up, z);
             flash[L] = 1.0f; ++fired;
             auto& e_ = playLog[(size_t) (fired % kLog)];
             e_ = { fired, l, slot / kMaxFiles, slot % kMaxFiles, (float) (p * most),
@@ -438,7 +456,13 @@ namespace bio
                 const double a = d < 3.0 ? az * d / 3.0 : az;      // standing in it, it is all round
                 const double left = sk::wrapPi (a - w * sk::pi * 0.5), right = sk::wrapPi (a + w * sk::pi * 0.5);
                 spatial.placePan (bedTgtL[L], left, 0.0, std::sin (left)); spatial.placePan (bedTgtR[L], right, 0.0, std::sin (right));
+                if (loop) { room::Set set; reflect (set, prm[(size_t) (pX0 + l)], std::max (0.3, (double) prm[(size_t) (pLift0 + l)]), prm[(size_t) (pZ0 + l)]); bedEcho[L].aim (set); }
             }
+        }
+
+        void reflect (room::Set& set, double x, double up, double z) const
+        {
+            room::work (set, envNow, spatial, sr, echoes.longest(), x, up, z, prm[(size_t) pEarX], prm[(size_t) pEarZ], prm[(size_t) pYaw] * sk::pi / 180.0);
         }
 
         // ---- the beds
@@ -552,10 +576,11 @@ namespace bio
         {
             activity = prm[(size_t) pActivity] * 0.01; variation = prm[(size_t) pVariation] * 0.01; air = prm[(size_t) pAir] * 0.01 * 2.0;
             height = prm[(size_t) pHeight] * 0.01 * 0.6; roomG = prm[(size_t) pRoom] * 0.01 * 0.9;
+            echoG = std::min (1.5, roomG * 2.0);
             outG = sk::dbToLin (prm[(size_t) pLevel]);
             limiter.setCeiling (sk::dbToLin (prm[(size_t) pCeiling]));
             const int e = std::clamp ((int) std::lround (prm[(size_t) pEnv]), 0, 6);
-            if (e != envNow) { envNow = e; reverb.set (kEnvSize[e], kEnvDecay[e], kEnvDamp[e], 1.0); }
+            if (e != envNow) { envNow = e; reverb.set (kEnvSize[e], kEnvDecay[e], kEnvDamp[e], 1.0); echoC = 1.0 - std::exp (-6.283185307179586 * std::min (room::kRoom[e].dampHz, 0.45 * sr) / sr); }
             for (int l = 0; l < kSounds; ++l)
             {
                 const double perMin = prm[(size_t) (pDen0 + l)] * activity, lvl = prm[(size_t) (pLvl0 + l)];
@@ -599,6 +624,9 @@ namespace bio
         std::array<Play, kLog> playLog {};
         bool moved = true;
         sk::Fdn8 reverb;
+        room::Lines echoes;
+        std::array<room::Path, kBeds> bedEcho {};
+        double echoG = 0.6, echoNow = 0.6, echoC = 1.0;
         sk::Limiter limiter;
     };
 }
