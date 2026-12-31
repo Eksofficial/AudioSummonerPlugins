@@ -23,14 +23,41 @@ private:
 };
 
 //==============================================================================
-// Biome's window: a top bar of the plugin's own controls, and under it the island, a three.js page (../web) in a web view. The page only
-// draws and edits: it gets the settings and the engine's view 20 times a second, and sends back what was changed.
+// The frame: the suite's own header, footer and controls round an open middle, where the island (or the sounds) stands.
+class BiomeFrame : public sk::ui::Editor
+{
+public:
+    static constexpr int kWide = 1040, kHigh = 700;
+    static inline const juce::Rectangle<int> hole { 132, 72, 776, 516 };
+    explicit BiomeFrame (BiomeProcessor& p);
+    std::function<void()> onSounds;
+    void setSoundsOpen (bool open) { soundsButton.setToggleState (open, juce::dontSendNotification); }
+    void setView (const bio::Dsp::View& v) { view = v; }
+
+private:
+    void layoutStage() override;
+    void paintStage (juce::Graphics& g) override;
+    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+
+    BiomeProcessor& typed;
+    sk::ui::Knob activity, variation, height, room, air, level;
+    sk::ui::ChoiceGrid env;
+    sk::ui::Row ceiling;
+    sk::ui::ToggleRow follow, lock, phones;
+    sk::ui::TextButton soundsButton { "SOUNDS..." }, rollButton { "NEW ROLL" };
+    bio::Dsp::View view {};
+};
+
+//==============================================================================
+// Biome's window: the frame, scaled like every kit window, and in its middle the island, a three.js page (../web) in a web view. The web view
+// is beside the frame, not in it, so it is never drawn through a transform. The page gets the settings and the engine's view 20 times a
+// second, and sends back what was changed.
 class BiomeEditor : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
     explicit BiomeEditor (BiomeProcessor& p);
-    void paint (juce::Graphics& g) override;
     void resized() override;
+    void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
     void fileDragEnter (const juce::StringArray&, int, int) override { showSounds (true); }
     void filesDropped (const juce::StringArray&, int, int) override {}
@@ -42,11 +69,9 @@ private:
     void showSounds (bool show);
     void loadFiles (int sound);
     void clearSound (int sound);
-    void refreshPresets();
-    void savePreset();
-    bio::Loops loops() const;
 
     BiomeProcessor& proc;
+    BiomeFrame frame;
    #if JUCE_WEB_BROWSER
     std::unique_ptr<juce::WebBrowserComponent> web;
    #else
@@ -54,13 +79,6 @@ private:
    #endif
     std::unique_ptr<BiomeSounds> sounds;
     std::unique_ptr<juce::FileChooser> chooser;
-
-    juce::ComboBox presetBox;
-    juce::TextButton saveButton { "Save" }, deleteButton { "Delete" }, rollButton { "New roll" }, soundsButton { "Sounds..." }, lightButton { "Light" };
-    juce::ToggleButton lockButton { "Lock randomness" }, followButton { "Follow timeline" }, phonesButton { "Headphones" };
-    std::unique_ptr<juce::ButtonParameterAttachment> lockLink, followLink, phonesLink;
-    juce::TooltipWindow tips { this, 600 };
-
     bio::Dsp::View view {};
-    bool pageReady = false;
+    bool pageReady = false, ready = false;
 };

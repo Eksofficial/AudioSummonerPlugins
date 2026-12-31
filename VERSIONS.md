@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 2.0.0 |
+| | | Biome | 2.1.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.1.0 (2026-12-31): the island in the suite's frame
+- The window has the suite's own header (presets, undo and redo, bypass, Light, help) and footer again, with the island framed in the middle.
+- Dials down the sides: Activity, Variation, Height, Room, Air, Level. Under the island: Environment, Follow Timeline, Lock Randomness, Headphones, Ceiling; Sounds and New Roll in the corners.
+- The island page lost its copies of those controls. Its side panel shows a selected sound, or "Log" (bottom bar) for what is heard and the last one-shots. Its buttons and sliders take the suite's colours and shapes.
+- Kit: an opt-in open window (`EditorSpec::stage`); no other plugin changes.
+
 ### Biome 2.0.0 (2026-12-31): a new window, an island you stand on, and sixteen sounds
 - The window is a 3D island (three.js in a web view): three to choose (Old watch, Harbour, Frozen shrine), an hour from dusk to night, sounds you drag onto it, and a Listener you can move. The camera is your head.
 - Sixteen sounds in place of six layers and two beds. Each is one-shots or a loop, with a place, an attenuation range, one-shots in the middle or at random inside the range, and day, night or both.

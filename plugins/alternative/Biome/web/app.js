@@ -462,15 +462,15 @@ const menu=(k,label,opts,val)=>`<label for="c_${k}" title="${tip(k)}"><span>${la
 function bind(k,index){ const e=side.querySelector('#c_'+k); if(!e) return;
   e.onpointerdown=()=>{ dragging=true; send({t:'begin',i:index}); }; e.onpointerup=e.onpointercancel=()=>{ dragging=false; send({t:'end',i:index}); };
   e[e.tagName==='SELECT'?'onchange':'oninput']=()=>{ setp(index,+e.value); if(e.nextElementSibling) e.nextElementSibling.value=shown(k,e.value); if(e.tagName==='SELECT') panel(); }; }
-let shape='';
+let shape='', logOn=false;
+const logb=document.getElementById('logb');
+logb.onclick=()=>{ logOn=!logOn; logb.setAttribute('aria-pressed',logOn); choose(null); };
 const sig=()=>sel===null?'place':[sel,at('cat',sel),at('loop',sel),(V.files[sel]||[]).join('|')].join(',');
 function panel(){
   shape=sig();
+  side.hidden=sel===null&&!logOn;
   if(sel===null){
-    side.innerHTML=`<h2>The place</h2>${menu('env','Environment',ENVS,g('env'))}${['room','air','variation','activity','height'].map(k=>slider(k,k[0].toUpperCase()+k.slice(1),0,k==='activity'?200:100,g(k))).join('')}
-      <h2>Output <small id="mode"></small></h2>${slider('level','Level',-24,12,g('level'),.1)}${slider('ceiling','Ceiling',-12,0,g('ceiling'),.1)}
-      <h2>Heard now</h2><div id="list"></div><h2>Last one-shots</h2><div id="log"></div>`;
-    for(const k of ['env','room','air','variation','activity','height','level','ceiling']) bind(k,G[k]);
+    side.innerHTML=`<h2>Heard now <small id="mode"></small></h2><div id="list"></div><h2>Last one-shots</h2><div id="log"></div>`;
   } else {
     const i=sel, c=at('cat',i)|0, loop=at('loop',i)>.5, files=V.files[i]||[];
     side.innerHTML=`<div class="row"><h2>${sw(c)} ${CATS[c]}</h2><button id="back" aria-label="Close">×</button></div><p id="now"></p>
@@ -543,7 +543,7 @@ J.addEventListener('state',s=>{
   const first=!P;
   if(!dragging||first) P=s.p;
   V=s; document.body.classList.toggle('light',!!s.light);
-  if(first){ const az=g('yaw')*Math.PI/180; want.az=cur.az=az; }
+  if(first||(sentYaw!==null&&Math.abs(g('yaw')-sentYaw)>2)){ const az=g('yaw')*Math.PI/180; want.az=cur.az=az; sentYaw=Math.round(g('yaw')); }
   if(document.activeElement!==hour){ hour.value=g('hour'); setHour(g('hour')); }
   if((g('island')|0)!==built) scenery(g('island')|0);
   if(sel!==null&&at('on',sel)<.5) sel=null;

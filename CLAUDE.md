@@ -60,7 +60,7 @@ Tune from my listening notes:
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.
 - **Glacier** 0.1.0 (`docs/GLACIER.md`): preset levels, the five built-in ices, Freeze and the Current by ear; name of its website page and price.
 - **Crema** 2.3.0 (`docs/CANTRIPS.md`): the 16 presets, Follow Level and Roast on real recordings.
-- **Biome** 2.0.0 (`docs/BIOME.md`): the island window in a DAW on Windows (speed, drag, Sounds page), the cuts, loops, levels and ranges on real recordings.
+- **Biome** 2.1.0 (`docs/BIOME.md`): the island window in a DAW on Windows (speed, drag, Sounds page), the cuts, loops, levels and ranges on real recordings.
 - **Tank** 0.3.0 (`docs/TANK.md`): the twang of a pull (level, and against the kick), the kick's force curve and level, the six spring sets, Heat's howl, preset levels.
 - **Ono** 2.1.0 (`docs/CANTRIPS.md`): Talk on your own line and without one, the seven tongues, the Elf, Dwarf and Critter and the 16 Talk presets by ear; Your Voice on real grunts, Auto Voice's throat; grunts of its own for Auto Voice (about 60, recorded by you).
 - **Forsaken** 0.4.0 (`docs/FORSAKEN.md`): Best spot and By itself on real recordings, the 0.4 s between two sounds; the ten endings, preset levels (Overload is about +7 dB), and how the endings sit in surround.

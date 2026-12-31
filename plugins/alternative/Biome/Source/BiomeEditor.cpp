@@ -8,16 +8,11 @@ using namespace bio;
 
 namespace
 {
-    constexpr int kBar = 44, kWide = 1180, kHigh = 760;
-
     void biomePalette()
     {
         // moss and bark: a living green on a dark forest ground
         skc::grimoireAccent() = { juce::Colour (0xff8fc46a), juce::Colour (0xffe3f2cf), juce::Colour (0xffc7b27a), juce::Colour (0xff0d1710) };
     }
-    juce::Colour barFill()   { return sk::lightmode::on() ? juce::Colour (0xffece4d2) : juce::Colour (0xff101712); }
-    juce::Colour barInk()    { return sk::lightmode::on() ? juce::Colour (0xff2a2416) : juce::Colour (0xffece6d8); }
-
     juce::Font titleFont() { return (grimoire::on() ? grimoire::display (24.0f) : skc::title (20.0f)).withExtraKerningFactor (0.12f); }
 
     juce::String soundName (const BiomeProcessor& p, int sound)
@@ -101,14 +96,75 @@ void BiomeSounds::paint (juce::Graphics& g)
 void BiomeSounds::resized()
 {
     auto r = getLocalBounds().reduced (16).withTrimmedTop (24);
-    folder.setBounds (r.removeFromTop (30).removeFromLeft (520));
+    folder.setBounds (r.removeFromTop (30).removeFromLeft (520));   // (the middle of the frame is 776 x 516)
     r.removeFromTop (8);
-    bank.setBounds (r.removeFromTop (std::min (r.getHeight(), kSounds * 30)).removeFromLeft (760));
+    bank.setBounds (r.removeFromTop (std::min (r.getHeight(), kSounds * 27)));
 }
 
 //==============================================================================
-BiomeEditor::BiomeEditor (BiomeProcessor& p) : juce::AudioProcessorEditor (p), proc (p)
+BiomeFrame::BiomeFrame (BiomeProcessor& p)
+    : Editor (p, [] { sk::ui::EditorSpec s { "Bio", "me", "an ambience made only of your own sounds",
+                                            "BIOME", "3D AMBIENCE CREATOR", { "" }, sk::ui::Emblem::leaf, 3, "BOOK IV", 4, 6 };
+                      s.stage = { kWide, kHigh }; return s; }()),
+      typed (p),
+      activity (p, pActivity, "Activity"), variation (p, pVariation, "Variation"), height (p, pHeight, "Height"),
+      room (p, pRoom, "Room"), air (p, pAir, "Air"), level (p, pLevel, "Level"),
+      env (p, pEnv, 7), ceiling (p, pCeiling, "Ceiling"),
+      follow (p, pFollow, "Follow Timeline"), lock (p, p.lockParam(), "Lock Randomness"), phones (p, p.headphonesParam(), "Headphones")
 {
+    soundsButton.setTooltip ("Your sounds: choose a folder, or drop files on a tile. A place with no sound is silent.");
+    soundsButton.onClick = [this] { if (onSounds) onSounds(); };
+    rollButton.setTooltip ("Roll a new ambience from the same sounds: other times, cuts and places, from now on.");
+    rollButton.onClick = [this] { proc.reroll(); };
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &activity, &variation, &height, &room, &air, &level, &env, &ceiling, &follow, &lock, &phones, &soundsButton, &rollButton })
+        addAndMakeVisible (c);
+    enableLightMode();
+    finish();
+}
+
+void BiomeFrame::layoutStage()
+{
+    auto rail = [] (int x, std::initializer_list<juce::Component*> dials)
+    {
+        int y = hole.getY() + 6;
+        for (auto* d : dials) { d->setBounds (x, y, 92, 112); y += 140; }
+    };
+    rail (22, { &activity, &variation, &height });
+    rail (kWide - 22 - 92, { &room, &air, &level });
+    soundsButton.setBounds (18, hole.getBottom() - 30, 100, 28);
+    rollButton.setBounds (kWide - 118, hole.getBottom() - 30, 100, 28);
+    env.setBounds (hole.getX() - 8, hole.getBottom() + 14, hole.getWidth() + 16, 24);
+    const int y = hole.getBottom() + 46;
+    follow.setBounds (hole.getX(), y, 170, 22);
+    lock.setBounds (hole.getX() + 188, y, 170, 22);
+    phones.setBounds (hole.getX() + 376, y, 140, 22);
+    ceiling.setBounds (hole.getRight() - 230, y - 2, 230, 26);
+}
+
+void BiomeFrame::paintStage (juce::Graphics& g)
+{
+    // the two rails, and the frame round the middle
+    skc::softPanel (g, { 14.0f, (float) hole.getY() - 4.0f, 108.0f, (float) hole.getHeight() + 8.0f }, 8.0f, false, false);
+    skc::softPanel (g, { (float) kWide - 122.0f, (float) hole.getY() - 4.0f, 108.0f, (float) hole.getHeight() + 8.0f }, 8.0f, false, false);
+    const auto r = hole.toFloat().expanded (5.0f);
+    g.setColour (skc::brass.withAlpha (0.75f)); g.strokePath (sk::gm::cut (r, 12.0f), juce::PathStrokeType (1.6f));
+    g.setColour (skc::brass.withAlpha (0.3f)); g.strokePath (sk::gm::cut (r.expanded (4.0f), 14.0f), juce::PathStrokeType (1.0f));
+    for (float y : { r.getY() - 2.0f, r.getBottom() + 2.0f }) sk::gm::hollowDiamond (g, { r.getCentreX(), y }, 6.0f, skc::brass, skc::bg);
+}
+
+void BiomeFrame::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
+{
+    int placed = 0; for (int i = 0; i < kSounds; ++i) placed += typed.getParam (pOn0 + i) > 0.5f;
+    labels.add ("SOUNDS"); values.add (juce::String (placed) + " of " + juce::String (kSounds));
+    labels.add ("FILES"); values.add (juce::String (view.files));
+    rightLabel = "PLAYED"; rightValue = juce::String (view.fired);
+}
+
+//==============================================================================
+BiomeEditor::BiomeEditor (BiomeProcessor& p) : juce::AudioProcessorEditor (p), proc (p), frame (p)
+{
+    addAndMakeVisible (frame);
+    frame.onSounds = [this] { showSounds (sounds == nullptr); };
    #if JUCE_WEB_BROWSER
     auto options = juce::WebBrowserComponent::Options{}
        #if JUCE_WINDOWS
@@ -129,67 +185,26 @@ BiomeEditor::BiomeEditor (BiomeProcessor& p) : juce::AudioProcessorEditor (p), p
     }
    #endif
 
-    presetBox.setTextWhenNothingSelected ("Your presets");
-    presetBox.onChange = [this] { if (const int id = presetBox.getSelectedId(); id > 0) proc.applyPreset (id - 1); };
-    saveButton.onClick = [this] { savePreset(); };
-    deleteButton.onClick = [this]
-    {
-        const int i = presetBox.getSelectedId() - 1;
-        if (i >= 0 && proc.isUserPreset (i)) { proc.deleteUserPreset (i); refreshPresets(); }
-    };
-    rollButton.onClick = [this] { proc.reroll(); };
-    rollButton.setTooltip ("Roll a new ambience from the same sounds: other times, cuts and places, from now on.");
-    soundsButton.setClickingTogglesState (true);
-    soundsButton.onClick = [this] { showSounds (soundsButton.getToggleState()); };
-    soundsButton.setTooltip ("Your sounds: choose a folder, or drop files on a tile. A place with no sound is silent.");
-    lightButton.onClick = [this] { sk::lightmode::set (! sk::lightmode::on()); resized(); sendLookAndFeelChange(); repaint(); };
-    lockButton.setTooltip ("The same ambience every time you play from the same place.");
-    followButton.setTooltip (help (pFollow));
-    phonesButton.setTooltip ("Binaural, on a stereo track. On a 5.1 or 7.1 track the sound follows the speakers.");
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &presetBox, &saveButton, &deleteButton, &rollButton, &soundsButton, &lightButton, &lockButton, &followButton, &phonesButton })
-        addAndMakeVisible (c);
-    auto link = [this] (const char* id, juce::ToggleButton& b)
-    {
-        auto* param = dynamic_cast<juce::RangedAudioParameter*> (proc.state->getParameter (id));
-        return param != nullptr ? std::make_unique<juce::ButtonParameterAttachment> (*param, b) : nullptr;
-    };
-    lockLink = link ("lock", lockButton); followLink = link ("followTransport", followButton); phonesLink = link ("headphones", phonesButton);
-    refreshPresets();
-
+    const float sc = juce::jlimit (0.75f, 2.2f, proc.uiScale);   // (read before setSize overwrites it)
     setResizable (true, true);
-    setResizeLimits (900, 600, 2400, 1500);
-    setSize (kWide, kHigh);
+    setResizeLimits ((int) (BiomeFrame::kWide * 0.75f), (int) (BiomeFrame::kHigh * 0.75f), (int) (BiomeFrame::kWide * 2.2f), (int) (BiomeFrame::kHigh * 2.2f));
+    if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) BiomeFrame::kWide / (double) BiomeFrame::kHigh);
+    setSize (juce::roundToInt (BiomeFrame::kWide * sc), juce::roundToInt (BiomeFrame::kHigh * sc));
+    ready = true;
     if (web == nullptr) showSounds (true);
     startTimerHz (20);
 }
 
-void BiomeEditor::paint (juce::Graphics& g)
-{
-    g.fillAll (barFill());
-    g.setColour (barInk()); g.setFont (titleFont());
-    g.drawText ("BIOME", 14, 0, 110, kBar, juce::Justification::centredLeft, false);
-    if (web == nullptr)
-    {
-        g.setFont (titleFont().withHeight (13.0f));
-        g.drawText ("The island needs Microsoft's WebView2 runtime. Your sounds still play.", getLocalBounds().removeFromBottom (24), juce::Justification::centred, false);
-    }
-    for (auto* b : { &lockButton, &followButton, &phonesButton }) b->setColour (juce::ToggleButton::textColourId, barInk()), b->setColour (juce::ToggleButton::tickColourId, barInk()), b->setColour (juce::ToggleButton::tickDisabledColourId, barInk().withAlpha (0.5f));
-}
-
 void BiomeEditor::resized()
 {
-    auto bar = getLocalBounds().removeFromTop (kBar).reduced (6, 8);
-    bar.removeFromLeft (112);
-    auto put = [&bar] (juce::Component& c, int w) { c.setBounds (bar.removeFromLeft (w)); bar.removeFromLeft (6); };
-    put (presetBox, 180); put (saveButton, 52); put (deleteButton, 60); bar.removeFromLeft (8);
-    put (rollButton, 80); put (soundsButton, 80);
-    lightButton.setBounds (bar.removeFromRight (56)); bar.removeFromRight (6);
-    phonesButton.setBounds (bar.removeFromRight (112)); followButton.setBounds (bar.removeFromRight (130)); lockButton.setBounds (bar.removeFromRight (140));
-    const auto body = getLocalBounds().withTrimmedTop (kBar);
+    const float sc = (float) getWidth() / (float) BiomeFrame::kWide;
+    frame.setTransform (juce::AffineTransform::scale (sc));
+    frame.setBounds (0, 0, BiomeFrame::kWide, BiomeFrame::kHigh);
+    if (sounds != nullptr) sounds->setBounds (BiomeFrame::hole);
    #if JUCE_WEB_BROWSER
-    if (web != nullptr) web->setBounds (body);
+    if (web != nullptr) web->setBounds ((BiomeFrame::hole.toFloat() * sc).toNearestInt());
    #endif
-    if (sounds != nullptr) sounds->setBounds (body);
+    if (ready) proc.uiScale = sc;
 }
 
 bool BiomeEditor::isInterestedInFileDrag (const juce::StringArray& files)
@@ -200,44 +215,14 @@ bool BiomeEditor::isInterestedInFileDrag (const juce::StringArray& files)
 
 void BiomeEditor::showSounds (bool show)
 {
-    if (show == (sounds != nullptr)) { soundsButton.setToggleState (show, juce::dontSendNotification); return; }
-    if (show) { sounds = std::make_unique<BiomeSounds> (proc); addAndMakeVisible (*sounds); }
+    frame.setSoundsOpen (show);
+    if (show == (sounds != nullptr)) return;
+    if (show) { sounds = std::make_unique<BiomeSounds> (proc); frame.addAndMakeVisible (*sounds); }
     else sounds.reset();
-    soundsButton.setToggleState (show, juce::dontSendNotification);
    #if JUCE_WEB_BROWSER
     if (web != nullptr) web->setVisible (! show);
    #endif
     resized();
-}
-
-void BiomeEditor::refreshPresets()
-{
-    proc.refreshUserPresets();
-    presetBox.clear (juce::dontSendNotification);
-    for (int i = 0; i < proc.numPresets(); ++i)
-        if (proc.isUserPreset (i)) presetBox.addItem (proc.presetName (i), i + 1);
-}
-
-void BiomeEditor::savePreset()
-{
-    auto box = std::make_shared<juce::AlertWindow> ("Save preset", "The places and settings (your sounds are kept with the project).", juce::MessageBoxIconType::NoIcon, this);
-    box->addTextEditor ("name", presetBox.getText(), "Name");
-    box->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    box->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-   #if JUCE_WEB_BROWSER
-    if (web != nullptr) web->setVisible (false);
-   #endif
-    box->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<BiomeEditor> (this), box] (int result)
-    {
-        if (safe == nullptr) return;
-   #if JUCE_WEB_BROWSER
-        if (safe->web != nullptr) safe->web->setVisible (safe->sounds == nullptr);
-   #endif
-        const auto name = box->getTextEditorContents ("name").trim();
-        if (result != 1 || name.isEmpty()) return;
-        safe->proc.saveUserPreset (name);
-        safe->refreshPresets();
-    }), false);
 }
 
 void BiomeEditor::loadFiles (int sound)
@@ -305,7 +290,12 @@ void BiomeEditor::command (const juce::var& m)
    #endif
         pageReady = true;
     }
-    else if (t == "set" && i >= 0 && i < kNumParams) proc.setParamFromUi (i, (float) (double) m.getProperty ("v", 0.0));
+    else if (t == "set" && i >= 0 && i < kNumParams)
+    {
+        if (i != pYaw) frame.touched();      // (turning the camera is not an edit to undo)
+        proc.setParamFromUi (i, (float) (double) m.getProperty ("v", 0.0));
+    }
+    else if (t == "begin" || t == "end") frame.holdUndo (t == "begin");
     else if (t == "load" && sound) loadFiles (s);
     else if (t == "clear" && sound) clearSound (s);
     else if (t == "sounds") showSounds (true);
@@ -346,6 +336,7 @@ juce::var BiomeEditor::state()
 void BiomeEditor::timerCallback()
 {
     proc.copyView (view);
+    frame.setView (view);
     if (sounds != nullptr) sounds->setLengths (std::vector<float> (view.slotLen.begin(), view.slotLen.end()));
    #if JUCE_WEB_BROWSER
     else if (web != nullptr && pageReady) web->emitEventIfBrowserIsVisible ("state", state());
