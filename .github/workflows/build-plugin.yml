@@ -50,9 +50,9 @@ jobs:
         shell: bash
         run: echo "VERSION=$(tr -d '[:space:]' < plugins/*/${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
 
-      # Biome's window is a web view: it needs Microsoft's WebView2 loader, from NuGet, where JUCE's CMake looks for it
+      # Biome's window is a web view: it needs Microsoft's WebView2 loader, from NuGet, where JUCE's CMake looks for it.
+      # Every plugin needs it here: CMake sets up all of them, whichever one is built.
       - name: Get WebView2
-        if: ${{ inputs.plugin == 'Biome' }}
         shell: pwsh
         run: nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -OutputDirectory "$env:USERPROFILE\AppData\Local\PackageManagement\NuGet\Packages"
 
