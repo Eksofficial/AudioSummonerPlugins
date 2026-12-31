@@ -215,6 +215,11 @@ namespace sk::rite::wide
         }
         void place (juce::Component& c) { c.addAndMakeVisible (undo); c.addAndMakeVisible (redo); undo.setBounds (kUndoR); redo.setBounds (kRedoR); }
         void touched() { touch = 15; }   // ticks (10 a second) in which a change counts as yours
+
+        // (opt-in) Undo and redo cover something that is not a setting too (Biome: its sounds). now() names the state it is in (a new
+        // number after every change), put() brings a named state back. Set both, before the first tick.
+        std::function<int()> extraNow;
+        std::function<void (int)> extraPut;
         void track()
         {
             show();
@@ -245,8 +250,10 @@ namespace sk::rite::wide
             const auto target = from.back();
             from.pop_back();
             to.push_back (snapshot());
-            for (int i = 0; i < (int) target.size(); ++i)
+            const int settings = (int) target.size() - (extraNow ? 1 : 0);
+            for (int i = 0; i < settings; ++i)
                 if (target[(size_t) i] != proc.getParam (i)) proc.setParamFromUi (i, target[(size_t) i]);
+            if (extraPut && extraNow && ! target.empty()) extraPut ((int) target.back());
             proc.undoSnap = snapshot();
             touch = 0;
             show();
@@ -265,6 +272,7 @@ namespace sk::rite::wide
         {
             std::vector<float> v ((size_t) proc.numParams() + 3);
             for (int i = 0; i < (int) v.size(); ++i) v[(size_t) i] = proc.getParam (i);
+            if (extraNow) v.push_back ((float) extraNow());
             return v;
         }
         sk::SkProcessorBase& proc;
@@ -406,6 +414,8 @@ namespace sk::rite::wide
         using Area = juce::Rectangle<int>;
         virtual void follow() {}
         void touched() { undo.touched(); }   // a change of yours that is no mouse press (the wheel, a key), so Undo knows it
+        // (opt-in) Undo covers this too: see ParamUndo::extraNow. Call before finish().
+        void undoAlso (std::function<int()> now, std::function<void (int)> put) { undo.extraNow = std::move (now); undo.extraPut = std::move (put); }
         void finish()
         {
             undo.place (*this);

@@ -2,28 +2,28 @@
 
 *An ambience made only of your own sounds*
 
-**14** presets · **16** controls · **1.3.0** current version · **Free** no key needed
+**16** sounds · **4** islands · **2.8.0** current version · **Free** no key needed
 
 ## What it is
 
-An ambience made only of your own sounds: six layers of one-shots scattered round you in 3D, by category, and two beds, in stereo, binaural, 5.1 or 7.1
+An ambience made only of your own sounds: up to sixteen one-shots or loops on a 3D island around you, in stereo, binaural, 5.1 or 7.1.
 
 
 ## Install
 
-1. Copy the .vst3 into C:\Program Files\Common Files\VST3 (Windows).
+1. Copy Biome.vst3 into C:\Program Files\Common Files\VST3 (Windows) or /Library/Audio/Plug-Ins/VST3 (macOS).
 2. Rescan plugins in your DAW.
 
 ## First minute
 
-1. Put it on a track with sound.
-2. Try the preset Morning Forest.
-3. Open the gear for more settings.
+1. Add Biome to an empty track.
+2. Press a sound on the island and load files, or press Sounds and choose a folder.
+3. Press play: Biome follows the timeline.
 
 ## Good to know
 
 - Free: no key.
-- Version 1.0.0.
+- Version 2.8.0.
 
 ## More
 

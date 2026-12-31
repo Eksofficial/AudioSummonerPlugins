@@ -3,15 +3,15 @@
  "tagline": "An ambience made only of your own sounds",
  "stats": [
   [
-   "14",
-   "presets"
-  ],
-  [
    "16",
-   "controls"
+   "sounds"
   ],
   [
-   "1.3.0",
+   "4",
+   "islands"
+  ],
+  [
+   "2.8.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "no key needed"
   ]
  ],
- "caption": "Biome",
+ "caption": "Biome on the City wall island",
  "cover": {
   "motif": "wave",
   "seed": 13
@@ -28,21 +28,54 @@
   {
    "title": "What it is",
    "paras": [
-    "an ambience made only of your own sounds"
+    "Biome places your own sounds on a 3D island around you and plays them as an ambience, in stereo, binaural, 5.1 or 7.1.",
+    "**Nothing is generated.** A sound with no files is silent."
    ]
   },
   {
    "title": "Getting started",
    "steps": [
-    "Copy **Biome.vst3** into C:\\Program Files\\Common Files\\VST3.",
-    "Rescan plugins in your DAW.",
-    "Put it on a track that has sound playing: it is an effect and needs audio.",
-    "Open the preset menu and try **Morning Forest**, then move the dials.",
-    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+    "Copy **Biome.vst3** into C:\\Program Files\\Common Files\\VST3 (Windows) or /Library/Audio/Plug-Ins/VST3 (macOS), then rescan plugins in your DAW.",
+    "Add Biome to an empty track. It makes its own sound, so the track needs no audio.",
+    "Press a sound on the island, then **Load files...** on its panel. Or press **Sounds** and point Biome at a folder, so that every placed sound takes the files that fit its category.",
+    "Press play. With **Follow Timeline** on, which it is at first, Biome plays only while your DAW's timeline moves."
    ]
   },
   {
-   "title": "The controls",
+   "title": "The island",
+   "bullets": [
+    "Choose a scene in the header: **City wall**, **Forest**, **Ruins** or **Picture**. The scenery changes and your sounds stay.",
+    "Drag a sound from the row along the foot onto the island. Drag a sound or the **Listener** to move it.",
+    "**The camera is your head.** Turn the view and what you hear turns with it.",
+    "**Island layout** sets out places that suit the scene. Sounds that hold files are kept, and one that fits a place moves there.",
+    "**Log** shows what is within earshot and the last one-shots."
+   ]
+  },
+  {
+   "title": "Your sounds",
+   "paras": [
+    "Each of the sixteen sounds is either **one-shots**, fired at random times, or a **loop** that goes on under them. Changing **Plays as** empties the sound."
+   ],
+   "bullets": [
+    "A one-shot sound has four tiles, each holding up to twelve files in eight seconds. A long recording is cut in its pauses, and speech and footsteps without clear pauses are played whole.",
+    "A loop holds one long file, about 16 seconds in stereo or 32 in mono.",
+    "WAV, AIFF, FLAC, OGG and MP3 load. The sounds are saved with your project.",
+    "If a file cannot be read, the sound keeps what it had. If some files do not fit, Biome says how many were left out.",
+    "**Undo** in the header brings back settings and sounds, including files you cleared or replaced."
+   ]
+  },
+  {
+   "title": "Picture",
+   "paras": [
+    "On the **Picture** island, choose a screenshot of a place and Biome builds it from scenery pieces. **Edit pieces** moves, swaps, resizes, turns, deletes and adds them."
+   ],
+   "bullets": [
+    "The first picture needs a one-time download of 121 MB, kept for every project. You can close the window while it downloads.",
+    "Your picture is not sent anywhere. The island is saved with the project and the picture is not."
+   ]
+  },
+  {
+   "title": "Each sound",
    "table": {
     "cols": [
      "Control",
@@ -51,84 +84,131 @@
     ],
     "rows": [
      [
-      "Layer 1–6 Category",
+      "Category",
       "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
-      "What this layer is: the folder pick loads sounds that fit this category into the layer's four slots (you can also drop your own sounds on them)."
+      "What the sound is: the folder pick loads files that fit."
      ],
      [
-      "Layer 1–6 Level",
-      "-36–6 dB",
-      "How loud this layer is."
+      "Plays as",
+      "One-shots / Loop",
+      "Random single sounds, or one long sound."
      ],
      [
-      "Layer 1–6 Density",
-      "0–120 /min",
-      "How many sounds a minute this layer fires, at random times (Activity scales every layer)."
+      "Level",
+      "-48 to 6 dB",
+      "How loud it is. -48 is off."
      ],
      [
-      "Layer 1–6 Range",
-      "3–250 m",
-      "How far away this layer's sounds may be. Each one lands somewhere between near and this, at a random bearing round you; the farther, the quieter, duller and later."
+      "Density",
+      "0 to 120 /min",
+      "One-shots a minute, at random times. Speech and footsteps wait for the one before."
      ],
      [
-      "Layer 1–6 Pitch Spread",
-      "0–100 %",
+      "Pitch",
+      "0 to 100 %",
       "How much the pitch of each play varies."
      ],
      [
-      "Bed 1–2 Category",
-      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
-      "What this bed is: a long, steady sound looped under everything (wind, rain, a hum)."
+      "Plays at",
+      "The middle / Random in range",
+      "Where one-shots land."
      ],
      [
-      "Bed 1–2 Level",
-      "-48–0 dB",
-      "How loud this bed is. -48 is off."
+      "Width",
+      "0 to 100 %",
+      "How wide a loop is."
      ],
      [
-      "Bed 1–2 Width",
-      "0–100 %",
-      "How wide the bed is: 0 is in the middle, 100 is all round you (the two halves are made from the same sound, offset in time)."
+      "Range",
+      "3 to 250 m",
+      "You hear it inside this distance, fading toward the edge."
+     ],
+     [
+      "Height",
+      "0 to 12 m",
+      "How high it is, heard in binaural and 7.1 with height. Frogs, animals, footsteps, voices, fire and machines stay on the ground."
+     ],
+     [
+      "When",
+      "Day and night / Day only / Night only / Dawn / Morning / Midday / Afternoon / Dusk / Twilight / Midnight",
+      "The time of day it is awake."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The whole place",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Activity",
+      "0 to 200 %",
+      "Every sound's density together. 100 is as set."
+     ],
+     [
+      "Variation",
+      "0 to 100 %",
+      "How different each play is. 0 always plays the whole sound."
+     ],
+     [
+      "Height",
+      "0 to 100 %",
+      "How often one-shots at random places come from above."
+     ],
+     [
+      "Room",
+      "0 to 100 %",
+      "The echoes and reverb of the place."
+     ],
+     [
+      "Air",
+      "0 to 100 %",
+      "How much the air takes the highs off far sounds, one-shots and loops."
+     ],
+     [
+      "Level",
+      "-24 to 12 dB",
+      "Output level."
      ],
      [
       "Environment",
       "Open Field / Forest / Canyon / Cave / Hall / Swamp / Streets",
-      "The kind of place: sets the size, the decay and the damping of the reverb."
+      "The surfaces your sounds bounce off, and the reverb."
      ],
      [
-      "Room",
-      "0–100 %",
-      "How much of the place you hear."
+      "Hour",
+      "0 to 24",
+      "The light, which sounds are awake, and from dusk a little more reverb."
      ],
      [
-      "Air",
-      "0–100 %",
-      "How much the air eats the highs of far sounds."
+      "New Roll",
+      "key",
+      "Other times, places and cuts from the same sounds."
      ],
      [
-      "Variation",
-      "0–100 %",
-      "How different each play is (pitch, volume, where it starts, how long it lasts)."
+      "Ceiling (gear)",
+      "-12 to 0 dB",
+      "The maximum output level."
      ],
      [
-      "Activity",
-      "0–200 %",
-      "Every layer's density together. 100 is as set."
+      "Headphones (gear)",
+      "on / off",
+      "Binaural on a stereo track."
      ],
      [
-      "Height",
-      "0–100 %",
-      "How high up some sounds are (in 7.1 with height speakers, and in binaural)."
+      "Follow Timeline (gear)",
+      "on / off",
+      "Play only while the timeline moves."
      ],
      [
-      "Level",
-      "-24–12 dB",
-      "Output level."
-     ],
-     [
-      "Ceiling",
-      "-12–0 dB",
-      "Maximum output level (look-ahead limiter)."
+      "Lock Randomness (gear)",
+      "on / off",
+      "Every play from the start sounds the same."
      ]
     ]
    }
@@ -136,60 +216,35 @@
   {
    "title": "Good to know",
    "bullets": [
-    "It is free: no key needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 1.0.0."
-  },
-  {
-   "title": "New in 1.3.0",
-   "bullets": [
-    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+    "Biome is free: no key, no installer and no account.",
+    "The island needs Microsoft's WebView2 on Windows, which is part of Windows 11 and most of Windows 10. Without it the window shows the Sounds page.",
+    "Projects saved with Biome 1.x open without their sounds and settings."
    ]
   },
   {
-   "title": "Presets and version 1.3.0",
-   "paras": [
-    "**14 presets** ship with Biome 1.3.0."
-   ],
+   "title": "New in 2.8.0",
    "bullets": [
-    "Biome",
-    "Morning Forest",
-    "Night Swamp",
-    "Mountain Wind",
-    "Cave Drips",
-    "Rainy Village",
-    "Camp at Night",
-    "Factory Floor",
-    "Sparse",
-    "Busy",
-    "Jungle Dawn, Six Layers",
-    "Harbour Dusk",
-    "Ruined Temple, Quiet",
-    "Steady Machine Hall"
-   ]
-  },
-  {
-   "title": "Your licence key",
-   "paras": [
-    "Biome is free: no key is needed. Version 1.3.0."
+    "Undo brings sounds back, Island layout keeps your files, and a file that cannot be read no longer empties the sound.",
+    "A **Height** slider for each sound. Loops now follow Air and Height.",
+    "Density is kept when a sound has only one file.",
+    "Files load without freezing the window, and Biome takes far less memory when little is loaded."
    ]
   }
  ],
  "readme": {
-  "intro": "An ambience made only of your own sounds: six layers of one-shots scattered round you in 3D, by category, and two beds, in stereo, binaural, 5.1 or 7.1",
+  "intro": "An ambience made only of your own sounds: up to sixteen one-shots or loops on a 3D island around you, in stereo, binaural, 5.1 or 7.1.",
   "install": [
-   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Copy Biome.vst3 into C:\\Program Files\\Common Files\\VST3 (Windows) or /Library/Audio/Plug-Ins/VST3 (macOS).",
    "Rescan plugins in your DAW."
   ],
   "quickstart": [
-   "Put it on a track with sound.",
-   "Try the preset Morning Forest.",
-   "Open the gear for more settings."
+   "Add Biome to an empty track.",
+   "Press a sound on the island and load files, or press Sounds and choose a folder.",
+   "Press play: Biome follows the timeline."
   ],
   "notes": [
    "Free: no key.",
-   "Version 1.0.0."
+   "Version 2.8.0."
   ]
  }
 }

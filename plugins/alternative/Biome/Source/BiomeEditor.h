@@ -3,6 +3,7 @@
 #include "BiomeProcessor.h"
 #include "BiomeLoad.h"
 #include "BiomeModels.h"
+#include "BiomeHistory.h"
 #include "SkUI.h"
 #include "SkRiteWide.h"
 #include "SkRitePick.h"
@@ -22,6 +23,7 @@ public:
     void resized() override;
     void setLengths (const std::vector<float>& seconds) { bank.setLengths (seconds); }
 private:
+    std::vector<juce::String> names;   // the rows' names: the bank keeps pointers into these (each window its own)
     sk::ui::SoundBank<BiomeProcessor> bank;
     sk::ui::FolderPicker<BiomeProcessor> folder;
 };
@@ -42,8 +44,9 @@ public:
     void webHold (bool h) { holding = h; touched(); }  // a drag on the island is one step
 
 private:
-    void tick() override { if (! holding) sk::rite::wide::Window::tick(); }
+    void tick() override;
     void follow() override;
+    int sounds = 0;   // the number History gave the sounds last (0 = not yet)
 
     sk::rite::RiteButton* isles[4] = {};
 
@@ -73,11 +76,13 @@ private:
     juce::var state();
     void showSounds (bool show);
     void loadFiles (int sound);
+    void startLoad (int sound, const juce::Array<juce::File>& files);
     void clearSound (int sound);
+    juce::String soundsShape() const;
 
     BiomeProcessor& proc;
     BiomeFrame frame;
-    juce::SharedResourcePointer<bio::Models> models;   // picture import's download, one for all of Biome's windows
+    bio::Models& models = *bio::Models::getInstance();   // picture import's download: the plugin's, it goes on with the window shut
     juce::String sceneSent;                            // the picture island as the page last had it
     bool wasBusy = false;
     void sendModels();
@@ -90,4 +95,8 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     bio::Dsp::View view {};
     bool pageReady = false, ready = false;
+    juce::String shapeShown;                           // what the open Sounds page was built for
+    int loading = 0;                                   // loads under way
+    std::array<int, bio::kSounds> loadingSound {};
+    juce::ThreadPool loader { 1 };                     // reads files off the window's thread (last: it stops first)
 };

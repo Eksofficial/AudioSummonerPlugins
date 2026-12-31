@@ -42,7 +42,7 @@ static std::vector<float> only (int layer, float den) { auto p = defs(); for (in
 static void ready (Dsp& d, double sr = SR) { Dsp::prepareMemory (d.memAudio(), d.memMeta(), sr, d.memPrep()); d.memorySwapped(); }
 static void spotIn (Dsp& d, int slot, const V& x, int cat) { put (d, slot, prep::chooseSpot (x, SR, 8.0, cat)); d.memMeta()[(size_t) slot * 3 + 2] = hintFlag (cat); }
 static void bedIn (Dsp& d, int tile, const V& L, const V& R) { std::vector<V> parts; const float f = prep::chooseBed (L, R, SR, parts); for (int k = 0; k < kBedParts; ++k) { put (d, bedPart (kL + tile, k), parts[(size_t) k]); d.memMeta()[(size_t) bedPart (kL + tile, k) * 3 + 2] = k == 0 ? f : 1; } }
-static std::unique_ptr<Dsp> make (double sr = SR) { auto d = std::make_unique<Dsp>(); d->prepare (sr); return d; }
+static std::unique_ptr<Dsp> make (double sr = SR) { auto d = std::make_unique<Dsp>(); d->prepare (sr); d->mAudio.resize ((size_t) kSlots * (size_t) d->cap, 0.0f); return d; }   // room to write sounds straight in
 static double db (double x) { return 20 * std::log10 (std::max (1e-9, x)); }
 
 static void cuts()

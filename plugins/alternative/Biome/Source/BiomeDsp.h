@@ -35,6 +35,8 @@ namespace bio
         static constexpr int kVoices = 36, kMaxOn = 32;   // four spare, for the ones that are fading out to make room
         static constexpr int kShown = 24;
         static constexpr int kMemTail = kTail;            // the files in a tile (BiomePrep.h), saved with the sounds
+        static constexpr bool kMemSparse = true;          // (opt-in, SkProcessor.h) the memory only reaches as far as the last slot that holds a sound
+        static constexpr double kAgain = 0.6;             // s: how long before a cut that is still sounding may start again (when nothing else is free)
 
         struct Dot { float x = 0, z = 0, level = 0; int layer = 0; };   // where on the island (m)
         static constexpr int kLog = 6;
@@ -58,13 +60,14 @@ namespace bio
             sr = sampleRate;
             cap = (int) (kSlotSeconds * sr);
             hop = cap - (int) std::lround (kPartLap * sr);
-            mAudio.assign ((size_t) kSlots * (size_t) cap, 0.0f);
+            std::vector<float>().swap (mAudio);   // nothing held until a sound is loaded
             mMeta.assign ((size_t) (kSlots * (3 + kTail)), 0.0f);
             prepareMemory (mAudio, mMeta, sr, mPrep);
             spatial.prepare (sr);
             limiter.prepare (sr);
             reverb.prepare (sr, 2.0, 7717u);
             reverb.setDiffusion (0.6);
+            envNow = -1;   // the reverb was just made anew: derive() must give it the Environment again
             echoes.prepare (sr);
             for (auto& v : voices) v = Voice();
             for (auto& b : beds) b = Bed();
@@ -78,6 +81,7 @@ namespace bio
         {
             for (auto& v : voices) v.on = false;
             for (auto& b : beds) { b.on = false; b.rise = 0.0; }
+            bedLpL = {}; bedLpR = {};
             reverb.reset(); limiter.reset(); echoes.clear();
             for (auto& p : bedEcho) p.clear();
             moved = true;   // the loops find their reflections again
@@ -120,9 +124,9 @@ namespace bio
         }
         void memorySwapped()
         {
-            if ((int) mAudio.size() < kSlots * cap || (int) mMeta.size() < kSlots * 3)
+            if ((int) mMeta.size() < kSlots * 3)
             {
-                mAudio.assign ((size_t) kSlots * (size_t) cap, 0.0f);
+                mAudio.clear();
                 mMeta.assign ((size_t) (kSlots * (3 + kTail)), 0.0f);
                 prepareMemory (mAudio, mMeta, sr, mPrep);
             }
@@ -148,7 +152,7 @@ namespace bio
             if (newRoll) roll();
             const bool still = halted();
             if (moved) place();
-            if (snap) { snap = false; lvlNow = lvlTgt; bedNow = bedG; if (still) bedNow = {}; wideNow = bedWide; roomNow = roomG; echoNow = echoG; outNow = outG; bedPanL = bedTgtL; bedPanR = bedTgtR; }
+            if (snap) { snap = false; lvlNow = lvlTgt; bedNow = bedG; if (still) bedNow = {}; wideNow = bedWide; bedAirNow = bedAir; roomNow = roomG; echoNow = echoG; outNow = outG; bedPanL = bedTgtL; bedPanR = bedTgtR; }
             ++clock;
             sk::Bus bus, tail;
             spatial.begin (bus); spatial.begin (tail);
@@ -164,7 +168,7 @@ namespace bio
                 {
                     // speech and footsteps take turns: one waits for the one before it, one average gap at most, then lets this turn go
                     if (takesTurns (l) && busy (l)) { if (due[L] < -1.0) due[L] = gapDraw(); }
-                    else { fire (l); due[L] = gapDraw(); }
+                    else due[L] = fire (l) ? gapDraw() : std::min (0.1, 0.25 * sr * rate[L]);   // (nothing free yet: the turn waits, it is not lost)
                 }
             }
             for (auto& v : voices)
@@ -196,6 +200,8 @@ namespace bio
                 if (bedNow[B] < 1.0e-5) { if (bedEcho[B].has && bedG[B] <= 0.0) bedEcho[B].clear(); bedLvlNow[B] *= 0.9995; if (bedG[B] <= 0.0) { beds[B].on = false; beds[B].rise = 0.0; } continue; }
                 double l = 0.0, r = 0.0;
                 if (! bedRead (b, l, r)) { bedLvlNow[B] *= 0.9995; continue; }
+                bedAirNow[B] += (bedAir[B] - bedAirNow[B]) * kGlide;   // the air takes a far loop's highs, as it does a one-shot's
+                bedLpL[B] += bedAirNow[B] * (l - bedLpL[B]); bedLpR[B] += bedAirNow[B] * (r - bedLpR[B]); l = bedLpL[B]; r = bedLpR[B];
                 const double g = bedNow[B], w = wideNow[B], mono = 0.5 * (l + r);
                 l = mono + w * (l - mono); r = mono + w * (r - mono);
                 sk::approach (bedPanL[B], bedTgtL[B], 0.002, bus.n); sk::approach (bedPanR[B], bedTgtR[B], 0.002, bus.n);
@@ -343,7 +349,8 @@ namespace bio
             return c >= m ? (double) spot (t).len : b * h;
         }
 
-        void fire (int l)
+        // false: there is something to play, but not yet (it is tried again shortly)
+        bool fire (int l)
         {
             // the pool: every cut of every sound in the layer, the longest unheard first
             struct E { int tile, cut; unsigned int when; };
@@ -354,23 +361,36 @@ namespace bio
                 for (int k = 0; k < c; ++k) e[n++] = { t, k, heard[(size_t) t][(size_t) k] };
                 own[i] = c;
             }
-            if (n == 0) return;
+            if (n == 0) return true;
             std::sort (e, e + n, [] (const E& a, const E& b) { return a.when != b.when ? a.when < b.when : a.tile != b.tile ? a.tile < b.tile : a.cut < b.cut; });
             const int open = std::max (1, (int) std::ceil (0.4 * n)), last = lastTile[(size_t) l];
             const bool avoid = last >= 0 && own[last - first] * 2 <= n && own[last - first] < n;   // not the same file twice in a row, unless it holds most of the pool
             int cand[kPool], nc = 0;
             for (int i = 0; i < open; ++i) if (! (avoid && e[i].tile == last)) cand[nc++] = i;
             for (int i = open; i < n && nc == 0; ++i) if (! (avoid && e[i].tile == last)) cand[nc++] = i;
-            if (nc == 0) return;
-            const E pick = e[cand[rng.below (nc)]];
+            if (nc == 0) return true;
+            int at = cand[rng.below (nc)];
+            Cut c = cutOf (e[at].tile, e[at].cut);
+            if (liesOver (e[at].tile, c))
+            {
+                // the pick is still sounding: any other cut that is free, the longest unheard first
+                const int was = at; bool found = false;
+                for (int i = 0; i < n && ! found; ++i)
+                {
+                    if (i == was) continue;
+                    const Cut o = cutOf (e[i].tile, e[i].cut);
+                    if (! liesOver (e[i].tile, o)) { at = i; c = o; found = true; }
+                }
+                // nothing is free (one file, asked for often): it starts again over itself, but not on top of a start
+                if (! found && justBegun (e[at].tile)) return false;
+            }
+            const E pick = e[at];
             const int slot = pick.tile; const auto& info = spot (slot);
-            const Cut c = cutOf (slot, pick.cut);
-            for (auto& x : voices) if (x.on && x.slot == slot && c.from < x.endAt && c.to > x.from && std::min (c.to, x.endAt) - std::max (c.from, x.from) > 0.5 * std::min (c.to - c.from, x.endAt - x.from)) return;   // the same cut never lies over itself
 
             Voice* v = nullptr; int on = 0;
             for (auto& x : voices) { if (! x.on) { if (v == nullptr) v = &x; } else if (! x.dying) ++on; }
             if (on >= kMaxOn) { Voice* q = nullptr; for (auto& x : voices) if (x.on && ! x.dying && (q == nullptr || x.gain * lvlNow[(size_t) x.layer] < q->gain * lvlNow[(size_t) q->layer])) q = &x; if (q != nullptr) q->dying = true; }   // the quietest makes room
-            if (v == nullptr) return;
+            if (v == nullptr) return false;
 
             ++plays; for (int k = c.a; k <= std::min (c.b, kMaxEv - 1); ++k) heard[(size_t) slot][(size_t) k] = plays;
             const auto L = (size_t) l;
@@ -424,7 +444,15 @@ namespace bio
             auto& e_ = playLog[(size_t) (fired % kLog)];
             e_ = { fired, l, slot / kMaxFiles, slot % kMaxFiles, (float) (p * most),
                    (float) (20.0 * std::log10 (std::max (1.0e-6, fall * sk::dbToLin (jit) * lvlTgt[L]))), (float) az, (float) dist, el > 0.05 };
+            return true;
         }
+        // is this cut (mostly) sounding already?
+        bool liesOver (int slot, const Cut& c) const
+        {
+            for (const auto& x : voices) if (x.on && x.slot == slot && c.from < x.endAt && c.to > x.from && std::min (c.to, x.endAt) - std::max (c.from, x.from) > 0.5 * std::min (c.to - c.from, x.endAt - x.from)) return true;
+            return false;
+        }
+        bool justBegun (int slot) const { for (const auto& x : voices) if (x.on && x.slot == slot && x.age < kAgain * sr) return true; return false; }
 
         // ---- the listener
         // the direction (radians, 0 = ahead, + = right) and distance (m) of a place on the island
@@ -453,9 +481,20 @@ namespace bio
                 const bool loop = prm[(size_t) (pLoop0 + l)] > 0.5f;
                 bedG[L] = loop && lvl > -47.9 ? awake (l) * sk::dbToLin (lvl) * window (prm[(size_t) (pX0 + l)], prm[(size_t) (pZ0 + l)], std::max (3.0, (double) prm[(size_t) (pRng0 + l)])) : 0.0;
                 bedWide[L] = w;
-                const double a = d < 3.0 ? az * d / 3.0 : az;      // standing in it, it is all round
-                const double left = sk::wrapPi (a - w * sk::pi * 0.5), right = sk::wrapPi (a + w * sk::pi * 0.5);
-                spatial.placePan (bedTgtL[L], left, 0.0, std::sin (left)); spatial.placePan (bedTgtR[L], right, 0.0, std::sin (right));
+                // Standing in it (under 3 m) it is all round: the picture straight ahead gives way to its true direction as you step out. The
+                // two are mixed by power, so nothing jumps when you turn with it behind you
+                const double near = std::clamp (d / 3.0, 0.0, 1.0);
+                const int cat = std::clamp ((int) std::lround (prm[(size_t) (pCat0 + l)]), 0, kCategories - 1);
+                const double el = kGrounded[cat] ? 0.0 : std::min (0.7, std::atan2 (std::max (0.0, (double) prm[(size_t) (pLift0 + l)] - room::kEar), std::max (0.5, d)));
+                for (int side = 0; side < 2; ++side)
+                {
+                    const double half = (side == 0 ? -0.5 : 0.5) * w * sk::pi, far = sk::wrapPi (az + half);
+                    sk::Pan here, there; spatial.placePan (here, half, el, std::sin (half)); spatial.placePan (there, far, el, std::sin (far));
+                    auto& to = side == 0 ? bedTgtL[L] : bedTgtR[L];
+                    for (int c = 0; c < sk::MaxV; ++c) to.g[c] = std::sqrt (near * there.g[c] * there.g[c] + (1.0 - near) * here.g[c] * here.g[c]);
+                }
+                const double cutoff = 18000.0 / (1.0 + d * air * 0.12);
+                bedAir[L] = 1.0 - near * std::exp (-6.283185307179586 * std::min (cutoff, 0.45 * sr) / sr);
                 if (loop) { room::Set set; reflect (set, prm[(size_t) (pX0 + l)], std::max (0.3, (double) prm[(size_t) (pLift0 + l)]), prm[(size_t) (pZ0 + l)]); bedEcho[L].aim (set); }
             }
         }
@@ -617,6 +656,7 @@ namespace bio
         std::array<unsigned int, kPieces> keyWas {};
         std::array<unsigned int, kBedTiles> bedKeyWas {};
         std::array<double, kBeds> bedG {}, bedWide {}, bedNow {}, wideNow {}, bedLvlNow {};
+        std::array<double, kBeds> bedAir {}, bedAirNow {}, bedLpL {}, bedLpR {};   // a loop's air: the low-pass coefficient (1 = open) and its state
         std::array<float, kSpots> flash {};
         double activity = 1.0, variation = 0.6, air = 1.0, height = 0.2, roomG = 0.3, outG = 1.0, roomNow = 0.3, outNow = 1.0, level = 0.0;
         sk::Rng rng, bedRng;

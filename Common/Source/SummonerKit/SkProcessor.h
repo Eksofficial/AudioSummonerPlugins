@@ -75,6 +75,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <atomic>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -165,6 +166,10 @@ namespace sk
         // of every parameter, taken when a mouse gesture in the editor ends.
         std::vector<std::vector<float>> undoStack, redoStack;
         std::vector<float> undoSnap;
+
+        // (opt-in) whatever a window wants to outlive it, as the stacks above do (Biome: the sounds that Undo can bring back)
+        std::shared_ptr<void> windowKeeps;
+        std::atomic<unsigned int> memoryLoads { 0 };   // counts the loads of the engine's memory (a window can see that its sounds changed)
 
         // One line of help for the hover tooltip of each parameter.
         virtual juce::String paramHelp (int index) const { juce::ignoreUnused (index); return {}; }
@@ -450,6 +455,11 @@ namespace sk
     // Further numbers a slot in memMeta() (optional Dsp::kMemTail)
     template <class D, class = void> struct MemTail { static constexpr int value = 0; };
     template <class D> struct MemTail<D, std::void_t<decltype (D::kMemTail)>> { static constexpr int value = D::kMemTail; };
+
+    // Does the memory reach only as far as the last slot that holds a sound? (optional Dsp::kMemSparse: the engine's memAudio may then be
+    // shorter than memSlots() * memSlotCap(), empty when nothing is loaded, and it must treat a slot past the end as empty)
+    template <class D, class = void> struct MemSparse : std::false_type {};
+    template <class D> struct MemSparse<D, std::void_t<decltype (D::kMemSparse)>> : std::bool_constant<D::kMemSparse> {};
 
     // Does the engine fade out before new sounds are swapped in? (optional Dsp::readyForSwap() -> bool)
     template <class D, class = void> struct HasSwapReady : std::false_type {};
@@ -1980,19 +1990,20 @@ namespace sk
                 if (pendingPacked != nullptr) { audio = pendingPacked->first; meta = pendingPacked->second; return; }
                 if (! prepared) return;
                 const int slots = dsp.memSlots(), cap = dsp.memSlotCap();
-                const bool useStaged = staged && stagedReady.load() && (int) stagedMeta.size() >= slots * 3 && (int) stagedAudio.size() >= slots * cap;
+                const bool useStaged = staged && stagedReady.load() && (int) stagedMeta.size() >= slots * 3 && (MemSparse<Dsp>::value || (int) stagedAudio.size() >= slots * cap);
                 const auto& a = useStaged ? stagedAudio : dsp.memAudio();
                 const auto& m = useStaged ? stagedMeta : dsp.memMeta();
-                if ((int) m.size() < slots * 3 || (int) a.size() < slots * cap) return;
+                if ((int) m.size() < slots * 3 || (! MemSparse<Dsp>::value && (int) a.size() < slots * cap)) return;
                 meta.push_back ((float) sr);
                 meta.push_back ((float) slots);
                 for (int s = 0; s < slots; ++s)
                 {
-                    const int len = juce::jlimit (0, cap, (int) m[(size_t) (s * 3)]);
+                    int len = juce::jlimit (0, cap, (int) m[(size_t) (s * 3)]);
+                    if ((size_t) s * (size_t) cap + (size_t) len > a.size()) len = 0;
                     meta.push_back ((float) len);
                     meta.push_back (m[(size_t) (s * 3 + 1)]);
                     meta.push_back (m[(size_t) (s * 3 + 2)]);
-                    audio.insert (audio.end(), a.begin() + (long) s * cap, a.begin() + (long) s * cap + len);
+                    if (len > 0) audio.insert (audio.end(), a.begin() + (long) s * cap, a.begin() + (long) s * cap + len);
                 }
                 if constexpr (MemTail<Dsp>::value > 0)   // the slots' further numbers, after them all
                     for (int i = slots * 3; i < slots * (3 + MemTail<Dsp>::value); ++i) meta.push_back (i < (int) m.size() ? m[(size_t) i] : 0.0f);
@@ -2044,14 +2055,20 @@ namespace sk
                 const int inSlots = juce::jmin ((int) meta[1], (int) (meta.size() - 2) / 3);
 
                 constexpr int tail = MemTail<Dsp>::value;
-                std::vector<float> a ((size_t) slots * (size_t) cap, 0.0f), m ((size_t) (slots * (3 + tail)), 0.0f);
+                int reach = slots;
+                if constexpr (MemSparse<Dsp>::value)
+                {
+                    reach = 0;
+                    for (int s = 0; s < juce::jmin (slots, inSlots); ++s) if (meta[(size_t) (2 + s * 3)] >= 1.0f) reach = s + 1;
+                }
+                std::vector<float> a ((size_t) reach * (size_t) cap, 0.0f), m ((size_t) (slots * (3 + tail)), 0.0f);
                 if (const size_t from = 2 + (size_t) juce::jmax (0, (int) meta[1]) * 3; tail > 0 && meta.size() >= from + (size_t) (inSlots * tail))   // (an older session has none)
                     for (int i = 0; i < juce::jmin (slots, inSlots) * tail; ++i) m[(size_t) (slots * 3 + i)] = meta[from + (size_t) i];
                 size_t off = 0;
                 for (int s = 0; s < inSlots; ++s)
                 {
                     const int len = (int) meta[(size_t) (2 + s * 3)];
-                    if (s < slots && len >= 0 && off + (size_t) len <= audio.size())
+                    if (s < reach && len >= 0 && off + (size_t) len <= audio.size())
                     {
                         const int outLen = juce::jmin (cap, (int) (len / ratio));
                         sk::resampleSinc (audio.data() + off, len, ratio, a.data() + (size_t) s * (size_t) cap, outLen);
@@ -2070,6 +2087,7 @@ namespace sk
                 stagedMeta = std::move (m);
                 stagedPrep = std::move (known);
                 stagedReady.store (true);
+                memoryLoads.fetch_add (1);
             }
             else
             {

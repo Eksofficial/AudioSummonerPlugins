@@ -176,7 +176,8 @@ namespace bio
         if (i < pSpread0) return "How much the pitch of each play varies.";
         if (i < pWhen0) return "Where one-shots play: always in the middle, or at random inside the range.";
         if (i < pX0) return "When it is awake: all the time, by day, by night, or most at one time of day. It swells and fades as the hour moves.";
-        if (i < pWid0) return "Where it stands on the island.";
+        if (i < pLift0) return "Where it stands on the island.";
+        if (i < pWid0) return "How high it is: above your ear it comes from above (7.1 with height, binaural). Frogs, animals, footsteps, voices, fire and machines stay on the ground; one-shots at random in the range follow the Height dial instead.";
         if (i < pEnv) return "How wide a loop is: 0 comes from its place alone, 100 spreads to both sides of it.";
         switch (i)
         {

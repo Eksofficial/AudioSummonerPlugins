@@ -8,7 +8,7 @@
 //     phrases  the sound has clear pauses (26 dB under its loudest for 0.22 s): birds, speech, footsteps. It is cut only in the pauses
 //     flowing  no clear pauses (rain, fire, gusts, a stream): cut anywhere, at the quietest spots near by, with long fades
 //   Loudness: each sound's K-weighted loudest 0.35 s (a bed: its mean) is brought to one target; the peak stays under a limit.
-//   Beds: a tile holds up to kBedParts parts of 8 s that overlap by kPartLap: 24 s of a stereo file (3 + 3) or 48 s of a mono one (6).
+//   Beds: a tile holds up to kBedParts parts of 8 s that overlap by kPartLap: 16 s of a stereo file (2 + 2) or 32 s of a mono one (4).
 //   A one-shot tile holds up to kMaxFiles files, one after the other in its 8 s. Each is a sound of its own: its kind, cuts and loudness.
 //   choose...(): what to keep of a long file: its phrases, or its steadiest stretch.
 
@@ -204,11 +204,12 @@ namespace bio
         {
             p.spot.assign ((size_t) kPieces, SpotInfo()); p.bed.assign ((size_t) kBedTiles, BedInfo());
             p.envLen = (int) (kSlotSeconds * kEnvHop) + 2; p.env.assign ((size_t) kSpotTiles * (size_t) p.envLen, 0.0f);
-            if ((int) audio.size() < kSlots * cap || (int) meta.size() < kSlots * 3) return;
-            auto len = [&] (int s) { return std::clamp ((int) meta[(size_t) s * 3], 0, cap); };
+            if ((int) meta.size() < kSlots * 3) return;
+            // the memory reaches only as far as the last sound held (Dsp::kMemSparse): a slot past its end is empty
+            auto len = [&] (int s) { const int n = std::clamp ((int) meta[(size_t) s * 3], 0, cap); return (size_t) s * (size_t) cap + (size_t) n <= audio.size() ? n : 0; };
             // rounded to what the session saves (16 bits), so a project opened again makes the same choices to the last cut
-            for (int s = 0; s < kSlots; ++s) { float* a = audio.data() + (size_t) s * (size_t) cap; for (int i = 0; i < len (s); ++i) a[i] = (float) std::lround (std::clamp (a[i], -1.0f, 1.0f) * 32767.0f) / 32767.0f; }
-            auto at = [&] (int s) { return audio.data() + (size_t) s * (size_t) cap; };
+            auto at = [&] (int s) { return audio.data() + std::min (audio.size(), (size_t) s * (size_t) cap); };
+            for (int s = 0; s < kSlots; ++s) { float* a = at (s); for (int i = 0; i < len (s); ++i) a[i] = (float) std::lround (std::clamp (a[i], -1.0f, 1.0f) * 32767.0f) / 32767.0f; }
             std::vector<float> e;
             for (int s = 0; s < kSpotTiles; ++s)
             {

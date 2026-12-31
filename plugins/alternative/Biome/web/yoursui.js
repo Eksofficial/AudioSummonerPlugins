@@ -8,7 +8,7 @@ export function makeYoursUI(ctx, yours) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(.88, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: .9, depthTest: false }));
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 9; ring.visible = false; ctx.scene.add(ring);
 
-  let on = false, editing = false, chosen = -1, models = { have: false }, reading = false, note = '';
+  let on = false, editing = false, chosen = -1, models = { have: false }, reading = false, note = '', stopped = false;
   const options = (list, value) => Object.entries(list).map(([k, v]) => `<option value="${k}"${k === value ? ' selected' : ''}>${Array.isArray(v) ? v[0] : v}</option>`).join('');
   const mark = () => { const g = chosen >= 0 ? yours.group(chosen) : null; ring.visible = editing && !!g; if (g) { const it = yours.scene.items[chosen]; ring.position.set(it.x, g.position.y + .12, it.z); ring.scale.setScalar(Math.max(.7, yours.PIECES[it.k][1] * it.s)); } };
   const keep = () => send({ t: 'scene', json: yours.save() });
@@ -41,10 +41,19 @@ export function makeYoursUI(ctx, yours) {
     box.querySelector('#gone').onclick = () => { yours.remove(chosen); chosen = -1; keep(); draw(); };
   }
 
-  function show(html) { modal.hidden = !html; modal.innerHTML = html || ''; }
+  function show(html) { modal.hidden = !html; modal.innerHTML = html || ''; modal.dataset.busy = ''; }
   const bar = f => `<div class="prog"><i style="width:${Math.round(100 * f)}%"></i></div>`;
   function offer() {
-    if (models.busy) { show(`<h2>Downloading</h2>${bar(models.done / models.total)}<p>${Math.round(models.done / 1e6)} of ${Math.round(models.total / 1e6)} MB</p><button id="no">Stop</button>`); modal.querySelector('#no').onclick = () => { send({ t: 'stop' }); show(''); }; return; }
+    if (models.busy) {
+      const of = `${Math.round(models.done / 1e6)} of ${Math.round(models.total / 1e6)} MB`;
+      // built once, then only the bar and the figure change: a button that is made anew 20 times a second cannot be clicked
+      if (modal.dataset.busy !== '1') {
+        show(`<h2>Downloading</h2>${bar(0)}<p></p><button id="no">Stop</button>`); modal.dataset.busy = '1';
+        modal.querySelector('#no').onclick = () => { stopped = true; send({ t: 'stop' }); show(''); };
+      }
+      modal.querySelector('.prog i').style.width = `${Math.round(100 * models.done / models.total)}%`; modal.querySelector('p').textContent = of;
+      return;
+    }
     show(`<h2>One download first</h2><p>Reading a picture needs two small models, ${Math.round((models.total || 120500000) / 1e6)} MB. They are kept on this computer and used for every project.
       Your picture is not sent anywhere.</p>${models.error ? `<p class="bad">${models.error}</p>` : ''}<button id="yes">Download</button> <button id="no">Not now</button>`);
     modal.querySelector('#yes').onclick = () => send({ t: 'download' });
@@ -94,6 +103,8 @@ export function makeYoursUI(ctx, yours) {
   return {
     open(v) { if (on === v) return; on = v; if (!v) { editing = false; chosen = -1; show(''); ctx.editing(false); } draw(); },
     scene(json) { if (json === yours.save()) return; yours.load(json); chosen = -1; ctx.rebuild(); draw(); },
-    models(m) { const was = models; models = m; if (was.busy && !m.busy && m.have) show('<h2>Ready</h2><p>Now choose your picture.</p><button id="go">Choose a picture…</button>'), modal.querySelector('#go').onclick = () => { show(''); file.click(); }; else if (m.busy || (was.busy && m.error)) offer(); else if (was.busy && !m.busy) show(''); },
+    models(m) { const was = models; models = m; if (!m.busy) stopped = false;
+      if (!on || reading || stopped) return;   // the download goes on; its box belongs to this island only
+      if (was.busy && !m.busy && m.have) show('<h2>Ready</h2><p>Now choose your picture.</p><button id="go">Choose a picture…</button>'), modal.querySelector('#go').onclick = () => { show(''); file.click(); }; else if (m.busy || (was.busy && m.error)) offer(); else if (was.busy && !m.busy) show(''); },
     draw };
 }

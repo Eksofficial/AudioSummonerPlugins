@@ -53,9 +53,9 @@ namespace
     {
         Loops l {}; for (int i = 0; i < kSounds; ++i) l[(size_t) i] = p.getParam (pLoop0 + i) > 0.5f; return l;
     }
-    std::vector<sk::ui::BankDef> bankDefs (const BiomeProcessor& p)
+    // names: storage of the caller's own, as long-lived as the bank (the defs point into it)
+    std::vector<sk::ui::BankDef> bankDefs (const BiomeProcessor& p, std::vector<juce::String>& names)
     {
-        static std::vector<juce::String> names;
         names.clear(); names.reserve (kSounds);
         std::vector<sk::ui::BankDef> defs;
         for (int i = 0; i < kSounds; ++i)
@@ -109,7 +109,7 @@ juce::AudioProcessorEditor* BiomeTraits::createEditor (sk::SkProcessorBase& p)
 //==============================================================================
 //==============================================================================
 BiomeSounds::BiomeSounds (BiomeProcessor& p)
-    : bank (p, bankDefs (p), kSlotSeconds), folder (p, {}, kTiles, kSlotSeconds)
+    : bank (p, bankDefs (p, names), kSlotSeconds), folder (p, {}, kTiles, kSlotSeconds)
 {
     const auto loops = loopsOf (p);
     folder.tiles = bank.tiles = tileKit (loops); folder.filesPerTile = kPickFiles;
@@ -153,6 +153,8 @@ BiomeFrame::BiomeFrame (BiomeProcessor& p)
     static const char* const isleKeys[4] = { "City wall", "Forest", "Ruins", "Picture" };
     for (int i = 0, ix = 194; i < 4; ix += iw[i] + 4, ++i)
         isles[i] = key (isleKeys[i], { ix, 15, iw[i], 26 }, [this, i] { proc.setParamFromUi (pIsland, (float) i); tick(); }, "The scenery. Your sounds stay.");
+    undoAlso ([this] { return History::of (proc).now (static_cast<BiomeProcessor&> (proc)); },
+              [this] (int n) { auto& b = static_cast<BiomeProcessor&> (proc); History::of (proc).put (b, n); sounds = History::of (proc).now (b); });
     int x = 54;
     for (auto& d : { std::pair<int, const char*> { pActivity, "Activity" }, { pVariation, "Variation" }, { pHeight, "Height" },
                      { pRoom, "Room" }, { pAir, "Air" }, { pLevel, "Level" } }) { dial (d.first, d.second, x, 510); x += 82; }
@@ -165,6 +167,15 @@ BiomeFrame::BiomeFrame (BiomeProcessor& p)
     setting (pFollow, "Follow timeline");
     outputSettings();
     finish();
+}
+
+// a sound loaded, dropped or cleared by any of the window's ways is a step of Undo, also when it lands a while after the press
+void BiomeFrame::tick()
+{
+    if (holding) return;
+    const int now = History::of (proc).now (static_cast<BiomeProcessor&> (proc));
+    if (now != sounds) { if (sounds != 0) touched(); sounds = now; }
+    sk::rite::wide::Window::tick();
 }
 
 void BiomeFrame::follow()
@@ -237,7 +248,7 @@ void BiomeEditor::showSounds (bool show)
 {
     frame.setSoundsOpen (show);
     if (show == (sounds != nullptr)) return;
-    if (show) { sounds = std::make_unique<BiomeSounds> (proc); frame.addAndMakeVisible (*sounds); }
+    if (show) { shapeShown = soundsShape(); sounds = std::make_unique<BiomeSounds> (proc); frame.addAndMakeVisible (*sounds); }
     else sounds.reset();
     resized();
 }
@@ -250,42 +261,93 @@ void BiomeEditor::loadFiles (int sound)
         {
             const auto files = c.getResults();
             if (safe == nullptr || files.isEmpty()) return;
-            auto& p = safe->proc;
-            p.state->state.setProperty ("sampleFolder", files[0].getParentDirectory().getFullPathName(), nullptr);
-            const bool loop = p.getParam (pLoop0 + sound) > 0.5f;
-            const auto kit = tileKit (loopsOf (p));
-            const int tiles = loop ? 1 : std::min (kSpotSlots, files.size());
-            std::vector<juce::Array<juce::File>> part ((size_t) tiles);
-            for (int i = 0; i < files.size(); ++i) part[(size_t) (i % tiles)].add (files[i]);
-            safe->clearSound (sound);
-            std::vector<sk::render::SlotLoad> loads; juce::String error;
-            std::vector<std::pair<int, juce::StringArray>> named;
-            for (int t = 0; t < tiles; ++t)
-            {
-                const int slot = spotFirst (sound) + t;
-                std::vector<sk::render::SlotLoad> out; juce::StringArray names; juce::Array<juce::File> left; juce::String err;
-                const bool ok = kit.load (part[(size_t) t], slot, nullptr, out, names, left, err);
-                if (err.isNotEmpty() && error.isEmpty()) error = err;
-                if (! ok || out.empty()) continue;
-                for (auto& l : out) loads.push_back (std::move (l));
-                named.push_back ({ slot, names });
-            }
-            if (! loads.empty()) sk::render::setMemorySlots (p, loads);
-            for (auto& n : named) sk::ui::setTileNames (p, n.first, n.second);
-            if (error.isNotEmpty()) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Sounds", error);
+            safe->proc.state->state.setProperty ("sampleFolder", files[0].getParentDirectory().getFullPathName(), nullptr);
+            safe->startLoad (sound, files);
         });
+}
+
+// Reads the files on the loader's thread; the sound keeps what it holds until there is something to put in its place.
+void BiomeEditor::startLoad (int sound, const juce::Array<juce::File>& files)
+{
+    const bool loop = proc.getParam (pLoop0 + sound) > 0.5f;
+    const auto kit = tileKit (loopsOf (proc));
+    ++loading; ++loadingSound[(size_t) sound];
+    loader.addJob ([safe = juce::Component::SafePointer<BiomeEditor> (this), kit, files, sound, loop]
+    {
+        const int tiles = loop ? 1 : std::min (kSpotSlots, files.size());
+        std::vector<juce::Array<juce::File>> part ((size_t) tiles);
+        for (int i = 0; i < files.size(); ++i) part[(size_t) (i % tiles)].add (files[i]);
+        std::vector<sk::render::SlotLoad> loads; juce::String error;
+        std::array<juce::StringArray, kSpotSlots> named;
+        int left = 0;
+        for (int t = 0; t < tiles; ++t)
+        {
+            if (auto* job = juce::ThreadPoolJob::getCurrentThreadPoolJob(); job != nullptr && job->shouldExit()) return;
+            std::vector<sk::render::SlotLoad> out; juce::StringArray names; juce::Array<juce::File> over; juce::String err;
+            const bool ok = kit.load (part[(size_t) t], spotFirst (sound) + t, nullptr, out, names, over, err);
+            if (err.isNotEmpty() && error.isEmpty()) error = err;
+            left += over.size();
+            if (! ok || out.empty()) continue;
+            for (auto& l : out) loads.push_back (std::move (l));
+            named[(size_t) t] = names;
+        }
+        juce::MessageManager::callAsync ([safe, loads = std::move (loads), named, error, left, sound, loop]() mutable
+        {
+            if (safe == nullptr) return;
+            auto& me = *safe;
+            --me.loading; --me.loadingSound[(size_t) sound];
+            auto& p = me.proc;
+            if ((p.getParam (pLoop0 + sound) > 0.5f) != loop) return;   // it plays another way now: these files were cut for the old one
+            if (! loads.empty())
+            {
+                // the slots nothing went into are emptied in the same load
+                for (int k = 0; k < kSpotSlots; ++k)
+                {
+                    const int slot = spotFirst (sound) + k;
+                    if (std::none_of (loads.begin(), loads.end(), [slot] (const sk::render::SlotLoad& l) { return l.slot == slot; }))
+                        loads.push_back ({ slot, {}, 48000.0, 0.0f });
+                }
+                sk::render::setMemorySlots (p, loads);
+                for (int k = 0; k < kSpotSlots; ++k)
+                {
+                    sk::ui::setTileNames (p, spotFirst (sound) + k, named[(size_t) k]);
+                    p.state->state.setProperty ("bankFolder" + juce::String (spotFirst (sound) + k), "", nullptr);
+                }
+                me.frame.webTouched();
+            }
+            juce::String say = error;
+            if (left > 0) say << (say.isEmpty() ? "" : "\n\n") << left << (left == 1 ? " file did not fit and was left out." : " files did not fit and were left out.");
+            if (say.isNotEmpty()) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Sounds", say);
+        });
+    });
 }
 
 void BiomeEditor::clearSound (int sound)
 {
-    std::vector<sk::render::SlotLoad> none;
-    for (int k = 0; k < kSpotSlots; ++k) none.push_back ({ spotFirst (sound) + k, {}, 48000.0, 0.0f });
-    sk::render::setMemorySlots (proc, none);
+    bool holds = false;
+    for (int k = 0; k < kSpotSlots; ++k)
+        holds = holds || proc.state->state.getProperty ("bankFiles" + juce::String (spotFirst (sound) + k), "").toString().isNotEmpty()
+                      || view.slotLen[(size_t) (spotFirst (sound) + k)] > 0.0f;
+    if (holds)   // (an empty one has nothing to load again: the output would dip for nothing)
+    {
+        std::vector<sk::render::SlotLoad> none;
+        for (int k = 0; k < kSpotSlots; ++k) none.push_back ({ spotFirst (sound) + k, {}, 48000.0, 0.0f });
+        sk::render::setMemorySlots (proc, none);
+    }
     for (int k = 0; k < kSpotSlots; ++k)
     {
         sk::ui::setTileNames (proc, spotFirst (sound) + k, {});
         proc.state->state.setProperty ("bankFolder" + juce::String (spotFirst (sound) + k), "", nullptr);
     }
+}
+
+// what the Sounds page is built from: which sounds are placed, what they are and how they play
+juce::String BiomeEditor::soundsShape() const
+{
+    juce::String s;
+    for (int i = 0; i < kSounds; ++i)
+        s << (proc.getParam (pOn0 + i) > 0.5f ? juce::roundToInt (proc.getParam (pCat0 + i)) * 2 + (proc.getParam (pLoop0 + i) > 0.5f ? 1 : 0) : -1) << ',';
+    return s;
 }
 
 void BiomeEditor::command (const juce::var& m)
@@ -296,9 +358,9 @@ void BiomeEditor::command (const juce::var& m)
     if (t == "ready")
     {
         auto* h = new juce::DynamicObject();
-        static const char* const names[] = { "lvl", "den", "rng", "pit", "at", "when", "wid", "cat", "loop" };
-        static const int bases[] = { pLvl0, pDen0, pRng0, pPit0, pSpread0, pWhen0, pWid0, pCat0, pLoop0 };
-        for (int k = 0; k < 9; ++k) h->setProperty (names[k], help (bases[k]));
+        static const char* const names[] = { "lvl", "den", "rng", "pit", "at", "when", "wid", "cat", "loop", "lift" };
+        static const int bases[] = { pLvl0, pDen0, pRng0, pPit0, pSpread0, pWhen0, pWid0, pCat0, pLoop0, pLift0 };
+        for (int k = 0; k < 10; ++k) h->setProperty (names[k], help (bases[k]));
         static const char* const global[] = { "env", "room", "air", "variation", "activity", "height", "hour", "island", "level", "ceiling" };
         static const int at[] = { pEnv, pRoom, pAir, pVariation, pActivity, pHeight, pHour, pIsland, pLevel, pCeiling };
         for (int k = 0; k < 10; ++k) h->setProperty (global[k], help (at[k]));
@@ -315,8 +377,8 @@ void BiomeEditor::command (const juce::var& m)
         if (json.length() < 100000) { sceneSent = json; proc.state->state.setProperty ("scene", json, nullptr); }
     }
     else if (t == "models") sendModels();
-    else if (t == "download") { models->start(); wasBusy = true; sendModels(); }
-    else if (t == "stop") models->stop();
+    else if (t == "download") { models.start(); wasBusy = true; sendModels(); }
+    else if (t == "stop") models.stop();
     else if (t == "set" && i >= 0 && i < kNumParams)
     {
         if (i != pYaw) frame.webTouched();      // (turning the camera is not an edit to undo)
@@ -332,8 +394,8 @@ void BiomeEditor::sendModels()
 {
    #if JUCE_WEB_BROWSER
     auto* o = new juce::DynamicObject();
-    o->setProperty ("have", Models::have()); o->setProperty ("busy", models->busy());
-    o->setProperty ("done", (double) models->done()); o->setProperty ("total", (double) Models::total()); o->setProperty ("error", models->error());
+    o->setProperty ("have", Models::have()); o->setProperty ("busy", models.busy());
+    o->setProperty ("done", (double) models.done()); o->setProperty ("total", (double) Models::total()); o->setProperty ("error", models.error());
     if (web != nullptr) web->emitEventIfBrowserIsVisible ("models", juce::var (o));
    #endif
 }
@@ -367,6 +429,9 @@ juce::var BiomeEditor::state()
     o->setProperty ("p", p); o->setProperty ("dots", dots); o->setProperty ("flash", flash); o->setProperty ("files", files); o->setProperty ("log", log);
     o->setProperty ("mode", view.mode); o->setProperty ("halted", view.halted); o->setProperty ("fired", view.fired);
     o->setProperty ("light", sk::lightmode::on());
+    juce::Array<juce::var> busy;
+    for (int i = 0; i < kSounds; ++i) busy.add (loading > 0 && loadingSound[(size_t) i] > 0);
+    o->setProperty ("loading", busy);
     return juce::var (o);
 }
 
@@ -382,6 +447,7 @@ void BiomeEditor::timerCallback()
         if (web->isVisible() == covered) web->setVisible (! covered);
     }
    #endif
+    if (sounds != nullptr && shapeShown != soundsShape()) { showSounds (false); showSounds (true); }   // (Undo, or a preset, changed the rows)
     if (sounds != nullptr) sounds->setLengths (std::vector<float> (view.slotLen.begin(), view.slotLen.end()));
    #if JUCE_WEB_BROWSER
     else if (web != nullptr && pageReady && web->isVisible())
@@ -393,7 +459,7 @@ void BiomeEditor::timerCallback()
             auto* o = new juce::DynamicObject(); o->setProperty ("json", scene);
             web->emitEventIfBrowserIsVisible ("scene", juce::var (o));
         }
-        const bool busy = models->busy();
+        const bool busy = models.busy();
         if (busy || wasBusy) sendModels();
         wasBusy = busy;
         web->emitEventIfBrowserIsVisible ("state", state());

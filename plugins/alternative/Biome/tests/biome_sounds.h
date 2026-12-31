@@ -21,7 +21,7 @@ static V bell(double secs,unsigned s){V a=blank(secs);double f=300+40*(s%7);for(
 static V hit(unsigned s){V a=blank(.4);thud(a,.002,.05,1500,2.5,s);return a;}
 // what the loader does: first 8 s, leading near-silence trimmed (2 ms kept), 5 ms fade at the end (SkRender.h loadPacked)
 static V load8(V x,double maxS=8){float pk=0;for(float v:x)pk=std::max(pk,std::abs(v));int st=0;while(st<(int)x.size()-1&&std::abs(x[st])<pk*.003f)++st;st=std::max(0,st-(int)(.002*SR));int len=std::min((int)x.size()-st,(int)(maxS*SR));V a(x.begin()+st,x.begin()+st+len);int f=std::min(len,(int)(.005*SR));for(int i=0;i<f;++i)a[len-1-i]*=(float)i/f;return a;}
-template<class D> void put(D& d,int slot,const V& a){auto&m=d.memAudio();auto&t=d.memMeta();int cap=d.memSlotCap();float pk=0;int n=std::min(cap,(int)a.size());for(int i=0;i<n;++i){m[(size_t)slot*cap+i]=a[i];pk=std::max(pk,std::abs(a[i]));}t[slot*3]=(float)n;t[slot*3+1]=pk;t[slot*3+2]=1;}
+template<class D> void put(D& d,int slot,const V& a){auto&m=d.memAudio();auto&t=d.memMeta();int cap=d.memSlotCap();if(m.size()<(size_t)d.memSlots()*cap)m.resize((size_t)d.memSlots()*cap,0.0f);float pk=0;int n=std::min(cap,(int)a.size());for(int i=0;i<n;++i){m[(size_t)slot*cap+i]=a[i];pk=std::max(pk,std::abs(a[i]));}t[slot*3]=(float)n;t[slot*3+1]=pk;t[slot*3+2]=1;}
 // level (rms) of x round sample c over ms
 static double lev(const float* x,int len,double c,double ms){int h=(int)(ms*.0005*SR),a=std::max(0,(int)c-h),b=std::min(len,(int)c+h);double s=0;for(int i=a;i<b;++i)s+=x[i]*x[i];return std::sqrt(s/std::max(1,2*h));}
 static double loudest(const float* x,int len){double m=0;for(int c=0;c<len;c+=480)m=std::max(m,lev(x,len,c,50));return m;}

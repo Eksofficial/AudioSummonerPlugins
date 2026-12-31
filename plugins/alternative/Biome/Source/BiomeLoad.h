@@ -1,8 +1,8 @@
 #pragma once
 
 // Fills Biome's tiles from sound files (JUCE; SkRender.h's TileKit). A one-shot tile holds up to 8 s (mono) of up to twelve files: a file that
-// fits stays whole, a longer recording gives its own phrases or its steadiest stretch, looked for in its first two minutes. A bed tile holds 24 s
-// of one stereo file or 48 s of a mono one (BiomePrep.h chooses). A file's name says what kind of sound it is, which is saved with it.
+// fits stays whole, a longer recording gives its own phrases or its steadiest stretch, looked for in its first two minutes. A bed tile holds 16 s
+// of one stereo file or 32 s of a mono one (BiomePrep.h chooses). A file's name says what kind of sound it is, which is saved with it.
 
 #include "SkRender.h"
 #include "BiomePrep.h"
@@ -40,6 +40,12 @@ namespace bio
         }
         const float peak = juce::jmax (prep::peakOf (L.data(), n), prep::peakOf (R.data(), (int) R.size()));
         if (peak < 1.0e-5f) { error = "That file is silent."; return false; }
+        if (peak > 1.0f)   // a float file over 0 dB: brought down whole, for the sounds are kept in 16 bits and would be clipped (their level is set by loudness anyway)
+        {
+            const float down = 0.98f / peak;
+            for (auto& v : L) v *= down;
+            for (auto& v : R) v *= down;
+        }
         // the silence at the start goes (2 ms stay)
         size_t start = 0;
         while (start + 1 < L.size() && std::abs (L[start]) < peak * 0.003f && (R.empty() || std::abs (R[start]) < peak * 0.003f)) ++start;

@@ -529,14 +529,19 @@ const ENVS=['Open Field','Forest','Canyon','Cave','Hall','Swamp','Streets'];
 const HUE=['#e8cf6a','#b8e06a','#7fd8a8','#d9a070','#cfd8e6','#5ec4e8','#8fb0e8','#9ccc65','#c9b08a','#b89a78','#b8c4cc','#f2a8b8','#ff9a3c','#a8a8c0','#c9a0e8','#ff6a5a'];
 // shelf: name, category, loop, level, density, range, random in range, pitch, when, height
 const KIND={ fire:['Campfire',12,0,0,40,9,0,15,0,.6], water:['Water',5,1,-3,12,14,0,0,0,.6], wind:['Wind',4,1,-6,4,60,0,0,0,9],
-  birds:['Birds',0,0,0,8,24,1,35,1,4.5], insects:['Insects',1,0,-6,20,16,1,35,2,.6], bell:['Bell',14,0,0,1,60,0,5,0,.8], own:['Other',8,0,0,10,16,1,35,0,.6] };
+  birds:['Birds',0,0,0,8,24,1,35,1,4.5], insects:['Insects',1,0,-6,20,16,1,35,2,.6], bell:['Bell',14,0,0,1,60,0,5,0,.8], own:['Footsteps',8,0,0,10,16,1,35,0,.6] };
 const LAYOUT=[
   [['fire',-1.7,-3.2,{lift:2}],['water',7,4.5],['bell',7,-9,{lift:8}],['own',-5.5,2,{cat:11,den:14,rng:16,lift:1.6}],['own',0,2,{cat:8,den:12,rng:14,lift:.1}],['birds',-8,-8,{lift:7}]],
   [['water',-8.8,-.8,{lvl:0,rng:24,lift:2}],['fire',3.5,-2],['birds',5,-7,{lift:6,rng:30}],['insects',-3,6],['wind',0,-9,{rng:60,lift:6}],['own',9,3,{cat:3,den:3,rng:20}]],
   [['wind',-4,-11,{rng:120,lift:10}],['fire',-4.2,-3,{lift:1.4}],['own',7.5,-9,{cat:3,den:2,rng:200,when:2,lift:8}],['own',3,-6,{cat:15,den:3,rng:14,lift:1}],['birds',9,-6,{lift:12,den:3,rng:60}],['bell',-1.8,-6.4,{lift:5}]] ];
 let P=null, V={dots:[],log:[],flash:[],bed:[],files:[],fired:0,mode:0}, sel=null, ripples=[], seen=0, built=-1, dragging=false, HELP={};
 const g=k=>P[G[k]], at=(k,i)=>P[F[k]+i];
-const setp=(i,v)=>{ P[i]=v; send({t:'set',i,v}); };
+// what was sent and not yet come back: a state built before it arrived must not put the old value back (the camera, a slider)
+const sent=new Map();
+const setp=(i,v)=>{ P[i]=v; sent.set(i,[v,performance.now()]); send({t:'set',i,v}); };
+function unsent(now){ for(const [i,[v,at]] of sent){ if(Math.abs(P[i]-v)<=.501||now-at>600) sent.delete(i); else P[i]=v; } }
+const act=f=>{ send({t:'begin'}); f(); send({t:'end'}); };   // several changes, one step of Undo
+const has=i=>(V.files[i]||[]).length>0;
 const set=(k,i,v)=>setp(F[k]+i,v), setG=(k,v)=>setp(G[k],v);
 const items=()=>Array.from({length:N},(_,i)=>i).filter(i=>at('on',i)>.5);
 const ear=()=>({x:g('earx'),z:g('earz')});
@@ -565,7 +570,9 @@ function heard(i){ const b=bearing(at('x',i),at('z',i)), w=Math.max(0,Math.min(1
   const gain=at('lvl',i)>-48?w*(loop?awake(i):awake(i)>0?4/(4+b.d):0):0; return {d:b.d, side:sideName(b.a,b.d), db:gain>0?20*Math.log10(gain)+at('lvl',i):-Infinity}; }
 
 // ---- panels
-const UNIT={lvl:' dB',den:' /min',rng:' m',pit:' %',wid:' %',room:' %',air:' %',variation:' %',activity:' %',height:' %',level:' dB',ceiling:' dB'};
+const GROUND=[2,3,8,11,12,13];   // the categories that stay on the ground (kGrounded in BiomeDsp.h)
+const BOUND=['cat','loop','lvl','den','pit','at','rng','when','wid','lift'];
+const UNIT={lift:' m',lvl:' dB',den:' /min',rng:' m',pit:' %',wid:' %',room:' %',air:' %',variation:' %',activity:' %',height:' %',level:' dB',ceiling:' dB'};
 const shown=(k,v)=>k==='lvl'&&+v<=-48?'Off':Math.round(v*10)/10+UNIT[k];
 const tip=k=>esc(HELP[k]||'');
 const slider=(k,label,min,max,val,step=1)=>`<label for="c_${k}" title="${tip(k)}"><span>${label}</span><input type="range" id="c_${k}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${shown(k,val)}</output></label>`;
@@ -576,7 +583,7 @@ function bind(k,index){ const e=side.querySelector('#c_'+k); if(!e) return;
 let shape='', logOn=false;
 const logb=document.getElementById('logb');
 logb.onclick=()=>{ logOn=!logOn; logb.setAttribute('aria-pressed',logOn); choose(null); };
-const sig=()=>sel===null?'place':[sel,at('cat',sel),at('loop',sel),(V.files[sel]||[]).join('|')].join(',');
+const sig=()=>sel===null?'place':[sel,at('cat',sel),at('loop',sel),(V.files[sel]||[]).join('|'),!!(V.loading||[])[sel]].join(',');
 function panel(){
   shape=sig();
   side.hidden=sel===null&&!logOn;
@@ -588,17 +595,17 @@ function panel(){
       ${menu('cat','Category',CATS,c)}${menu('loop','Plays as',['One-shots','Loop'],at('loop',i))}
       ${slider('lvl','Level',-48,6,at('lvl',i))}
       ${loop?slider('wid','Width',0,100,at('wid',i)):slider('den','Density',0,120,at('den',i))+slider('pit','Pitch',0,100,at('pit',i))+menu('at','Plays at',['The middle','Random in range'],at('at',i))}
-      ${slider('rng','Range',3,250,at('rng',i))}${menu('when','When',WHEN,at('when',i))}
-      <h2>Files</h2>${files.map(f=>`<div class="row"><span title="${esc(f)}">${esc(f)}</span></div>`).join('')||'<p>Nothing loaded, so this place is silent.</p>'}
+      ${slider('rng','Range',3,250,at('rng',i))}${slider('lift','Height',0,12,at('lift',i),.1)}${menu('when','When',WHEN,at('when',i))}
+      <h2>Files</h2>${files.map(f=>`<div class="row"><span title="${esc(f)}">${esc(f)}</span></div>`).join('')||((V.loading||[])[i]?'':'<p>Nothing loaded, so this place is silent.</p>')}${(V.loading||[])[i]?'<p>Loading...</p>':''}
       <button id="addf">Load files...</button><button id="tiles">Tiles and folder...</button><button id="clear">Clear files</button><button id="del">Remove this sound</button>`;
-    for(const k of ['cat','lvl','den','pit','at','rng','when','wid']) bind(k,F[k]+i);
+    for(const k of BOUND) if(k!=='loop') bind(k,F[k]+i);
     // one-shots and loops keep their files differently: changing it empties the sound
-    side.querySelector('#c_loop').onchange=e=>{ send({t:'clear',s:i}); set('loop',i,+e.target.value); panel(); };
+    side.querySelector('#c_loop').onchange=e=>{ act(()=>{ send({t:'clear',s:i}); set('loop',i,+e.target.value); }); panel(); };
     side.querySelector('#back').onclick=()=>choose(null);
     side.querySelector('#addf').onclick=()=>send({t:'load',s:i});
     side.querySelector('#tiles').onclick=()=>send({t:'sounds'});
-    side.querySelector('#clear').onclick=()=>send({t:'clear',s:i});
-    side.querySelector('#del').onclick=()=>{ send({t:'clear',s:i}); set('on',i,0); choose(null); };
+    side.querySelector('#clear').onclick=()=>act(()=>send({t:'clear',s:i}));
+    side.querySelector('#del').onclick=()=>{ act(()=>{ send({t:'clear',s:i}); set('on',i,0); }); choose(null); };
   }
   refresh();
 }
@@ -609,7 +616,15 @@ function refresh(){
     const l=items().map(i=>({i,...heard(i)})).filter(o=>o.db>-60).sort((a,b)=>b.db-a.db);
     el.innerHTML=l.map(o=>`<div class="row"><span>${sw(at('cat',o.i)|0)} ${CATS[at('cat',o.i)|0]}${(V.files[o.i]||[]).length?'':' (no files)'}</span><span>${o.side}, ${Math.round(o.db)} dB</span></div>`).join('')||'<p>Nothing is within earshot.</p>';
     document.getElementById('log').innerHTML=V.log.map(o=>`<div class="shot"><div>${sw(at('cat',o.sound)|0)} ${esc(o.name||CATS[at('cat',o.sound)|0])}</div><p>${o.semis>0?'+':''}${o.semis.toFixed(1)} st, ${Math.round(o.db)} dB, ${sideName(o.az*180/Math.PI,o.dist)}${o.up?', from above':''}, ${Math.round(o.dist)} m</p></div>`).join('')||'<p>Waiting for the first one.</p>';
-  } else { const s=document.getElementById('now'); if(s){ const h=heard(sel); s.textContent=!awake(sel)?'Asleep at this hour.':h.db>-60?`At the listener: ${h.side}, ${Math.round(h.db)} dB, ${Math.round(h.d)} m away.${awake(sel)<.95&&at('loop',sel)<.5?` Comes ${Math.round(awake(sel)*100)} % as often at this hour.`:''}`:`Out of earshot, ${Math.round(h.d)} m away.`; } }
+  } else { sync(sel); const s=document.getElementById('now'); if(s){ const h=heard(sel); s.textContent=!awake(sel)?'Asleep at this hour.':h.db>-60?`At the listener: ${h.side}, ${Math.round(h.db)} dB, ${Math.round(h.d)} m away.${awake(sel)<.95&&at('loop',sel)<.5?` Comes ${Math.round(awake(sel)*100)} % as often at this hour.`:''}`:`Out of earshot, ${Math.round(h.d)} m away.`; } }
+}
+// the panel's controls follow the plugin (Undo, automation, a preset), except while one is held
+function sync(i){
+  for(const k of BOUND){ const e=side.querySelector('#c_'+k); if(!e) continue;
+    if(!dragging&&+e.value!==P[F[k]+i]){ e.value=P[F[k]+i]; if(e.nextElementSibling) e.nextElementSibling.value=shown(k,P[F[k]+i]); } }
+  const h=side.querySelector('#c_lift'); if(!h) return;
+  const ground=GROUND.includes(at('cat',i)|0), random=at('loop',i)<.5&&at('at',i)>.5;
+  h.disabled=ground||random; h.nextElementSibling.value=ground?'Ground':random?'Random':shown('lift',at('lift',i));
 }
 function choose(i){ sel=i; panel(); }
 
@@ -624,8 +639,8 @@ function pin(key){ let b=els.get(key); if(b) return b; b=document.createElement(
   return b; }
 
 // ---- the shelf, the islands, the bar
-function place(kind,x,z,more={}){ const i=Array.from({length:N},(_,n)=>n).find(n=>at('on',n)<.5); if(i===undefined) return null;
-  const k=KIND[kind]; send({t:'clear',s:i});
+function place(kind,x,z,more={}){ const free=Array.from({length:N},(_,n)=>n).filter(n=>at('on',n)<.5), i=free.find(n=>!has(n))??free[0]; if(i===undefined) return null;
+  const k=KIND[kind]; if(has(i)) send({t:'clear',s:i});
   const v={cat:k[1],loop:k[2],lvl:k[3],den:k[4],rng:k[5],at:k[6],pit:k[7],when:k[8],lift:k[9],wid:100,x,z,...more,on:1};
   for(const f in v) set(f,i,v[f]); return i; }
 const ghost=document.getElementById('ghost');
@@ -633,11 +648,23 @@ for(const k in KIND){ const b=document.createElement('button'); b.innerHTML=sw(K
   let start=null, dragged=false;
   b.onpointerdown=e=>{ start=[e.clientX,e.clientY]; dragged=false; b.setPointerCapture(e.pointerId); };
   b.onpointermove=e=>{ if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])<5) return; dragged=true; ghost.style.display='block'; ghost.textContent=KIND[k][0]; ghost.style.left=e.clientX+'px'; ghost.style.top=e.clientY+'px'; };
-  b.onpointerup=e=>{ ghost.style.display='none'; start=null; if(dragged){ const p=land(e.clientX,e.clientY); if(p){ const i=place(k,p.x,p.z); if(i!==null) choose(i); } } };
-  b.onclick=()=>{ if(!dragged){ const i=place(k,cur.t.x+Math.random()*4-2,cur.t.z+Math.random()*4-2); if(i!==null) choose(i); } };
+  const add=(x,z)=>act(()=>{ const i=place(k,x,z); if(i!==null) choose(i); });
+  b.onpointerup=e=>{ ghost.style.display='none'; start=null; if(dragged){ const p=land(e.clientX,e.clientY); if(p) add(p.x,p.z); } };
+  b.onclick=()=>{ if(!dragged) add(cur.t.x+Math.random()*4-2,cur.t.z+Math.random()*4-2); };
 }
-shelf.insertAdjacentHTML('beforeend','<button id="layout" title="Sets out this island\'s own places. It clears the files of the sounds it replaces.">Island layout</button>');
-document.getElementById('layout').onclick=()=>{ items().forEach(i=>{ send({t:'clear',s:i}); set('on',i,0); }); ((g('island')|0)===3?yours.layout():LAYOUT[g('island')|0]).forEach(([k,x,z,m])=>place(k,x,z,m||{})); choose(null); };
+shelf.insertAdjacentHTML('beforeend','<button id="layout" title="Sets out this island\'s own places. Sounds with files stay, and one that fits a place moves there.">Island layout</button>');
+// No file is dropped: a sound of the same kind (with files first) takes each place, empty ones that fit nowhere go, the rest is added
+function layout(){
+  const want=(g('island')|0)===3?yours.layout():LAYOUT[g('island')|0], used=new Set(), add=[];
+  for(const [k,x,z,m={}] of want){
+    const cat=m.cat??KIND[k][1], fit=items().filter(i=>!used.has(i)&&(at('cat',i)|0)===cat&&(at('loop',i)|0)===KIND[k][2]), i=fit.find(has)??fit[0];
+    if(i===undefined){ add.push([k,x,z,m]); continue; }
+    used.add(i); set('x',i,x); set('z',i,z); set('lift',i,m.lift??KIND[k][9]);
+  }
+  for(const i of items()) if(!used.has(i)&&!has(i)) set('on',i,0);
+  for(const [k,x,z,m] of add) place(k,x,z,m);
+}
+document.getElementById('layout').onclick=()=>{ act(layout); choose(null); };
 addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>e.preventDefault());
 
 const isles=document.getElementById('isles'), viewB=[...document.querySelectorAll('[data-view]')];
@@ -661,9 +688,9 @@ J.addEventListener('models',m=>ui.models(m));
 J.addEventListener('help',h=>{ HELP=h; if(P) panel(); });
 J.addEventListener('state',s=>{
   const first=!P;
-  if(!dragging||first) P=s.p;
+  if(!dragging||first){ P=s.p; unsent(performance.now()); }
   V=s; document.body.classList.toggle('light',!!s.light);
-  if(first||(sentYaw!==null&&Math.abs(g('yaw')-sentYaw)>2)){ const az=g('yaw')*Math.PI/180; want.az=cur.az=az; sentYaw=Math.round(g('yaw')); }
+  if(first||(sentYaw!==null&&Math.abs(((g('yaw')-sentYaw)%360+540)%360-180)>2)){ const az=g('yaw')*Math.PI/180; want.az=cur.az=az; sentYaw=Math.round(g('yaw')); }
   if(document.activeElement!==hour){ hour.value=g('hour'); setHour(g('hour')); }
   if((g('island')|0)!==built) scenery(g('island')|0);
   if(sel!==null&&at('on',sel)<.5) sel=null;

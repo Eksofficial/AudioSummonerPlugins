@@ -4,6 +4,7 @@
 // kept in the user's app data for every project. Each file is pinned to a version and checked against its SHA-256 before it is kept.
 
 #include <juce_core/juce_core.h>
+#include <juce_events/juce_events.h>
 #include <juce_cryptography/juce_cryptography.h>
 #include <atomic>
 
@@ -22,11 +23,13 @@ namespace bio
           "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm",
           14848852, "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d" } };
 
-    class Models : private juce::Thread
+    // One for the whole plugin, not the window's: closing the window leaves a download going. It goes when the last instance is unloaded.
+    class Models : private juce::Thread, private juce::DeletedAtShutdown
     {
     public:
         Models() : juce::Thread ("Biome download") {}
-        ~Models() override { stopThread (20000); }
+        ~Models() override { stopThread (20000); clearSingletonInstance(); }
+        JUCE_DECLARE_SINGLETON_INLINE (Models, false)
 
         static juce::File folder()
         {

@@ -9,6 +9,7 @@ static const double SR = 48000;
 static void load (Dsp& d, int slot, double secs, double hz, double decay)
 {
     auto& a = d.memAudio(); auto& m = d.memMeta(); const int n = (int) (secs * SR); const int cap = d.memSlotCap();
+    if (a.size() < (size_t) d.memSlots() * (size_t) cap) a.resize ((size_t) d.memSlots() * (size_t) cap, 0.0f);   // (the engine holds none until something is loaded)
     float pk = 0;
     for (int i = 0; i < n && i < cap; ++i) { const double t = i / SR; const float x = (float) (0.6 * std::sin (6.2831853 * hz * t) * std::exp (-t / decay)); a[(size_t) slot * cap + i] = x; pk = std::max (pk, std::abs (x)); }
     m[(size_t) slot * 3] = (float) n; m[(size_t) slot * 3 + 1] = pk; m[(size_t) slot * 3 + 2] = 1;
@@ -133,6 +134,40 @@ int main()
     // cost
     const auto t0 = std::chrono::steady_clock::now(); run (hi, 20, sk::OutMode::surround71); const double sec = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
     std::printf ("cost: %.0f x real time (7.1, busy)\n", 20.0 / sec); CHECK (20.0 / sec > 15.0, "too slow");
+    // ---- 2.8.0
+    {   // the engine holds no sound memory until something is loaded
+        Dsp d; d.prepare (SR); CHECK (d.memAudio().empty(), "%zu samples held empty", d.memAudio().size());
+    }
+    {   // a loop close behind you: turning across "straight behind" must not throw it from one ear to the other
+        double l[2], r[2]; int k = 0;
+        for (float yaw : { -1.0f, 1.0f })
+        {
+            Dsp d; d.prepare (SR); d.setOutput (sk::OutMode::stereo, 0.0); loop (d, 6, 4.0, 300.0); ready (d);
+            auto p = defs(); for (int i = 0; i < kSounds; ++i) p[(size_t) (pOn0 + i)] = i == 6;
+            p[pLoop0 + 6] = 1; p[pLvl0 + 6] = 0; p[pRng0 + 6] = 20; p[pWid0 + 6] = 0; p[pRoom] = 0; p[pEarX] = 0; p[pEarZ] = 0; p[pX0 + 6] = 0; p[pZ0 + 6] = 1.5f; p[pYaw] = yaw;
+            d.setParams (p.data()); d.reset(); double o[8]; l[k] = r[k] = 0;
+            for (long i = 0; i < (long) (2 * SR); ++i) { d.process (0, 0, o); if (i > SR) { l[k] += o[0] * o[0]; r[k] += o[1] * o[1]; } }
+            ++k;
+        }
+        CHECK (std::abs (10 * std::log10 (l[0] / l[1])) < 1.0 && std::abs (10 * std::log10 (r[0] / r[1])) < 1.0, "behind: left %.1f dB, right %.1f dB apart", 10 * std::log10 (l[0] / l[1]), 10 * std::log10 (r[0] / r[1]));
+    }
+    {   // a second prepare leaves the room as the Environment says
+        auto render = [] (bool twice)
+        {
+            Dsp d; d.prepare (SR); if (twice) d.prepare (SR); load (d, 0, 0.4, 440.0, 0.1); ready (d); d.regenerate (1);
+            auto p = defs(); p[pRoom] = 100; d.setParams (p.data()); d.reset();
+            std::vector<double> v; double o[8]; for (long i = 0; i < (long) (8 * SR); ++i) { d.process (0, 0, o); v.push_back (o[0]); } return v;
+        };
+        const auto a = render (false), b = render (true); double most = 0; for (size_t i = 0; i < a.size(); ++i) most = std::max (most, std::abs (a[i] - b[i]));
+        CHECK (most < 1.0e-6, "a second prepare changes the room by %.6f", most);
+    }
+    for (double secs : { 0.5, 4.0, 8.0 })
+    {   // one file is asked for as often as Density says
+        Dsp d; d.prepare (SR); load (d, 0, secs, 440.0, secs / 6.0); ready (d);
+        auto p = defs(); for (int i = 0; i < kSounds; ++i) p[(size_t) (pOn0 + i)] = i == 0; p[pDen0] = 30;
+        d.regenerate (1); d.setParams (p.data()); d.reset(); double o[8]; for (long i = 0; i < (long) (300 * SR); ++i) d.process (0, 0, o);
+        Dsp::View v; d.fillView (v); CHECK (v.fired > 135 && v.fired < 170, "%.1f s file at 30 a minute: %d in 5 minutes", secs, v.fired);
+    }
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

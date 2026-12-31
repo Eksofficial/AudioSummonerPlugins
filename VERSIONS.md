@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 2.7.0 |
+| | | Biome | 2.8.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.8.0 (2026-12-31): nothing gets lost
+- Undo covers the sounds as well as the settings: cleared, replaced and removed files come back. Island layout drops no file: a sound that fits a place moves there.
+- Load files reads off the window's thread and puts the new files in only when they can be read; it says how many did not fit.
+- Fixed: a loop within 3 m behind you jumped from one ear to the other as you turned; after a second prepare (a new sample rate or buffer size) Open Field had the wrong reverb; two Biomes with their Sounds pages open could crash; a sound's panel showed old values after Undo or automation; the camera fell back while you turned it; closing the window cancelled the picture download; its Stop button could not be clicked and its box showed over other islands.
+- Fixed: a float file over 0 dB was clipped as it loaded; it is brought down whole instead.
+- A preset no longer changes Plays As (its files stayed, silent). The shelf's "Other" is named Footsteps, which is what it added.
+- A Height slider on each sound. Loops now follow Air (far ones are duller) and Height (binaural and surround), so a project saved before this can sound a little different.
+- Density holds with one file: it starts again over itself (never within 0.6 s) instead of losing the turn.
+- Memory reaches only as far as the last loaded sound (nothing when empty; it was 98 MB an instance at 48 kHz).
+- Manual, ReadMe and pictures rewritten for this window (the window picture is the frame and the page, drawn apart and put together).
+- Kit, opt-in, no other plugin changes: `Dsp::kMemSparse`, Undo of something that is not a setting (`Window::undoAlso`), `windowKeeps`, `memoryLoads`.
+- Tests: `t_biome.cpp`, `t_biome_cuts.cpp`, `t_picture.mjs`. Save, restore, sample rates, Lock Randomness, Undo and two windows were run through the real processor and window on Linux (no web view) with made-up sounds; the page in a headless browser. Not built as a VST3.
+
 ### Biome 2.7.0 (2026-12-31): an island from your picture
 - A fourth island, **Your picture**: choose a screenshot and it is built from the 29 scenery pieces, in green, snow, desert or autumn colours. Edit pieces moves, swaps, resizes, turns, deletes and adds them, and Island layout sets sounds out to match. The island is saved with the project; the picture is not.
 - The first picture needs a one-time download of 121 MB (two models and the program that runs them), kept for every project. Nothing is uploaded.
