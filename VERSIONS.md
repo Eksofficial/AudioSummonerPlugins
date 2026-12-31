@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 2.6.1 |
+| | | Biome | 2.7.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.7.0 (2026-12-31): an island from your picture
+- A fourth island, **Your picture**: choose a screenshot and it is built from the 29 scenery pieces, in green, snow, desert or autumn colours. Edit pieces moves, swaps, resizes, turns, deletes and adds them, and Island layout sets sounds out to match. The island is saved with the project; the picture is not.
+- The first picture needs a one-time download of 121 MB (two models and the program that runs them), kept for every project. Nothing is uploaded.
+- The header keys read City wall, Forest, Ruins and Picture.
+
 ### Biome 2.6.1 (2026-12-31): the island is in the build
 - Fixed: the build never turned Biome's web view on or packed its page, so every 2.x plugin opened on the Sounds page with no island.
 

@@ -2,6 +2,7 @@
 
 #include "BiomeProcessor.h"
 #include "BiomeLoad.h"
+#include "BiomeModels.h"
 #include "SkUI.h"
 #include "SkRiteWide.h"
 #include "SkRitePick.h"
@@ -44,7 +45,7 @@ private:
     void tick() override { if (! holding) sk::rite::wide::Window::tick(); }
     void follow() override;
 
-    sk::rite::RiteButton* isles[3] = {};
+    sk::rite::RiteButton* isles[4] = {};
 
     sk::rite::Pick env;
     sk::rite::RiteButton* soundsKey = nullptr;
@@ -76,6 +77,10 @@ private:
 
     BiomeProcessor& proc;
     BiomeFrame frame;
+    juce::SharedResourcePointer<bio::Models> models;   // picture import's download, one for all of Biome's windows
+    juce::String sceneSent;                            // the picture island as the page last had it
+    bool wasBusy = false;
+    void sendModels();
    #if JUCE_WEB_BROWSER
     std::unique_ptr<juce::WebBrowserComponent> web;
    #else

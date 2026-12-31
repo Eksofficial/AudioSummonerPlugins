@@ -72,6 +72,15 @@ namespace
     std::optional<juce::WebBrowserComponent::Resource> resource (const juce::String& url)
     {
         const auto name = url == "/" ? juce::String ("index.html") : url.fromLastOccurrenceOf ("/", false, false);
+        for (auto& m : kModelFiles)                                        // picture import's downloaded files
+            if (name == m.name)
+            {
+                juce::MemoryBlock data;
+                if (! Models::present (m) || ! Models::folder().getChildFile (m.name).loadFileAsData (data)) return std::nullopt;
+                std::vector<std::byte> bytes (data.getSize());
+                std::memcpy (bytes.data(), data.getData(), data.getSize());
+                return juce::WebBrowserComponent::Resource { std::move (bytes), name.endsWith (".wasm") ? "application/wasm" : "application/octet-stream" };
+            }
         for (int i = 0; i < BiomeWeb::namedResourceListSize; ++i)
         {
             if (name != BiomeWeb::originalFilenames[i]) continue;
@@ -80,7 +89,7 @@ namespace
             std::vector<std::byte> bytes ((size_t) size);
             std::memcpy (bytes.data(), data, (size_t) size);
             const auto ext = name.fromLastOccurrenceOf (".", false, false);
-            const char* type = ext == "html" ? "text/html" : ext == "css" ? "text/css" : ext == "js" ? "text/javascript" : ext == "ttf" ? "font/ttf" : "text/plain";
+            const char* type = ext == "html" ? "text/html" : ext == "css" ? "text/css" : ext == "js" || ext == "mjs" ? "text/javascript" : ext == "ttf" ? "font/ttf" : "text/plain";
             return juce::WebBrowserComponent::Resource { std::move (bytes), type };
         }
         return std::nullopt;
@@ -140,9 +149,10 @@ BiomeFrame::BiomeFrame (BiomeProcessor& p)
       env (p, pEnv, "Environment")
 {
     enableLightMode (ritePalette);
-    const int iw[3] = { 86, 106, 130 };
-    for (int i = 0, ix = 194; i < 3; ix += iw[i] + 4, ++i)
-        isles[i] = key (kIslandNames[i], { ix, 15, iw[i], 26 }, [this, i] { proc.setParamFromUi (pIsland, (float) i); tick(); }, "The scenery. Your sounds stay.");
+    const int iw[4] = { 84, 76, 70, 76 };                                // (short names: four of them before Undo)
+    static const char* const isleKeys[4] = { "City wall", "Forest", "Ruins", "Picture" };
+    for (int i = 0, ix = 194; i < 4; ix += iw[i] + 4, ++i)
+        isles[i] = key (isleKeys[i], { ix, 15, iw[i], 26 }, [this, i] { proc.setParamFromUi (pIsland, (float) i); tick(); }, "The scenery. Your sounds stay.");
     int x = 54;
     for (auto& d : { std::pair<int, const char*> { pActivity, "Activity" }, { pVariation, "Variation" }, { pHeight, "Height" },
                      { pRoom, "Room" }, { pAir, "Air" }, { pLevel, "Level" } }) { dial (d.first, d.second, x, 510); x += 82; }
@@ -159,7 +169,7 @@ BiomeFrame::BiomeFrame (BiomeProcessor& p)
 
 void BiomeFrame::follow()
 {
-    for (int i = 0; i < 3; ++i) isles[i]->setToggleState (pick (pIsland) == i, juce::dontSendNotification);
+    for (int i = 0; i < 4; ++i) isles[i]->setToggleState (pick (pIsland) == i, juce::dontSendNotification);
 }
 
 void BiomeFrame::paint (juce::Graphics& g)
@@ -296,7 +306,17 @@ void BiomeEditor::command (const juce::var& m)
         if (web != nullptr) web->emitEventIfBrowserIsVisible ("help", juce::var (h));
    #endif
         pageReady = true;
+        sceneSent = "?";                                                   // (so the timer sends it)
+        sendModels();
     }
+    else if (t == "scene")
+    {
+        const auto json = m.getProperty ("json", {}).toString();
+        if (json.length() < 100000) { sceneSent = json; proc.state->state.setProperty ("scene", json, nullptr); }
+    }
+    else if (t == "models") sendModels();
+    else if (t == "download") { models->start(); wasBusy = true; sendModels(); }
+    else if (t == "stop") models->stop();
     else if (t == "set" && i >= 0 && i < kNumParams)
     {
         if (i != pYaw) frame.webTouched();      // (turning the camera is not an edit to undo)
@@ -306,6 +326,16 @@ void BiomeEditor::command (const juce::var& m)
     else if (t == "load" && sound) loadFiles (s);
     else if (t == "clear" && sound) clearSound (s);
     else if (t == "sounds") showSounds (true);
+}
+
+void BiomeEditor::sendModels()
+{
+   #if JUCE_WEB_BROWSER
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("have", Models::have()); o->setProperty ("busy", models->busy());
+    o->setProperty ("done", (double) models->done()); o->setProperty ("total", (double) Models::total()); o->setProperty ("error", models->error());
+    if (web != nullptr) web->emitEventIfBrowserIsVisible ("models", juce::var (o));
+   #endif
 }
 
 juce::var BiomeEditor::state()
@@ -354,6 +384,19 @@ void BiomeEditor::timerCallback()
    #endif
     if (sounds != nullptr) sounds->setLengths (std::vector<float> (view.slotLen.begin(), view.slotLen.end()));
    #if JUCE_WEB_BROWSER
-    else if (web != nullptr && pageReady) web->emitEventIfBrowserIsVisible ("state", state());
+    else if (web != nullptr && pageReady && web->isVisible())
+    {
+        const auto scene = proc.state->state.getProperty ("scene", "").toString();   // (a project or preset may bring another)
+        if (scene != sceneSent)
+        {
+            sceneSent = scene;
+            auto* o = new juce::DynamicObject(); o->setProperty ("json", scene);
+            web->emitEventIfBrowserIsVisible ("scene", juce::var (o));
+        }
+        const bool busy = models->busy();
+        if (busy || wasBusy) sendModels();
+        wasBusy = busy;
+        web->emitEventIfBrowserIsVisible ("state", state());
+    }
    #endif
 }

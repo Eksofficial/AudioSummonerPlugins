@@ -1,5 +1,5 @@
 // Scenery pieces for picture import: each is a THREE.Group standing on y=0, facing +z.
-// Not loaded by the page yet. makeKit(THREE, palette name, seed) -> { piece: fn(opts), animate: fn(seconds) for the flames }.
+// makeKit(THREE, palette name, seed) -> { piece: fn(opts), animate: fn(seconds) for the flames, reseed: fn(n), drop: fn(group) }.
 
 export const PALETTES = {
   green: { wall:0xcfb48a, wood:0x8a5a34, woodDark:0x4c2f1c, woodLight:0xab7c4a, roof:[0x9a4a32,0xb05a3a,0x86402c], stone:[0x8f8a7e,0xa49d8c,0x77736b], cap:0x6f8f3a,
@@ -57,13 +57,15 @@ export function makeKit(THREE, name = 'green', seed0 = 11) {
     gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const spark = t => new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   const hot = soft('rgba(255,238,180,1)', 'rgba(255,120,20,0)'), red = soft('rgba(255,120,30,.95)', 'rgba(200,40,0,0)'), halo = soft('rgba(255,160,70,.4)', 'rgba(255,100,30,0)');
-  const flames = [];
+  let flames = [];
   function flame(p, x, y, z, s = 1) {
     const tongues = Array.from({ length: 16 }, (_, i) => { const o = spark(i < 8 ? red : hot); p.add(o); return { o, k: i < 8 ? 1 : .6, ph: rnd(), dx: R(-1, 1), dz: R(-1, 1) }; });
     const glowing = spark(halo); glowing.position.set(x, y + .35 * s, z); glowing.scale.setScalar(1.7 * s); p.add(glowing);
     const light = new THREE.PointLight(0xff8a35, 9 * s, 7 * s, 1.6); light.position.set(x, y + .6 * s, z); p.add(light);
-    flames.push({ x, y, z, s, tongues, light, ph: rnd() * 9 });
+    flames.push({ p, x, y, z, s, tongues, light, ph: rnd() * 9 });
   }
+  kit.reseed = n => { seed = n % 2147483646 + 1; };   // the same number draws the same piece again
+  kit.drop = group => { flames = flames.filter(f => f.p !== group); };
   kit.animate = t => { for (const f of flames) { for (const q of f.tongues) { const u = (t * 1.5 + q.ph) % 1, w = (1 - u) * f.s * q.k;
         q.o.position.set(f.x + q.dx * .11 * w + Math.sin(t * 6 + q.ph * 9) * .05 * u * f.s, f.y + .04 * f.s + u * .72 * f.s * q.k, f.z + q.dz * .11 * w);
         q.o.scale.set((.12 + .34 * (1 - u)) * f.s * q.k, (.18 + .46 * (1 - u)) * f.s * q.k, 1); q.o.material.opacity = Math.min(1, u * 8) * (1 - u * u); }

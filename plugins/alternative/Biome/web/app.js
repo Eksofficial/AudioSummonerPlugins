@@ -1,4 +1,6 @@
 import * as THREE from "./three.module.min.js";
+import { makeYours } from "./yours.js";
+import { makeYoursUI } from "./yoursui.js";
 
 const canvas = document.getElementById('c');
 let renderer;
@@ -146,7 +148,9 @@ const ISLES=[
  { name:'Forest falls', pond:{x:-6.6,z:-.6,r:4.2}, path:[[9,9],[4,4],[2,0],[3,-6]], rise:{x:6,z:-8,h:1.6}, shape:11, tint:0xe4f6e8, grade:[.97,1.03,.98], bird:0x22261c, flies:true,
    views:[['Falls',{t:[-8,3,-1],d:46,el:.24,az:.75}],['Camp',{t:[3,.6,-1],d:36,el:.46,az:-.2}]] },
  { name:'Mountain ruins', pond:{x:5.5,z:5,r:3.8}, path:[[-1,-4],[0,3],[-3,8],[-5,11]], rise:{x:-3,z:-5,h:1.6}, shape:23, tint:0xc4d8ff, grade:[.93,.99,1.09], bird:0x0f1018, flies:false,
-   views:[['Ruins',{t:[-3,2.4,-4],d:46,el:.24,az:.1}],['Ice',{t:[4.5,.4,4],d:36,el:.5,az:-.2}]] } ];
+   views:[['Ruins',{t:[-3,2.4,-4],d:46,el:.24,az:.1}],['Ice',{t:[4.5,.4,4],d:36,el:.5,az:-.2}]] },
+ { name:'Your picture', pond:{x:0,z:40,r:.5}, path:[[0,11],[0,4]], rise:{x:0,z:-10,h:.9}, shape:7, tint:0xffffff, grade:[1,1,1], bird:0x1d1b22, flies:false,
+   views:[['Front',{t:[0,1.6,-1],d:60,el:.34,az:0}],['Side',{t:[0,1.6,-1],d:64,el:.46,az:1.1}]] } ];
 function use(i){ const T=ISLES[i]; Object.assign(POND,T.pond); PATH.length=0; PATH.push(...T.path); Object.assign(RISE,T.rise); SHAPE=T.shape; }
 function land_(topCol, underA, underB){
   const t_=new THREE.Mesh(ringMesh(90,220,(t,a)=>{ const r=t*rim(a), x=Math.cos(a)*r, z=Math.sin(a)*r; return new THREE.Vector3(x, ground(x,z)-.55*smooth(.94,1,t), z); }, topCol),
@@ -369,9 +373,24 @@ function buildRuins(){
   return { top:topMesh, water:ice, grass:g, anim:t=>{ fly(t); heart.rotation.y=t*.8; heart.position.y=8+Math.sin(t*.9)*.3; for(const h of hover){ h.m.position.y=h.y+Math.sin(t*.7+h.o)*.3; h.m.rotation.y=t*.15+h.o; } seeds.forEach((s,i)=>{ pos[i*3]=s[0]+Math.sin(t*.6+s[3])*.8; pos[i*3+1]=18-((s[1]+t*.9)%18); pos[i*3+2]=s[2]+Math.cos(t*.5+s[3])*.8; }); sg.attributes.position.needsUpdate=true; } };
 }
 const BUILT=[];
+const base0=root;                    // the trees and rocks every one of the three islands shares
 [buildCity,buildForest,buildRuins].forEach((fn,i)=>{ use(i); root=new THREE.Group(); root.visible=i===0; scene.add(root); fires=[]; const b=fn(); BUILT.push({group:root,fires,...b}); });
 use(0); root=BUILT[0].group; fires=BUILT[0].fires;
 let CUR=BUILT[0], isle=0;
+
+// ---- the fourth island, built from a picture (yours.js): made again whenever the picture or its colours change
+let yoursRoot=new THREE.Group();
+const yours=makeYours({THREE, C, fbm, smooth, ground, pathDist, pondDist, root:()=>yoursRoot, land:land_, blades, water:waterDisc, rocks:scatterRocks});
+function buildYours(){
+  if(BUILT[3]){ const b=BUILT[3]; scene.remove(b.group); b.group.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
+  const T=ISLES[3], s=yours.scene;
+  T.pond=s.pond?{...s.pond}:{x:0,z:40,r:.5}; T.path=s.path.map(p=>[...p]);
+  T.tint={snow:0xd8e4ff, sand:0xfff0d8, autumn:0xfff4e4}[s.pal]||0xffffff; T.flies=s.pal==='green'||s.pal==='autumn';
+  use(3); root=yoursRoot=new THREE.Group(); scene.add(root); fires=[];
+  BUILT[3]={group:root, fires, ...yours.build()};
+  root.visible=isle===3; use(isle); root=BUILT[isle].group; fires=BUILT[isle].fires;
+}
+buildYours();
 
 // ---- sky and light, by the hour
 const skyU={hi:{value:C(0)}, lo:{value:C(0)}, sunDir:{value:new THREE.Vector3()}, sunCol:{value:C(0)}};
@@ -489,7 +508,8 @@ function draw(){
     f.light.intensity=f.power*fl*(.35+.9*night+.25); f.glow.scale.setScalar(f.size*4.2*fl); f.glow.material.opacity=.25+.55*night;
     for(const q of f.tongues){ const u=(t*1.3+q.o*3)%1, s=f.size*(.75*(1-u)+.1); q.s.position.set(f.x+q.dx*f.size*(1-u)+Math.sin(t*6+q.o*9)*.05, f.y+u*f.size*1.15, f.z+q.dz*f.size*(1-u)); q.s.scale.set(s*.7,s*1.15,1); q.s.material.opacity=.85*(1-u*u); }
   }
-  { const p=embers.geometry.attributes.position, f=fires.reduce((a,b)=>b.size>a.size?b:a); for(let i=0;i<p.count;i++){ const u=(t*.22+i/p.count*3.7)%1; p.setXYZ(i, f.x+Math.sin(i*7+t+u*5)*(.15+u*.8), f.y+u*4.6, f.z+Math.cos(i*3+t*.7+u*4)*(.15+u*.8)); } p.needsUpdate=true; }
+  embers.visible=fires.length>0;
+  if(fires.length){ const p=embers.geometry.attributes.position, f=fires.reduce((a,b)=>b.size>a.size?b:a); for(let i=0;i<p.count;i++){ const u=(t*.22+i/p.count*3.7)%1; p.setXYZ(i, f.x+Math.sin(i*7+t+u*5)*(.15+u*.8), f.y+u*4.6, f.z+Math.cos(i*3+t*.7+u*4)*(.15+u*.8)); } p.needsUpdate=true; }
   { const p=flies.geometry.attributes.position; flyHome.forEach((h,i)=>p.setXYZ(i, h[0]+Math.sin(t*.5+h[3])*.7, h[1]+Math.sin(t*1.1+h[3]*2)*.35, h[2]+Math.cos(t*.4+h[3])*.7)); p.needsUpdate=true; }
   for(const c of clouds){ const a=c.a+t*c.v; c.s.position.set(Math.cos(a)*c.r, c.y, Math.sin(a)*c.r); }
   for(const f of floaters) f.m.position.y=f.y+Math.sin(t*.4+f.ph)*.4;
@@ -617,16 +637,25 @@ for(const k in KIND){ const b=document.createElement('button'); b.innerHTML=sw(K
   b.onclick=()=>{ if(!dragged){ const i=place(k,cur.t.x+Math.random()*4-2,cur.t.z+Math.random()*4-2); if(i!==null) choose(i); } };
 }
 shelf.insertAdjacentHTML('beforeend','<button id="layout" title="Sets out this island\'s own places. It clears the files of the sounds it replaces.">Island layout</button>');
-document.getElementById('layout').onclick=()=>{ items().forEach(i=>{ send({t:'clear',s:i}); set('on',i,0); }); LAYOUT[g('island')|0].forEach(([k,x,z,m])=>place(k,x,z,m||{})); choose(null); };
+document.getElementById('layout').onclick=()=>{ items().forEach(i=>{ send({t:'clear',s:i}); set('on',i,0); }); ((g('island')|0)===3?yours.layout():LAYOUT[g('island')|0]).forEach(([k,x,z,m])=>place(k,x,z,m||{})); choose(null); };
 addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>e.preventDefault());
 
 const isles=document.getElementById('isles'), viewB=[...document.querySelectorAll('[data-view]')];
-function scenery(i){ built=i; isle=i; use(i); CUR=BUILT[i]; BUILT.forEach((b,k)=>b.group.visible=k===i); fires=CUR.fires; ripples=[];
+function scenery(i){ built=i; isle=i; use(i); CUR=BUILT[i]; BUILT.forEach((b,k)=>b.group.visible=k===i); fires=CUR.fires; ripples=[]; base0.visible=i<3; document.body.classList.toggle('picture',i===3);
   const T=ISLES[i]; [VIEWS.tower,VIEWS.dock]=T.views.map(v=>v[1]); viewB[1].textContent=T.views[0][0]; viewB[2].textContent=T.views[1][0];
   birds.forEach(b=>b.g.children.forEach(w=>w.material.color.set(T.bird)));
-  [...isles.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i)); setHour(+hour.value); }
+  [...isles.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i)); setHour(+hour.value); if(ui) ui.open(i===3); }
 ISLES.forEach((T,i)=>{ const b=document.createElement('button'); b.textContent=T.name; b.onclick=()=>{ setG('island',i); scenery(i); panel(); }; isles.append(b); });
 hour.oninput=()=>{ setG('hour',+hour.value); setHour(+hour.value); };
+
+// ---- the picture island's controls
+let ui=null;
+const rayAt=e=>{ const r=canvas.getBoundingClientRect(); ptr.set((e.clientX-r.left)/r.width*2-1, 1-(e.clientY-r.top)/r.height*2); ray.setFromCamera(ptr,camera); return ray; };
+ui=makeYoursUI({canvas, send, THREE, scene, ray:rayAt, hit:e=>{ const h=rayAt(e).intersectObjects([CUR.top,CUR.water])[0]; return h?h.point:null; }, target:()=>({x:cur.t.x+Math.random()*3-1.5, z:cur.t.z+Math.random()*3-1.5}),
+  rebuild:()=>{ buildYours(); if(low){ const b=BUILT[3]; b.grass.full??=b.grass.count; b.grass.count=Math.round(b.grass.full/3); } if(isle===3) scenery(3); },
+  editing:v=>{ if(v) choose(null); }}, yours);
+J.addEventListener('scene',s=>ui.scene(s.json));
+J.addEventListener('models',m=>ui.models(m));
 
 // ---- from the plugin
 J.addEventListener('help',h=>{ HELP=h; if(P) panel(); });

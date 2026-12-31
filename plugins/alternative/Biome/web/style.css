@@ -64,3 +64,19 @@
   #shelf h2{order:9;margin:0 0 0 auto;font-size:14px;white-space:nowrap;background:var(--panel);padding:2px 8px}
   #shelf button{flex:none;gap:4px;padding:3px 9px;background:var(--panel)}
   #side{left:8px;right:auto;top:8px;max-height:calc(100% - 56px)}
+
+  /* the picture island: its own controls, top left, under a selected sound's panel */
+  #pic{position:absolute;left:8px;top:8px;width:196px;display:flex;flex-direction:column;gap:5px;font-size:13px;max-height:calc(100% - 56px);overflow:auto}
+  #pic[hidden]{display:none}
+  #side:not([hidden]) ~ #pic{display:none}
+  #pic h2,#get h2{font-size:14px;margin:0}
+  #pic p,#get p{margin:2px 0;line-height:1.3}
+  #pic label{display:flex;gap:6px;align-items:center;justify-content:space-between}
+  #pic select{max-width:130px}
+  #pic input[type=range]{width:120px}
+  #get{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:340px;z-index:30;text-align:center;padding:14px 16px}
+  #get[hidden]{display:none}
+  #get .bad{color:#ff9a86}
+  .prog{height:6px;background:var(--line);margin:8px 0}
+  .prog i{display:block;height:100%;background:var(--gold)}
+  body.editing #pins,body.editing #over,body.editing #shelf{display:none}

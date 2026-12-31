@@ -79,7 +79,7 @@ namespace bio
     inline const char* const kLoopNames[] = { "One-shots", "Loop" };
     inline const char* const kSpreadNames[] = { "In the middle", "Random in range" };
     inline const char* const kWhenNames[] = { "Day and night", "Day only", "Night only", "Dawn", "Morning", "Midday", "Afternoon", "Dusk", "Twilight", "Midnight" };
-    inline const char* const kIslandNames[] = { "City wall", "Forest falls", "Mountain ruins" };
+    inline const char* const kIslandNames[] = { "City wall", "Forest falls", "Mountain ruins", "Your picture" };
 
     // ---- the time of day (the page has the same three, in web/app.js)
     inline double ramp (double x, double from, double to) { const double t = std::clamp ((x - from) / (to - from), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
