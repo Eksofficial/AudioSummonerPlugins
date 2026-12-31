@@ -29,7 +29,8 @@
    "title": "What it is",
    "paras": [
     "Chantry 2 is a small multi-effect. Your sound walks through four places from left to right, and each place holds one of ten effects: Reverb, Shimmer, Echo, Stutter, Grains, Dirt, Strings, Choir, Sweep or Filter.",
-    "Every effect has one main dial, its **Amount**, and two dials of its own. A **Move** can make the Amount breathe with the song, follow your sound or answer the effect before it. **Intensity** takes all four up and down together."
+    "Every effect has one main dial, its **Amount**, and two dials of its own. A **Move** can make the Amount breathe with the song, follow your sound or answer the effect before it. **Intensity** takes all four up and down together.",
+    "The window has three pages: **MAIN** for the four places, **EXTRAS** for the tone and room of the effects and the Journey, and **GAME** for the Crowd and the Menace."
    ]
   },
   {
@@ -56,6 +57,7 @@
    ],
    "paras": [
     "Drag an arch to change the order, and click it to switch it off. An effect stands in one place at a time: pick it somewhere else and the two places swap.",
+    "The Crowd, when you switch it on, sits round you beside the four places. It goes through Duck, Output and the ceiling, and does not follow Intensity.",
     "On a 5.1 or 7.1 track every pair of speakers is worked, and the LFE passes through."
    ]
   },
@@ -279,12 +281,125 @@
       "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter, duller and has a little more room."
      ],
      [
+      "Low Cut",
+      "20–2000 Hz",
+      "Takes the bottom off what the effects add (your dry sound is not touched). At 20 Hz it is off."
+     ],
+     [
+      "High Cut",
+      "1000–20000 Hz",
+      "Takes the top off what the effects add: darker, further away. At 20 kHz it is off."
+     ],
+     [
+      "Early Reflections",
+      "0–100 %",
+      "The first echoes off the walls of a room, heard with your sound."
+     ],
+     [
+      "Diffusion",
+      "0–100 %",
+      "Smears what the effects add, so echoes and grains run into each other."
+     ],
+     [
+      "Rear Level",
+      "-24–6 dB",
+      "The level of the effects and the crowd in the rear speakers (on 5.1 and 7.1)."
+     ],
+     [
+      "Duck Release",
+      "20–2000 ms",
+      "How fast the effects come back after the sound that ducked them."
+     ],
+     [
+      "Journey",
+      "Manual / On Play / On a Note",
+      "Intensity that moves by itself: Manual leaves it to the Intensity dial; On Play starts a journey when the song starts; On a Note starts one at each new note or hit in the input."
+     ],
+     [
+      "Journey From",
+      "0–100 %",
+      "Where the journey starts and ends, as Intensity. While a journey is on, the Intensity dial is not used."
+     ],
+     [
+      "Journey To",
+      "0–100 %",
+      "Where the journey starts and ends, as Intensity. While a journey is on, the Intensity dial is not used."
+     ],
+     [
+      "Journey Time",
+      "1–32 bars",
+      "How long the journey takes, in bars at the song's tempo."
+     ],
+     [
+      "Journey Curve",
+      "0–100 %",
+      "The shape of the journey: below 50 it hurries at the start, above 50 it lingers."
+     ],
+     [
+      "Crowd",
+      "0–16 voices",
+      "How many voices crowd round you: late, drifting, filtered copies of your sound, each at its own place. 0 is nobody."
+     ],
+     [
+      "Crowd Type",
+      "Whispers / Chant / Horde / Swarm",
+      "What kind of voices: whispers close by, a chant, a horde or a swarm."
+     ],
+     [
+      "Crowd Level",
+      "-24–6 dB",
+      "How loud the crowd is."
+     ],
+     [
+      "Scatter",
+      "0–100 %",
+      "How far apart in time the voices are."
+     ],
+     [
+      "Detune",
+      "0–100 %",
+      "How far each voice drifts in pitch."
+     ],
+     [
+      "Menace",
+      "0–100 %",
+      "Turns the crowd hostile: darker, rougher, shakier and further behind the beat. The dial for a game to drive. It does nothing while Crowd is 0."
+     ],
+     [
       "Place I to IV Lock",
       "on / off",
       "Locked, the dice leave this place alone."
      ]
     ]
    }
+  },
+  {
+   "title": "The EXTRAS page",
+   "paras": [
+    "Open it with **Extras** at the top. Everything here is at rest until you move it.",
+    "**Low Cut** and **High Cut** trim what the effects add and leave your dry sound alone. **Early** adds the first echoes off the walls of a room, **Diffusion** smears the effects into each other, **Rear** sets their level in the rear speakers, and **Duck Rel** sets how fast they come back after ducking.",
+    "The **Journey** moves Intensity by itself. **On Play** starts one when the song starts, and **On a Note** starts one at each new note or hit. Set where it starts and ends, how many bars it takes and the shape of the curve."
+   ],
+   "figures": [
+    {
+     "src": "Chantry2/extras.png",
+     "caption": "The EXTRAS page with a Journey on Play"
+    }
+   ]
+  },
+  {
+   "title": "The GAME page",
+   "paras": [
+    "Open it with **Game**, at the top left of the window. It holds the controls a game can drive.",
+    "The **Crowd** is up to sixteen late, drifting copies of your sound placed round you: **Whispers**, **Chant**, **Horde** or **Swarm**. **Scatter** spreads them in time and **Detune** in pitch.",
+    "**Menace** turns the crowd hostile: darker, rougher, shakier and further behind the beat. It does nothing while Crowd is 0. **Sweep** moves it by itself for trying things out, over seconds or, with **Sync**, over bars."
+   ],
+   "figures": [
+    {
+     "src": "Chantry2/game.png",
+     "caption": "The GAME page with nine voices"
+    }
+   ]
   },
   {
    "title": "Tips",
@@ -296,9 +411,10 @@
    ]
   },
   {
-   "title": "Presets and version 2.1.0",
+   "title": "Presets and version 2.2.0",
    "paras": [
-    "**33 presets** ship with Chantry 2 2.1.0, in three groups: music, voice and post, and game."
+    "**33 presets** ship with Chantry 2, in three groups: music, voice and post, and game. They leave the EXTRAS and GAME settings at rest.",
+    "Version 2.2.0 adds the EXTRAS and GAME pages."
    ],
    "bullets": [
     "Evensong",
@@ -357,7 +473,7 @@
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
    "It installs beside the first Chantry, so old projects keep their sound.",
-   "Version 2.1.0."
+   "Version 2.2.0."
   ]
  }
 }

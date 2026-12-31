@@ -24,11 +24,11 @@ Four effects in a row, ten to choose from, one main dial each.
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
 - It installs beside the first Chantry, so old projects keep their sound.
-- Version 2.1.0.
+- Version 2.2.0.
 
 ## More
 
-The full manual is in Chantry 2_Manual.pdf. Questions and updates: audiosummoner.com.
+The full manual is in Chantry2_Manual.pdf. Questions and updates: audiosummoner.com.
 
 
 Audio Summoner · audiosummoner.com

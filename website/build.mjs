@@ -168,7 +168,7 @@ function readmeSections(p) {
   out.push({ title: 'Install', steps: r.install || [`Copy ${p.name}.vst3 into C:\\Program Files\\Common Files\\VST3.`, 'Rescan plugins in your DAW.', `Add ${p.name} to a track.`] });
   if (r.quickstart) out.push({ title: 'First minute', steps: r.quickstart });
   if (r.notes) out.push({ title: 'Good to know', bullets: r.notes });
-  out.push({ title: 'More', paras: [`The full manual is in ${p.name}_Manual.pdf. Questions and updates: audiosummoner.com.`] });
+  out.push({ title: 'More', paras: [`The full manual is in ${p.file || p.name}_Manual.pdf. Questions and updates: audiosummoner.com.`] });
   return out;
 }
 function readmeHtml(p) { return pageHtml(p.name + ' readme', head(p, 'ReadMe') + numbered(readmeSections(p)), (p.display || p.name) + ' · ReadMe · audiosummoner.com'); }
@@ -195,6 +195,7 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1024, height: 1024 } });
 for (const name of names) {
   const p = JSON.parse(fs.readFileSync(path.join(here, 'plugins', name + '.json'), 'utf8'));
+  p.file = name;   // the file name: a shown name may have a space (Chantry 2)
   const dir = path.join(here, 'out', name); fs.mkdirSync(dir, { recursive: true });
   const page = await ctx.newPage();
   await page.setContent(`<body style="margin:0;background:${BG}">${coverSvg(p.cover || { motif: 'wave' })}</body>`);
