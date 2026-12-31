@@ -6,12 +6,15 @@
 
 #include "SkRender.h"
 #include "BiomePrep.h"
+#include <array>
 
 namespace bio
 {
     constexpr double kLookSeconds = 120.0;
     constexpr int kPickFiles = 6;      // the folder pick puts this many in a one-shot tile at most (more would empty a small folder at the first pick)
-    inline bool isBedTile (int slot) { return slot >= kSpotTiles && slot < kTiles; }
+    // which sounds are loops (a copy: the loader runs on a worker thread)
+    using Loops = std::array<bool, kSounds>;
+    inline bool isBedTile (const Loops& loop, int slot) { return slot >= 0 && slot < kTiles && loop[(size_t) (slot / kSpotSlots)] && slot % kSpotSlots == 0; }
 
     // a file's samples, its silent start gone; R is empty for a one-shot (a point in the scene) and for a mono file
     inline bool readSound (const juce::File& file, bool bed, std::vector<float>& L, std::vector<float>& R, double& rate, juce::String& error)
@@ -55,12 +58,12 @@ namespace bio
         return reader == nullptr || reader->sampleRate < 1000.0 ? 0.0 : (double) reader->lengthInSamples / reader->sampleRate;
     }
 
-    inline bool loadTile (const juce::Array<juce::File>& files, int slot, const sk::render::SlotLoad* have, std::vector<sk::render::SlotLoad>& loads,
+    inline bool loadTile (const Loops& loop, const juce::Array<juce::File>& files, int slot, const sk::render::SlotLoad* have, std::vector<sk::render::SlotLoad>& loads,
                           juce::StringArray& names, juce::Array<juce::File>& left, juce::String& error)
     {
         std::vector<float> L, R; double rate = 48000.0; juce::String err;
         auto note = [&] (const juce::File& f) { if (error.isEmpty()) error = f.getFileName() + ": " + err; };
-        if (isBedTile (slot))
+        if (isBedTile (loop, slot))
         {
             for (int i = 0; i < files.size(); ++i)
             {
@@ -69,7 +72,7 @@ namespace bio
                 const float peak = juce::jmax (prep::peakOf (L.data(), (int) L.size()), prep::peakOf (R.data(), (int) R.size()));
                 std::vector<std::vector<float>> parts;
                 const float flag = prep::chooseBed (L, R, rate, parts);
-                for (int k = 0; k < kBedParts; ++k) loads.push_back ({ bedPart (slot - kSpotTiles, k), std::move (parts[(size_t) k]), rate, peak, k == 0 ? flag : 1.0f });
+                for (int k = 0; k < kBedParts; ++k) loads.push_back ({ bedPart (slot / kSpotSlots, k), std::move (parts[(size_t) k]), rate, peak, k == 0 ? flag : 1.0f });
                 names.add (files[i].getFileNameWithoutExtension());
             }
             return ! names.isEmpty();
@@ -98,10 +101,10 @@ namespace bio
         return true;
     }
     // the further slots of a tile
-    inline std::vector<int> partsOf (int slot)
+    inline std::vector<int> partsOf (const Loops& loop, int slot)
     {
         std::vector<int> v;
-        if (slot >= kSpotTiles && slot < kTiles) for (int k = 1; k < kBedParts; ++k) v.push_back (bedPart (slot - kSpotTiles, k));
+        if (isBedTile (loop, slot)) for (int k = 1; k < kBedParts; ++k) v.push_back (slot + k);
         return v;
     }
 
@@ -111,12 +114,12 @@ namespace bio
         l.peak = prep::peakOf (l.audio.data(), (int) l.audio.size()); l.flag = hintFlag ((int) l.tail[2] - 1);
         return true;
     }
-    inline sk::render::TileKit tileKit()
+    inline sk::render::TileKit tileKit (const Loops& loop)
     {
         sk::render::TileKit k;
-        k.load = [] (const juce::Array<juce::File>& f, int slot, const sk::render::SlotLoad* have, std::vector<sk::render::SlotLoad>& l, juce::StringArray& n, juce::Array<juce::File>& left, juce::String& e) { return loadTile (f, slot, have, l, n, left, e); };
-        k.parts = [] (int slot) { return partsOf (slot); };
-        k.most = [] (int slot) { return isBedTile (slot) ? 1 : kMaxFiles; };
+        k.load = [loop] (const juce::Array<juce::File>& f, int slot, const sk::render::SlotLoad* have, std::vector<sk::render::SlotLoad>& l, juce::StringArray& n, juce::Array<juce::File>& left, juce::String& e) { return loadTile (loop, f, slot, have, l, n, left, e); };
+        k.parts = [loop] (int slot) { return partsOf (loop, slot); };
+        k.most = [loop] (int slot) { return isBedTile (loop, slot) ? 1 : kMaxFiles; };
         k.remove = [] (sk::render::SlotLoad& l, int index) { return removeFile (l, index); };
         return k;
     }

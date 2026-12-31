@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Biome</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="c" aria-label="A floating island with a tower, campfire and pond"></canvas>
+<h1></h1>
+<div id="err">This scene needs WebGL 2, which this browser did not provide.</div>
+<svg id="over" aria-hidden="true"><path id="reach" fill="#ffffff14" stroke="#ece3cf" stroke-width="1.5" stroke-dasharray="5 5"/><g id="dots"></g></svg>
+<div id="pins"></div>
+<div id="isles" class="panel"></div><div id="shelf" class="panel"><h2 id="count">Sounds</h2></div>
+<div id="side" class="panel" aria-live="off"></div>
+<div id="ghost"></div>
+
+<div class="bar">
+  <div><button data-view="island" aria-pressed="true">Island</button> <button data-view="tower" aria-pressed="false">Tower</button> <button data-view="dock" aria-pressed="false">Dock</button></div>
+  <label>Hour <input id="hour" type="range" min="16" max="23" step="0.05" value="19.2"><span id="clock"></span></label>
+  <button id="soft" aria-pressed="true">Soft focus</button>
+  <button id="low" aria-pressed="false">Low quality</button>
+  
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

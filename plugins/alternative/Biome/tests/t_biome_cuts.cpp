@@ -23,11 +23,25 @@
 using namespace bio;
 static int fails = 0, checks = 0;
 #define CHECK(c, ...) do { ++checks; if (! (c)) { ++fails; std::printf ("FAIL line %d: ", __LINE__); std::printf (__VA_ARGS__); std::printf ("\n"); } } while (0)
-static std::vector<float> defs() { std::vector<float> p (kNumParams); for (int i = 0; i < kNumParams; ++i) p[(size_t) i] = kParams[i].def; return p; }
-static std::vector<float> only (int layer, float den) { auto p = defs(); for (int l = 0; l < kSpots; ++l) p[(size_t) (pDen0 + l)] = l == layer ? den : 0; p[pBLvl0] = -48; return p; }
+// sounds 0..5 play the parts of the old six layers (all round a listener in the middle); sounds 8 and up hold the loops
+constexpr int kL = 8;
+constexpr int pBLvl0 = pLvl0 + kL, pBWide0 = pWid0 + kL;
+static std::vector<float> defs()
+{
+    std::vector<float> p (kNumParams); for (int i = 0; i < kNumParams; ++i) p[(size_t) i] = kParams[i].def;
+    for (int l = 0; l < kSounds; ++l)
+    {
+        const auto L = (size_t) l;
+        p[pOn0 + L] = 1; p[pLoop0 + L] = l >= kL; p[pRng0 + L] = 60; p[pSpread0 + L] = 1; p[pWhen0 + L] = 0; p[pX0 + L] = 0; p[pZ0 + L] = 0; p[pCat0 + L] = cBirds;
+        p[pDen0 + L] = l < 6 ? 14.0f : 0.0f; p[pLvl0 + L] = l < kL ? 0.0f : l == kL ? -14.0f : -48.0f;
+    }
+    p[pEarX] = 0; p[pEarZ] = 0; p[pYaw] = 0; p[pHour] = 18;
+    return p;
+}
+static std::vector<float> only (int layer, float den) { auto p = defs(); for (int l = 0; l < kSounds; ++l) p[(size_t) (pDen0 + l)] = l == layer ? den : 0; p[pBLvl0] = -48; return p; }
 static void ready (Dsp& d, double sr = SR) { Dsp::prepareMemory (d.memAudio(), d.memMeta(), sr, d.memPrep()); d.memorySwapped(); }
 static void spotIn (Dsp& d, int slot, const V& x, int cat) { put (d, slot, prep::chooseSpot (x, SR, 8.0, cat)); d.memMeta()[(size_t) slot * 3 + 2] = hintFlag (cat); }
-static void bedIn (Dsp& d, int tile, const V& L, const V& R) { std::vector<V> parts; const float f = prep::chooseBed (L, R, SR, parts); for (int k = 0; k < kBedParts; ++k) { put (d, bedPart (tile, k), parts[(size_t) k]); d.memMeta()[(size_t) bedPart (tile, k) * 3 + 2] = k == 0 ? f : 1; } }
+static void bedIn (Dsp& d, int tile, const V& L, const V& R) { std::vector<V> parts; const float f = prep::chooseBed (L, R, SR, parts); for (int k = 0; k < kBedParts; ++k) { put (d, bedPart (kL + tile, k), parts[(size_t) k]); d.memMeta()[(size_t) bedPart (kL + tile, k) * 3 + 2] = k == 0 ? f : 1; } }
 static std::unique_ptr<Dsp> make (double sr = SR) { auto d = std::make_unique<Dsp>(); d->prepare (sr); return d; }
 static double db (double x) { return 20 * std::log10 (std::max (1e-9, x)); }
 
@@ -121,22 +135,20 @@ static void bedsAndSessions()
     for (int stereo : { 0, 1 }) for (int two : { 0, 1 })
     {
         auto d = make(); bedIn (*d, 0, rain (100, 5), stereo ? rain (100, 6) : V {}); if (two) bedIn (*d, 1, rain (100, 15), stereo ? rain (100, 16) : V {}); ready (*d);
-        const auto& i = d->bedInfo (0); std::printf ("bed kept: %.1f s, %d side(s), %d parts\n", i.len / SR, i.chans, i.parts); CHECK (i.len / SR > (stereo ? 23.8 : 47.7), "bed length");
+        const auto& i = d->bedInfo (kL); std::printf ("bed kept: %.1f s, %d side(s), %d parts\n", i.len / SR, i.chans, i.parts); CHECK (i.len / SR > (stereo ? 15.8 : 31.8), "bed length");
         // where each side reads from, for an hour, without the sound
-        std::map<int, double> heardAt; std::vector<double> back; Dsp::Section cur, next; d->roll(); d->clock = 0; d->chooseSection (0, cur, nullptr); double t = 0;
-        while (t < 3600) { for (int side = 0; side < (stereo ? 1 : 2); ++side) for (double x = 0; x < cur.len / SR - 1.5; x += .5) { const int key = cur.tile * 1000 + (int) (((side ? cur.fromR : cur.fromL) / SR + x) * 2); if (heardAt.count (key)) back.push_back (std::abs (t + x - heardAt[key])); heardAt[key] = t + x; } t += (cur.len - d->bedCross (cur.tile)) / SR; d->clock = (long long) (t * SR); cur.at = cur.len - d->bedCross (cur.tile); d->chooseSection (0, next, &cur); cur = next; }
-        std::sort (back.begin(), back.end()); std::printf ("  %s, %s: the same moment back after %.0f s (median), one time in ten sooner than %.0f s\n", stereo ? "stereo" : "mono", two ? "two files" : "one file", back[back.size() / 2], back[back.size() / 10]); CHECK (back[back.size() / 2] > 12, "bed repeats too soon");
+        std::map<int, double> heardAt; std::vector<double> back; Dsp::Section cur, next; d->roll(); d->clock = 0; d->chooseSection (kL, cur, nullptr); double t = 0;
+        while (t < 3600) { for (int side = 0; side < (stereo ? 1 : 2); ++side) for (double x = 0; x < cur.len / SR - 1.5; x += .5) { const int key = cur.tile * 1000 + (int) (((side ? cur.fromR : cur.fromL) / SR + x) * 2); if (heardAt.count (key)) back.push_back (std::abs (t + x - heardAt[key])); heardAt[key] = t + x; } t += (cur.len - d->bedCross (cur.tile)) / SR; d->clock = (long long) (t * SR); cur.at = cur.len - d->bedCross (cur.tile); d->chooseSection (kL, next, &cur); cur = next; }
+        std::sort (back.begin(), back.end()); std::printf ("  %s, %s: the same moment back after %.0f s (median), one time in ten sooner than %.0f s\n", stereo ? "stereo" : "mono", two ? "two files" : "one file", back[back.size() / 2], back[back.size() / 10]); CHECK (back[back.size() / 2] > 8, "bed repeats too soon");
     }
     { // joins between parts: a sine across them, also after the kit has resampled every part by itself
       const int n = (int) (47 * SR); V s ((size_t) n); for (int i = 0; i < n; ++i) s[(size_t) i] = .5f * (float) std::sin (6.2831853 * 1000.0 * i / SR);
-      auto d = make(); bedIn (*d, 0, s, {}); ready (*d); double e = 0; const auto& in = d->bedInfo (0); double off = 0; { double best = 1e9; for (int k = 0; k < 48; ++k) { double c = 0; for (int i = 5000; i < 5200; ++i) c += std::abs (d->bedSample (0, 0, i) - .5 * std::sin (6.2831853 * 1000.0 * (i + k) / SR)); if (c < best) { best = c; off = k; } } }
-      for (int i = 100; i < in.len - 100; ++i) e = std::max (e, std::abs (d->bedSample (0, 0, i) - .5 * std::sin (6.2831853 * 1000.0 * (i + off) / SR))); std::printf ("joins at one rate: worst error %.1f dB\n", db (e)); CHECK (e < 1e-3, "joins %.4f", e);
-      for (double r2 : { 44100.0, 96000.0 }) { auto q = make (r2); const double ratio = SR / r2; for (int k = 0; k < kBedParts; ++k) { const int sl = bedPart (0, k), len = (int) d->mMeta[(size_t) sl * 3], ol = std::min (q->cap, (int) (len / ratio)); sk::resampleSinc (d->mAudio.data() + (size_t) sl * d->cap, len, ratio, q->mAudio.data() + (size_t) sl * q->cap, ol); q->mMeta[(size_t) sl * 3] = (float) ol; q->mMeta[(size_t) sl * 3 + 1] = .5f; q->mMeta[(size_t) sl * 3 + 2] = d->mMeta[(size_t) sl * 3 + 2]; } ready (*q, r2);
-          double w = 0; const auto& qi = q->bedInfo (0); for (int i = 2000; i < qi.len - 2000; ++i) w = std::max (w, std::abs (q->bedSample (0, 0, i) - .5 * std::sin (6.2831853 * 1000.0 * (i / r2 + off / SR)))); std::printf ("joins after 48 kHz to %.0f: worst error %.1f dB, %.1f s\n", r2, db (w / .5), qi.len / r2); CHECK (w / .5 < .02, "joins at %.0f: %.4f", r2, w / .5); } }
+      auto d = make(); bedIn (*d, 0, s, {}); ready (*d); double e = 0; const auto& in = d->bedInfo (kL); double off = 0; { double best = 1e9; for (int k = 0; k < 48; ++k) { double c = 0; for (int i = 5000; i < 5200; ++i) c += std::abs (d->bedSample (kL, 0, i) - .5 * std::sin (6.2831853 * 1000.0 * (i + k) / SR)); if (c < best) { best = c; off = k; } } }
+      for (int i = 100; i < in.len - 100; ++i) e = std::max (e, std::abs (d->bedSample (kL, 0, i) - .5 * std::sin (6.2831853 * 1000.0 * (i + off) / SR))); std::printf ("joins at one rate: worst error %.1f dB\n", db (e)); CHECK (e < 1e-3, "joins %.4f", e);
+      for (double r2 : { 44100.0, 96000.0 }) { auto q = make (r2); const double ratio = SR / r2; for (int k = 0; k < kBedParts; ++k) { const int sl = bedPart (kL, k), len = (int) d->mMeta[(size_t) sl * 3], ol = std::min (q->cap, (int) (len / ratio)); sk::resampleSinc (d->mAudio.data() + (size_t) sl * d->cap, len, ratio, q->mAudio.data() + (size_t) sl * q->cap, ol); q->mMeta[(size_t) sl * 3] = (float) ol; q->mMeta[(size_t) sl * 3 + 1] = .5f; q->mMeta[(size_t) sl * 3 + 2] = d->mMeta[(size_t) sl * 3 + 2]; } ready (*q, r2);
+          double w = 0; const auto& qi = q->bedInfo (kL); for (int i = 2000; i < qi.len - 2000; ++i) w = std::max (w, std::abs (q->bedSample (kL, 0, i) - .5 * std::sin (6.2831853 * 1000.0 * (i / r2 + off / SR)))); std::printf ("joins after 48 kHz to %.0f: worst error %.1f dB, %.1f s\n", r2, db (w / .5), qi.len / r2); CHECK (w / .5 < .02, "joins at %.0f: %.4f", r2, w / .5); } }
     { // the level through the crossfades: noise and a steady hum
       for (int hum : { 0, 1 }) { V x = hum ? blank (60) : rain (60, 8); if (hum) for (size_t i = 0; i < x.size(); ++i) { const double t = i / SR; x[i] = (float) (.3 * std::sin (6.2831853 * 100 * t) + .15 * std::sin (6.2831853 * 200 * t + 1) + .08 * std::sin (6.2831853 * 300 * t + 2)); } auto d = make(); bedIn (*d, 0, x, {}); ready (*d); auto p = only (0, 0); p[pBLvl0] = -6; p[pRoom] = 0; d->setParams (p.data()); std::vector<float> y; for (long i = 0; i < 90 * 48000; ++i) { d->process (0, 0, o); y.push_back ((float) o[0]); } double lo = 1e9, hi = 0; for (size_t c = 48000; c + 12000 < y.size(); c += 6000) { const double l = lev (y.data(), (int) y.size(), (double) c, hum ? 100 : 1000); lo = std::min (lo, l); hi = std::max (hi, l); } std::printf ("%s bed: level moves %.1f dB in 90 s\n", hum ? "hum" : "rain", db (hi / lo)); CHECK (db (hi / lo) < 4, "bed level %.1f", db (hi / lo)); } }
-    { // a session of 1.5: 28 slots of up to 8 s, flags 1. Everything sounds from its own tile; short beds loop
-      auto d = make(); for (int s = 0; s < 28; ++s) put (*d, s, s < 24 ? birds (4, (unsigned) s + 1) : load8 (rain (20, (unsigned) s))); ready (*d); for (int s = 0; s < 24; ++s) CHECK (d->spot (pieceOf (s)).len > 0 && d->spot (pieceOf (s)).cat == -1, "old one-shot %d", s); for (int b = 0; b < 4; ++b) CHECK (d->bedInfo (b).parts == 1 && Dsp::isShort (d->bedInfo (b), SR), "old bed %d", b); auto p = defs(); d->setParams (p.data()); Dsp::View w; double pk = 0; for (int i = 0; i < 20 * 48000; ++i) { d->process (0, 0, o); pk = std::max (pk, std::abs (o[0])); } d->fillView (w); CHECK (pk > .02 && w.bedLevel[0] > 0 && d->fired > 5, "old session plays"); CHECK (std::abs (w.slotLen[24] - 8) < .1, "old bed %.1f s", w.slotLen[24]); }
     { // Lock Randomness: the kit puts a clean copy back, with the sounds and what is known of them; two passes are the same to the sample, also after a pass that ended anywhere
       auto d = make(); for (int s = 0; s < 24; ++s) spotIn (*d, s, s % 2 ? birds (20, (unsigned) s) : rain (20, (unsigned) s), s % 2 ? cBirds : cRain); bedIn (*d, 0, rain (60, 5), rain (60, 6)); ready (*d); Dsp clean; clean.prepare (SR); std::vector<float>().swap (clean.mAudio); std::vector<float>().swap (clean.mMeta); clean.mPrep = Prep(); auto p = defs(); p[pActivity] = 170; std::vector<double> A, B;
       for (int pass = 0; pass < 3; ++pass) { std::vector<float> a, m; Prep k; std::swap (a, d->mAudio); std::swap (m, d->mMeta); std::swap (k, d->mPrep); *d = clean; std::swap (a, d->mAudio); std::swap (m, d->mMeta); std::swap (k, d->mPrep); d->memorySwapped(); d->regenerate (77); auto& out = pass == 1 ? A : B; out.clear(); const long n = (pass == 0 ? 7 : 40) * 48000; for (long i = 0; i < n; ++i) { if (i % 512 == 0) d->setParams (p.data()); d->process (0, 0, o); out.push_back (o[0]); } }
@@ -156,7 +168,7 @@ static void presetsAll()
         for (long i = 0; i < n; ++i) { d->process (0, 0, o); for (double x : o) { fin = fin && std::isfinite (x); pk = std::max (pk, std::abs (x)); } e += o[0] * o[0]; }
         const double sec = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); std::printf ("%-26s layout %d: peak %.2f, level %.1f dB, %.0f x real time\n", pr.name, (int) mode, pk, db (std::sqrt (e / n)), 15 / sec); CHECK (fin && pk < .93 && pk > .005, "%s", pr.name); CHECK (15 / sec > 12, "%s too slow", pr.name);
     }
-    for (double r2 : { 44100.0, 96000.0, 192000.0 }) { auto d = make (r2); const V t = birds (8, 4); put (*d, 0, t); put (*d, 24, load8 (rain (20, 3))); ready (*d, r2); auto p = defs(); p[pActivity] = 200; d->setParams (p.data()); double o[8]; bool fin = true; double pk = 0; for (long i = 0; i < (long) (8 * r2); ++i) { d->process (0, 0, o); fin = fin && std::isfinite (o[0]); pk = std::max (pk, std::abs (o[0])); } CHECK (fin && pk > .005, "%.0f Hz", r2); }
+    for (double r2 : { 44100.0, 96000.0, 192000.0 }) { auto d = make (r2); const V t = birds (8, 4); put (*d, 0, t); bedIn (*d, 0, rain (20, 3), {}); ready (*d, r2); auto p = defs(); p[pActivity] = 200; d->setParams (p.data()); double o[8]; bool fin = true; double pk = 0; for (long i = 0; i < (long) (8 * r2); ++i) { d->process (0, 0, o); fin = fin && std::isfinite (o[0]); pk = std::max (pk, std::abs (o[0])); } CHECK (fin && pk > .005, "%.0f Hz", r2); }
 }
 
 int main (int argc, char** argv)

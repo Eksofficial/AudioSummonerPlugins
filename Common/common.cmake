@@ -135,6 +135,13 @@ function(summoner_add_plugin NAME CODE CATEGORY)
         set(_midi_out TRUE)
     endif()
 
+    set(_web_ui FALSE)   # opt-in: set(SUMMONER_WEB_UI_<Name> TRUE) before this call for a window drawn in a web view (WebView2 on Windows)
+    set(_web_browser 0)
+    if(SUMMONER_WEB_UI_${NAME})
+        set(_web_ui TRUE)
+        set(_web_browser 1)
+    endif()
+
     juce_add_plugin(${NAME}
         VERSION "${_version}"
         COMPANY_NAME "Audio Summoner"
@@ -146,6 +153,8 @@ function(summoner_add_plugin NAME CODE CATEGORY)
         IS_SYNTH FALSE
         NEEDS_MIDI_INPUT ${_midi_in}
         NEEDS_MIDI_OUTPUT ${_midi_out}
+        NEEDS_WEBVIEW2 ${_web_ui}
+        NEEDS_WEB_BROWSER ${_web_ui}
         COPY_PLUGIN_AFTER_BUILD FALSE
         VST3_CATEGORIES Fx ${_cats}
         DESCRIPTION "${SUMMONER_DESC_${NAME}}"
@@ -153,7 +162,7 @@ function(summoner_add_plugin NAME CODE CATEGORY)
     target_sources(${NAME} PRIVATE ${ARGN})
     target_compile_definitions(${NAME} PRIVATE "SK_PLUGIN_VERSION=\"${_version}\"")   # shown in the editor (Brand.h)
     target_compile_definitions(${NAME} PUBLIC
-        JUCE_WEB_BROWSER=0
+        JUCE_WEB_BROWSER=${_web_browser}
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
     )

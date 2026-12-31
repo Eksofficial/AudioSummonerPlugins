@@ -20,18 +20,19 @@
 
 namespace bio
 {
-    // ---- how sounds lie in memory: the 28 tiles first (as in 1.5 and before), then the further parts of the beds
-    constexpr int kTiles = kSpots * kSpotSlots + kBeds * kBedSlots;      // 28
-    constexpr int kSpotTiles = kSpots * kSpotSlots, kBedTiles = kBeds * kBedSlots;
-    constexpr int kBedParts = 6;
-    constexpr int kSlots = kTiles + kBedTiles * (kBedParts - 1);         // 48
+    // ---- how sounds lie in memory: four slots a sound. One-shots: four tiles. A loop: the parts of its one long sound
+    constexpr int kTiles = kSounds * kSpotSlots;                         // 64
+    constexpr int kSpotTiles = kTiles, kBedTiles = kSounds;
+    constexpr int kBedParts = kSpotSlots;                                // 16 s of a stereo file, 32 s of a mono one
+    constexpr int kSlots = kTiles;
     constexpr double kPartLap = 0.04;                                    // seconds two parts share (a whole number of samples at every usual rate)
-    constexpr int bedPart (int bedTile, int part) { return part == 0 ? kSpotTiles + bedTile : kTiles + bedTile * (kBedParts - 1) + part - 1; }
+    constexpr int bedPart (int bedTile, int part) { return bedFirst (bedTile) + part; }
     // the third number of a slot's meta (saved with the session): 1 = a sound as 1.5 stored it. One-shots: 1 + 100 * (category from the file's
-    // name + 1). A bed's first part: 1000 + 10 * parts a channel + channels
+    // name + 1). A bed's first part: 10000 + 10 * parts a channel + channels
     inline float hintFlag (int cat) { return cat < 0 ? 1.0f : 1.0f + 100.0f * (float) (cat + 1); }
     inline int hintOf (float flag) { const int h = (int) (flag / 100.0f) - 1; return h >= 0 && h < kCategories ? h : -1; }
-    inline float bedFlag (int partsPerChannel, int channels) { return (float) (1000 + 10 * partsPerChannel + channels); }
+    constexpr int kLoopFlag = 10000;   // (a one-shot's flag goes up to 1601)
+    inline float bedFlag (int partsPerChannel, int channels) { return (float) (kLoopFlag + 10 * partsPerChannel + channels); }
 
     // ---- the files in a one-shot tile: kTail further numbers a slot (SkProcessor.h, kMemTail), three a file: where it starts and ends (seconds in
     // the tile) and what its name says it is (category + 1, 0 = nothing). All zero = one sound, as 1.6 and before stored it
@@ -211,6 +212,7 @@ namespace bio
             std::vector<float> e;
             for (int s = 0; s < kSpotTiles; ++s)
             {
+                if ((int) std::lround (meta[(size_t) bedPart (s / kSpotSlots, 0) * 3 + 2]) >= kLoopFlag) continue;   // a loop's parts
                 const float* tail = (int) meta.size() >= kSlots * (3 + kTail) ? meta.data() + kSlots * 3 + s * kTail : nullptr;
                 const bool many = tail != nullptr && tail[1] > tail[0];
                 for (int f = 0; f < (many ? kMaxFiles : 1); ++f)
@@ -232,9 +234,9 @@ namespace bio
             for (int b = 0; b < kBedTiles; ++b)
             {
                 auto& o = p.bed[(size_t) b]; const int s0 = bedPart (b, 0), flag = (int) std::lround (meta[(size_t) s0 * 3 + 2]);
-                if (len (s0) < 256) continue;
+                if (len (s0) < 256 || flag < kLoopFlag) continue;
                 o.parts = 1; o.chans = 1; o.len = len (s0);
-                if (flag >= 1000) { const int c = flag % 10, n = (flag - 1000) / 10; if (c >= 1 && c <= 2 && n >= 1 && n * c <= kBedParts) { o.chans = c; o.parts = n; } }
+                { const int c = flag % 10, n = (flag - kLoopFlag) / 10; if (c >= 1 && c <= 2 && n >= 1 && n * c <= kBedParts) { o.chans = c; o.parts = n; } }
                 for (int k = 1; k < o.parts; ++k) { if (len (bedPart (b, k)) < 1) { o.parts = k; break; } o.len = k * hop + len (bedPart (b, k)); }
                 double sq = 0.0; float pk = 0.0f; unsigned int key = 0; int total = 0;
                 for (int c = 0; c < o.chans; ++c)

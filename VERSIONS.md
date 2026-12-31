@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 1.9.0 |
+| | | Biome | 2.0.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.0.0 (2026-12-31): a new window, an island you stand on, and sixteen sounds
+- The window is a 3D island (three.js in a web view): three to choose (Old watch, Harbour, Frozen shrine), an hour from dusk to night, sounds you drag onto it, and a Listener you can move. The camera is your head.
+- Sixteen sounds in place of six layers and two beds. Each is one-shots or a loop, with a place, an attenuation range, one-shots in the middle or at random inside the range, and day, night or both.
+- A loop holds one long file (about 16 s stereo, 32 s mono; a bed held two, of 24 or 48 s).
+- The presets are gone; your own presets still save. Projects and presets saved with 1.x do not open the same: sounds and settings have to be set again.
+- Sound files are now up to about 98 MB of memory at 48 kHz (74 MB before).
+- The window needs Microsoft's WebView2 on Windows (part of Windows 11 and most of Windows 10); without it the window shows the Sounds page.
+
 ### Biome 1.9.0 (2026-12-30): follows the timeline, and full names on hover
 - FOLLOW TIMELINE (new, on by default, presets leave it alone): Biome plays only while the DAW's timeline moves; stopped, it fades and the room rings out. The standalone app always plays. A project saved before this opens with it on.
 - Resting on a tile in SOUNDS shows the full name of every file in it, with or without the help tips.
