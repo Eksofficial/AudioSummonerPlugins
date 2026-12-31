@@ -1148,24 +1148,34 @@ void WarbandAudioProcessorEditor::styleChanged()
             c->repaint();
 }
 
-// 2.5.3: a little "v2!" sticker stuck on the end of the title: a scalloped paper edge, turned a few degrees.
-static void paintV2Sticker (juce::Graphics& g, juce::Point<float> c)
+// 2.5.3: a little "v2!" war banner planted at the end of the title: a gold spear pole and a swallow-tailed ember cloth.
+static void paintV2Banner (juce::Graphics& g, juce::Point<float> c)
 {
     const juce::Graphics::ScopedSaveState save (g);
-    g.addTransform (juce::AffineTransform::rotation (-0.24f, c.x, c.y));
+    constexpr float u = 0.5f;                       // drawing units to window pixels
+    g.addTransform (juce::AffineTransform::scale (u).followedBy (juce::AffineTransform::rotation (-0.105f)).translated (c.x, c.y));
 
-    juce::Path edge;
-    edge.addStar (c, 16, 11.6f, 13.2f);
-    g.setColour (juce::Colours::black.withAlpha (wt::light() ? 0.22f : 0.55f));
-    g.fillPath (edge, juce::AffineTransform::translation (0.8f, 1.6f));
-    const juce::Colour paper (0xfff7edd8);
-    g.setColour (paper);
-    g.fillPath (edge);
+    juce::Path cloth;
+    cloth.startNewSubPath (-22.0f, -20.0f);
+    for (auto p : { juce::Point<float> (-8.0f, -22.0f), { 8.0f, -17.0f }, { 30.0f, -19.0f }, { 21.0f, -5.0f },
+                    { 31.0f, 9.0f }, { 9.0f, 11.0f }, { -7.0f, 6.0f }, { -22.0f, 8.0f } })
+        cloth.lineTo (p);
+    cloth.closeSubPath();
+
+    g.setColour (juce::Colours::black.withAlpha (wt::light() ? 0.22f : 0.5f));
+    g.fillPath (cloth, juce::AffineTransform::translation (1.4f, 2.4f));
     g.setColour (wt::brass);
-    g.fillEllipse (juce::Rectangle<float> (20.0f, 20.0f).withCentre (c));
-    g.setColour (paper);
-    g.setFont (grimoire::display (13.0f).boldened());
-    g.drawText ("v2!", juce::Rectangle<float> (28.0f, 18.0f).withCentre (c.translated (0.0f, -0.8f)), juce::Justification::centred, false);
+    g.fillPath (cloth);
+    const juce::Colour gold (wt::light() ? 0xffb8903f : 0xffe2bc6a), cream (0xfffff1d6);
+    g.setColour (gold);
+    g.strokePath (cloth, juce::PathStrokeType (1.8f));
+    g.fillRect (juce::Rectangle<float> (-24.5f, -26.0f, 3.0f, 52.0f));
+    juce::Path tip;
+    tip.addQuadrilateral (-23.0f, -35.0f, -19.0f, -27.0f, -23.0f, -23.0f, -27.0f, -27.0f);
+    g.fillPath (tip);
+    g.setColour (cream);
+    g.setFont (grimoire::display (24.0f).boldened());
+    g.drawText ("v2!", juce::Rectangle<float> (-20.0f, -19.0f, 42.0f, 24.0f), juce::Justification::centred, false);
 }
 
 void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
@@ -1174,7 +1184,7 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     {
         grimoire::background (g, getLocalBounds().toFloat());
         grimoire::title (g, "War", "band", juce::Rectangle<float> (20.0f, 12.0f, 200.0f, 40.0f), 32.0f);
-        paintV2Sticker (g, { 148.0f, 18.0f });
+        paintV2Banner (g, { 154.0f, 19.0f });
         g.setColour (wt::dim);
         g.setFont (grimoire::italic (16.0f));
        #ifdef SK_GRIMOIRE_STAND

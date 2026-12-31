@@ -147,8 +147,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
-### Warband 2.5.3 (2026-12-31): a "v2!" sticker on the title
-- A small "v2!" sticker is stuck on the end of the name, in Dark and Light. Sound, presets and sessions are unchanged.
+### Warband 2.5.3 (2026-12-31): a "v2!" war banner on the title
+- A small "v2!" war banner is planted at the end of the name, in Dark and Light. Sound, presets and sessions are unchanged.
 
 ### Biome 2.7.0 (2026-12-31): an island from your picture
 - A fourth island, **Your picture**: choose a screenshot and it is built from the 29 scenery pieces, in green, snow, desert or autumn colours. Edit pieces moves, swaps, resizes, turns, deletes and adds them, and Island layout sets sounds out to match. The island is saved with the project; the picture is not.
