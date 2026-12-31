@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 2.6.0 |
+| | | Biome | 2.6.1 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.6.1 (2026-12-31): the island is in the build
+- Fixed: the build never turned Biome's web view on or packed its page, so every 2.x plugin opened on the Sounds page with no island.
+
 ### Biome 2.6.0 (2026-12-31): each sound has its time of day
 - `When` has seven new choices besides Day and night, Day only and Night only: Dawn, Morning, Midday, Afternoon, Dusk, Twilight and Midnight (Starchaser's curves). A loop's level and how often a one-shot comes rise and fall smoothly as the hour moves. Day and Night now cross over an hour round 05:48 and 20:12 instead of switching.
 - The Hour runs round the whole day (it was 16:00 to 23:00), with dawn, morning and noon skies.

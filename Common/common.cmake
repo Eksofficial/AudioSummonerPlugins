@@ -163,6 +163,7 @@ function(summoner_add_plugin NAME CODE CATEGORY)
     target_compile_definitions(${NAME} PRIVATE "SK_PLUGIN_VERSION=\"${_version}\"")   # shown in the editor (Brand.h)
     target_compile_definitions(${NAME} PUBLIC
         JUCE_WEB_BROWSER=${_web_browser}
+        $<$<BOOL:${_web_ui}>:JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1>   # without it Windows has no WebView2 backend
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
     )

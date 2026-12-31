@@ -1,5 +1,8 @@
 # Biome: an ambience made only of your own sounds, placed in 3D round you (VST3)
 
+# the island is a web page (web/) in a web view, packed into the plugin
+set(SUMMONER_WEB_UI_Biome TRUE)
+
 summoner_add_plugin(Biome Biom "Generator|Spatial|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/Source/BiomeProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/BiomeProcessor.h
@@ -15,3 +18,9 @@ summoner_add_plugin(Biome Biom "Generator|Spatial|Reverb"
 # light mode (docs/design-system/light-skin.md)
 target_compile_definitions(Biome PUBLIC SK_LIGHT_PARCHMENT=1 SK_CACHE_CHROME=1)
 summoner_grimoire_rite(Biome)
+
+set(_web ${CMAKE_CURRENT_LIST_DIR}/web)
+juce_add_binary_data(BiomeWeb HEADER_NAME BiomeWeb.h NAMESPACE BiomeWeb SOURCES
+    ${_web}/index.html ${_web}/style.css ${_web}/app.js ${_web}/three.module.min.js ${_web}/cormorant.ttf)
+set_target_properties(BiomeWeb PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+target_link_libraries(Biome PRIVATE BiomeWeb)
