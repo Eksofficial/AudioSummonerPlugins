@@ -3,6 +3,9 @@
 #include "BiomeProcessor.h"
 #include "BiomeLoad.h"
 #include "SkUI.h"
+#include "SkRiteWide.h"
+#include "SkRitePick.h"
+#include "SkRenderer.h"
 #include "SkBank.h"
 #include "SkFolderUI.h"
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -23,41 +26,42 @@ private:
 };
 
 //==============================================================================
-// The frame: the suite's own header, footer and controls round an open middle, where the island (or the sounds) stands.
-class BiomeFrame : public sk::ui::Editor
+// The window round the island: the wide Rite (SkRiteWide.h): its header (the three islands, presets, undo, the gear with what is set once,
+// "?"), and along the
+// foot the dials of the whole place, the Environment and two keys. Everything above them is the island, or the sounds.
+class BiomeFrame : public sk::rite::wide::Window
 {
 public:
-    static constexpr int kWide = 1040, kHigh = 700;
-    static inline const juce::Rectangle<int> hole { 132, 72, 776, 516 };
+    static inline const juce::Rectangle<int> hole { 10, 58, 860, 446 };
     explicit BiomeFrame (BiomeProcessor& p);
+    void paint (juce::Graphics& g) override;
     std::function<void()> onSounds;
-    void setSoundsOpen (bool open) { soundsButton.setToggleState (open, juce::dontSendNotification); }
-    void setView (const bio::Dsp::View& v) { view = v; }
+    void setSoundsOpen (bool open) { soundsKey->setToggleState (open, juce::dontSendNotification); }
+    void webTouched() { touched(); }                  // an edit made on the island (not with this window's mouse), for Undo
+    void webHold (bool h) { holding = h; touched(); }  // a drag on the island is one step
 
 private:
-    void layoutStage() override;
-    void paintStage (juce::Graphics& g) override;
-    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void tick() override { if (! holding) sk::rite::wide::Window::tick(); }
+    void follow() override;
 
-    BiomeProcessor& typed;
-    sk::ui::Knob activity, variation, height, room, air, level;
-    sk::ui::ChoiceGrid env;
-    sk::ui::Row ceiling;
-    sk::ui::ToggleRow follow, lock, phones;
-    sk::ui::TextButton soundsButton { "SOUNDS..." }, rollButton { "NEW ROLL" };
-    bio::Dsp::View view {};
+    sk::rite::RiteButton* isles[3] = {};
+
+    sk::rite::Pick env;
+    sk::rite::RiteButton* soundsKey = nullptr;
+    bool holding = false;
 };
 
 //==============================================================================
 // Biome's window: the frame, scaled like every kit window, and in its middle the island, a three.js page (../web) in a web view. The web view
-// is beside the frame, not in it, so it is never drawn through a transform. The page gets the settings and the engine's view 20 times a
-// second, and sends back what was changed.
+// is beside the frame, not in it, so it is never drawn through a transform; it steps aside while the gear or "?" is open. The page gets the
+// settings and the engine's view 20 times a second, and sends back what was changed.
 class BiomeEditor : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
     explicit BiomeEditor (BiomeProcessor& p);
     void resized() override;
-    void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
+    void parentHierarchyChanged() override { sk::useSoftwareRenderer (*this); }
+    void paint (juce::Graphics& g) override { g.fillAll (sk::rite::pal().bg); }
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
     void fileDragEnter (const juce::StringArray&, int, int) override { showSounds (true); }
     void filesDropped (const juce::StringArray&, int, int) override {}

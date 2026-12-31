@@ -3253,9 +3253,6 @@ namespace sk::ui
         // Opt-in (the Hand frames): the smallest the window may be dragged to, as a share of its design size. 0.7 (the default) is the kit's old limit; a plugin
         // whose text is too small at 0.7 can raise it (0.85 keeps the smallest text at 11 px or more).
         float minScale = 0.7f;
-        // Opt-in (frame 3, Biome): a window of its own design size with an open middle. The header, footer and credit are the kit's; no plate,
-        // tabs or cards: the plugin places its own controls in layoutStage() and draws behind them in paintStage().
-        juce::Point<int> stage {};
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -3312,13 +3309,7 @@ namespace sk::ui
     {
     public:
         static constexpr int kW = 900, kH = 624, footY = 546;
-        float minScale() const { return spec.minScale; }
-        bool isStage() const { return ! spec.stage.isOrigin(); }                 // EditorSpec::stage
-        int designW() const { return isStage() ? spec.stage.x : kW; }
-        int designH() const { return isStage() ? spec.stage.y : kH; }
-        // (stage) for edits that do not come through this window's mouse (a web view): an undo step per edit, or per drag with hold
-        void touched() { touchTicks = 30; }
-        void holdUndo (bool hold) { undoHeld = hold; touchTicks = 30; }   // EditorSpec::minScale (the smallest window, as a share of the design size)
+        float minScale() const { return spec.minScale; }   // EditorSpec::minScale (the smallest window, as a share of the design size)
         static inline const juce::Rectangle<int> mapRect   { 20, 64, 540, 472 };
         static inline const juce::Rectangle<int> panelRect { 578, 64, 302, 472 };
         static constexpr int knobH = 108, pagesY = 64 + knobH + 42, pagesH = 536 - pagesY;
@@ -3595,7 +3586,7 @@ namespace sk::ui
                 }
             ambient.toBack();
             showTab (0);
-            setSize (designW(), designH());
+            setSize (kW, kH);
             sk::motion::decorateSliders (*this);   // shift = fine control on every slider
             startTimerHz (10);
             finished = true;
@@ -3650,9 +3641,6 @@ namespace sk::ui
     protected:
         // Per-plugin hooks
         virtual void tick() {}
-        virtual void layoutStage() {}                    // EditorSpec::stage
-        virtual void paintStage (juce::Graphics&) {}
-        bool undoHeld = false;
         virtual void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
         {
             juce::ignoreUnused (labels, values, rightLabel, rightValue);
@@ -3793,7 +3781,7 @@ namespace sk::ui
             auto cur = snapshot();
             auto& snap = proc.undoSnap;
             if (snap.size() != cur.size()) snap = cur;
-            if (undoHeld || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;   // mid-gesture
+            if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;   // mid-gesture
             if (juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0) { touchTicks = 30; return; }
             if (cur != snap)
             {
@@ -3904,8 +3892,8 @@ namespace sk::ui
         {
             ambient.setBounds (getLocalBounds());
             ambient.setGlow (skc::codex ? juce::Point<float> (42.0f, 33.0f) : juce::Point<float> (33.0f, 30.0f), 44.0f);
-            presetBar.setBounds (designW() - 20 - 270, 18, 270, 30);
-            helpButton.setBounds (designW() - 20 - 270 - 4 - 26, 20, 26, 26);
+            presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
+            helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
             const bool fxKeyShown = fxWanted && ! fxOwnGear;   // (card effects without a gear of the plugin's own: a small key left of "?")
             const int lightW = lightWanted ? 30 : 0;
             if (lightWanted) lightKey.setBounds (helpButton.getX() - 4 - 26, 20, 26, 26);
@@ -3918,8 +3906,6 @@ namespace sk::ui
             if (skc::wideHand) licenseButton.setBounds (licRight - 4 - (hasExtraButton ? 100 : 140), 22, hasExtraButton ? 100 : 140, 22);   // the wide Hand's footer is full: the licence button sits in the header (100 wide beside an extra button, so it clears the title block)
             else licenseButton.setBounds (20, kH - 33, 200, 22);
             styleSwitch.setBounds (430, footY + 9, 140, 24);
-
-            if (isStage()) { layoutStage(); return; }
 
             if (skc::wideHand)
             {
@@ -4101,7 +4087,7 @@ namespace sk::ui
             g.setColour (skc::dim); g.setFont (grimoire::italic (11.5f));
             g.drawFittedText (spec.grimoireTagline, juce::Rectangle<float> (75.0f, 38.0f, room, 16.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
             sk::gm::hand::fadingRule (g, 16.0f, r.getWidth() - 16.0f, 57.0f, gold.withAlpha (0.45f));
-            sk::gm::hand::fadingRule (g, 16.0f, r.getWidth() - 16.0f, isStage() ? r.getHeight() - 32.0f : 592.0f, gold.withAlpha (0.4f));
+            sk::gm::hand::fadingRule (g, 16.0f, r.getWidth() - 16.0f, 592.0f, gold.withAlpha (0.4f));
         }
        #endif
 
@@ -4286,7 +4272,7 @@ namespace sk::ui
             if (! skc::codex) g.fillRect (panelRect.getX(), tabsY + 27, panelRect.getWidth(), 1);
 
             // footer (the wide Hand puts it in one line with the credit, under the cards)
-            const int fy = isStage() ? designH() - 32 : skc::wideHand ? 592 : footY;
+            const int fy = skc::wideHand ? 592 : footY;
             const int fo = skc::wideHand ? 6 : 10;   // (the wide Hand lifts its footer row off the frame)
             if (! skc::wideHand) g.fillRect (20, footY, kW - 40, 1);
             g.setFont (skc::sans (11.0f));
@@ -4311,7 +4297,7 @@ namespace sk::ui
                 // the output format the host has given us
                 static const char* names[4] = { "STEREO", "BINAURAL", "5.1", "7.1" };
                 const juce::String fmtName = names[juce::jlimit (0, 3, proc.getOutputMode())];
-                const float badgeX = isStage() ? (float) (designW() - 320) : wide ? (float) (kW - 20 - 62) : 586.0f;   // (a wide page keeps the footer band for its strip)
+                const float badgeX = wide ? (float) (kW - 20 - 62) : 586.0f;   // (a wide page keeps the footer band for its strip)
                 const juce::Rectangle<float> badge (badgeX, (float) fy + fo + 2.0f, 62.0f, 18.0f);
                #ifdef SK_GRIMOIRE_HAND
                 sk::gm::hand::key (g, badge, false, false, false);
@@ -4349,18 +4335,17 @@ namespace sk::ui
                 g.setColour (skc::brass);
                #if defined (SK_GRIMOIRE_R2) && defined (SK_GRIMOIRE_HAND)
                 // it stops short of the format key
-                vw = juce::jmin (vw, kW - 20 - (locked() ? 726 : 660) + (isStage() ? 60 : 0) - 8 - (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rl));
-                g.drawFittedText (rv, designW() - 20 - vw, fy + fo, vw, 22, juce::Justification::centredRight, 1, 0.75f);
+                vw = juce::jmin (vw, kW - 20 - (locked() ? 726 : 660) - 8 - (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rl));
+                g.drawFittedText (rv, kW - 20 - vw, fy + fo, vw, 22, juce::Justification::centredRight, 1, 0.75f);
                #else
-                g.drawText (rv, designW() - 20 - vw, fy + fo, vw, 22, juce::Justification::centredRight, false);
+                g.drawText (rv, kW - 20 - vw, fy + fo, vw, 22, juce::Justification::centredRight, false);
                #endif
                 g.setColour (skc::dim);
-                g.drawText (rl, designW() - 20 - vw - 126, fy + fo, 120, 22, juce::Justification::centredRight, false);
+                g.drawText (rl, kW - 20 - vw - 126, fy + fo, 120, 22, juce::Justification::centredRight, false);
             }
 
-            grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) designH() - 30.0f, (float) designW() - 40.0f, 18.0f), skc::dim.withAlpha (0.8f),
+            grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), skc::dim.withAlpha (0.8f),
                               juce::Justification::centred);
-            if (isStage()) paintStage (g);
         }
 
         float titleIndent() const { return spec.emblem == Emblem::none ? 0.0f : 40.0f; }

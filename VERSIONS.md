@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 2.1.0 |
+| | | Biome | 2.2.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.2.0 (2026-12-31): a wide Rite, mostly island
+- The window is a wide Rite (880 x 640). Header: the three islands, undo and redo, presets, the gear, help. Foot: Activity, Variation, Height, Room, Air, Level, then Environment, Sounds and New Roll. The island takes 68% of the window (55% in 2.1.0).
+- The gear holds Ceiling, Headphones, Follow Timeline, Lock Randomness and Light mode. The header has no bypass button (the host's bypass still works).
+- On the island page the sound list is a row along the foot, and the camera views and hour are a small box in the corner.
+- The kit change of 2.1.0 (`EditorSpec::stage`) is gone again.
+
 ### Biome 2.1.0 (2026-12-31): the island in the suite's frame
 - The window has the suite's own header (presets, undo and redo, bypass, Light, help) and footer again, with the island framed in the middle.
 - Dials down the sides: Activity, Variation, Height, Room, Air, Level. Under the island: Environment, Follow Timeline, Lock Randomness, Headphones, Ceiling; Sounds and New Roll in the corners.

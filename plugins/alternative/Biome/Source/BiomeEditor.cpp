@@ -13,6 +13,36 @@ namespace
         // moss and bark: a living green on a dark forest ground
         skc::grimoireAccent() = { juce::Colour (0xff8fc46a), juce::Colour (0xffe3f2cf), juce::Colour (0xffc7b27a), juce::Colour (0xff0d1710) };
     }
+    void ritePalette()
+    {
+        auto& P = sk::rite::pal();
+        P.bg = grimoire::col::bg;
+        P.panel = juce::Colour (0xff121c14);
+        P.line = juce::Colour (0xff2f4a33);
+        P.ink = juce::Colour (0xffece6d8);
+        P.dim = juce::Colour (0xff93a590);
+        P.accent = juce::Colour (0xff8fc46a);
+        P.accent2 = juce::Colour (0xffe3f2cf);
+        P.glow = juce::Colour (0xffaef080);
+        sk::rite::applyLight();   // light mode (SkLight.h), if the person has it on
+    }
+
+    void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)   // a leaf
+    {
+        juce::Path leaf;
+        leaf.startNewSubPath (r.getX() + 2.0f, r.getBottom() - 2.0f);
+        leaf.quadraticTo (r.getX(), r.getY(), r.getRight(), r.getY());
+        leaf.quadraticTo (r.getRight(), r.getBottom(), r.getX() + 2.0f, r.getBottom() - 2.0f);
+        g.setColour (c); g.strokePath (leaf, juce::PathStrokeType (1.4f));
+        g.drawLine (r.getX() + 2.0f, r.getBottom() - 2.0f, r.getRight() - 4.0f, r.getY() + 4.0f, 1.2f);
+    }
+
+    const char* const kAbout =
+        "Biome makes an ambience of your own sounds. Nothing is generated: a place with no sound is silent.\n\n"
+        "Drag a sound from the list onto the island, then press Load files on its panel, or press Sounds to choose a folder and let every place take what fits it.\n\n"
+        "Each sound is one-shots, fired at random, or a loop. You hear it inside its range, from where it stands, as you face: the camera is your head. Drag the Listener to walk the place by hand.\n\n"
+        "The dials are the whole place: Activity, Variation and Height for how busy and how varied; Room, Air and Level for how it sounds. The gear holds the ceiling, headphones, Follow Timeline, Lock Randomness and Light mode.";
+
     juce::Font titleFont() { return (grimoire::on() ? grimoire::display (24.0f) : skc::title (20.0f)).withExtraKerningFactor (0.12f); }
 
     juce::String soundName (const BiomeProcessor& p, int sound)
@@ -32,7 +62,7 @@ namespace
         {
             if (p.getParam (pOn0 + i) < 0.5f) continue;
             const bool loop = p.getParam (pLoop0 + i) > 0.5f;
-            names.push_back (soundName (p, i) + (loop ? " (loop)" : ""));
+            names.push_back (soundName (p, i));   // (a loop shows as one tile)
             defs.push_back ({ names.back().toRawUTF8(), spotFirst (i), loop ? 1 : kSpotSlots });
         }
         return defs;
@@ -62,9 +92,12 @@ juce::AudioProcessorEditor* BiomeTraits::createEditor (sk::SkProcessorBase& p)
 {
     biomePalette();
     skc::useSoftSkin();
+    skc::applyStyle();
+    ritePalette();
     return new BiomeEditor (static_cast<BiomeProcessor&> (p));
 }
 
+//==============================================================================
 //==============================================================================
 BiomeSounds::BiomeSounds (BiomeProcessor& p)
     : bank (p, bankDefs (p), kSlotSeconds), folder (p, {}, kTiles, kSlotSeconds)
@@ -90,7 +123,7 @@ BiomeSounds::BiomeSounds (BiomeProcessor& p)
 void BiomeSounds::paint (juce::Graphics& g)
 {
     g.fillAll (skc::bg); g.setColour (skc::brass); g.setFont (titleFont().withHeight (15.0f));
-    g.drawText ("A FOLDER, OR FILES ON A TILE (SHORT ONES SHARE A TILE)", 16, 12, getWidth() - 32, 20, juce::Justification::centredLeft, false);
+    g.drawText ("A FOLDER, OR FILES ON A TILE (A LOOP HAS ONE TILE)", 16, 12, getWidth() - 32, 20, juce::Justification::centredLeft, false);
 }
 
 void BiomeSounds::resized()
@@ -103,61 +136,37 @@ void BiomeSounds::resized()
 
 //==============================================================================
 BiomeFrame::BiomeFrame (BiomeProcessor& p)
-    : Editor (p, [] { sk::ui::EditorSpec s { "Bio", "me", "an ambience made only of your own sounds",
-                                            "BIOME", "3D AMBIENCE CREATOR", { "" }, sk::ui::Emblem::leaf, 3, "BOOK IV", 4, 6 };
-                      s.stage = { kWide, kHigh }; return s; }()),
-      typed (p),
-      activity (p, pActivity, "Activity"), variation (p, pVariation, "Variation"), height (p, pHeight, "Height"),
-      room (p, pRoom, "Room"), air (p, pAir, "Air"), level (p, pLevel, "Level"),
-      env (p, pEnv, 7), ceiling (p, pCeiling, "Ceiling"),
-      follow (p, pFollow, "Follow Timeline"), lock (p, p.lockParam(), "Lock Randomness"), phones (p, p.headphonesParam(), "Headphones")
+    : Window (p, sk::rite::wide::spec ("Biome", kAbout, drawMark)),
+      env (p, pEnv, "Environment")
 {
-    soundsButton.setTooltip ("Your sounds: choose a folder, or drop files on a tile. A place with no sound is silent.");
-    soundsButton.onClick = [this] { if (onSounds) onSounds(); };
-    rollButton.setTooltip ("Roll a new ambience from the same sounds: other times, cuts and places, from now on.");
-    rollButton.onClick = [this] { proc.reroll(); };
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &activity, &variation, &height, &room, &air, &level, &env, &ceiling, &follow, &lock, &phones, &soundsButton, &rollButton })
-        addAndMakeVisible (c);
-    enableLightMode();
+    enableLightMode (ritePalette);
+    const int iw[3] = { 92, 82, 118 };
+    for (int i = 0, ix = 194; i < 3; ix += iw[i] + 4, ++i)
+        isles[i] = key (kIslandNames[i], { ix, 15, iw[i], 26 }, [this, i] { proc.setParamFromUi (pIsland, (float) i); tick(); }, "The scenery. Your sounds stay.");
+    int x = 54;
+    for (auto& d : { std::pair<int, const char*> { pActivity, "Activity" }, { pVariation, "Variation" }, { pHeight, "Height" },
+                     { pRoom, "Room" }, { pAir, "Air" }, { pLevel, "Level" } }) { dial (d.first, d.second, x, 510); x += 82; }
+    at (env, { 516, 514, 354, 34 });
+    soundsKey = key ("SOUNDS", { 516, 556, 173, 34 }, [this] { if (onSounds) onSounds(); },
+                     "Your sounds: choose a folder, or drop files on a tile.");
+    key ("NEW ROLL", { 697, 556, 173, 34 }, [this] { proc.reroll(); }, "Roll a new ambience from the same sounds: other times, cuts and places, from now on.");
+    setting (pCeiling, "Ceiling");
+    setting (p.headphonesParam(), "Headphones");
+    setting (pFollow, "Follow timeline");
+    outputSettings();
     finish();
 }
 
-void BiomeFrame::layoutStage()
+void BiomeFrame::follow()
 {
-    auto rail = [] (int x, std::initializer_list<juce::Component*> dials)
-    {
-        int y = hole.getY() + 6;
-        for (auto* d : dials) { d->setBounds (x, y, 92, 112); y += 140; }
-    };
-    rail (22, { &activity, &variation, &height });
-    rail (kWide - 22 - 92, { &room, &air, &level });
-    soundsButton.setBounds (18, hole.getBottom() - 30, 100, 28);
-    rollButton.setBounds (kWide - 118, hole.getBottom() - 30, 100, 28);
-    env.setBounds (hole.getX() - 8, hole.getBottom() + 14, hole.getWidth() + 16, 24);
-    const int y = hole.getBottom() + 46;
-    follow.setBounds (hole.getX(), y, 170, 22);
-    lock.setBounds (hole.getX() + 188, y, 170, 22);
-    phones.setBounds (hole.getX() + 376, y, 140, 22);
-    ceiling.setBounds (hole.getRight() - 230, y - 2, 230, 26);
+    for (int i = 0; i < 3; ++i) isles[i]->setToggleState (pick (pIsland) == i, juce::dontSendNotification);
 }
 
-void BiomeFrame::paintStage (juce::Graphics& g)
+void BiomeFrame::paint (juce::Graphics& g)
 {
-    // the two rails, and the frame round the middle
-    skc::softPanel (g, { 14.0f, (float) hole.getY() - 4.0f, 108.0f, (float) hole.getHeight() + 8.0f }, 8.0f, false, false);
-    skc::softPanel (g, { (float) kWide - 122.0f, (float) hole.getY() - 4.0f, 108.0f, (float) hole.getHeight() + 8.0f }, 8.0f, false, false);
-    const auto r = hole.toFloat().expanded (5.0f);
-    g.setColour (skc::brass.withAlpha (0.75f)); g.strokePath (sk::gm::cut (r, 12.0f), juce::PathStrokeType (1.6f));
-    g.setColour (skc::brass.withAlpha (0.3f)); g.strokePath (sk::gm::cut (r.expanded (4.0f), 14.0f), juce::PathStrokeType (1.0f));
-    for (float y : { r.getY() - 2.0f, r.getBottom() + 2.0f }) sk::gm::hollowDiamond (g, { r.getCentreX(), y }, 6.0f, skc::brass, skc::bg);
-}
-
-void BiomeFrame::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
-{
-    int placed = 0; for (int i = 0; i < kSounds; ++i) placed += typed.getParam (pOn0 + i) > 0.5f;
-    labels.add ("SOUNDS"); values.add (juce::String (placed) + " of " + juce::String (kSounds));
-    labels.add ("FILES"); values.add (juce::String (view.files));
-    rightLabel = "PLAYED"; rightValue = juce::String (view.fired);
+    Window::paint (g);
+    g.setColour (sk::rite::pal().accent.withAlpha (0.6f));
+    g.drawRect (hole.expanded (2), 1);
 }
 
 //==============================================================================
@@ -187,9 +196,9 @@ BiomeEditor::BiomeEditor (BiomeProcessor& p) : juce::AudioProcessorEditor (p), p
 
     const float sc = juce::jlimit (0.75f, 2.2f, proc.uiScale);   // (read before setSize overwrites it)
     setResizable (true, true);
-    setResizeLimits ((int) (BiomeFrame::kWide * 0.75f), (int) (BiomeFrame::kHigh * 0.75f), (int) (BiomeFrame::kWide * 2.2f), (int) (BiomeFrame::kHigh * 2.2f));
-    if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) BiomeFrame::kWide / (double) BiomeFrame::kHigh);
-    setSize (juce::roundToInt (BiomeFrame::kWide * sc), juce::roundToInt (BiomeFrame::kHigh * sc));
+    setResizeLimits ((int) (sk::rite::wide::kW * 0.75f), (int) (sk::rite::wide::kH * 0.75f), (int) (sk::rite::wide::kW * 2.2f), (int) (sk::rite::wide::kH * 2.2f));
+    if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) sk::rite::wide::kW / (double) sk::rite::wide::kH);
+    setSize (juce::roundToInt (sk::rite::wide::kW * sc), juce::roundToInt (sk::rite::wide::kH * sc));
     ready = true;
     if (web == nullptr) showSounds (true);
     startTimerHz (20);
@@ -197,9 +206,10 @@ BiomeEditor::BiomeEditor (BiomeProcessor& p) : juce::AudioProcessorEditor (p), p
 
 void BiomeEditor::resized()
 {
-    const float sc = (float) getWidth() / (float) BiomeFrame::kWide;
+    const float sc = (float) getWidth() / (float) sk::rite::wide::kW;
     frame.setTransform (juce::AffineTransform::scale (sc));
-    frame.setBounds (0, 0, BiomeFrame::kWide, BiomeFrame::kHigh);
+    frame.setBounds (0, 0, sk::rite::wide::kW, sk::rite::wide::kH);
+    sk::useSoftwareRenderer (*this);   // see SkRenderer.h
     if (sounds != nullptr) sounds->setBounds (BiomeFrame::hole);
    #if JUCE_WEB_BROWSER
     if (web != nullptr) web->setBounds ((BiomeFrame::hole.toFloat() * sc).toNearestInt());
@@ -219,9 +229,6 @@ void BiomeEditor::showSounds (bool show)
     if (show == (sounds != nullptr)) return;
     if (show) { sounds = std::make_unique<BiomeSounds> (proc); frame.addAndMakeVisible (*sounds); }
     else sounds.reset();
-   #if JUCE_WEB_BROWSER
-    if (web != nullptr) web->setVisible (! show);
-   #endif
     resized();
 }
 
@@ -292,10 +299,10 @@ void BiomeEditor::command (const juce::var& m)
     }
     else if (t == "set" && i >= 0 && i < kNumParams)
     {
-        if (i != pYaw) frame.touched();      // (turning the camera is not an edit to undo)
+        if (i != pYaw) frame.webTouched();      // (turning the camera is not an edit to undo)
         proc.setParamFromUi (i, (float) (double) m.getProperty ("v", 0.0));
     }
-    else if (t == "begin" || t == "end") frame.holdUndo (t == "begin");
+    else if (t == "begin" || t == "end") frame.webHold (t == "begin");
     else if (t == "load" && sound) loadFiles (s);
     else if (t == "clear" && sound) clearSound (s);
     else if (t == "sounds") showSounds (true);
@@ -336,7 +343,15 @@ juce::var BiomeEditor::state()
 void BiomeEditor::timerCallback()
 {
     proc.copyView (view);
-    frame.setView (view);
+   #if JUCE_WEB_BROWSER
+    if (web != nullptr)   // the gear, "?" and any box of the frame's own open over the island: the web view steps aside
+    {
+        bool covered = sounds != nullptr;
+        for (auto* c : frame.getChildren())
+            covered = covered || (c->isVisible() && c->getBounds().intersects (BiomeFrame::hole.reduced (8)));
+        if (web->isVisible() == covered) web->setVisible (! covered);
+    }
+   #endif
     if (sounds != nullptr) sounds->setLengths (std::vector<float> (view.slotLen.begin(), view.slotLen.end()));
    #if JUCE_WEB_BROWSER
     else if (web != nullptr && pageReady) web->emitEventIfBrowserIsVisible ("state", state());
