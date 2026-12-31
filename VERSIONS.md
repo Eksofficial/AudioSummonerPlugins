@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.2 | Castbound (retired) | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
-| Warband | 2.5.2 | Loot | 3.2.1 |
+| Warband | 2.5.3 | Loot | 3.2.1 |
 | Beastiary | 1.37.2 | Lich | 4.1.0 |
 | Siegecraft | 2.17.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -147,6 +147,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Warband 2.5.3 (2026-12-31): a "v2!" war banner on the title
+- A small "v2!" war banner is planted at the end of the name, in Dark and Light. Sound, presets and sessions are unchanged.
+
 ### Biome 2.8.0 (2026-12-31): nothing gets lost
 - Undo covers the sounds as well as the settings: cleared, replaced and removed files come back. Island layout drops no file: a sound that fits a place moves there.
 - Load files reads off the window's thread and puts the new files in only when they can be read; it says how many did not fit.
