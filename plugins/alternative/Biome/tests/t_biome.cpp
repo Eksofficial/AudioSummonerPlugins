@@ -71,6 +71,20 @@ int main()
     { auto a1 = one; a1[pZ0] = -8; auto a2 = a1; a2[pYaw] = 90; const R f = run (a1, 20), g = run (a2, 20); const double l = rms (g.L, 0, g.L.size()), r = rms (g.R, 0, g.R.size()); std::printf ("ahead: L %.4f R %.4f, turned right: L %.4f R %.4f\n", rms (f.L, 0, f.L.size()), rms (f.R, 0, f.R.size()), l, r); CHECK (r > l * 1.5, "facing west, north is on the right"); }
     // night only is silent by day; a sound that is off is silent
     { auto n = one; n[pWhen0] = 2; CHECK (run (n, 20).peak < 1e-9, "night sound by day"); n[pHour] = 22; CHECK (run (n, 20).peak > 0.005, "night sound at night"); n[pOn0] = 0; CHECK (run (n, 20).peak < 1e-9, "off"); }
+    // the time of day: every When is 0..1 and never jumps; day and night give way to each other and add up to one
+    {
+        for (int w = 0; w < 10; ++w) { double was = awakeAt (w, 0.0), most = 0.0, jump = 0.0; for (int i = 1; i <= 2400; ++i) { const double v = awakeAt (w, i * 0.01); CHECK (v >= 0.0 && v <= 1.0, "when %d at %.2f: %f", w, i * 0.01, v); jump = std::max (jump, std::abs (v - was)); was = v; most = std::max (most, v); } CHECK (jump < 0.03 && most > 0.99, "when %d: jump %f, most %f", w, jump, most); CHECK (std::abs (awakeAt (w, 0.0) - awakeAt (w, 24.0)) < 1e-9, "when %d wraps", w); }
+        for (double h = 0; h <= 24; h += 0.1) CHECK (std::abs (awakeAt (1, h) + awakeAt (2, h) - 1.0) < 1e-9, "day + night at %.1f", h);
+        CHECK (nightAir (12) == 0.0 && nightAir (18.4) == 0.0 && nightAir (23) == 1.0 && nightAir (2) == 1.0, "night air");
+        auto n = one; n[pWhen0] = 3;                                     // a dawn sound
+        const double at6 = (n[pHour] = 5.8f, rms (run (n, 60).L, 0, 60 * 48000)), at7 = (n[pHour] = 7.3f, rms (run (n, 60).L, 0, 60 * 48000));
+        n[pHour] = 13; const double atNoon = run (n, 30).peak;
+        std::printf ("dawn sound: 05:48 rms %.4f, 07:18 rms %.4f, 13:00 peak %.4f\n", at6, at7, atNoon); CHECK (at7 < at6 * 0.75 && atNoon < 1e-9, "a dawn sound fades with the morning");
+        auto lp = defs(); for (int l = 0; l < kSounds; ++l) lp[(size_t) (pOn0 + l)] = l == 6; lp[pWhen0 + 6] = 5;   // a midday loop
+        lp[pRoom] = 0; const double m12 = (lp[pHour] = 12.5f, rms (run (lp, 10).L, 48000, 10 * 48000)), m15 = (lp[pHour] = 14.7f, rms (run (lp, 10).L, 48000, 10 * 48000));
+        std::printf ("midday loop: 14:42 is %.2f of 12:30\n", m15 / m12); CHECK (std::abs (m15 / m12 - awakeAt (5, 14.7) / awakeAt (5, 12.5)) < 0.05, "a loop's level follows");
+    }
+
     // every output layout is finite, and 5.1 / 7.1 put sound in the rear channels
     for (auto m : { sk::OutMode::binaural, sk::OutMode::surround51, sk::OutMode::surround71 })
     {

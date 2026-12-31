@@ -3,6 +3,8 @@
 // Biome parameter table. Biome makes an ambience of your own sounds: up to 16 of them placed on an island around you, each one-shots or
 // a loop. You choose a Category for each, point it at a folder, and the files that fit are loaded. Nothing is generated.
 
+#include <algorithm>
+#include <cmath>
 #include "SkParams.h"
 #include "SkFolder.h"
 #include <string>
@@ -74,12 +76,35 @@ namespace bio
         return { firstSlot, count, cc };
     }
 
-    // the hour from which it is night
-    constexpr double kNightHour = 20.2;
     inline const char* const kLoopNames[] = { "One-shots", "Loop" };
     inline const char* const kSpreadNames[] = { "In the middle", "Random in range" };
-    inline const char* const kWhenNames[] = { "Day and night", "Day only", "Night only" };
+    inline const char* const kWhenNames[] = { "Day and night", "Day only", "Night only", "Dawn", "Morning", "Midday", "Afternoon", "Dusk", "Twilight", "Midnight" };
     inline const char* const kIslandNames[] = { "City wall", "Forest falls", "Mountain ruins" };
+
+    // ---- the time of day (the page has the same three, in web/app.js)
+    inline double ramp (double x, double from, double to) { const double t = std::clamp ((x - from) / (to - from), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+    // how much of a sound is awake at this hour (0..1), by its When: it scales a loop's level, and how often a one-shot comes.
+    // Day and Night give way to each other over an hour round 05:48 and 20:12; the rest are Starchaser's habits (StarchaserDsp.h)
+    inline double awakeAt (int when, double hour)
+    {
+        auto g = [hour] (double c, double sd) { double d = std::fabs (hour - c); d = std::min (d, 24.0 - d); const double w = std::exp (-0.5 * d * d / (sd * sd)); return w < 0.02 ? 0.0 : w; };
+        const double day = ramp (hour, 5.3, 6.3) * (1.0 - ramp (hour, 19.7, 20.7));
+        switch (when)
+        {
+            case 1:  return day;
+            case 2:  return 1.0 - day;
+            case 3:  return g (5.8, 1.1);
+            case 4:  return g (8.5, 1.8);
+            case 5:  return g (12.5, 2.2);
+            case 6:  return g (15.5, 2.0);
+            case 7:  return g (18.8, 1.2);
+            case 8:  return std::max (g (5.8, 1.0), g (18.8, 1.0));
+            case 9:  return g (0.0, 1.8);
+            default: return 1.0;
+        }
+    }
+    // how far into the evening and night the air is (0..1): none from 07:00 to 18:30, all from 21:30 to 04:30
+    inline double nightAir (double hour) { return std::max (ramp (hour, 18.5, 21.5), 1.0 - ramp (hour, 4.5, 7.0)); }
 
     // a new instance: the city wall's five places (silent until sounds are loaded)
     struct Start { int cat; bool loop; float level, den, rng, pit; bool spread; int when; float x, z, lift; };
@@ -124,7 +149,7 @@ namespace bio
             p.push_back (sk::cont ("variation", "Variation", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"));
             p.push_back (sk::cont ("activity", "Activity", 0.0f, 200.0f, 1.0f, 100.0f, 0, "%"));
             p.push_back (sk::cont ("height", "Height", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"));
-            p.push_back (sk::cont ("hour", "Hour", 16.0f, 23.0f, 0.05f, 18.4f, 2, "h"));
+            p.push_back (sk::cont ("hour", "Hour", 0.0f, 24.0f, 0.05f, 18.4f, 2, "h"));
             p.push_back (sk::choice ("island", "Island", kIslandNames, 0));
             p.push_back (sk::cont ("earx", "Listener X", -20.0f, 20.0f, 0.1f, 1.0f, 1, "m"));
             p.push_back (sk::cont ("earz", "Listener Z", -20.0f, 20.0f, 0.1f, 1.0f, 1, "m"));
@@ -150,7 +175,7 @@ namespace bio
         if (i < pPit0) return "The attenuation range: you hear it inside this distance, fading toward the edge.";
         if (i < pSpread0) return "How much the pitch of each play varies.";
         if (i < pWhen0) return "Where one-shots play: always in the middle, or at random inside the range.";
-        if (i < pX0) return "Whether it sounds by day, by night or both.";
+        if (i < pX0) return "When it is awake: all the time, by day, by night, or most at one time of day. It swells and fades as the hour moves.";
         if (i < pWid0) return "Where it stands on the island.";
         if (i < pEnv) return "How wide a loop is: 0 comes from its place alone, 100 spreads to both sides of it.";
         switch (i)
@@ -161,7 +186,7 @@ namespace bio
             case pVariation: return "How different each play is: pitch, volume, and how much of the sound is played. 0 always plays the whole sound.";
             case pActivity:  return "Every sound's density together. 100 is as set.";
             case pHeight:    return "How often sounds that play at random come from above (7.1 with height, binaural).";
-            case pHour:      return "The time of day: the light, and which sounds are awake (night from 20:12).";
+            case pHour:      return "The time of day: the light, which sounds are awake, and from dusk a little more reverb and farther-carrying air.";
             case pIsland:    return "The scenery. Your sounds stay.";
             case pYaw:       return "The way you face: it follows the camera.";
             case pLevel:     return "Output level.";

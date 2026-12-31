@@ -390,29 +390,36 @@ const sun=new THREE.DirectionalLight(0xffffff,2); sun.castShadow=true; sun.shado
 Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:5,far:90}); sun.shadow.bias=-.0006; sun.shadow.normalBias=.03; scene.add(sun);
 
 const KEYS=[ // hour, sky top, sky low, sun colour, sun strength, sun height, sky light, ground light, fill strength, grade tint
+  [0.0,  0x060914, 0x141c34, 0x7f98d8,  .7, .8,  0x3a5086, 0x10131f, .8,  [.87,.95,1.15]],
+  [4.5,  0x0c1228, 0x24304e, 0x8fa4dc,  .8, .45, 0x44598e, 0x171a28, .85, [.9,.96,1.12]],
+  [5.8,  0x5a6aa0, 0xf0a890, 0xffa070, 2.0, .12, 0xa8a4c8, 0x4a4040, 1.0, [1.05,.98,.98]],
+  [7.5,  0x78a8d8, 0xe8d8c0, 0xffe0b0, 3.2, .45, 0xbcd0ee, 0x66583e, 1.2, [1.03,1.0,.95]],
+  [12.5, 0x4f8ed8, 0xc4dcec, 0xfffaf0, 3.6, 1.25,0xc4dcf8, 0x746448, 1.35,[1.0,1.0,1.0]],
   [16.0, 0x6d9bd0, 0xd8d6c8, 0xfff0d0, 3.4, .85, 0xbdd4f0, 0x6a5a40, 1.3, [1.02,1.0,.96]],
   [18.4, 0x8d88b4, 0xe9b28c, 0xffb968, 3.6, .34, 0xc4b0cc, 0x5c4530, 1.0, [1.06,.99,.9]],
   [19.8, 0x353c68, 0xa5688a, 0xff7a58, 1.5, .14, 0x7d84b8, 0x35303a, 1.0, [1.02,.96,1.02]],
   [21.0, 0x111a34, 0x2c3b5c, 0x8fa8e0,  .9, .55, 0x50689a, 0x1c2030, .95, [.92,.98,1.1]],
-  [23.0, 0x070b1a, 0x161f38, 0x7f98d8,  .7, .75, 0x3a5086, 0x10131f, .8,  [.88,.96,1.14]] ];
+  [23.0, 0x070b1a, 0x161f38, 0x7f98d8,  .7, .75, 0x3a5086, 0x10131f, .8,  [.88,.96,1.14]],
+  [24.0, 0x060914, 0x141c34, 0x7f98d8,  .7, .8,  0x3a5086, 0x10131f, .8,  [.87,.95,1.15]] ];
 const grade=new THREE.Vector3(1,1,1); let night=0;
 function setHour(h){
   let i=0; while(i<KEYS.length-2 && h>KEYS[i+1][0]) i++;
   const a=KEYS[i], b=KEYS[i+1], t=Math.min(1,Math.max(0,(h-a[0])/(b[0]-a[0])));
   const mc=k=>C(a[k]).lerp(C(b[k]),t), mn=k=>a[k]+(b[k]-a[k])*t;
   skyU.hi.value.copy(mc(1)); skyU.lo.value.copy(mc(2)); sun.color.copy(mc(3)); skyU.sunCol.value.copy(mc(3));
-  sun.intensity=mn(4); const e=mn(5), az=-2.45; sun.position.set(Math.cos(az)*Math.cos(e), Math.sin(e), Math.sin(az)*Math.cos(e)).multiplyScalar(-1); sun.position.x*=-1; sun.position.z*=-1; sun.position.set(-Math.cos(e)*.9, Math.sin(e), -Math.cos(e)*.3).multiplyScalar(40);
+  sun.intensity=mn(4); const e=mn(5), az=-2.45; sun.position.set(Math.cos(az)*Math.cos(e), Math.sin(e), Math.sin(az)*Math.cos(e)).multiplyScalar(-1); sun.position.x*=-1; sun.position.z*=-1; sun.position.set((h>5&&h<12.5?.9:-.9)*Math.cos(e), Math.sin(e), -Math.cos(e)*.3).multiplyScalar(40);
   skyU.sunDir.value.copy(sun.position).normalize();
   hemi.color.copy(mc(6)); hemi.groundColor.copy(mc(7)); hemi.intensity=mn(8)*1.5;
   grade.set(...a[9].map((v,k)=>(v+(b[9][k]-v)*t)*ISLES[isle].grade[k]));
   const tint=C(ISLES[isle].tint); skyU.hi.value.multiply(tint); skyU.lo.value.multiply(tint); hemi.color.multiply(tint);
   scene.fog.color.copy(skyU.lo.value);
-  night=smooth(19.2,21.2,h);
+  night=Math.max(smooth(19.2,21.2,h), 1-smooth(4.8,6.4,h));
+  const lamps=Math.max(smooth(17.8,19.6,h), 1-smooth(5.4,7,h)), flyers=Math.max(smooth(18.6,20.4,h), 1-smooth(4.5,5.8,h));
   waterMat.uniforms.sky.value.copy(skyU.lo.value).lerp(skyU.hi.value,.4).multiplyScalar(1.15);
   waterMat.uniforms.deep.value.set(0x123236).multiplyScalar(1-night*.65);
   clouds.forEach(c=>c.s.material.color.copy(skyU.lo.value).lerp(skyU.sunCol.value,.35).lerp(C(0xffffff),.45-night*.4).multiplyScalar(1.12-night*.4));
-  stars.material.opacity=night; flies.material.opacity=ISLES[isle].flies?smooth(18.6,20.4,h):0;
-  windowMat.color.set(0x5a4a38).lerp(C(0xffc56b), smooth(17.8,19.6,h)).multiplyScalar(1+night*.8);
+  stars.material.opacity=night; flies.material.opacity=ISLES[isle].flies?flyers:0;
+  windowMat.color.set(0x5a4a38).lerp(C(0xffc56b), lamps).multiplyScalar(1+night*.8);
   const hh=Math.floor(h), mm=Math.floor((h-hh)*60); document.getElementById('clock').textContent=`${hh}:${String(mm).padStart(2,'0')}`;
 }
 
@@ -525,9 +532,17 @@ const lineD=p=>p.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).joi
 // direction and distance from the listener, as the engine works them out
 function bearing(x,z){ const dx=x-g('earx'), dz=z-g('earz'), y=g('yaw')*Math.PI/180; return {d:Math.hypot(dx,dz), a:Math.atan2(dx*Math.cos(y)-dz*Math.sin(y), -(dx*Math.sin(y)+dz*Math.cos(y)))*180/Math.PI}; }
 const sideName=(a,d)=>d<1.5?'all round':Math.abs(a)<30?'ahead':Math.abs(a)>150?'behind':(Math.abs(a)>112?'behind, ':Math.abs(a)<68?'ahead, ':'')+(a<0?'left':'right');
-const awake=i=>{ const w=at('when',i)|0; return w===0||(w===2)===(g('hour')>20.2); };
+const ramp=(x,a,b)=>{ const t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
+// how awake a sound is at this hour (0..1): the same as awakeAt() in BiomeParams.h
+const WHEN=['Day and night','Day only','Night only','Dawn','Morning','Midday','Afternoon','Dusk','Twilight','Midnight'];
+function awakeAt(w,h){
+  const gs=(c,sd)=>{ let d=Math.abs(h-c); d=Math.min(d,24-d); const v=Math.exp(-.5*d*d/(sd*sd)); return v<.02?0:v; };
+  const day=ramp(h,5.3,6.3)*(1-ramp(h,19.7,20.7));
+  return [1,day,1-day,gs(5.8,1.1),gs(8.5,1.8),gs(12.5,2.2),gs(15.5,2),gs(18.8,1.2),Math.max(gs(5.8,1),gs(18.8,1)),gs(0,1.8)][w]??1;
+}
+const awake=i=>awakeAt(at('when',i)|0, g('hour'));
 function heard(i){ const b=bearing(at('x',i),at('z',i)), w=Math.max(0,Math.min(1,2*(1-b.d/at('rng',i)))), loop=at('loop',i)>.5;
-  const gain=awake(i)&&at('lvl',i)>-48?w*(loop?1:4/(4+b.d)):0; return {d:b.d, side:sideName(b.a,b.d), db:gain>0?20*Math.log10(gain)+at('lvl',i):-Infinity}; }
+  const gain=at('lvl',i)>-48?w*(loop?awake(i):awake(i)>0?4/(4+b.d):0):0; return {d:b.d, side:sideName(b.a,b.d), db:gain>0?20*Math.log10(gain)+at('lvl',i):-Infinity}; }
 
 // ---- panels
 const UNIT={lvl:' dB',den:' /min',rng:' m',pit:' %',wid:' %',room:' %',air:' %',variation:' %',activity:' %',height:' %',level:' dB',ceiling:' dB'};
@@ -553,7 +568,7 @@ function panel(){
       ${menu('cat','Category',CATS,c)}${menu('loop','Plays as',['One-shots','Loop'],at('loop',i))}
       ${slider('lvl','Level',-48,6,at('lvl',i))}
       ${loop?slider('wid','Width',0,100,at('wid',i)):slider('den','Density',0,120,at('den',i))+slider('pit','Pitch',0,100,at('pit',i))+menu('at','Plays at',['The middle','Random in range'],at('at',i))}
-      ${slider('rng','Range',3,250,at('rng',i))}${menu('when','When',['Day and night','Day only','Night only'],at('when',i))}
+      ${slider('rng','Range',3,250,at('rng',i))}${menu('when','When',WHEN,at('when',i))}
       <h2>Files</h2>${files.map(f=>`<div class="row"><span title="${esc(f)}">${esc(f)}</span></div>`).join('')||'<p>Nothing loaded, so this place is silent.</p>'}
       <button id="addf">Load files...</button><button id="tiles">Tiles and folder...</button><button id="clear">Clear files</button><button id="del">Remove this sound</button>`;
     for(const k of ['cat','lvl','den','pit','at','rng','when','wid']) bind(k,F[k]+i);
@@ -574,7 +589,7 @@ function refresh(){
     const l=items().map(i=>({i,...heard(i)})).filter(o=>o.db>-60).sort((a,b)=>b.db-a.db);
     el.innerHTML=l.map(o=>`<div class="row"><span>${sw(at('cat',o.i)|0)} ${CATS[at('cat',o.i)|0]}${(V.files[o.i]||[]).length?'':' (no files)'}</span><span>${o.side}, ${Math.round(o.db)} dB</span></div>`).join('')||'<p>Nothing is within earshot.</p>';
     document.getElementById('log').innerHTML=V.log.map(o=>`<div class="shot"><div>${sw(at('cat',o.sound)|0)} ${esc(o.name||CATS[at('cat',o.sound)|0])}</div><p>${o.semis>0?'+':''}${o.semis.toFixed(1)} st, ${Math.round(o.db)} dB, ${sideName(o.az*180/Math.PI,o.dist)}${o.up?', from above':''}, ${Math.round(o.dist)} m</p></div>`).join('')||'<p>Waiting for the first one.</p>';
-  } else { const s=document.getElementById('now'); if(s){ const h=heard(sel); s.textContent=!awake(sel)?'Asleep at this hour.':h.db>-60?`At the listener: ${h.side}, ${Math.round(h.db)} dB, ${Math.round(h.d)} m away.`:`Out of earshot, ${Math.round(h.d)} m away.`; } }
+  } else { const s=document.getElementById('now'); if(s){ const h=heard(sel); s.textContent=!awake(sel)?'Asleep at this hour.':h.db>-60?`At the listener: ${h.side}, ${Math.round(h.db)} dB, ${Math.round(h.d)} m away.${awake(sel)<.95&&at('loop',sel)<.5?` Comes ${Math.round(awake(sel)*100)} % as often at this hour.`:''}`:`Out of earshot, ${Math.round(h.d)} m away.`; } }
 }
 function choose(i){ sel=i; panel(); }
 

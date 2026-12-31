@@ -436,10 +436,10 @@ namespace bio
         }
         // 1 inside the inner half of the range, 0 at its edge and beyond
         double window (double x, double z, double range) const { double a = 0, d = 0; bearing (x, z, a, d); return std::clamp (2.0 * (1.0 - d / range), 0.0, 1.0); }
-        bool awake (int l) const
+        // how awake a sound is (0..1): placed, and its time of day
+        double awake (int l) const
         {
-            const int w = (int) std::lround (prm[(size_t) (pWhen0 + l)]);
-            return prm[(size_t) (pOn0 + l)] > 0.5f && (w == 0 || (w == 2) == (prm[pHour] > kNightHour));
+            return prm[(size_t) (pOn0 + l)] > 0.5f ? awakeAt ((int) std::lround (prm[(size_t) (pWhen0 + l)]), prm[pHour]) : 0.0;
         }
         // the loops' levels and directions, when the listener, a place or a setting has changed
         void place()
@@ -451,7 +451,7 @@ namespace bio
                 double az = 0.0, d = 0.0; bearing (prm[(size_t) (pX0 + l)], prm[(size_t) (pZ0 + l)], az, d);
                 const double lvl = prm[(size_t) (pLvl0 + l)], w = prm[(size_t) (pWid0 + l)] * 0.01;
                 const bool loop = prm[(size_t) (pLoop0 + l)] > 0.5f;
-                bedG[L] = loop && awake (l) && lvl > -47.9 ? sk::dbToLin (lvl) * window (prm[(size_t) (pX0 + l)], prm[(size_t) (pZ0 + l)], std::max (3.0, (double) prm[(size_t) (pRng0 + l)])) : 0.0;
+                bedG[L] = loop && lvl > -47.9 ? awake (l) * sk::dbToLin (lvl) * window (prm[(size_t) (pX0 + l)], prm[(size_t) (pZ0 + l)], std::max (3.0, (double) prm[(size_t) (pRng0 + l)])) : 0.0;
                 bedWide[L] = w;
                 const double a = d < 3.0 ? az * d / 3.0 : az;      // standing in it, it is all round
                 const double left = sk::wrapPi (a - w * sk::pi * 0.5), right = sk::wrapPi (a + w * sk::pi * 0.5);
@@ -574,8 +574,9 @@ namespace bio
 
         void derive()
         {
-            activity = prm[(size_t) pActivity] * 0.01; variation = prm[(size_t) pVariation] * 0.01; air = prm[(size_t) pAir] * 0.01 * 2.0;
-            height = prm[(size_t) pHeight] * 0.01 * 0.6; roomG = prm[(size_t) pRoom] * 0.01 * 0.9;
+            const double night = nightAir (prm[pHour]);   // dusk and night: the place rings a little more, and sounds carry farther
+            activity = prm[(size_t) pActivity] * 0.01; variation = prm[(size_t) pVariation] * 0.01; air = prm[(size_t) pAir] * 0.01 * 2.0 * (1.0 - 0.35 * night);
+            height = prm[(size_t) pHeight] * 0.01 * 0.6; roomG = prm[(size_t) pRoom] * 0.01 * 0.9 * (1.0 + 0.35 * night);
             echoG = std::min (1.5, roomG * 2.0);
             outG = sk::dbToLin (prm[(size_t) pLevel]);
             limiter.setCeiling (sk::dbToLin (prm[(size_t) pCeiling]));
@@ -583,8 +584,8 @@ namespace bio
             if (e != envNow) { envNow = e; reverb.set (kEnvSize[e], kEnvDecay[e], kEnvDamp[e], 1.0); echoC = 1.0 - std::exp (-6.283185307179586 * std::min (room::kRoom[e].dampHz, 0.45 * sr) / sr); }
             for (int l = 0; l < kSounds; ++l)
             {
-                const double perMin = prm[(size_t) (pDen0 + l)] * activity, lvl = prm[(size_t) (pLvl0 + l)];
-                const bool shots = prm[(size_t) (pLoop0 + l)] < 0.5f && awake (l) && lvl > -47.9;
+                const double up = awake (l), perMin = prm[(size_t) (pDen0 + l)] * activity * up, lvl = prm[(size_t) (pLvl0 + l)];
+                const bool shots = prm[(size_t) (pLoop0 + l)] < 0.5f && up > 0.0 && lvl > -47.9;
                 rate[(size_t) l] = shots && perMin > 0.001 ? perMin / (60.0 * sr) : 0.0;
                 lvlTgt[(size_t) l] = lvl <= -47.9 || prm[(size_t) (pOn0 + l)] < 0.5f ? 0.0 : sk::dbToLin (lvl);
             }
