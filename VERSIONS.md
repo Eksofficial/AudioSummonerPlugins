@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.30.0 |
 | | | Cataclysm | 3.0.2 |
 | | | Orbit | 1.6.1 |
-| | | Biome | 2.4.0 |
+| | | Biome | 2.5.0 |
 | | | Colosseum | 0.2.0 |
 | | | Glacier | 0.2.0 |
 | | | Hailstone (retired) | 0.1.1 |
@@ -147,6 +147,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Biome 2.5.0 (2026-12-31): scenery pieces for picture import
+- `web/pieces.js`: 21 detailed scenery pieces in four palettes. The window does not load them yet, so nothing looks or sounds different.
+
 ### Biome 2.4.0 (2026-12-31): three fantasy places
 - The three islands are new: **City wall** (gatehouse, market, fountain, a wizard's spire and a dragon over the roofs), **Forest falls** (a cliff and waterfall, an elder tree, glowing mushrooms, crystals and spirit lights) and **Mountain ruins** (snow peaks, broken walls and an arch, a rune circle, floating stones, a stone king and a frost dragon).
 - Camera views are named for each place, and `Island layout` sets out sounds to suit it.
