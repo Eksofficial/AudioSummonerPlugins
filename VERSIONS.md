@@ -147,6 +147,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Prism 4.3.1 (2027-01-01): the Repeat dial stays a Repeat dial
+Sounds, presets and saved sessions are as before.
+- On the simple page, turning Repeat or Feedback down to zero no longer turns the dial into the other one under your hand (it did with four or fewer echoes).
+
 ### Anvil 1.23.0, Chantry 2 2.3.0, Nimbus 1.27.0, Prism 4.3.0, Vane 1.28.0 (2027-01-01): easier to use
 Sounds and saved sessions are as before.
 - **All five: UNDO and REDO** at the foot of every page, for any change made in the window (dials, keys, drawing, presets, dice and RND). Solo, Listen and the Export settings are left alone.

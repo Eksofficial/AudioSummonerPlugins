@@ -11,7 +11,7 @@ namespace prm
     inline constexpr int kSimpleDials = 5;
     struct SimpleDial { int param; const char* name; const char* says; bool held = false; };   // held: greyed, it can change nothing just now
 
-    inline SimpleDial simpleDial (int slot, const float* p)
+    inline SimpleDial simpleDial (int slot, const float* p, int stay = -1)     // stay: what the fourth dial goes on showing (staysOn)
     {
         const bool stone = p[pSource] > 0.5f, sync = p[pSync] > 0.5f, fused = p[pTighten] >= 99.9f;
         switch (slot)
@@ -24,13 +24,17 @@ namespace prm
             case 2:  return stone ? SimpleDial { pBounce, "Bounce", "HOW LONG IT BOUNCES" } : SimpleDial { pFilter, "Filter", "DARKER OR BRIGHTER" };
             case 3:
             {   // Feedback sends back the last echo: in a pattern of many that fades out it is hardly heard, so there the dial plays the whole pattern again. Whichever of the two is up is shown.
-                const bool feed = p[pFeedback] > 0.0f || (p[pRepeat] <= 0.0f && echoCount (p) <= 4), frozen = p[pHold] > 0.5f;
+                const bool feed = stay == pFeedback || (stay != pRepeat && (p[pFeedback] > 0.0f || (p[pRepeat] <= 0.0f && echoCount (p) <= 4))), frozen = p[pHold] > 0.5f;
                 if (frozen) return { feed ? (int) pFeedback : (int) pRepeat, feed ? "Feedback" : "Repeat", "NOT WHILE FROZEN", true };
                 return feed ? SimpleDial { pFeedback, "Feedback", "FADE SOON OR LATE" } : SimpleDial { pRepeat, "Repeat", "PLAY IT ALL AGAIN" };
             }
             default: return { pPitch, "Pitch", "LOWER OR HIGHER" };
         }
     }
+
+    // The fourth dial does not turn into the other one under the hand: it keeps what it shows while it is held, and while both are at zero (unless the
+    // preset or the number of echoes has moved it on). -1: show whichever is up.
+    inline int staysOn (const float* p, int shown, bool held, bool movedOn) { return held || (! movedOn && p[pFeedback] <= 0.0f && p[pRepeat] <= 0.0f) ? shown : -1; }
 
     // Can this control change nothing just now? (it still works, and says so again as soon as it can)
     inline bool idle (int param, const float* p)

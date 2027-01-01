@@ -56,6 +56,7 @@ private:
         void paint (juce::Graphics& g) override { sk::con::caption (g, say(), getLocalBounds().toFloat(), sk::con::kInk, juce::Justification::centred); }
     };
     std::vector<std::unique_ptr<Caption>> captions;
+    int fourth = -1, fourthRoom = -1;                // what the fourth dial shows, and the preset and few-or-many echoes it was chosen for
     bool wantsAll() const;                           // did this project last have ALL CONTROLS open?
     void showAll (bool all);
 

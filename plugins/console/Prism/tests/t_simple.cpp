@@ -70,6 +70,17 @@ static void one (const Job& j)
 int main()
 {
     std::vector<Job> jobs; V def (kNumParams); for (int i = 0; i < kNumParams; ++i) def[(size_t) i] = params()[i].def;
+    // the fourth dial does not turn into the other one under the hand, or when what it shows is turned to zero
+    {
+        V v = def; v[pCount] = 4.0f; int wrong = 0;                                                // both at zero, few echoes: Feedback by itself
+        wrong += simpleDial (3, v.data()).param != pFeedback;
+        wrong += simpleDial (3, v.data(), staysOn (v.data(), pRepeat, false, false)).param != pRepeat;     // Repeat turned to zero and let go
+        wrong += simpleDial (3, v.data(), staysOn (v.data(), pRepeat, false, true)).param != pFeedback;    // another preset, or the echoes moved on
+        v[pRepeat] = 40.0f; wrong += simpleDial (3, v.data(), staysOn (v.data(), pFeedback, true, false)).param != pFeedback;   // Feedback held at zero while Repeat is up
+        wrong += simpleDial (3, v.data(), staysOn (v.data(), pFeedback, false, false)).param != pRepeat;   // let go: whichever is up
+        v[pCount] = 16.0f; v[pRepeat] = 0.0f; wrong += simpleDial (3, v.data(), staysOn (v.data(), pFeedback, false, false)).param != pFeedback;   // many echoes, Feedback turned to zero
+        if (wrong) { std::printf ("FAILED: the fourth dial changed hands (%d)\n", wrong); return 1; }
+    }
     for (const auto& pr : presets()) { V v = def; for (const auto& kv : pr.values) v[(size_t) kv.first] = kv.second; jobs.push_back ({ pr.name, v, false }); }
     const int nPresets = (int) jobs.size();
     for (int st : { 0, 1 }) for (int sy : { 0, 1 }) for (int fu : { 0, 1 }) for (bool fz : { false, true })

@@ -190,9 +190,20 @@ void PrismConsole::buildSimple()
     card ({ 20, 360, 860, 180 }, "THE ECHOES");
     for (int i = 0; i < kSimpleDials; ++i)
     {
-        const auto at = [this, i] { return simpleDial (i, now.data()); };
-        const auto d0 = at();
+        const auto d0 = simpleDial (i, now.data());
         auto* d = dial (d0.param, d0.name, { 32 + i * 134, 380, 124, 134 });
+        const auto at = [this, i, d]
+        {
+            int stay = -1;
+            if (i == 3)   // Feedback or Repeat (PrismSimple.h)
+            {
+                const int room = typed.getPresetIndex() * 2 + (echoCount (now.data()) <= 4 ? 1 : 0);
+                stay = staysOn (now.data(), fourth, d->isMouseButtonDown(), room != fourthRoom); fourthRoom = room;
+            }
+            const auto s = simpleDial (i, now.data(), stay);
+            if (i == 3) fourth = s.param;
+            return s;
+        };
         d->pick = [at] { return at().param; };
         d->pickLabel = [at] { return juce::String (at().name); };
         d->greyOn = [at] { return at().held; };
