@@ -1,5 +1,6 @@
 #include "PrismEditor.h"
 #include "PrismAssets.h"
+#include "PrismSimple.h"
 #include <algorithm>
 #include <cmath>
 
@@ -99,17 +100,118 @@ PrismConsole::PrismConsole (PrismProcessor& p)
     double longest = 0.05; for (auto& e : pat.e) if (e.on) longest = juce::jmax (longest, e.t);
     secs = longest * 1.06;
 
-    footFaders (pMix, pOutput);
-    buildMain();
+    footFaders (pMix, pOutput, 548, 80);
+    undoKeys ({ 384, 556, 62, 24 }, { 454, 556, 62, 24 });
+    buildSimple();                                                       // MAIN: the glass and five dials (PrismSimple.h)
     beginPage (1); buildExtras();
     beginPage (2); buildGame();
+    beginPage (3); buildMain();                                          // ALL CONTROLS: the full main page; which of the two was open is kept with the project
     beginPage (0);
-    thirdPageKey ("GAME", "The GAME page: the game dial and Distance, your sound and its variations, hits and ducking.");
+    pageKey1.isOn = [this] { return getPage() == 0 || getPage() == 3; };
+    pageKey1.onClick = [this] { setPage (wantsAll() ? 3 : 0); };
+    pageKey1.setTooltip ("The main page: the few controls, or all of them, whichever you last chose.");
+    pageKey2.text = "STONE";                                             // not EXTRAS: the stone, its ground and the borrowed rhythm are there
+    pageKey2.setTooltip ("Everything about the stone and its ground. While you draw: borrow the rhythm of a recording. For both: shatter, surface and space.");
+    thirdPageKey ("GAME", "The GAME page: the game dial and Distance, your sound and its variations, hits and no-two-the-same.");
     enable3D (PrismAssets::getNamedResource, "Prism");                  // the 3D look: the plates in Assets/ (tools/console3d)
+    if (wantsAll()) setPage (3);
+}
+
+bool PrismConsole::wantsAll() const { return (bool) typed.state->state.getProperty ("prismAll", false); }
+void PrismConsole::showAll (bool all) { typed.state->state.setProperty ("prismAll", all, nullptr); hoverText = {}; setPage (all ? 3 : 0); }
+
+//==============================================================================
+// the mouse on a main glass (the simple page's and the full one's)
+void PrismConsole::mainPad (juce::Rectangle<int> at)
+{
+    auto h = std::make_unique<Pad>(); auto* pd = h.get();
+    pd->setMouseCursor (juce::MouseCursor::CrosshairCursor);
+    pd->setTooltip ("Top: the echoes in time; drag one for its time and level. Below: the lane chosen by the keys underneath; drag across to draw all sixteen, double-click puts one back. Alt: pitch between semitones. With Drop a Stone: draw the ground, drag the stone, drag the arrow to throw it.");
+    pd->down = [this, pd] (const juce::MouseEvent& e) { mainDown (e.position, pd->getLocalBounds().toFloat()); };
+    pd->drag = [this, pd] (const juce::MouseEvent& e) { mainDrag (e.position, pd->getLocalBounds().toFloat(), e.mods.isAltDown(), (float) e.getDistanceFromDragStartY()); mainMove (e.position, pd->getLocalBounds().toFloat()); };
+    pd->up = [this] (const juce::MouseEvent&) { release(); };
+    pd->move = [this, pd] (const juce::MouseEvent& e) { mainMove (e.position, pd->getLocalBounds().toFloat()); };
+    pd->leave = [this] { hover = groundHover = { -1.0f, -1.0f }; hoverText = {}; };
+    pd->twice = [this, pd] (const juce::MouseEvent& e) { mainDouble (e.position, pd->getLocalBounds().toFloat()); };
+    pd->setBounds (at); addAndMakeVisible (*pd); reg (*pd); pads.push_back (std::move (h));
+}
+
+// TIME (or GROUND), LEVEL, PITCH, FILTER, PLACE: what the glass shows to draw
+void PrismConsole::laneRow (int x, int y, int w, int step, float font)
+{
+    static const char* const names[kLanes] = { "TIME", "LEVEL", "PITCH", "FILTER", "PLACE" };
+    for (int i = 0; i < kLanes; ++i)
+    {
+        auto* k = key (names[i], { x + i * step, y, w, 24 }, font,
+             [this, i] { return i == lTime && terrain() ? groundOnMain() : lane == i && ! (terrain() && (i == lLevel || i == lPlace)); },
+             [this, i] { lane = i; typed.state->state.setProperty ("prismLane", i, nullptr); hoverText = {}; },
+             i == lTime ? juce::String ("Show when every echo comes, to draw. With Drop a Stone: the ground and the stone.")
+                        : "Show the " + juce::String (names[i]).toLowerCase() + " of every echo, to draw." + (i == lLevel || i == lPlace ? " With Drop a Stone the stone sets it." : ""));
+        if (i == lLevel || i == lPlace) k->enabledIf = [this] { return ! terrain(); };
+        if (i == lTime) timeKeys.push_back (k);
+    }
+}
+
+// the ready-made shapes of what the glass shows, as a menu (the full page has a key for each)
+void PrismConsole::shapeMenu (juce::Component& at)
+{
+    juce::PopupMenu m; const int n = groundOnMain() ? 7 : 6;
+    for (int i = 0; i < n; ++i) m.addItem (i + 1, sk::slate::titled (shapeName (i)));
+    m.setLookAndFeel (&getLookAndFeel());
+    juce::Component::SafePointer<PrismConsole> me (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&at), [me] (int r) { if (me != nullptr && r > 0) me->shape (r - 1); });
+}
+juce::String PrismConsole::shapeName (int i) const
+{
+    static const char* const times[6] = { "EVEN", "BOUNCE", "ACCEL", "SCATTER", "SWARM", "RICOCHET" };
+    static const char* const curves[6] = { "FLAT", "RISE", "FALL", "ARCH", "DICE", "RESET" };
+    static const char* const places[6] = { "FAN", "CIRCLE", "PING PONG", "FLY AWAY", "DICE", "RESET" };
+    return groundOnMain() ? groundName (i) : juce::String (i == 6 ? "RHYTHM" : lane == lTime ? times[i] : lane == lPlace ? places[i] : curves[i]);
+}
+juce::String PrismConsole::groundName (int i) { static const char* const g[7] = { "FLAT", "SLOPE", "STEPS", "PIT", "HILLS", "CANYON", "RUBBLE" }; return g[i]; }
+
+//==============================================================================
+// MAIN, the simple page: the same glass without its cells, what makes the echoes, and five dials with a plain line under each
+void PrismConsole::buildSimple()
+{
+    const juce::Rectangle<int> G (30, 72, 840, 232);
+    panel ({ 20, 64, 860, 248 });
+    glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { paintMain (g, pad); }, false, false);
+    mainPad (padRect (G, false, false));
+
+    panel ({ 20, 318, 860, 36 }, true);
+    sourceSwitch (28, 324, 110, 138, 11.0f);
+    laneRow (300, 324, 74, 78, 10.0f);
+    {
+        auto* k = key ("READY-MADE SHAPES ...", { 706, 324, 166, 24 }, 9.5f, [] { return false; }, {}, "A shape to start from: for the lane on the glass, or with Drop a Stone a ground. Choose the same one again for another of its kind.");
+        k->onClick = [this, k] { shapeMenu (*k); };
+    }
+
+    card ({ 20, 360, 860, 180 }, "THE ECHOES");
+    for (int i = 0; i < kSimpleDials; ++i)
+    {
+        const auto at = [this, i] { return simpleDial (i, now.data()); };
+        const auto d0 = at();
+        auto* d = dial (d0.param, d0.name, { 32 + i * 134, 380, 124, 134 });
+        d->pick = [at] { return at().param; };
+        d->pickLabel = [at] { return juce::String (at().name); };
+        d->greyOn = [at] { return at().held; };
+        auto c = std::make_unique<Caption>();
+        c->say = [this, at, i]
+        {
+            if (i == 0 && terrain()) if (const int n = seen.landings(); n < echoCount (now.data())) return n == 0 ? juce::String ("IT NEVER LANDS") : "IT LANDS ONLY " + juce::String (n) + (n == 1 ? " TIME" : " TIMES");
+            return juce::String (at().says);
+        };
+        c->setBounds (26 + i * 134, 518, 136, 16); addAndMakeVisible (*c); reg (*c); captions.push_back (std::move (c));
+    }
+    toggleKey (pHold, "FREEZE", { 710, 378, 156, 46 }, 13.0f);
+    toggleKey (pSync, "TEMPO SYNC", { 710, 430, 156, 30 }, 10.5f);
+    key ("CLEAR ECHOES", { 710, 464, 156, 30 }, 10.5f, [this] { return purgeTicks > 0; }, [this] { clearEchoes(); }, typed.paramHelp (pPurge));
+    key ("ALL CONTROLS >", { 710, 498, 156, 34 }, 10.0f, [] { return false; }, [this] { showAll (true); }, "Every dial of the main page: grid, pitch range and scale, backwards, wobble and ducking.");
 }
 
 //==============================================================================
-// MAIN
+// ALL CONTROLS, the full main page
 void PrismConsole::buildMain()
 {
     const juce::Rectangle<int> G (30, 72, 840, 282);
@@ -130,51 +232,44 @@ void PrismConsole::buildMain()
     toggleCell (cellRect (G, false, 3, 4), "FREEZE", pHold);
     auto noLoop = [this] { return par (pFeedback) <= 0.0f; };
     valueCell (cellRect (G, true, 0, 4), "FEEDBACK", pFeedback);
-    choiceCell (cellRect (G, true, 1, 4), "FEEDS BACK", pFeed, noLoop);
-    valueCell (cellRect (G, true, 2, 4), "FB TONE", pFbTone, noLoop);
-    valueCell (cellRect (G, true, 3, 4), "REPEAT DRY", pRepeat);
+    choiceCell (cellRect (G, true, 1, 4), "FEEDS BACK", pFeed, [this] { return idle (pFeed, now.data()); });
+    valueCell (cellRect (G, true, 2, 4), "FEEDBACK TONE", pFbTone, noLoop);
+    valueCell (cellRect (G, true, 3, 4), "REPEAT ALL", pRepeat);
 
-    {
-        auto h = std::make_unique<Pad>(); auto* pd = h.get();
-        pd->setMouseCursor (juce::MouseCursor::CrosshairCursor);
-        pd->setTooltip ("Top: the echoes in time; drag a stone for one echo's time and level. Below: the lane chosen by the keys underneath; drag across to draw all sixteen, double-click puts one back. Alt: pitch between semitones. In Terrain: draw the ground, drag the stone, drag the arrow to throw it.");
-        pd->down = [this, pd] (const juce::MouseEvent& e) { mainDown (e.position, pd->getLocalBounds().toFloat()); };
-        pd->drag = [this, pd] (const juce::MouseEvent& e) { mainDrag (e.position, pd->getLocalBounds().toFloat(), e.mods.isAltDown(), (float) e.getDistanceFromDragStartY()); mainMove (e.position, pd->getLocalBounds().toFloat()); };
-        pd->up = [this] (const juce::MouseEvent&) { release(); };
-        pd->move = [this, pd] (const juce::MouseEvent& e) { mainMove (e.position, pd->getLocalBounds().toFloat()); };
-        pd->leave = [this] { hover = groundHover = { -1.0f, -1.0f }; hoverText = {}; };
-        pd->twice = [this, pd] (const juce::MouseEvent& e) { mainDouble (e.position, pd->getLocalBounds().toFloat()); };
-        pd->setBounds (padRect (G)); addAndMakeVisible (*pd); reg (*pd); pads.push_back (std::move (h));
-    }
+    mainPad (padRect (G));
+    key ("< SIMPLE", { 444, 76, 84, 16 }, 8.5f, [] { return false; }, [this] { showAll (false); },
+         "Back to the simple page: the glass and five dials.")->screenStyle = true;
 
     panel ({ 20, 368, 860, 36 }, true);
-    static const char* const names[kLanes] = { "TIME", "LEVEL", "PITCH", "FILTER", "PLACE" };
-    sourceSwitch();
-    for (int i = 0; i < kLanes; ++i)
-    {
-        laneKeys[(size_t) i] = key (names[i], { 196 + i * 56, 374, 53, 24 }, 9.0f,
-             [this, i] { return i == lTime && terrain() ? groundOnMain() : lane == i && ! (terrain() && (i == lLevel || i == lPlace)); },
-             [this, i] { lane = i; typed.state->state.setProperty ("prismLane", i, nullptr); hoverText = {}; },
-             i == lTime ? juce::String ("Show the time of every echo on the glass, to draw. In Terrain: the ground and the stone.")
-                        : "Show the " + juce::String (names[i]).toLowerCase() + " of every echo on the glass, to draw." + (i == lLevel || i == lPlace ? " In Terrain the stone sets it." : ""));
-        if (i == lLevel || i == lPlace) laneKeys[(size_t) i]->enabledIf = [this] { return ! terrain(); };
-    }
+    sourceSwitch (28, 374, 52, 104, 9.5f);
+    laneRow (196, 374, 53, 56, 9.0f);
     for (int i = 0; i < 7; ++i)
         shapeKeys[(size_t) i] = key ({}, { 486 + i * 55, 374, 52, 24 }, 8.5f, [] { return false; }, [this, i] { shape (i); },
                                      i < 6 ? "A shape to start the lane from, or a ground. Click again for another of the same kind. On the lanes other than TIME the last of the six puts the lane back."
-                                           : "Drawn: Cast, on EXTRAS, fills the drawing in from a recording's rhythm. Terrain: rubble.");
+                                           : "Draw: borrow the rhythm of a recording (on the STONE page); its hits fill the drawing in. Drop a Stone: rubble.");
     shapeKeys[6]->enabledIf = [this] { return ! terrain() || groundOnMain(); };
 
     card ({ 20, 410, 252, 130 }, "GRID AND TIGHTEN");
-    dial (pGrid, "Grid", { 26, 428, 80, 106 }); dial (pTighten, "Tighten", { 106, 428, 80, 106 }); dial (pTone, "Tone", { 186, 428, 80, 106 });
+    auto greyed = [this] (int q) { return [this, q] { return idle (q, now.data()); }; };
+    dial (pGrid, "Grid", { 26, 428, 80, 106 })->greyOn = greyed (pGrid); dial (pTighten, "Tighten", { 106, 428, 80, 106 }); dial (pTone, "Tone", { 186, 428, 80, 106 })->greyOn = greyed (pTone);
     card ({ 280, 410, 300, 130 }, "PITCH AND FILTER");
-    dial (pPitch, "Pitch", { 284, 428, 72, 106 }); dial (pPitchAmt, "Range", { 356, 428, 72, 106 }); dial (pFilter, "Filter", { 428, 428, 72, 106 });
+    dial (pPitch, "Pitch", { 284, 428, 72, 106 }); dial (pPitchAmt, "Range", { 356, 428, 72, 106 })->greyOn = greyed (pPitchAmt); dial (pFilter, "Filter", { 428, 428, 72, 106 });
     {
-        auto* k = key ({}, { 504, 434, 68, 40 }, 8.5f, [] { return false; }, {}, typed.paramHelp (pSet) + " Click to choose.");
+        auto* k = key ({}, { 504, 434, 68, 30 }, 8.5f, [] { return false; }, {}, typed.paramHelp (pSet) + " Click to choose.");
         k->onClick = [this] { sk::slate::pickChoice (typed, pSet, popCycles); };
-        popCycles.push_back ({ k, pSet }); markChoice (k, pSet);
+        popCycles.push_back ({ k, pSet }); markChoice (k, pSet); k->dimIf = greyed (pSet);
     }
-    key ("PURGE", { 504, 486, 68, 40 }, 9.5f, [this] { return purgeTicks > 0; }, [this] { typed.setParamFromUi (pPurge, 1.0f); purgeTicks = 8; }, typed.paramHelp (pPurge));
+    key ("CLEAR", { 504, 468, 68, 30 }, 9.5f, [this] { return purgeTicks > 0; }, [this] { clearEchoes(); }, typed.paramHelp (pPurge));
+    {   // ducking, the echoes' level and the limiter (they sat on GAME until 4.3.0): a small panel of their own
+        const int pop = popPanel ("DUCKING AND LIMITER", "DUCK: how far the echoes step back while your sound plays. ECHOES: their level. CEILING: the limiter on the way out. Click outside to close.", 420, 176, { 240, 340 });
+        auto noDuck = [this] { return par (pDuck) <= 0.0f; };
+        popDial (pop, pDuck, "Duck", { 10, 26, 80, 104 });
+        popDial (pop, pDuckAtk, "Attack", { 90, 26, 80, 104 })->greyOn = noDuck;
+        popDial (pop, pDuckRel, "Release", { 170, 26, 80, 104 })->greyOn = noDuck;
+        popDial (pop, pEcho, "Echoes", { 250, 26, 80, 104 });
+        popDial (pop, pCeiling, "Ceiling", { 330, 26, 80, 104 });
+        key ("DUCKING", { 504, 502, 68, 30 }, 8.5f, [this] { return par (pDuck) > 0.0f; }, [this, pop] { openPop (pop); }, "Ducking, the echoes' level and the limiter.");
+    }
     card ({ 588, 410, 292, 130 }, "BACKWARDS AND WOW");
     dial (pReverse, "Reverse", { 592, 428, 70, 106 });
     dial (pGrain, "Grain", { 664, 428, 70, 106 })->greyOn = [this] { return par (pReverse) <= 0.0f; };
@@ -184,11 +279,11 @@ void PrismConsole::buildMain()
 
 //==============================================================================
 // EXTRAS
-void PrismConsole::sourceSwitch()
+void PrismConsole::sourceSwitch (int x, int y, int w0, int w1, float font)
 {
     for (int i = 0; i < 2; ++i)
-        key (i == 0 ? "DRAWN" : "TERRAIN", { 28 + i * 80, 374, 76, 24 }, 11.0f, [this, i] { return terrain() == (i == 1); }, [this, i] { set (pSource, (float) i); hoverText = {}; },
-             i == 0 ? "The echoes come when and where you drew them. The stone does nothing." : "Every landing of the falling stone is an echo. Your drawing waits: it comes back with DRAWN. Pitch and Filter stay yours.");
+        key (i == 0 ? "DRAW" : "DROP A STONE", { x + i * (w0 + 4), y, i == 0 ? w0 : w1, 24 }, font, [this, i] { return terrain() == (i == 1); }, [this, i] { set (pSource, (float) i); hoverText = {}; },
+             i == 0 ? "The echoes come when and where you drew them. The stone does nothing." : "A stone falls over a ground you draw, and every landing is an echo. Your own drawing waits: it comes back with Draw. Pitch and Filter stay yours.");
 }
 void PrismConsole::buildExtras()
 {
@@ -209,7 +304,7 @@ void PrismConsole::buildExtras()
     {
         auto h = std::make_unique<Pad>(); auto* pd = h.get();
         pd->setMouseCursor (juce::MouseCursor::CrosshairCursor);
-        pd->setTooltip ("Terrain: draw the ground, drag the stone, drag the arrow to throw it; every landing is an echo. Drawn: Cast. Drop or choose a recording and its hits fill your drawing in.");
+        pd->setTooltip ("Drop a Stone: draw the ground, drag the stone, drag the arrow to throw it; every landing is an echo. Draw: drop or choose a recording, and its hits fill your drawing in.");
         pd->down = [this, pd] (const juce::MouseEvent& e) { groundDown (e.position, pd->getLocalBounds().toFloat()); };
         pd->drag = [this, pd] (const juce::MouseEvent& e) { groundDrag (e.position, pd->getLocalBounds().toFloat()); groundMove (e.position, pd->getLocalBounds().toFloat()); };
         pd->up = [this] (const juce::MouseEvent&) { release(); };
@@ -219,12 +314,13 @@ void PrismConsole::buildExtras()
     }
 
     panel ({ 20, 368, 860, 36 }, true);
-    sourceSwitch();
+    sourceSwitch (28, 374, 52, 104, 9.5f);
     for (int i = 0; i < 7; ++i)
         groundKeys[(size_t) i] = key ({}, { 196 + i * 98, 374, 94, 24 }, 9.0f,
                                       [this, i] { return ! terrain() && ((i == 1 && haveView && view.castState != Dsp::castIdle) || (i == 2 && ! taps.isEmpty())); },
-                                      [this, i] { if (terrain()) setGround (i); else castKey (i); }, "Terrain: a ground to start from. Drawn: where the rhythm to cast comes from.");
+                                      [this, i] { if (terrain()) setGround (i); else castKey (i); }, "Drop a Stone: a ground to start from. Draw: where the rhythm to borrow comes from.");
     for (int i = 5; i < 7; ++i) groundKeys[(size_t) i]->enabledIf = [this] { return terrain(); };
+    for (auto* k : groundKeys) keepFlat (*k);                                     // drawn over the plate: Drawn has five, Terrain seven (tick)
 
     card ({ 20, 410, 300, 130 }, "SHATTER");
     auto whole = [this] { return par (pShatter) <= 0.0f; };
@@ -238,7 +334,7 @@ void PrismConsole::buildExtras()
                          [this, i] { return juce::roundToInt (par (pSurface)) == i; }, [this, i] { set (pSurface, (float) i); }, typed.paramHelp (pSurface)), pSurface);
     dial (pSurfAmt, "Ring", { 544, 428, 72, 106 })->greyOn = [this] { return par (pSurface) < 0.5f; };
     card ({ 632, 410, 248, 130 }, "SPACE");
-    dial (pSpread, "Spread", { 636, 428, 80, 106 }); dial (pRotate, "Rotate", { 716, 428, 80, 106 }); dial (pDistance, "Radius", { 796, 428, 80, 106 });
+    dial (pSpread, "Spread", { 636, 428, 80, 106 })->greyOn = [this] { return idle (pSpread, now.data()); }; dial (pRotate, "Rotate", { 716, 428, 80, 106 }); dial (pDistance, "Radius", { 796, 428, 80, 106 })->greyOn = [this] { return idle (pDistance, now.data()); };
 }
 
 //==============================================================================
@@ -312,31 +408,23 @@ void PrismConsole::buildGame()
         pd->setBounds (tiles->getBounds()); addAndMakeVisible (*pd); reg (*pd); pads.push_back (std::move (h));
     }
 
-    card ({ 20, 412, 268, 128 }, "HITS");
+    card ({ 20, 412, 430, 128 }, "HITS");
     for (int i = 0; i < 2; ++i)
-        markChoice (key (i == 0 ? "EVERY SOUND" : "ON HITS", { 28, 440 + i * 34, 92, 28 }, 8.5f,
+        markChoice (key (i == 0 ? "EVERY SOUND" : "ON HITS", { 34, 440 + i * 34, 130, 28 }, 9.0f,
                          [this, i] { return juce::roundToInt (par (pTrigger)) == i; }, [this, i] { set (pTrigger, (float) i); }, typed.paramHelp (pTrigger)), pTrigger);
-    dial (pSens, "Sensitivity", { 124, 430, 80, 104 });
-    dial (pHitLen, "Hit Length", { 204, 430, 80, 104 })->greyOn = [this] { return par (pTrigger) < 0.5f; };
+    dial (pSens, "Sensitivity", { 210, 430, 90, 104 });
+    dial (pHitLen, "Hit Length", { 320, 430, 90, 104 })->greyOn = [this] { return par (pTrigger) < 0.5f; };
 
-    card ({ 296, 412, 190, 128 }, "NO TWO THE SAME");
-    dial (pHuman, "Humanise", { 300, 430, 76, 104 });
-    toggleKey (pFreeze, "HOLD ONE", { 380, 432, 98, 28 }, 9.0f);
-    key ("RE-ROLL", { 380, 466, 98, 28 }, 9.5f, [] { return false; }, [this] { typed.reroll(); }, "Another seed: other small changes, other shards.");
+    card ({ 458, 412, 422, 128 }, "NO TWO THE SAME");
+    dial (pHuman, "Humanise", { 500, 430, 90, 104 });
+    toggleKey (pFreeze, "HOLD ONE", { 670, 432, 160, 28 }, 9.0f);
+    key ("RE-ROLL", { 670, 466, 160, 28 }, 9.5f, [] { return false; }, [this] { typed.reroll(); }, "Another seed: other small changes, other shards.");
     {
         const int lock = typed.lockParam();
-        auto* k = key ("LOCK SEED", { 380, 500, 98, 28 }, 9.0f, [this, lock] { return typed.getParam (lock) > 0.5f; },
+        auto* k = key ("LOCK SEED", { 670, 500, 160, 28 }, 9.0f, [this, lock] { return typed.getParam (lock) > 0.5f; },
                        [this, lock] { flip (typed.info (lock).id); }, typed.paramHelp (lock));
         juce::ignoreUnused (k);
     }
-
-    card ({ 494, 412, 386, 128 }, "DUCK AND LEVEL");
-    auto noDuck = [this] { return par (pDuck) <= 0.0f; };
-    dial (pDuck, "Duck", { 498, 430, 76, 104 });
-    dial (pDuckAtk, "Attack", { 574, 430, 76, 104 })->greyOn = noDuck;
-    dial (pDuckRel, "Release", { 650, 430, 76, 104 })->greyOn = noDuck;
-    dial (pEcho, "Echoes", { 726, 430, 76, 104 });
-    dial (pCeiling, "Ceiling", { 802, 430, 76, 104 });
 }
 
 juce::Rectangle<float> PrismConsole::tile (juce::Rectangle<float> r, int i) const
@@ -432,18 +520,21 @@ void PrismConsole::tick()
     if (msgTicks > 0) --msgTicks;
     if (purgeTicks > 0 && --purgeTicks == 0) typed.setParamFromUi (pPurge, 0.0f);
 
-    static const char* const times[6] = { "EVEN", "BOUNCE", "ACCEL", "SCATTER", "SWARM", "RICOCHET" };
-    static const char* const curves[6] = { "FLAT", "RISE", "FALL", "ARCH", "DICE", "RESET" };
-    static const char* const places[6] = { "FAN", "CIRCLE", "PING PONG", "FLY AWAY", "DICE", "RESET" };
-    static const char* const grounds[7] = { "FLAT", "SLOPE", "STEPS", "PIT", "HILLS", "CANYON", "RUBBLE" };
-    static const char* const casts[7] = { "LOAD FILE", "ARM INPUT", "TAP IT", "MORE HITS", "FEWER HITS", "", "" };
+    static const char* const casts[7] = { "LOAD FILE", "RECORD INPUT", "TAP IT", "MORE HITS", "FEWER HITS", "", "" };
     auto say1 = [] (sk::con::Key* k, const juce::String& t) { if (k->text != t) { k->text = t; k->repaint(); } };
     for (int i = 0; i < 7; ++i)
     {
-        say1 (shapeKeys[(size_t) i], groundOnMain() ? grounds[i] : i == 6 ? (terrain() ? "" : "CAST") : lane == lTime ? times[i] : lane == lPlace ? places[i] : curves[i]);
-        say1 (groundKeys[(size_t) i], terrain() ? grounds[i] : casts[i]);
+        say1 (shapeKeys[(size_t) i], shapeName (i));
+        say1 (groundKeys[(size_t) i], terrain() ? groundName (i) : juce::String (casts[i]));
+        if (auto* k = groundKeys[(size_t) i]; getPage() == 1)                      // drawn: five wide keys; Terrain: the seven grounds
+        {
+            const juce::Rectangle<int> to = terrain() ? juce::Rectangle<int> (196 + i * 98, 374, 94, 24) : juce::Rectangle<int> (196 + juce::jmin (i, 4) * 136, 374, 132, 24);
+            if (k->getBounds() != to) k->setBounds (to);
+            const bool want = terrain() || i < 5; if (k->isVisible() != want) k->setVisible (want);
+        }
     }
-    say1 (laneKeys[0], terrain() ? "GROUND" : "TIME");
+    for (auto* k : timeKeys) say1 (k, terrain() ? "GROUND" : "TIME");
+    for (auto& c : captions) { const auto t = c->say(); if (t != c->shown) { c->shown = t; c->repaint(); } }
 
     // a sound recorded into the plugin or brought back with the session, a rhythm heard on the input
     if (haveView)
@@ -552,7 +643,7 @@ void PrismConsole::paintMain (juce::Graphics& g, juce::Rectangle<float> pad)
     int n = 0; for (auto& e : pat.e) n += e.on ? 1 : 0;
     double longest = 0.0; for (auto& e : pat.e) if (e.on) longest = juce::jmax (longest, e.t);
     g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (groundOnMain() ? juce::String (">> THE TERRAIN MAKES THE ECHOES") : juce::String (terrain() ? ">> THE TERRAIN MAKES THE ECHOES . " : ">> YOUR DRAWING MAKES THE ECHOES . ") + names[lane], m.title, juce::Justification::centredLeft, false);
+    g.drawText (groundOnMain() ? juce::String (">> THE FALLING STONE MAKES THE ECHOES") : juce::String (terrain() ? ">> THE FALLING STONE MAKES THE ECHOES . " : ">> YOUR DRAWING MAKES THE ECHOES . ") + names[lane], m.title, juce::Justification::centredLeft, false);
     g.setColour (kTextDim); g.setFont (mono (9.0f));
     const juce::String right = now[pHold] > 0.5f ? juce::String ("FROZEN")
                              : juce::String (n) + (n == 1 ? " ECHO . " : " ECHOES . ") + juce::String (juce::roundToInt (longest * 1000.0)) + " MS" + (now[pFeedback] > 0.0f ? " . FEEDBACK " + juce::String (juce::roundToInt (now[pFeedback])) + " %" : juce::String());
@@ -783,7 +874,7 @@ void PrismConsole::mainDouble (juce::Point<float> p, juce::Rectangle<float> pad)
 void PrismConsole::shape (int i)
 {
     if (groundOnMain()) { setGround (i); return; }
-    if (i == 6) { if (! terrain()) setPage (1); return; }                         // CAST is on EXTRAS
+    if (i == 6) { if (! terrain()) setPage (1); return; }                         // the borrowed rhythm is on the STONE page
     ++shapeSeed; const auto seed = (uint32_t) (typed.currentSeed() % 1000u) + shapeSeed * 13u; Lanes l = lanes(); Roll r (seed);
     if (lane == lTime) { if (i < kShapes) { shapePattern (i, seed, l); setLanes (l, true, true, false, false, true); } return; }
     if (i == 5)                                                                 // RESET: the lane shown, as it started
@@ -929,7 +1020,7 @@ void PrismConsole::paintTerrain (juce::Graphics& g, juce::Rectangle<float> pad)
     {
         const int all = seen.landings(), heard = [this] { int n = 0; for (auto& e : pat.e) n += e.on ? 1 : 0; return n; }();
         g.setColour (kText); g.setFont (mono (11.0f));
-        g.drawText (">> THE TERRAIN MAKES THE ECHOES . " + juce::String (all) + (all == 1 ? " LANDING" : " LANDINGS") + (real && all > heard ? ", THE LOUDEST " + juce::String (heard) + " ARE HEARD" : juce::String()), c.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
+        g.drawText (">> THE FALLING STONE MAKES THE ECHOES . " + juce::String (all) + (all == 1 ? " LANDING" : " LANDINGS") + (real && all > heard ? ", THE LOUDEST " + juce::String (heard) + " ARE HEARD" : juce::String()), c.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
     }
     juce::String t = msgTicks > 0 ? msg : hoverText;
     if (t.isEmpty()) t = ! pat.e[0].on ? juce::String ("THIS THROW NEVER LANDS TWICE: MORE BOUNCE, MORE HEIGHT, OR WALLS")
@@ -944,7 +1035,7 @@ void PrismConsole::paintCast (juce::Graphics& g, juce::Rectangle<float> pad)
 {
     auto r = pad.reduced (6.0f, 2.0f);
     g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> YOUR DRAWING MAKES THE ECHOES . CAST FILLS IT IN", r.removeFromTop (18.0f), juce::Justification::centredLeft, false);
+    g.drawText (">> YOUR DRAWING MAKES THE ECHOES . BORROW A RHYTHM FOR IT", r.removeFromTop (18.0f), juce::Justification::centredLeft, false);
     const auto foot = r.removeFromBottom (15.0f);
     g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (r, 4.0f);
     const bool rec = haveView && view.castState == Dsp::castRecording, armed = haveView && view.castState == Dsp::castArmed;

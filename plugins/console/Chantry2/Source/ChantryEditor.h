@@ -2,6 +2,7 @@
 
 #include "ChantryProcessor.h"
 #include "ChantryDice.h"
+#include "ChantryUse.h"
 #include "SkConsole.h"
 #include "SkGameKit.h"
 
@@ -18,13 +19,14 @@ public:
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
 
 private:
+    sk::con::Key* crowdKey = nullptr;                                           // GAME: brings voices in while the crowd is empty
     int fxAt (int place) const;                                                 // -1 = Empty
     bool placeOn (int place) const { return typed.getParam (chy::pOn0 + place) > 0.5f; }
+    auto use() const { return chy::use ([this] (int i) { return typed.getParam (i); }); }   // what can change the sound just now (ChantryUse.h); the rest is greyed
     void choose (int place, int fx);                                            // an effect that stands elsewhere changes places with this one
     void swapPlaces (int a, int b);
     void effectMenu (int place, juce::Component* target);
     void dice (bool nudge);
-    void undoDice();
     void setAll (const std::vector<float>& v);
     std::vector<float> values() const;
 
@@ -40,7 +42,6 @@ private:
     void drawCrowd (juce::Graphics& g, juce::Rectangle<float> r) const;
     void drawVoice (juce::Graphics& g, juce::Rectangle<float> r) const;
     void drawTrace (juce::Graphics& g, juce::Rectangle<float> r) const;
-    sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
     sk::game::MeterState meters;
     std::vector<float> trCrowd, trMenace, trOut;
 
@@ -50,7 +51,6 @@ private:
     double clock = 0.0;
     std::array<float, 48> inTrace {}, outTrace {};
     std::array<sk::con::Key*, chy::kPlaces> fxKeys {}, moveKeys {};
-    std::vector<std::pair<sk::con::Key*, int>> cycles;
+    sk::con::Key* journeyKey = nullptr;                                         // EXTRAS: what starts the journey
     int dragFrom = -1, dragTo = -1; float dragX = 0.0f;
-    std::vector<float> before;                                                  // the settings before the last roll or nudge (UNDO)
 };

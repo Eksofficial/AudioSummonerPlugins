@@ -1,5 +1,6 @@
 #include "NimbusEditor.h"
 #include "NimbusAssets.h"
+#include "NimbusSimple.h"
 #include <algorithm>
 #include <cmath>
 
@@ -381,6 +382,7 @@ void NimbusConsole::tick()
     if (haveView) { for (auto* v : { &trCharge, &trLevel, &trOver }) if (v->size() >= 240) v->erase (v->begin()); trCharge.push_back (view.charge); trLevel.push_back (view.outLevel); trOver.push_back (view.overlap); }
     if (haveView) { const int t = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pFolTgt))); static const int lv[3] = { 3, 1, 0 }; for (auto* v : { &trIn, &trMove }) if (v->size() >= 120) v->erase (v->begin()); trIn.push_back (juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.env * 0.5f, 1.0e-4f)) + 60.0f) / 60.0f)); trMove.push_back (view.live[lv[t]]); }
     if (getPage() == 2) repaint();
+    for (auto& c : captions) { const auto t = c->say(); if (t != c->shown) { c->shown = t; c->repaint(); } }
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
@@ -495,25 +497,64 @@ void NimbusConsole::drawMini (juce::Graphics& g, juce::Rectangle<float> r)
 //==============================================================================
 NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granular cloud . reverb", kW, kH), typed (p)
 {
-    footFaders (pMix, pOutput);
+    footFaders (pMix, pOutput, 548, 80);
+    undoKeys ({ 384, 556, 62, 24 }, { 454, 556, 62, 24 });
 
     //==========================================================================
-    // MAIN. A low glass: Mode, Position, Size | Pitch, Density, Quality round the buffer (drag across it: left and right is Position, up and down
+    // MAIN (1.27.0, the simple page): the buffer across the whole glass, five big dials that follow the mode, Freeze, Mode and Trigger.
+    // ALL CONTROLS opens the full main page (page 3 below); which of the two was last open is kept with the project
+    {
+        const juce::Rectangle<int> G (30, 72, 840, 210);
+        panel ({ 20, 64, 860, 226 });
+        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawMain (g, pad); }, false, false);
+        hit = std::make_unique<Hit> (*this, p);
+        hit->setBounds (padRect (G, false, false).withTrimmedTop (40).withTrimmedBottom (30).reduced (14, 0));
+        addAndMakeVisible (*hit); reg (*hit);
+    }
+    card ({ 20, 298, 860, 242 }, "THE CLOUD");
+    for (int i = 0; i < kSimpleDials; ++i)
+    {
+        const auto now = [this, i] { return simpleDial (i, juce::roundToInt (typed.getParam (pMode)), typed.getParam (pSync) > 0.5f, typed.getParam (pFreeze) > 0.5f); };
+        auto* d = dial (simpleDial (i, 0, false, false).param, simpleDial (i, 0, false, false).name, { 32 + i * 134, 326, 124, 170 });
+        d->pick = [now] { return now().param; };
+        d->pickLabel = [now] { return juce::String (now().name); };
+        d->greyOn = [now] { return now().held; };
+        auto c = std::make_unique<Caption>();
+        c->say = [now] { return juce::String (now().says); };
+        c->setBounds (26 + i * 134, 504, 136, 16);
+        addAndMakeVisible (*c); reg (*c);
+        captions.push_back (std::move (c));
+    }
+    toggleKey (pFreeze, "FREEZE", { 710, 330, 156, 58 }, 13.0f);
+    cycleKey (pMode, { 710, 398, 156, 34 })->prefix = "MODE: ";
+    key ("TRIGGER", { 710, 440, 156, 34 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (Dsp::cmdFire); },
+         "Fires a grain at once, from where the picture above is reading.")->enabledIf = [this] { return juce::roundToInt (typed.getParam (pMode)) != 3; };
+    key ("ALL CONTROLS >", { 710, 492, 156, 34 }, 10.0f, [] { return false; }, [this] { showAll (true); },
+         "Every dial of the main page: the cloud, the buffer and the reverb.");
+    pageKey1.isOn = [this] { return getPage() == 0 || getPage() == 3; };
+    pageKey1.onClick = [this] { setPage (wantsAll() ? 3 : 0); };
+    pageKey1.setTooltip ("The main page: the few controls, or all of them, whichever you last chose.");
+
+    //==========================================================================
+    // PAGE 3: ALL CONTROLS (the full main page). A low glass: Mode, Position, Size | Pitch, Density, Quality round the buffer (drag across it: left and right is Position, up and down
     // is Size). Under it tall cards: the cloud, the mode, the buffer and the reverb.
     {
         const juce::Rectangle<int> G (30, 72, 840, 210);
         const auto P = padRect (G);
+        beginPage (3);
         panel ({ 20, 64, 860, 226 });
-        mainScreen = glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawMain (g, pad); });
+        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawMain (g, pad); });
         choiceCell (cellRect (G, false, 0), "MODE", pMode);
         valueCell (cellRect (G, false, 1), "POSITION", pPosition); liveCell (0);
         valueCell (cellRect (G, false, 2), "SIZE", pSize); liveCell (1);
         valueCell (cellRect (G, true, 0), "PITCH", pPitch);
         valueCell (cellRect (G, true, 1), "DENSITY", pDensity); liveCell (3);
         choiceCell (cellRect (G, true, 2), "QUALITY", pQuality);
-        hit = std::make_unique<Hit> (*this, p);
-        hit->setBounds (P.withTrimmedTop (40).withTrimmedBottom (30).reduced (14, 0));
-        addAndMakeVisible (*hit); reg (*hit);
+        auto full = std::make_unique<Hit> (*this, p);
+        full->setBounds (P.withTrimmedTop (40).withTrimmedBottom (30).reduced (14, 0));
+        addAndMakeVisible (*full); reg (*full); extraHits.push_back (std::move (full));
+        key ("< SIMPLE", { 590, 78, 84, 18 }, 8.5f, [] { return false; }, [this] { showAll (false); },
+             "Back to the simple page: five dials, Freeze, Mode and Trigger.")->screenStyle = true;
     }
     // the cloud
     card ({ 20, 298, 300, 242 }, "THE CLOUD");
@@ -558,7 +599,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     card ({ 20, 404, 430, 136 }, "NOTES");   card ({ 458, 404, 422, 136 }, "THE REVERB IN THE ROOM");
     // the room (the cloud's Spread is on the main page)
     screen ({ 28, 86, 226, 142 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
-    cycleKey (pMotion, { 266, 88, 100, 28 });
+    cycleKey (pMotion, { 266, 88, 100, 28 })->prefix = "MOVE: ";
     dial (pMotionRate, "Rate", { 372, 84, 66, 84 }); dial (pDistance, "Radius", { 440, 84, 66, 84 }); dial (pRearLvl, "Rear", { 508, 84, 66, 84 });
     toggleKey (pSync, "SYNC", { 372, 174, 62, 24 }, 9.5f); cycleKey (pNote, { 438, 174, 134, 24 }); toggleKey (pFold, "FOLD ROOM IN", { 372, 204, 200, 24 }, 9.0f);
     dial (pDelGlide, "Delay Glide", { 270, 178, 92, 52 });
@@ -585,7 +626,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     }
     // rhythm
     screen ({ 28, 264, 200, 126 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawEuclid (g, r); });
-    cycleKey (pRhMode, { 238, 264, 96, 26 }); cycleKey (pRhRate, { 338, 264, 70, 26 });
+    cycleKey (pRhMode, { 238, 264, 96, 26 })->prefix = "PULSE: "; cycleKey (pRhRate, { 338, 264, 70, 26 });
     toggleKey (pRhDry, "PULSE THE DRY TOO", { 412, 264, 162, 26 }, 9.0f);
     for (int i = 0; i < 6; ++i)
     {
@@ -609,7 +650,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     });
     // follow
     screen ({ 596, 264, 182, 76 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
-    cycleKey (pFolTgt, { 784, 264, 88, 23 }); toggleKey (pFolAuto, "AUTO RANGE", { 784, 290, 88, 23 }, 9.0f); cycleKey (pTrig, { 784, 316, 88, 23 });
+    cycleKey (pFolTgt, { 784, 264, 88, 23 }); toggleKey (pFolAuto, "AUTO RANGE", { 784, 290, 88, 23 }, 9.0f); cycleKey (pTrig, { 784, 316, 88, 23 })->prefix = "HIT: ";
     dial (pFolAmt, "Amount", { 596, 342, 69, 50 }); dial (pFolThr, "Hit level", { 665, 342, 69, 50 }); dial (pFolAtk, "Attack", { 734, 342, 69, 50 }); dial (pFolRel, "Release", { 803, 342, 69, 50 });
     // chord
     screen ({ 28, 426, 306, 54 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChord (g, r); });
@@ -620,6 +661,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
         std::vector<std::pair<sk::con::Key*, int>> at { { notesKey, pQuant } }; sk::slate::pickChoice (typed, pQuant, at);
     }, typed.paramHelp (pQuant) + " Click to choose.");
     markChoice (notesKey, pQuant);
+    notesKey->prefix = "NOTES: ";                                               // (the same setting as MAIN's Notes dial)
     {
         auto* k = key ({}, { 150, 486, 116, 26 }, 9.0f, [this] { return typed.getParam (pFollowPitch) > 0.0f; }, [this] { typed.setParamFromUi (pFollowPitch, typed.getParam (pFollowPitch) > 0.0f ? 0.0f : 100.0f); }, typed.paramHelp (pFollowPitch));
         k->text = "IN A KEY";
@@ -658,4 +700,8 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
     beginPage (0);
     enable3D (NimbusAssets::getNamedResource, "Nimbus");                       // the 3D look (a test, off by default): plates for every page in Assets/
+    if (wantsAll()) setPage (3);
 }
+
+bool NimbusConsole::wantsAll() const { return (bool) typed.state->state.getProperty ("nimbusAll", false); }
+void NimbusConsole::showAll (bool all) { typed.state->state.setProperty ("nimbusAll", all, nullptr); setPage (all ? 3 : 0); }

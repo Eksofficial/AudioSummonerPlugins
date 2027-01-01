@@ -103,7 +103,7 @@ namespace vne
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Vane",              { { pCut, 1800 }, { pReso, 25 }, { pSmooth, 50 } } },
+            { "Vane",              {} },                                                  // (what a new Vane opens with)
             { "Dark Behind You",   { { pCut, 5000 }, { pReso, 15 }, { pFrontBack, -2.5f }, { pResoFB, 30 }, { pSmooth, 40 } } },
             { "Air Absorption",    { { pCut, 9000 }, { pReso, 10 }, { pFrontBack, -3.2f }, { pLeftRight, 0 }, { pSmooth, 80 } } },
             { "Muffled Next Door", { { pMode, 0 }, { pCut, 700 }, { pReso, 10 }, { pFrontBack, -1.0f }, { pDrive, 0 }, { pSmooth, 60 }, { pOcc, 30 }, { pOccSide, 0 }, { pOccWidth, 360 }, { pOccLeak, 30 } } },
@@ -162,12 +162,12 @@ namespace vne
         if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second.";
         switch (i)
         {
-            case pKind:      return "The kind of filter, as in Conflagration's Filter. OTA: a 12 dB state-variable. Ladder: a 24 dB ladder with a warm bite. Comb: a delay tuned to the cutoff (rings or notches at its harmonics). Formant: three vowel resonances, so the cutoff sweeps A, E, I, O, U.";
-            case pMode:      return "LP lets the lows through, HP the highs, BP a band, Notch cuts a band. In Comb it chooses the feedback (LP: every harmonic, HP: odd harmonics, BP: a damped ring, Notch: notches). In Formant it chooses the voice (Bass, Tenor, Alto, Soprano).";
-            case pCut:       return "The cutoff of the whole room, in Hz. Each speaker moves it by its own offset (the dots on the room screen, Front / Back, Left / Right and Orbit).";
+            case pKind:      return "The kind of filter. Smooth (OTA): a gentle slope, 12 dB an octave. Warm (Ladder): a steep slope with a bite, 24 dB an octave. Ringing (Comb): a tuned pipe that rings at a pitch. Vowels (Formant): a mouth that sings A, E, I, O, U as you turn the Vowel.";
+            case pMode:      return "What the filter lets through: the lows (low-pass, LP), the highs (high-pass, HP), a band (band-pass, BP), or all but a band (Notch). With Ringing it chooses the harmonics that ring: all, the odd ones, all with a soft top, or cut out instead of ringing. With Vowels it chooses the voice: Bass, Tenor, Alto or Soprano.";
+            case pCut:       return "Where the filter works, in the whole room: the pitch where it starts to cut (Ringing: the pitch it rings at; Vowels: the vowel it sings). Each speaker moves it by its own offset (the dots on the room screen, Front / Back, Left / Right and Orbit).";
             case pReso:      return "How much the filter rings at its cutoff.";
             case pDrive:     return "Saturation before the filter.";
-            case pPhase:     return "Four all-pass stages at the cutoff mixed back in: notches that sweep with it.";
+            case pPhase:     return "A phaser: a few notches round the cutoff that move with it, for a swirl. 0 is off. Turn up Orbit to hear it sweep.";
             case pFrontBack: return "How much brighter the rear speakers are than the front, in octaves. Negative darkens what is behind you, as air does: -2 puts the rears two octaves lower.";
             case pLeftRight: return "How much brighter the right side is than the left, in octaves. Negative is darker on the right.";
             case pOrbit:     return "A bright spot that travels round the room: speakers it passes open up by this many octaves, the ones opposite close by as much. 0 is off.";
@@ -201,9 +201,9 @@ namespace vne
             case pOccWidth:  return "How much of the room the wall covers, in degrees round the listener.";
             case pOccLeak:   return "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door).";
             case pFly:       return "Fly-by: the sound is a thing that flies past you on a straight path, placed round the speakers with its level, dullness and Doppler pitch following the distance. Off passes the sound as it is.";
-            case pFlyAuto:   return "On: the flight starts when you press FIRE and runs for the Fly Time (a game fires it); Fly Position is not used. Off: Fly Position places the source on its path by hand (a game can drive that).";
+            case pFlyAuto:   return "On: the flight starts when you press FIRE and runs for the Flight Time (a game fires it); Position is not used. Off (PLACE BY HAND): Position places the source on its path (a game can drive that).";
             case pFlyTime:   return "How long the pass takes, from far on one side to far on the other.";
-            case pFlyPos:    return "Where the source is on its path (0 far on one side, 50 closest, 100 far on the other). Used when Auto is off.";
+            case pFlyPos:    return "Where the source is on its path (0 far on one side, 50 closest, 100 far on the other). Used while PLACE BY HAND is on.";
             case pFlyAxis:   return "Which way the closest point lies: 0 passes in front of you, 180 behind you, 90 on your right.";
             case pFlyReach:  return "How far round it starts and ends, as an angle from the closest point. Larger is a longer, faster run.";
             case pFlyDist:   return "How close the source gets, in metres. Closer is louder, with a bigger Doppler swing.";

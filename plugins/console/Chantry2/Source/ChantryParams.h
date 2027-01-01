@@ -60,7 +60,7 @@ namespace chy
             for (int k = 0; k < kPlaces; ++k) { t[(size_t) (pPlace0 + k)] = choice (pi[k], pn[k], kPlaceNames, start[k]); t[(size_t) (pOn0 + k)] = toggle (oi[k], on[k], true); t[(size_t) (pLock0 + k)] = hidden (toggle (li[k], ln[k], false)); }
             struct Ids { const char* i[5]; const char* n[5]; };
             #define CHY_FX(id, nm, A, B) { { id "Amt", id "A", id "B", id "Move", id "MoveAmt" }, { nm " Amount", nm " " A, nm " " B, nm " Moves", nm " Move Amount" } }
-            static const Ids x[kNumFx] = { CHY_FX ("rev", "Reverb", "Length", "Dark"), CHY_FX ("shim", "Shimmer", "Length", "Rise"), CHY_FX ("echo", "Echo", "Time", "Fade"), CHY_FX ("stut", "Stutter", "Rate", "Step"),
+            static const Ids x[kNumFx] = { CHY_FX ("rev", "Reverb", "Length", "Dark"), CHY_FX ("shim", "Shimmer", "Length", "Rise"), CHY_FX ("echo", "Echo", "Time", "Repeats"), CHY_FX ("stut", "Stutter", "Rate", "Pitch Step"),
                                            CHY_FX ("grain", "Grains", "Size", "Pitch"), CHY_FX ("dirt", "Dirt", "Tone", "Bite"), CHY_FX ("str", "Strings", "Ring", "Body"), CHY_FX ("choir", "Choir", "Voices", "Harmony"),
                                            CHY_FX ("sweep", "Sweep", "Rate", "Bite"), CHY_FX ("filt", "Filter", "Cutoff", "Kind") };
             #undef CHY_FX
@@ -87,7 +87,7 @@ namespace chy
             t[pDuck]      = cont ("duck",      "Duck",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%");
             t[pKey]       = choice ("key",     "Key",       kKeyNames, 0);
             t[pScale]     = choice ("scale",   "Scale",     kScaleNames, 0);
-            t[pBreath]    = choice ("breath",  "Breath",    kBreathNames, 3);
+            t[pBreath]    = choice ("breath",  "Breathes Every",    kBreathNames, 3);
             t[pOutput]    = cont ("output",    "Output",    -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB");
             t[pCeiling]   = cont ("ceiling",   "Ceiling",   -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB");
             t[pGDist]     = cont ("gdist",     "Distance",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%");
@@ -114,22 +114,22 @@ namespace chy
     inline const sk::ParamInfo* params() { static const std::array<sk::ParamInfo, kNumParams> t = detail::make(); return t.data(); }
 
     // what the two dials of an effect are called on its card
-    inline const char* const kDialNames[kNumFx][2] = { { "Length", "Dark" }, { "Length", "Rise" }, { "Time", "Fade" }, { "Rate", "Step" }, { "Size", "Pitch" }, { "Tone", "Bite" }, { "Ring", "Body" }, { "Voices", "Harmony" }, { "Rate", "Bite" }, { "Cutoff", "Kind" } };
+    inline const char* const kDialNames[kNumFx][2] = { { "Length", "Dark" }, { "Length", "Rise" }, { "Time", "Repeats" }, { "Rate", "Pitch Step" }, { "Size", "Pitch" }, { "Tone", "Bite" }, { "Ring", "Body" }, { "Voices", "Harmony" }, { "Rate", "Bite" }, { "Cutoff", "Kind" } };
 
     inline const char* help (int i)
     {
         if (i >= pPlace0 && i < pPlace0 + kPlaces) return "Which effect stands here. The sound goes through the four places from left to right. An effect stands in one place at a time and remembers its dials.";
         if (i >= pOn0 && i < pOn0 + kPlaces) return "Switches this place off: the sound walks past it.";
-        if (i >= pLock0 && i < pLock0 + kPlaces) return "Locked, the dice leave this place alone.";
+        if (i >= pLock0 && i < pLock0 + kPlaces) return "Dice Lock: while it is on, ROLL and NUDGE leave this place as it is. You can still turn its dials yourself.";
         if (i >= pFx0 && i < pFx0 + kNumFx * kFxParams)
         {
             const int f = (i - pFx0) / kFxParams, o = (i - pFx0) % kFxParams;
-            if (o == oMove) return "What moves the Amount. Still: nothing. Breathes: a slow wave, in time with the song (Breath sets its length). Follows the sound: more when your sound is loud. Answers: more when the effect before it is loud.";
+            if (o == oMove) return "What moves the Amount. Still: nothing. Breathes: a slow wave, in time with the song (BREATHES EVERY on the glass sets its length). Follows the sound: more when your sound is loud. Answers: more when the effect before it is loud; the first effect in the row has none before it, so it follows your sound.";
             if (o == oMoveAmt) return "How far the move takes the Amount down from where you set it.";
             static const char* const a[kNumFx][3] = {
                 { "Reverb: from a touch of space to a sound that is mostly its own echo in a big stone room.", "How long the room rings.", "How dark the room is." },
                 { "Shimmer: a reverb whose tail climbs in octaves.", "How long the tail rings.", "How much of the tail climbs." },
-                { "Echo: repeats that drift and dull a little each time, always in time with the song.", "The time between two repeats, as a note.", "How long the repeats go on." },
+                { "Echo: repeats that drift and dull a little each time, always in time with the song.", "The time between two repeats, as a note.", "How long the repeats go on: turned up, there are more of them." },
                 { "Stutter: catches a moment and repeats it in time with the song.", "How long each repeat is, as a note.", "Moves each repeat up or down by this much, for eight repeats." },
                 { "Grains: your sound in small pieces, scattered in time and across the sides. Further up they also play backwards.", "How long a piece is.", "The pitch of the pieces." },
                 { "Dirt: folds the sound over on itself, from warm to torn.", "How bright the dirt is.", "How many times it folds." },
@@ -141,19 +141,19 @@ namespace chy
         }
         switch (i)
         {
-            case pIntensity: return "All four Amounts together: 0 is your dry sound, 100 is what the cards say. The one to automate.";
+            case pIntensity: return "All four Amounts together: 0 is your dry sound, 100 is what the cards say. The one to automate. While a Journey is on (EXTRAS), the Journey moves it and this dial is greyed.";
             case pDuck:      return "The effects step back while your sound plays and come up in the gaps. Keeps a voice clear.";
-            case pKey:       return "The key the Strings ring in.";
-            case pScale:     return "The notes the Strings ring at, and the chord of the Choir's Harmony.";
-            case pBreath:    return "How long one breath takes, for the effects that Breathe.";
+            case pKey:       return "The key the Strings ring in. Only the Strings use it, so it is greyed while they are not heard.";
+            case pScale:     return "The notes the Strings ring at, and the chord of the Choir's Harmony. It is greyed while neither is heard.";
+            case pBreath:    return "How long one slow rise and fall takes, for the effects whose MOVE is Breathes. It is greyed while none of them breathes.";
             case pOutput:    return "Output level.";
             case pCeiling:   return "Maximum output level (look-ahead limiter).";
             case pLowCut:    return "Takes the bottom off what the effects add (your dry sound is not touched). At 20 Hz it is off.";
             case pHighCut:   return "Takes the top off what the effects add: darker, further away. At 20 kHz it is off.";
             case pEarly:     return "The first echoes off the walls of a room, heard with your sound.";
             case pDiffuse:   return "Smears what the effects add, so echoes and grains run into each other.";
-            case pRearLvl:   return "The level of the effects and the crowd in the rear speakers (on 5.1 and 7.1).";
-            case pDuckRel:   return "How fast the effects come back after the sound that ducked them.";
+            case pRearLvl:   return "The level of the effects and the crowd in the rear speakers. It works on a 5.1 or 7.1 track and is greyed on a stereo one.";
+            case pDuckRel:   return "How fast the effects come back after the sound that ducked them. It is greyed while Duck, on the MAIN page, is 0.";
             case pJMode:     return "Intensity that moves by itself: Manual leaves it to the Intensity dial; On Play starts a journey when the song starts; On a Note starts one at each new note or hit in the input.";
             case pJFrom: case pJTo: return "Where the journey starts and ends, as Intensity. While a journey is on, the Intensity dial is not used.";
             case pJBars:     return "How long the journey takes, in bars at the song's tempo.";

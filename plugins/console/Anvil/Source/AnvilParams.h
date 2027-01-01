@@ -23,7 +23,7 @@ namespace anv
         "Colour. Thickness: the low notes of the band gain gentle 2nd and 3rd harmonics, like a sound through a transformer. Quiet and loud get the same.",
         "Colour. Softness: the upper half of the band eases down while it is loud, so splashes and spikes round off. Hardly any harmonics.",
         "Colour. Shine: octaves of the band's upper half and nothing else, with the mud filtered out. For air on voices, cymbals and pads." };
-    inline const char* const kPosNames[2]    = { "Before Shaper", "After Shaper" };
+    inline const char* const kPosNames[2]    = { "Before Shaping", "After Shaping" };
     inline const char* const kStModeNames[3] = { "Linked", "Dual", "Mid / Side" };
     inline const char* const kWeaponNames[6] = { "Custom", "Pistol", "Rifle", "Shotgun", "Sword", "Explosion" };
     inline const char* const kBandNames[4]   = { "LOW", "LOW MID", "HIGH MID", "HIGH" };
@@ -80,7 +80,7 @@ namespace anv
         sk::cont   ("x1",      "Crossover 1", 40.0f, 400.0f, 1.0f, 150.0f, 0, "Hz", 120.0f),
         sk::cont   ("x2",      "Crossover 2", 200.0f, 3000.0f, 1.0f, 900.0f, 0, "Hz", 800.0f),
         sk::cont   ("x3",      "Crossover 3", 1500.0f, 12000.0f, 1.0f, 4500.0f, 0, "Hz", 4000.0f),
-        sk::cont   ("speed",   "Speed",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("speed",   "Shaper Speed", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("mix",     "Mix",         0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",  "Output",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",     -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
@@ -96,26 +96,26 @@ namespace anv
         sk::toggle ("mute1", "Low Mid Mute", false),
         sk::toggle ("mute2", "High Mid Mute", false),
         sk::toggle ("mute3", "High Mute", false),
-        sk::cont ("depth0", "Low Depth", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
-        sk::cont ("depth1", "Low Mid Depth", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
-        sk::cont ("depth2", "High Mid Depth", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
-        sk::cont ("depth3", "High Depth", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("depth0", "Low Amount", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("depth1", "Low Mid Amount", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("depth2", "High Mid Amount", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("depth3", "High Amount", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::choice ("satpos",  "Saturator Place", kPosNames, 1),
-        sk::cont   ("hitsat",  "Hit Sat",     -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("satmix",  "Sat Blend",   0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("hitsat",  "Drive Follows", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("satmix",  "Saturator Mix", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::toggle ("over",    "Oversample",  true),
-        sk::cont   ("range",   "Range",       3.0f, 18.0f, 0.5f, 12.0f, 1, "dB"),
-        sk::cont   ("floor",   "Floor",       -90.0f, -30.0f, 1.0f, -60.0f, 0, "dB"),
-        sk::cont   ("fast",    "Fast Follower", 0.1f, 10.0f, 0.05f, 1.0f, 2, "ms", 1.0f),
-        sk::cont   ("slow",    "Slow Follower", 5.0f, 120.0f, 0.5f, 35.0f, 1, "ms", 30.0f),
+        sk::cont   ("range",   "Most Change", 3.0f, 18.0f, 0.5f, 12.0f, 1, "dB"),
+        sk::cont   ("floor",   "Lift Floor",  -90.0f, -30.0f, 1.0f, -60.0f, 0, "dB"),
+        sk::cont   ("fast",    "Hit Reaction", 0.1f, 10.0f, 0.05f, 1.0f, 2, "ms", 1.0f),
+        sk::cont   ("slow",    "Hit Length", 5.0f, 120.0f, 0.5f, 35.0f, 1, "ms", 30.0f),
         sk::choice ("stmode",  "Stereo",      kStModeNames, 0),
         sk::cont   ("centre",  "Centre Amount", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("rear",    "Rear Amount", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
-        sk::toggle ("lfeOn",     "Shape the LFE", false),
+        sk::toggle ("lfeOn",     "Shape the Sub (LFE)", false),
         sk::toggle ("delta",   "Delta Listen", false),
         sk::cont   ("intens",  "Intensity",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("weapon",  "Weapon",      kWeaponNames, 0),
-        sk::cont   ("busy",    "Busy Mix",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("busy",    "Keep Lows Tight", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("iga0", "Map Low Attack", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont ("iga1", "Map Low Mid Attack", -100.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont ("iga2", "Map High Mid Attack", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
@@ -206,14 +206,14 @@ namespace anv
         {
             case pGDist: return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second.";
             case pAtk0: case pAtk1: case pAtk2: case pAtk3: return "How much the start of every sound in this band is turned up (positive) or softened (negative). The attack is found as the fast level running ahead of the slow one, so there is no threshold to set.";
-            case pSus0: case pSus1: case pSus2: case pSus3: return "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on the extras page).";
+            case pSus0: case pSus1: case pSus2: case pSus3: return "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Lift Floor on the Extras page).";
             case pDrv0: case pDrv1: case pDrv2: case pDrv3: return "How hard this band is saturated. The make-up gain is set for a loud sound (a -12 dBFS tone keeps about its level), so on loud material the dial changes the colour more than the loudness; quiet sound comes up a lot as it is driven (a -30 dBFS tone by about 19 dB at Drive 100).";
             case pLvl0: case pLvl1: case pLvl2: case pLvl3: return "This band's level after the shaper and the saturator.";
             case pX1: return "Where the Low band ends and the Low Mid band begins (a 24 dB per octave Linkwitz-Riley split: the bands add back flat).";
             case pX2: return "Where the Low Mid band ends and the High Mid band begins.";
             case pX3: return "Where the High Mid band ends and the High band begins.";
-            case pSpeed: return "How fast every follower runs, in all bands. Faster catches shorter clicks, slower works on the larger swing of a phrase.";
-            case pDrvAll: return "Adds this much to the Drive of all four bands; their own dials stay where they are. A band stops at 100 (MAX), the others keep rising. What it adds is held to about the same loudness, so you hear the tone and not a jump in level. A band with Depth at 0 stays clean. A factory preset sets it back to 0.";
+            case pSpeed: return "How quickly the shaper reacts, in all bands. Faster catches shorter clicks, slower works on the larger swing of a phrase. It is greyed while no band is being shaped.";
+            case pDrvAll: return "Adds this much to the Drive of all four bands; their own dials stay where they are. A band stops at 100 (MAX), the others keep rising. What it adds is held to about the same loudness, so you hear the tone and not a jump in level. A band with Amount at 0 stays clean. A factory preset sets it back to 0.";
             case pMix: return "Dry to shaped. The dry sound is delayed and phase-matched to line up with the bands, so a blend does not comb at the crossovers.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter on every pair of channels).";
@@ -222,17 +222,17 @@ namespace anv
             case pMute0: case pMute1: case pMute2: case pMute3: return "Silence this band.";
             case pDepth0: case pDepth1: case pDepth2: case pDepth3: return "How much of this band's Attack, Sustain and Drive is applied: 0 leaves the band as it is, 100 is the dial settings in full.";
             case pSatPos: return "Whether the saturator comes before the shaper (it saturates the sound as it is, then the shaper works on the result) or after it (a boosted transient is driven harder).";
-            case pHitSat: return "Makes the Drive follow the hit. Positive: the saturation bites on the attack and eases off in the tail. Negative: it works on the tail and leaves the attack clean. 0 is even.";
-            case pSatMix: return "How much of the saturation is heard: 0 is none, 100 is all of it (the clean band stays underneath).";
+            case pHitSat: return "Where in each sound the Drive works. Up (HITS): it bites on the attack and eases off in the tail. Down (TAILS): it works on the tail and leaves the attack clean. In the middle (EVENLY) it is the same all through. It needs some Drive on a band.";
+            case pSatMix: return "How much of the saturation is mixed in: 0 is none, 100 is all of it. Attack, Sustain and Level are not affected.";
             case pOver: return "Runs the saturators at four times the sample rate, so the new highs do not fold back as a harsh alias. Costs more CPU.";
-            case pRange: return "The most a band can be turned up or down by Attack or Sustain at 100 %.";
-            case pFloor: return "Below this level the Sustain dial stops lifting, so a quiet room noise is not pulled up between hits.";
-            case pFast: return "How quickly the fast follower rises: the shorter, the sooner a hit is found.";
-            case pSlow: return "The speed of the slow follower the hit is measured against. Longer: more of the sound counts as the attack.";
+            case pRange: return "The most a band can be turned up or down by Attack or Sustain at 100 %. Turn this up when 100 % is not enough.";
+            case pFloor: return "Below this level Sustain leaves the sound alone, so quiet room noise is not pulled up between hits.";
+            case pFast: return "How soon a hit is noticed: the shorter, the sooner Attack starts to work on it. Shaper Speed on the main page scales it.";
+            case pSlow: return "How long a hit counts as a hit. Longer: more of the sound belongs to Attack, and Sustain takes over later. Shaper Speed on the main page scales it.";
             case pStMode: return "Linked: every channel gets the same gain, so the stereo image holds. Dual: each channel is shaped alone. Mid / Side: the middle and the sides are shaped alone.";
             case pCentre: return "On a 5.1 or 7.1 track: how much of the shaping the centre channel gets.";
             case pRear: return "On a 5.1 or 7.1 track: how much of the shaping the surround and rear channels get.";
-            case pLfe: return "Also shape the LFE channel (it goes through the same bands). Off passes it untouched.";
+            case pLfe: return "Also shape the subwoofer channel, the LFE (it goes through the same bands). Off passes it untouched.";
             case pIntens: return "How heavy the hit is, from 0 (the sound as set on the main page) to 100 (the whole Intensity map applied). One value for the game to drive: the attack, the body, the drive and the level of every band move together.";
             case pWeapon: return "Which Intensity map is used. Custom is the sixteen cells you set; the others are maps built for a pistol, a rifle, a shotgun, a sword and an explosion.";
             case pBusy: return "Keeps the low end tight in a busy mix. It counts the hits of the last two seconds and the faster they come, the more the low bands' tails are shortened, so a firefight does not turn to mud. 0 is off.";

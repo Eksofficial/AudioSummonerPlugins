@@ -1,6 +1,7 @@
 #pragma once
 
 #include "VaneProcessor.h"
+#include "VaneWords.h"
 #include "SkGameKit.h"
 #include "SkRiteSound.h"
 
@@ -20,8 +21,8 @@ public:
 private:
     class Hit;                                                  // the mouse over the room screen
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r, bool compact = false);
-    void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
-    void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawShape (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawWords (juce::Graphics& g, juce::Rectangle<float> r);
     void drawCutoffs (juce::Graphics& g, juce::Rectangle<float> r);
     void drawPath (juce::Graphics& g, juce::Rectangle<float> r);
     void drawFollow (juce::Graphics& g, juce::Rectangle<float> r);
@@ -40,13 +41,16 @@ private:
     float roomRadius (juce::Rectangle<float> r, bool compact = false) const;
     juce::Point<float> speakerAt (juce::Rectangle<float> r, int slot, bool compact = false) const;
     bool active (int slot) const;
+    void wordCell (juce::Rectangle<int> r, int param, std::function<juce::String()> title, std::function<vne::Word (int)> word);
+    bool isIdle (int param) const;                               // turning it changes nothing just now (VaneWords.h)
+    void greyIdle (sk::con::Dial* d, int param);
 
     VaneProcessor& typed;
     vne::Dsp::View view {};
     bool haveView = false;
     sk::con::Screen* roomScreen = nullptr;
     sk::con::Screen* statusScreen = nullptr;
-    sk::con::Screen* hexScreen = nullptr;
+    sk::con::Screen* wordScreen = nullptr;
     std::unique_ptr<juce::Component> hit;
     std::vector<std::unique_ptr<juce::Component>> extraHits;       // the same mouse over the small room above EXTRAS, EXPORT and GAME
     sk::rite::SoundBox<VaneProcessor> sound;

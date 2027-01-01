@@ -13,12 +13,12 @@
 
 namespace prm
 {
-    inline const char* const kSourceNames[2]  = { "Drawn", "Terrain" };
+    inline const char* const kSourceNames[2]  = { "Draw", "Drop a Stone" };
     inline const char* const kDivNames[9]     = { "1/8", "1/4", "1/4.", "1/2", "1/2.", "1 Bar", "1.5 Bars", "2 Bars", "4 Bars" };
     inline constexpr double kDivBeats[9]      = { 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 16.0 };
     inline const char* const kGridNames[8]    = { "Off", "4", "6", "8", "12", "16", "24", "32" };
     inline constexpr int kGridSteps[8]        = { 0, 4, 6, 8, 12, 16, 24, 32 };
-    inline const char* const kSetNames[9]     = { "Free", "Chromatic", "Major", "Minor", "Pentatonic", "Whole Tone", "Fifths", "Minor Chord", "Major Chord" };
+    inline const char* const kSetNames[9]     = { "Any Note", "Chromatic", "Major", "Minor", "Pentatonic", "Whole Tone", "Fifths", "Minor Chord", "Major Chord" };
     inline const char* const kSurfaceNames[6] = { "Bare", "Stone", "Metal", "Wood", "Ice", "Mud" };
     inline const char* const kTriggerNames[2] = { "Every Sound", "On Hits" };
     inline const char* const kTypeNames[3]    = { "Low-pass", "Band-pass", "High-pass" };

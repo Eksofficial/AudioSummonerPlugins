@@ -146,6 +146,7 @@ namespace sk::con
     {
     public:
         juce::String text;
+        juce::String prefix;                                                           // opt-in: what the key's value is, drawn before it ("RHYTHM: " before "OFF")
         std::function<bool()> isOn;
         std::function<void()> onClick;
         juce::Colour litInk = col (0);                                                 // opt-in: the text of a lit key in the light skin (0: a darker lit colour); Chisel's is the panel's ink, easier to read
@@ -155,19 +156,22 @@ namespace sk::con
         bool plated = false;                                                           // the 3D look: its cap is on the plate
         std::function<bool()> enabledIf;                                               // opt-in: while it returns false the key is greyed out and does nothing
         bool active() const { return ! enabledIf || enabledIf(); }
+        std::function<bool()> dimIf;                                                  // opt-in: greyed while it returns true but still works (it has no effect just now)
+        bool looksOn() const { return active() && ! (dimIf && dimIf()); }
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override
         {
             paintKey (g);
-            if (! active()) { g.setColour (kCream.withAlpha (0.62f)); g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 5.0f); }
+            if (! looksOn()) { g.setColour (kCream.withAlpha (0.62f)); g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 5.0f); }
         }
         void paintKey (juce::Graphics& g)
         {
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
             const bool on = isOn && isOn();
+            const juce::String words = prefix + text;
             const juce::Colour lc = lit.getARGB() == 0 ? kLit : lit;
-            if (screenStyle) { sk::slate::screenKey (g, b, text, font, on, over, down, lc, kScreen); return; }
+            if (screenStyle) { sk::slate::screenKey (g, b, words, font, on, over, down, lc, kScreen); return; }
             if (hw)
             {
                 const auto face = b.withTrimmedBottom (down ? 1.0f : 3.0f).withTrimmedTop (down ? 2.0f : 0.0f);
@@ -177,7 +181,7 @@ namespace sk::con
                 g.fillRoundedRectangle (face, 7.0f);
                 g.setColour (juce::Colours::white.withAlpha (0.12f)); g.drawLine (face.getX() + 5.0f, face.getY() + 1.0f, face.getRight() - 5.0f, face.getY() + 1.0f, 1.0f);
                 g.setColour (on ? (lit.getARGB() == 0 ? col (0xffffc46b) : lit) : col (0xffcfd4da)); g.setFont (mono (font));
-                g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
+                g.drawText (words, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
                 return;
             }
             if (plated && plated3D (*this))
@@ -186,12 +190,12 @@ namespace sk::con
                 const auto cap = b.reduced (0.8f, 0.0f).withTrimmedTop (0.4f).withTrimmedBottom (1.8f);
                 if (down || over) { g.setColour (down ? juce::Colours::black.withAlpha (0.16f) : juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (cap, 4.5f); }
                 g.setColour (on ? (dark ? sk::slate::bg : litInk.getARGB() != 0 ? litInk : lc.darker (0.9f)) : (dark ? sk::slate::ink : kInk));
-                if (sk::slate::kBook) { if (! dark) g.setColour (on ? lc.darker (2.4f) : kInk.darker (0.7f)); sk::slate::letter (g, sk::slate::titled (text), cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), sk::slate::bookPx (font), juce::Justification::centred); return; }
+                if (sk::slate::kBook) { if (! dark) g.setColour (on ? lc.darker (2.4f) : kInk.darker (0.7f)); sk::slate::letter (g, sk::slate::titled (words), cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), sk::slate::bookPx (font), juce::Justification::centred); return; }
                 g.setFont (dark ? sk::slate::font (font * 0.95f).withExtraKerningFactor (0.06f) : mono (font));
-                g.drawText (dark ? text.toUpperCase() : text, cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), juce::Justification::centred, true);
+                g.drawText (dark ? words.toUpperCase() : words, cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), juce::Justification::centred, true);
                 return;
             }
-            if (dark) { sk::slate::key (g, b, text, font, on, over, down, lit.getARGB() == 0 ? sk::slate::emberHi : lit); return; }
+            if (dark) { sk::slate::key (g, b, words, font, on, over, down, lit.getARGB() == 0 ? sk::slate::emberHi : lit); return; }
             g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
             const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
             if (on) { g.setColour (lc.withAlpha (0.28f)); g.fillRoundedRectangle (b.expanded (1.0f), 6.0f); }
@@ -200,9 +204,9 @@ namespace sk::con
             g.fillRoundedRectangle (face, 4.5f);
             g.setColour (juce::Colours::black.withAlpha (0.18f)); g.drawRoundedRectangle (face, 4.5f, 1.0f);
             g.setColour (on ? (litInk.getARGB() != 0 ? litInk : lc.darker (0.9f)) : kInk);
-            if (sk::slate::kBook) { g.setColour (on ? lc.darker (2.4f) : kInk.darker (0.7f)); sk::slate::letter (g, sk::slate::titled (text), face.reduced (2.0f, 0.0f), sk::slate::bookPx (font), juce::Justification::centred); return; }
+            if (sk::slate::kBook) { g.setColour (on ? lc.darker (2.4f) : kInk.darker (0.7f)); sk::slate::letter (g, sk::slate::titled (words), face.reduced (2.0f, 0.0f), sk::slate::bookPx (font), juce::Justification::centred); return; }
             g.setFont (mono (font));
-            g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
+            g.drawText (words, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
         }
         // opt-in: a right-click locks the key from RND (choice keys), or runs onRightClick
         std::function<bool()> lockedFn; std::function<void()> onLock, onRightClick;
@@ -220,7 +224,7 @@ namespace sk::con
         }
         void mouseEnter (const juce::MouseEvent&) override { over = true; repaint(); }
         void mouseExit (const juce::MouseEvent&) override { over = false; repaint(); }
-        void refresh() { const bool o = isOn && isOn(); const bool a = active(); if (o != last || a != lastActive) { last = o; lastActive = a; repaint(); } }
+        void refresh() { const bool o = isOn && isOn(); const bool a = looksOn(); if (o != last || a != lastActive) { last = o; lastActive = a; repaint(); } }
     private:
         bool down = false, over = false, last = false, lastActive = true;
     };
@@ -734,7 +738,69 @@ namespace sk::con
             sk::slate::haunt().open();
             startTimerHz (30);
         }
-        ~Console() override { stopTimer(); setLookAndFeel (nullptr); }
+        ~Console() override { stopTimer(); removeMouseListener (&watch); setLookAndFeel (nullptr); }
+
+        // ---- UNDO and REDO (opt-in). The settings are looked at 30 times a second; when they have stood still for a moment after a click or the wheel in the
+        // window, that is a step. A change nobody made here (automation, the host) moves the present without making one. Solo, Listen, Learn, Export and
+        // the like are left as they are. The steps are the processor's, so closing the window keeps them.
+        void undoKeys (juce::Rectangle<int> undoAt, juce::Rectangle<int> redoAt)
+        {
+            undoOn = true;
+            undone.clear();
+            for (int i = 0; i < proc.numParams() + 3; ++i)
+            {
+                const juce::String nm (proc.info (i).name); bool keep = true;
+                for (const char* w : { "Solo", "Listen", "Learn", "Bypass", "Export", "Purge" }) keep = keep && ! nm.contains (w);
+                undone.push_back (keep);
+            }
+            undoKey.text = "UNDO"; redoKey.text = "REDO";
+            for (auto* k : { &undoKey, &redoKey }) { k->font = 9.0f; k->isOn = [] { return false; }; addAndMakeVisible (*k); }
+            undoKey.setBounds (undoAt); redoKey.setBounds (redoAt);
+            undoKey.enabledIf = [this] { return canUndo(); };
+            redoKey.enabledIf = [this] { return ! proc.redoStack.empty(); };
+            undoKey.onClick = [this] { undoStep (true); }; redoKey.onClick = [this] { undoStep (false); };
+            undoKey.setTooltip ("Takes back your last change in this window."); redoKey.setTooltip ("Puts the change back.");
+            addMouseListener (&watch, true);
+        }
+        std::vector<float> settingsNow() const
+        {
+            std::vector<float> v (undone.size() + 1, 0.0f);
+            for (size_t i = 0; i < undone.size(); ++i) if (undone[i]) v[i] = proc.getParam ((int) i);
+            v.back() = (float) proc.getPresetIndex();
+            return v;
+        }
+        bool canUndo() const { return ! proc.undoStack.empty() || ((changing || touchTicks > 0) && proc.undoSnap.size() == undone.size() + 1 && settingsNow() != proc.undoSnap); }   // (a change made a moment ago counts too)
+        void pushUndo (const std::vector<float>& v)
+        {
+            proc.undoStack.push_back (v);
+            if (proc.undoStack.size() > 100) proc.undoStack.erase (proc.undoStack.begin());
+            proc.redoStack.clear();
+        }
+        void historyTick()
+        {
+            if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) { stillTicks = 0; return; }   // mid-gesture
+            if (juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0) { touchTicks = 45; return; }   // a menu is open
+            auto now = settingsNow(); auto& at = proc.undoSnap;
+            if (at.size() != now.size()) { at = now; seen = std::move (now); changing = false; return; }
+            if (touchTicks > 0) --touchTicks;
+            if (now != seen) { changing = changing || touchTicks > 0; seen = std::move (now); stillTicks = 0; return; }
+            if (now == at) { changing = false; return; }
+            if (++stillTicks < 6) return;
+            if (changing) pushUndo (at);
+            at = std::move (now); changing = false; stillTicks = 0;
+        }
+        void undoStep (bool back)
+        {
+            const auto now = settingsNow(); auto& at = proc.undoSnap;
+            if (at.size() == now.size() && now != at && (changing || touchTicks > 0)) { pushUndo (at); at = now; }   // a change not yet noted
+            auto& from = back ? proc.undoStack : proc.redoStack;
+            auto& to = back ? proc.redoStack : proc.undoStack;
+            if (from.empty() || from.back().size() != now.size()) return;
+            const auto target = from.back(); from.pop_back(); to.push_back (now);
+            for (size_t i = 0; i < undone.size(); ++i) if (undone[i] && std::abs (proc.getParam ((int) i) - target[i]) > 1.0e-6f) proc.setParamFromUi ((int) i, target[i]);
+            proc.showPreset (juce::roundToInt (target.back()));
+            at = settingsNow(); seen = at; changing = false; touchTicks = 0; stillTicks = 0; repaint();
+        }
 
         // ---- THE PATH PAD (opt-in; see GlassHit). glass() makes the glass screen on the current page: pad() draws the middle; the cells made after it
         // (valueCell, choiceCell, actionCell, infoCell at cellRect()) are drawn on it. footFaders() puts Mix and Output on the strip at the foot of every page.
@@ -1329,7 +1395,7 @@ namespace sk::con
                 return false;
             };
             for (auto& k : keys) k->plated = k->getParentComponent() == this && ! k->screenStyle && ! onGlass (k.get());
-            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey }) k->plated = true;
+            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey, &undoKey, &redoKey }) k->plated = true;
             for (auto& d : dials) d->plated = d->getParentComponent() == this && ! d->fader;
             for (auto& x : screens) x->plated = x->getParentComponent() == this;
             for (auto* x : { &brand, &presetScreen }) x->plated = true;
@@ -1360,7 +1426,7 @@ namespace sk::con
                 d->setProperty ("r", rect (k.getBounds().toFloat())); d->setProperty ("t", k.text); d->setProperty ("font", k.font);
                 d->setProperty ("lit", (int) (k.lit.getARGB() & 0xffffff)); d->setProperty ("own", k.lit.getARGB() != 0); ks.add (o);
             };
-            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey }) addKey (*k);
+            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey, &undoKey, &redoKey }) addKey (*k);
             for (auto& k : keys) addKey (*k);
             for (auto& dl : dials) if (dl->plated && shown (*dl)) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (dl->getBounds().toFloat())); ds.add (o); }
             for (auto* x : { &brand, &presetScreen }) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (x->getBounds().toFloat())); ss.add (o); }
@@ -1405,6 +1471,16 @@ namespace sk::con
         std::vector<sk::pop::Panel*> popPanels;
         std::vector<std::pair<Key*, int>> popCycles;
         Key randKey;
+        Key undoKey, redoKey;                                                             // opt-in: undoKeys()
+        struct Watch : public juce::MouseListener
+        {
+            explicit Watch (Console& c) : owner (c) {}
+            void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent != &owner.undoKey && e.eventComponent != &owner.redoKey) owner.touchTicks = 45; }
+            void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { owner.touchTicks = 45; }
+            Console& owner;
+        } watch { *this };
+        bool undoOn = false, changing = false; int touchTicks = 0, stillTicks = 0;
+        std::vector<bool> undone; std::vector<float> seen;
         std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; std::unique_ptr<sk::band::TimeSlider> bandTime; juce::String bandName;
         std::vector<std::pair<Key*, int>> rndChoices;
         sk::rnd::Session randSession;
@@ -1451,6 +1527,7 @@ namespace sk::con
                                    if (has3D()) { if (const char* e3 = std::getenv ("SK_3D")) set3D (std::atoi (e3) != 0); if (const char* lp = std::getenv ("SK_LAYOUT")) dumpLayout (juce::File (juce::String (lp))); } }   // the 3D look: on or off, and the page's layout for console_scene.py
             blink = (blink + 1) % 30;
             tick();
+            if (undoOn) { historyTick(); undoKey.refresh(); redoKey.refresh(); }
             for (auto& c : popCycles)
             {
                 const auto& pi = proc.info (c.second); const int i = juce::roundToInt (proc.getParam (c.second));

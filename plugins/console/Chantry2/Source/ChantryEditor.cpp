@@ -73,9 +73,8 @@ void Chantry2Console::dice (bool nudgeIt)
     const auto seed = (unsigned int) juce::Random::getSystemRandom().nextInt();
     if (nudgeIt) chy::nudge (seed, cur.data(), next.data()); else chy::roll (seed, cur.data(), next.data());
     for (int i = 0; i < kNumParams; ++i) if (sk::rnd::isLocked (typed, i)) next[(size_t) i] = cur[(size_t) i];   // a padlock from a right-click holds here too
-    before = cur; setAll (next);
+    setAll (next);
 }
-void Chantry2Console::undoDice() { if (before.size() != (size_t) kNumParams) return; const auto now = values(); setAll (before); before = now; }
 
 //==============================================================================
 juce::Rectangle<float> Chantry2Console::archRect (juce::Rectangle<float> pad, int place) const
@@ -167,7 +166,9 @@ void Chantry2Console::drawRow (juce::Graphics& g, juce::Rectangle<float> pad)
         g.drawText (juce::String (kNumerals[k]) + "  " + (f >= 0 ? juce::String (kFxNames[f]).toUpperCase() : juce::String ("EMPTY")) + (f >= 0 && ! placeOn (k) ? " . OFF" : ""), juce::Rectangle<float> (r.getX() - 6.0f, pad.getBottom() - 29.0f, r.getWidth() + 12.0f, 13.0f), juce::Justification::centred, false);
     }
     g.setColour (kTextDim); g.setFont (mono (8.0f));
-    g.drawText ("DRAG AN ARCH TO CHANGE THE ORDER . CLICK IT TO SWITCH IT OFF", pad.withTrimmedTop (pad.getHeight() - 14.0f), juce::Justification::centred, false);
+    const auto u = use();
+    const char* const say = u.journey() ? "THE JOURNEY ON THE EXTRAS PAGE IS MOVING THE INTENSITY" : typed.getParam (pIntensity) <= 0.0f ? "INTENSITY IS AT 0, SO YOU HEAR ONLY YOUR OWN SOUND" : "DRAG AN ARCH TO CHANGE THE ORDER . CLICK IT TO SWITCH IT OFF OR ON";
+    g.drawText (say, pad.withTrimmedTop (pad.getHeight() - 14.0f), juce::Justification::centred, false);
 }
 
 //==============================================================================
@@ -226,8 +227,8 @@ void Chantry2Console::drawJourney (juce::Graphics& g, juce::Rectangle<float> r) 
     const auto lit = dark ? sk::slate::emberHi : kLit;
     const int mode = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pJMode)));
     g.setColour (kTextDim); g.setFont (mono (9.5f));
-    g.drawText (">> INTENSITY . " + juce::String (kJourneyNames[mode]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
-    const auto a = r.reduced (12.0f, 22.0f).withTrimmedBottom (2.0f);
+    g.drawText (">> INTENSITY . " + juce::String (mode == 0 ? "THE JOURNEY IS OFF" : mode == 1 ? "STARTS ON PLAY" : "STARTS ON EACH NOTE"), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    const auto a = r.reduced (12.0f, 22.0f).withTrimmedBottom (2.0f).withTrimmedRight (22.0f);
     for (int i = 0; i <= 4; ++i)
     {
         const float y = a.getBottom() - a.getHeight() * (float) i / 4.0f;
@@ -243,14 +244,8 @@ void Chantry2Console::drawJourney (juce::Graphics& g, juce::Rectangle<float> r) 
     if (mode != 0) { g.setColour (kText.withAlpha (0.5f)); g.fillRect (xx - 0.5f, a.getY(), 1.0f, a.getHeight()); }
     sk::slate::halo (g, { xx, Y (now) }, 12.0f, lit, 0.5f); g.setColour (lit); g.fillEllipse (xx - 4.0f, Y (now) - 4.0f, 8.0f, 8.0f);
     g.setColour (kTextDim); g.setFont (mono (8.0f));
-    g.drawText ("100", a.reduced (3.0f, 1.0f), juce::Justification::topRight, false);
+    g.drawText ("100", a.withX (a.getRight() + 4.0f).withWidth (24.0f).translated (0.0f, -4.0f), juce::Justification::topLeft, false); g.drawText ("0", a.withX (a.getRight() + 4.0f).withWidth (24.0f).translated (0.0f, 4.0f), juce::Justification::bottomLeft, false);   // beside the picture, clear of the line
     g.drawText (juce::String (juce::roundToInt (typed.getParam (pJBars))) + " BARS", a.reduced (3.0f, 1.0f), juce::Justification::bottomRight, false);
-}
-
-sk::con::Key* Chantry2Console::cycleKey (int param, juce::Rectangle<int> b)
-{
-    auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { sk::slate::pickChoice (typed, param, cycles); }, typed.paramHelp (param) + " Click to choose.");
-    cycles.push_back ({ k, param }); markChoice (k, param); return k;
 }
 
 //==============================================================================
@@ -346,43 +341,48 @@ void Chantry2Console::drawTrace (juce::Graphics& g, juce::Rectangle<float> r) co
 void Chantry2Console::tick()
 {
     clock += 1.0 / 30.0;
+    if (crowdKey != nullptr) { const bool want = getPage() == 2 && typed.getParam (pCrowd) < 0.5f; if (crowdKey->isVisible() != want) crowdKey->setVisible (want); }
     if (typed.copyView (view)) haveView = true;
     std::rotate (inTrace.begin(), inTrace.begin() + 1, inTrace.end()); std::rotate (outTrace.begin(), outTrace.begin() + 1, outTrace.end());
     inTrace.back() = haveView ? view.inLevel : 0.0f; outTrace.back() = haveView ? view.outLevel : 0.0f;
     { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     if (haveView) { for (auto* v : { &trCrowd, &trMenace, &trOut }) if (v->size() >= 240) v->erase (v->begin()); trCrowd.push_back (view.crowdN); trMenace.push_back (view.menace); trOut.push_back (view.crowdOut); }
     if (getPage() != 0) repaint();
-    for (auto& c : cycles)
-    {
-        const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
-        const juce::String t = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
-        if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
-    }
     auto put = [] (Key* k, const juce::String& t) { if (k != nullptr && k->text != t) { k->text = t; k->repaint(); } };
+    { const int j = juce::roundToInt (typed.getParam (pJMode)); put (journeyKey, j == 0 ? "OFF" : j == 1 ? "STARTS ON PLAY" : "STARTS ON EACH NOTE"); }
+    const auto u = use();
     for (int k = 0; k < kPlaces; ++k)
     {
         const int f = fxAt (k);
         put (fxKeys[(size_t) k], (f >= 0 ? juce::String (kFxNames[f]).toUpperCase() : juce::String ("EMPTY")) + "  ...");
-        put (moveKeys[(size_t) k], f < 0 ? juce::String ("-") : (juce::roundToInt (typed.getParam (fxParam (f, oMove))) == mFollows ? juce::String ("FOLLOWS") : juce::String (kMoveNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (fxParam (f, oMove))))]).toUpperCase()));
+        const int mv = f < 0 ? 0 : juce::jlimit (0, 3, u.move (k));
+        put (moveKeys[(size_t) k], f < 0 ? juce::String ("-") : mv == mFollows || (mv == mAnswers && ! u.before (k)) ? juce::String ("FOLLOWS") : juce::String (kMoveNames[mv]).toUpperCase());   // (with no effect before it, Answers hears your sound: it follows)
     }
 }
 
 //==============================================================================
 Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry", "Four effects in a row", kW, kH), typed (p)
 {
-    // the dice on the glass take RND's place, so its key is the dice's UNDO; MAIN and EXTRAS stay where every console has them
-    randKey.text = "UNDO"; randKey.font = 7.5f; randKey.onClick = [this] { undoDice(); }; randKey.onRightClick = nullptr;
-    randKey.setTooltip ("Takes back the last roll or nudge. Click again to have it back.");
+    // the dice on the glass take RND's place, and UNDO at the foot takes everything back, so the preset's name gets RND's room
+    randKey.setVisible (false);
+    nextKey.setBounds (476, 20, 32, 28); presetScreen.setBounds (272, 19, 200, 30);
 
     //==========================================================================
     // the glass: KEY, SCALE, BREATH | ROLL, NUDGE, DISTANCE; the row in the middle
     panel ({ 20, 64, 860, 216 });
     glass (kGlass, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawRow (g, pad); });
-    choiceCell (cellRect (kGlass, false, 0), "KEY", pKey);
-    choiceCell (cellRect (kGlass, false, 1), "SCALE", pScale);
-    choiceCell (cellRect (kGlass, false, 2), "BREATH", pBreath);
-    actionCell (cellRect (kGlass, true, 0), "DICE", [] { return juce::String ("ROLL"); }, [] { return juce::String ("NEW EFFECTS"); }, [] { return true; }, [this] { dice (false); }, "Rolls new effects into every place that is not locked. UNDO at the top takes it back.");
-    actionCell (cellRect (kGlass, true, 1), "DICE", [] { return juce::String ("NUDGE"); }, [] { return juce::String ("A VARIATION"); }, [] { return true; }, [this] { dice (true); }, "Keeps the effects and moves their dials a little: a variation of the same sound, for takes that should not repeat. UNDO at the top takes it back.");
+    // each is greyed while nothing uses it, and its foot says what would
+    auto cell = [this] (int row, const char* top, int param, std::function<bool()> used, const char* needs)
+    {
+        choiceCell (cellRect (kGlass, false, row), top, param, [used] { return ! used(); });
+        glassCells.back().bot = [used] { return juce::String (used() ? "CLICK TO CHOOSE" : ""); };
+        GlassCell why; why.r = cellRect (kGlass, false, row); why.bot = [used, needs] { return juce::String (used() ? "" : needs); }; addCell (std::move (why), false);   // the reason stays readable
+    };
+    cell (0, "KEY", pKey, [this] { return use().key(); }, "STRINGS ONLY");
+    cell (1, "SCALE", pScale, [this] { return use().scale(); }, "STRINGS OR HARMONY");
+    cell (2, "BREATHES EVERY", pBreath, [this] { return use().breath(); }, "FOR MOVE: BREATHES");
+    actionCell (cellRect (kGlass, true, 0), "DICE", [] { return juce::String ("ROLL"); }, [] { return juce::String ("NEW EFFECTS"); }, [] { return true; }, [this] { dice (false); }, "Rolls new effects into every place whose DICE LOCK is off. UNDO at the foot takes it back.");
+    actionCell (cellRect (kGlass, true, 1), "DICE", [] { return juce::String ("NUDGE"); }, [] { return juce::String ("SMALL CHANGES"); }, [] { return true; }, [this] { dice (true); }, "Keeps the effects and moves their dials a little: a variation of the same sound, for takes that should not repeat. UNDO at the foot takes it back.");
     valueCell (cellRect (kGlass, true, 2), "DISTANCE", pGDist)->rnd = false;
     const auto padW = padRect (kGlass).toFloat();
     for (int k = 0; k < kPlaces; ++k)
@@ -411,14 +411,15 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
     {
         const int x = 20 + kCardStep * k, y = kCardY;
         card (juce::Rectangle<int> (x, y, kCardW, kCardH).toFloat(), kNumerals[k]);
-        auto* lk = key ("LOCK", { x + 74, y + 5, 40, 18 }, 7.5f, [this, k] { return typed.getParam (pLock0 + k) > 0.5f; }, [this, k] { flip (typed.info (pLock0 + k).id); }, typed.paramHelp (pLock0 + k)); juce::ignoreUnused (lk);
-        key ("ON", { x + 118, y + 5, 38, 18 }, 7.5f, [this, k] { return fxAt (k) >= 0 && placeOn (k); }, [this, k] { flip (typed.info (pOn0 + k).id); }, typed.paramHelp (pOn0 + k));
+        auto* lk = key ("DICE LOCK", { x + 46, y + 5, 68, 18 }, 7.5f, [this, k] { return typed.getParam (pLock0 + k) > 0.5f; }, [this, k] { flip (typed.info (pLock0 + k).id); }, typed.paramHelp (pLock0 + k)); juce::ignoreUnused (lk);
+        auto* onKey = key ("ON", { x + 118, y + 5, 38, 18 }, 7.5f, [this, k] { return fxAt (k) >= 0 && placeOn (k); }, [this, k] { flip (typed.info (pOn0 + k).id); }, typed.paramHelp (pOn0 + k));
+        onKey->enabledIf = [this, k] { return fxAt (k) >= 0; };
         fxKeys[(size_t) k] = key ({}, { x + 8, y + 27, 148, 26 }, 11.0f, [] { return false; }, [this, k] { effectMenu (k, fxKeys[(size_t) k]); }, typed.paramHelp (pPlace0 + k));
         auto one = [this, k] (int o, const char* nm, juce::Rectangle<int> b, std::function<juce::String()> lbl)
         {
             auto* d = dial (fxParam (std::max (0, fxAt (k)), o), nm, b);
             d->pick = [this, k, o] { const int f = fxAt (k); return f < 0 ? -1 : fxParam (f, o); };
-            d->pickLabel = std::move (lbl); d->enabledIf = [this, k] { return fxAt (k) >= 0; }; d->greyOn = [this, k] { return fxAt (k) < 0 || ! placeOn (k); };
+            d->pickLabel = std::move (lbl); d->enabledIf = [this, k] { return fxAt (k) >= 0; }; d->greyOn = [this, k, o] { const auto u = use(); return o == oAmount ? ! u.amount (k) : ! u.plays (k); };
             return d;
         };
         one (oAmount, "Amount", { x + 32, y + 57, 100, 88 }, [] { return juce::String ("Amount"); });
@@ -432,16 +433,19 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
             const int f = fxAt (k); if (f < 0) return; const int prm = fxParam (f, oMove), cur = juce::roundToInt (typed.getParam (prm));
             const juce::Component::SafePointer<Chantry2Console> safe (this);  // taken here: MSVC reads `this` in an init-capture of a nested lambda as the lambda itself
             juce::PopupMenu m; m.addSectionHeader ("WHAT MOVES THE AMOUNT");
-            static const char* const say[4] = { "Still", "Breathes, in time with the song", "Follows the sound: more when it is loud", "Answers: more when the effect before it is loud" };
-            for (int i = 0; i < 4; ++i) m.addItem (i + 1, say[i], true, i == cur);
+            static const char* const say[4] = { "Still: nothing moves it", "Breathes: a slow rise and fall, in time with the song", "Follows the sound: more when your sound is loud", "Answers: more when the effect before it is loud" };
+            const bool before = use().before (k); const int shown = cur == mAnswers && ! before ? (int) mFollows : cur;
+            for (int i = 0; i < 4; ++i) m.addItem (i + 1, i == mAnswers && ! before ? "Answers: needs an effect before this one" : say[i], i != mAnswers || before, i == shown);
             m.setLookAndFeel (&getLookAndFeel());
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (moveKeys[(size_t) k]), [safe, prm] (int r) { if (r > 0 && safe != nullptr) safe->typed.setParamFromUi (prm, (float) (r - 1)); });
         }, typed.paramHelp (fxParam (0, oMove)));
+        moveKeys[(size_t) k]->dimIf = [this, k] { return ! use().plays (k); };
+        moveKeys[(size_t) k]->prefix = "MOVE: ";                                   // the key alone said only STILL
         // how far it moves: a small value window beside the key
         auto amtIdx = [this, k] { const int f = fxAt (k); return fxParam (f < 0 ? 0 : f, oMoveAmt); };
         screen ({ x + 104, y + 223, 52, 22 }, [this, k, amtIdx] (juce::Graphics& g, juce::Rectangle<float> r)
         {
-            const int f = fxAt (k); const bool used = f >= 0 && typed.getParam (fxParam (f, oMove)) > 0.5f; const float v = typed.getParam (amtIdx());
+            const bool used = use().moves (k); const float v = typed.getParam (amtIdx());
             if (used) { g.setColour ((dark ? sk::slate::emberHi : kLit).withAlpha (0.18f)); g.fillRect (r.withWidth (r.getWidth() * v * 0.01f)); }
             g.setColour (used ? kText : kTextDim.withAlpha (0.5f)); g.setFont (mono (9.0f)); g.drawText (used ? juce::String (juce::roundToInt (v)) + " %" : juce::String ("-"), r, juce::Justification::centred, false);
         });
@@ -454,12 +458,17 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
     {
         const int x = 20 + kCardStep * 4, y = kCardY;
         card (juce::Rectangle<int> (x, y, kCardW, kCardH).toFloat(), "ALL FOUR");
-        dial (pIntensity, "Intensity", { x + 14, y + 26, 136, 126 });
-        dial (pDuck, "Duck", { x + 32, y + 156, 100, 88 });
+        auto* in = dial (pIntensity, "Intensity", { x + 14, y + 26, 136, 126 });
+        in->greyOn = [this] { return ! use().intensity(); };
+        in->pick = [] { return (int) pIntensity; }; in->pickLabel = [this] { return juce::String (use().journey() ? "Moved by the Journey" : "Intensity"); };
+        in->shownValue = [this] { return use().journey() && haveView ? view.intensity : typed.getParam (pIntensity); };      // while the Journey moves it, the dial shows where it is
+        in->valueText = [this, in] { return skc::formatValue (typed.info (pIntensity), in->shownValue()); };
+        dial (pDuck, "Duck", { x + 32, y + 156, 100, 88 })->greyOn = [this] { return ! use().duck(); };
     }
     // the foot: the Ceiling and the Output
-    footFaders (-1, pOutput);
-    fader (pCeiling, "CEILING", { 32, 552, 380, 32 }, 56.0f)->rnd = false;
+    footFaders (-1, pOutput, 548, 80);
+    undoKeys ({ 384, 556, 62, 24 }, { 454, 556, 62, 24 });
+    fader (pCeiling, "CEILING", { 32, 552, 328, 32 }, 56.0f)->rnd = false;
 
     //==========================================================================
     // EXTRAS. The glass: Low Cut, High Cut, Rear | Early, Diffusion, Duck release; what the effects keep and the first echoes. Under it the journey.
@@ -475,23 +484,41 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
             g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (pad.getX() + split, pad.getY() + 8.0f, 1.0f, pad.getHeight() - 16.0f);
             drawEarly (g, pad.withTrimmedLeft (split + 1.0f).reduced (2.0f, 2.0f));
         });
-        valueCell (cellRect (G, false, 0), "LOW CUT", pLowCut);
-        valueCell (cellRect (G, false, 1), "HIGH CUT", pHighCut);
-        valueCell (cellRect (G, false, 2), "REAR", pRearLvl);
-        valueCell (cellRect (G, true, 0), "EARLY", pEarly);
-        valueCell (cellRect (G, true, 1), "DIFFUSION", pDiffuse);
-        valueCell (cellRect (G, true, 2), "DUCK REL", pDuckRel);
+        valueCell (cellRect (G, false, 0), "LOW CUT", pLowCut, [this] { return ! use().tone(); });
+        valueCell (cellRect (G, false, 1), "HIGH CUT", pHighCut, [this] { return ! use().tone(); });
+        valueCell (cellRect (G, false, 2), "REAR (SURROUND)", pRearLvl, [this] { return typed.getTotalNumOutputChannels() < 6; });
+        valueCell (cellRect (G, true, 0), "FIRST ECHOES", pEarly);
+        valueCell (cellRect (G, true, 1), "DIFFUSION", pDiffuse, [this] { return ! use().anyPlays(); });
+        valueCell (cellRect (G, true, 2), "DUCK RELEASE", pDuckRel, [this] { return ! use().duckRelease(); });
     }
-    card ({ 20, 352, 860, 188 }, "JOURNEY");
+    card ({ 20, 352, 860, 188 }, "THE JOURNEY: INTENSITY THAT MOVES BY ITSELF");
     screen ({ 28, 374, 462, 158 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawJourney (g, r); });
-    cycleKey (pJMode, { 502, 376, 366, 28 });
-    dial (pJFrom, "From", { 502, 418, 84, 104 }); dial (pJTo, "To", { 596, 418, 84, 104 }); dial (pJBars, "Time", { 690, 418, 84, 104 }); dial (pJCurve, "Curve", { 784, 418, 84, 104 });
-    fader (pCeiling, "CEILING", { 32, 552, 380, 32 }, 56.0f)->rnd = false;
+    journeyKey = key ({}, { 502, 376, 366, 28 }, 9.5f, [this] { return use().journey(); }, [this]
+    {
+        juce::PopupMenu m; const int cur = juce::roundToInt (typed.getParam (pJMode)); const juce::Component::SafePointer<Chantry2Console> safe (this);
+        static const char* const say[3] = { "Off: the Intensity dial sets it", "Starts on Play: when the song starts", "Starts on each note: at each new note or hit in your sound" };
+        for (int i = 0; i < 3; ++i) m.addItem (i + 1, say[i], true, i == cur);
+        m.setLookAndFeel (&getLookAndFeel());
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (journeyKey), [safe] (int r) { if (r > 0 && safe != nullptr) safe->typed.setParamFromUi (pJMode, (float) (r - 1)); });
+    }, typed.paramHelp (pJMode) + " Click to choose.");
+    journeyKey->prefix = "JOURNEY: "; markChoice (journeyKey, pJMode);
+    {   // Manual: the journey is off, so its four dials are greyed
+        auto manual = [this] { return juce::roundToInt (typed.getParam (pJMode)) == 0; };
+        dial (pJFrom, "From", { 502, 418, 84, 104 })->greyOn = manual; dial (pJTo, "To", { 596, 418, 84, 104 })->greyOn = manual;
+        dial (pJBars, "Time", { 690, 418, 84, 104 })->greyOn = manual; dial (pJCurve, "Curve", { 784, 418, 84, 104 })->greyOn = manual;
+    }
+    fader (pCeiling, "CEILING", { 32, 552, 328, 32 }, 56.0f)->rnd = false;
 
     //==========================================================================
     // GAME. The crowd and the menace
     beginPage (2);
     gameBand (pMenace, "Menace");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
+    // Menace turns the crowd hostile: with no crowd the dial is greyed and says so, and one key brings voices in
+    auto alone = [this] { return typed.getParam (pCrowd) < 0.5f; };
+    for (auto& d : dials) if (d->currentIndex() == pMenace) d->greyOn = alone;
+    crowdKey = key ("NO CROWD YET: ADD 6 VOICES", { 330, 112, 236, 22 }, 9.0f, [] { return false; }, [this] { typed.setParamFromUi (pCrowd, 6.0f); },
+                    "Menace works on the crowd, and there are no voices in it yet. This brings in six; CROWD below sets how many.");
+    crowdKey->screenStyle = true;
     {
         const juce::Rectangle<int> G (30, 206, 840, 190);
         panel ({ 20, 198, 860, 206 });
@@ -503,17 +530,17 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
             drawTrace (g, pad.withTrimmedLeft (split + 1.0f).reduced (2.0f, 2.0f));
         });
         valueCell (cellRect (G, false, 0), "CROWD", pCrowd);
-        valueCell (cellRect (G, false, 1), "LEVEL", pCrowdLvl);
-        choiceCell (cellRect (G, false, 2), "VOICES", pCrowdType);
-        valueCell (cellRect (G, true, 0), "SCATTER", pCrowdScatter);
-        valueCell (cellRect (G, true, 1), "DETUNE", pCrowdDetune);
-        valueCell (cellRect (G, true, 2), "MENACE", pMenace);
+        valueCell (cellRect (G, false, 1), "LEVEL", pCrowdLvl, alone);
+        choiceCell (cellRect (G, false, 2), "KIND OF VOICE", pCrowdType, alone);
+        valueCell (cellRect (G, true, 0), "SCATTER", pCrowdScatter, alone);
+        valueCell (cellRect (G, true, 1), "DETUNE", pCrowdDetune, alone);
+        valueCell (cellRect (G, true, 2), "MENACE", pMenace, alone);
     }
     card ({ 20, 412, 560, 128 }, {});
     screen ({ 28, 420, 544, 114 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawVoice (g, r); });
     card ({ 588, 412, 292, 128 }, "EVERY SPEAKER");
     screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
-    fader (pCeiling, "CEILING", { 32, 552, 380, 32 }, 56.0f)->rnd = false;
+    fader (pCeiling, "CEILING", { 32, 552, 328, 32 }, 56.0f)->rnd = false;
     beginPage (0);
 
    #if CHANTRY2_PLATES

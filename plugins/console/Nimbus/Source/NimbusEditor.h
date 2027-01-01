@@ -3,7 +3,8 @@
 #include "NimbusProcessor.h"
 #include "SkGameKit.h"
 
-// Nimbus's window (1.16.0, the path pad): a low glass with the buffer as a picture (oldest sound on the left, newest on the right), every grain drawn
+// Nimbus's window. MAIN (1.27.0) is the simple page: the buffer, five dials (NimbusSimple.h), Freeze, Mode and Trigger. ALL CONTROLS is the full page:
+// (1.16.0, the path pad): a low glass with the buffer as a picture (oldest sound on the left, newest on the right), every grain drawn
 // where it is reading and the scan marker for Position (drag across it: left and right is Position, up and down is Size), between the Mode, Position,
 // Size and Pitch, Density, Quality cells; under it tall cards for the cloud, the mode, the buffer and the reverb with a picture of its decay.
 class NimbusConsole : public sk::con::Console
@@ -16,6 +17,16 @@ public:
 
 private:
     class Hit;
+    // the line under a simple-page dial: what turning it does, in the words for the mode now
+    struct Caption : juce::Component
+    {
+        std::function<juce::String()> say; juce::String shown;
+        Caption() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override { sk::con::caption (g, say(), getLocalBounds().toFloat(), sk::con::kInk, juce::Justification::centred); }
+    };
+    bool wantsAll() const;                                   // did this project last have ALL CONTROLS open?
+    void showAll (bool all);
+    std::vector<std::unique_ptr<Caption>> captions;
     void drawMain (juce::Graphics& g, juce::Rectangle<float> r, bool compact = false);
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
@@ -44,7 +55,6 @@ private:
     NimbusProcessor& typed;
     nmb::Dsp::View view {};
     bool haveView = false;
-    sk::con::Screen* mainScreen = nullptr;
     sk::con::Screen* statusScreen = nullptr;
     sk::con::Screen* hexScreen = nullptr;
     sk::con::Screen* revScreen = nullptr;

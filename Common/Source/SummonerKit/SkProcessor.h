@@ -186,6 +186,7 @@ namespace sk
         virtual bool isUserPreset (int index) const = 0;
         virtual void applyPreset (int index) = 0;
         virtual int getPresetIndex() const = 0;
+        virtual void showPreset (int index) { juce::ignoreUnused (index); }   // the preset named in the window, its values left alone (Undo)
         virtual bool presetIsEdited() const = 0;
         // Opt-in (Traits `static const char* presetGroups()`, one letter per factory preset): the group a factory preset is shown under in the
         // preset menu ('-' above the groups, 'M' Music, 'P' Post and mix, 'G' Game and design; SkPresetMenu.h). 0 = not grouped.
@@ -1444,6 +1445,12 @@ namespace sk
         int presetLoads() const { return presetCount.load(); }
 
         int getPresetIndex() const override { return currentPreset.load(); }
+        void showPreset (int index) override
+        {
+            if (! juce::isPositiveAndBelow (index, numPresets()) || index == currentPreset.load()) return;
+            currentPreset.store (index);
+            currentUserName = isUserPreset (index) ? userNames[index - numFactoryPresets()] : juce::String();
+        }
 
         //======================================================================
         // Two sides (opt-in, see TwoSides)

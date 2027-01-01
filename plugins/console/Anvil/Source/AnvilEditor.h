@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AnvilProcessor.h"
+#include "AnvilLive.h"
 #include "SkConsole.h"
 #include "SkGameKit.h"
 
@@ -22,6 +23,16 @@ public:
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
 
 private:
+    // two short lines under a dial of EXTRAS: what turning it does
+    struct Caption : juce::Component
+    {
+        juce::String a, b;
+        Caption (const char* one, const char* two) : a (one), b (two) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override { auto r = getLocalBounds().toFloat(); sk::con::caption (g, a, r.withHeight (12.0f), sk::con::kInk, juce::Justification::centred); sk::con::caption (g, b, r.withTrimmedTop (12.0f).withHeight (12.0f), sk::con::kInk, juce::Justification::centred); }
+    };
+    std::vector<std::unique_ptr<Caption>> captions;
+    anv::Live live() const { return anv::liveNow ([this] (int i) { return typed.getParam (i); }); }
+    std::function<bool()> idle (int param) const { return [this, param] { return ! lives.can (param); }; }      // greyed: it changes nothing just now (AnvilLive.h)
     void drawScope (juce::Graphics& g, juce::Rectangle<float> r);
     void drawMini (juce::Graphics& g, juce::Rectangle<float> r, int band);
     void drawMap (juce::Graphics& g, juce::Rectangle<float> r);
@@ -40,6 +51,9 @@ private:
     AnvilProcessor& typed;
     anv::Dsp::View view {};
     bool haveView = false;
+    anv::Live lives { [] (int i) { return anv::kParams[i].def; } };        // refreshed in tick()
+    std::vector<std::pair<juce::Component*, int>> idleFaders;
+    int mapRow = 0;                                                         // GAME: the row whose four lines the graph draws
     static constexpr int kHist = 360;
     float histG[4][kHist] {}, histH[4][kHist] {};
     int histPos = 0;

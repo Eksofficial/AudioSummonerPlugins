@@ -1,10 +1,11 @@
 #pragma once
 
 // Prism 4.0's window, a Pillars console of three pages.
-// One switch, DRAWN or TERRAIN, in the same place on MAIN and EXTRAS, says what makes the echoes; the glass only shows the one in charge.
-//   MAIN    the sixteen echoes on a time line, and under it one lane at a time to draw (time, level, pitch, filter, place), or the ground and
+// One switch, DRAW or DROP A STONE, under the glass of every page that has one, says what makes the echoes; the glass only shows the one in charge.
+//   MAIN    (4.3) the glass and five dials with a plain line under each (PrismSimple.h); ALL CONTROLS opens the full page, < SIMPLE comes back.
+//   ALL CONTROLS  the sixteen echoes on a time line, and under it one lane at a time to draw (time, level, pitch, filter, place), or the ground and
 //           the falling stone with the pitch and filter lanes.
-//   EXTRAS  the ground again with the stone's own controls, or Cast (a recording's rhythm fills the drawing in); shatter, surfaces and space.
+//   STONE   the ground again with the stone's own controls, or Cast (a recording's rhythm fills the drawing in); shatter, surfaces and space.
 //   GAME    the game dial and Distance, your sound and its eight variations, what counts as a hit, no two the same, ducking.
 
 #include "PrismProcessor.h"
@@ -47,7 +48,25 @@ public:
 private:
     class Pad;                                       // the mouse on a glass: forwards to the functions below
 
+    // the line under a dial of the simple page: what turning it does just now
+    struct Caption : juce::Component
+    {
+        std::function<juce::String()> say; juce::String shown;
+        Caption() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override { sk::con::caption (g, say(), getLocalBounds().toFloat(), sk::con::kInk, juce::Justification::centred); }
+    };
+    std::vector<std::unique_ptr<Caption>> captions;
+    bool wantsAll() const;                           // did this project last have ALL CONTROLS open?
+    void showAll (bool all);
+
+    void buildSimple();
     void buildMain();
+    void mainPad (juce::Rectangle<int> at);
+    void laneRow (int x, int y, int w, int step, float font);
+    void shapeMenu (juce::Component& at);
+    juce::String shapeName (int i) const;            // the ready-made shapes of what the glass shows
+    static juce::String groundName (int i);
+    void clearEchoes() { typed.setParamFromUi (prm::pPurge, 1.0f); purgeTicks = 8; }
     void buildExtras();
     void buildGame();
 
@@ -61,7 +80,7 @@ private:
     void refreshPattern();
     prm::Lanes lanes() const;
     void setLanes (const prm::Lanes& l, bool time, bool level, bool pitch, bool filter, bool place);
-    void sourceSwitch();                             // DRAWN / TERRAIN, on MAIN and on EXTRAS
+    void sourceSwitch (int x, int y, int w0, int w1, float font);   // DRAW / DROP A STONE, on both main pages and on STONE
     void shape (int i);                              // the seven keys under MAIN's glass
     void setGround (int i);                          // a ground to start from
     void castKey (int i);                            // the keys under EXTRAS' glass in Drawn
@@ -143,7 +162,7 @@ private:
     juce::String msg; int msgTicks = 0, lastCaptures = -1, lastMem = -1, purgeTicks = 0;
     juce::uint32 lastSeed = 0; bool exportOpen = false, dragging = false;
 
-    std::array<sk::con::Key*, 5> laneKeys {};
+    std::vector<sk::con::Key*> timeKeys;             // TIME, which says GROUND while the stone falls
     std::array<sk::con::Key*, 7> shapeKeys {};
     std::array<sk::con::Key*, 7> groundKeys {};
     std::vector<std::unique_ptr<juce::Component>> pads;

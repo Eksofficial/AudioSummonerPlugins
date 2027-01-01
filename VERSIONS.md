@@ -91,13 +91,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.7.1 |
 | | | Reach | 2.0.0 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 4.2.0 |
-| | | Vane | 1.27.0 |
-| | | Chantry 2 | 2.2.0 |
+| | | Prism | 4.3.0 |
+| | | Vane | 1.28.0 |
+| | | Chantry 2 | 2.3.0 |
 | | | Chantry (retired) | 1.31.0 |
 | | | Chisel | 1.31.0 |
-| | | Nimbus | 1.26.0 |
-| | | Anvil | 1.22.0 |
+| | | Nimbus | 1.27.0 |
+| | | Anvil | 1.23.0 |
 | | | Warden | 1.12.0 |
 | | | Fray | 1.16.0 |
 | | | Vault | 1.17.0 |
@@ -147,6 +147,25 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Anvil 1.23.0, Chantry 2 2.3.0, Nimbus 1.27.0, Prism 4.3.0, Vane 1.28.0 (2027-01-01): easier to use
+Sounds and saved sessions are as before.
+- **All five: UNDO and REDO** at the foot of every page, for any change made in the window (dials, keys, drawing, presets, dice and RND). Solo, Listen and the Export settings are left alone.
+- **Nimbus and Vane** no longer open marked as edited: their first preset now matches what a new one loads with.
+- **Nimbus and Vane:** keys that said only Off, Still or All now say what they set (MOVE, PULSE, HIT, NOTES; MOVES).
+- **Anvil:** a map under the graph shows where the three crossovers fall.
+- **Vane:** EXPORT is on the room on MAIN too. Speakers the track does not have, and the Orbit's and Follow's controls while they do nothing, are greyed.
+- **Prism:** ducking, the echoes' level and the limiter moved from GAME to a DUCKING key on MAIN. No more blank keys on that second page.
+- **Chantry:** with no crowd, Menace is greyed and one key adds six voices. The Journey dials are greyed in Manual, as are the other controls that do nothing just then. The dice's UNDO is now the general one at the foot.
+- **Vane:** the card under the room draws the filter's shape (kind, mode, cutoff, resonance and phase; Drive is not in it), in place of the text readout.
+- **Anvil:** each band's Depth dial is now called Amount (the dial only: projects and automation are unchanged).
+- **Chantry:** the four move keys say MOVE: STILL and so on. **Prism:** the EXTRAS button is now STONE.
+- **Nimbus:** MAIN is now a simple page: five big dials that follow the mode, with Freeze, Mode and Trigger. ALL CONTROLS opens every dial, and a project remembers which you had open. Presets are unchanged.
+- **Anvil:** plain names on every page (Drive Follows, Saturator Mix, Most Change, Lift Floor, Hit Reaction, Hit Length, Keep Lows Tight), with a line under each fine-tuning dial. Controls that can do nothing just now are greyed, each band says why it is idle, and the GAME page says what to do and graphs the row you click. Projects and automation are unchanged.
+- **Chantry:** every control that can do nothing just then is greyed, and most say why. Plainer names: Breathes Every, Dice Lock, Repeats, Pitch Step, and "Journey: Off" in place of "Manual". Three parameter names in the DAW follow; IDs are unchanged, so projects open and sound as before. Broken Hymn's Stutter now says Follows, which sounds the same there.
+- **Prism:** MAIN is now a simple page: the glass and five big dials that follow what makes the echoes, with Freeze, Tempo Sync and Clear Echoes. ALL CONTROLS opens every dial, and a project remembers which you had open. Plainer words (Draw and Drop a Stone for Drawn and Terrain, Rhythm for Cast, Clear for Purge, Any Note for Free), and more controls are greyed while they can do nothing.
+- **Vane:** plain words on every page (Filter: Smooth, Warm, Ringing, Vowels; Lets Through: Lows, Highs and so on). A NOW screen says in sentences what the filter is doing. Controls that can do nothing just then are greyed, and EXPORT warns when the Orbit is at 0.
+- Kit (opt-in, the others unchanged): `Console::undoKeys`, `Key::prefix` and `Key::dimIf`.
+
 ### Chisel 1.31.0 (2026-12-31): a simpler window, and four new EQ features
 - **A new Chisel changes nothing.** The compressor is off until you, Learn or a preset switches it on, and the limiter is off until you choose it at the foot. A saved session keeps what it had.
 - **One window, three EQ jobs made plain:** LEARN, EQ, MAKE ROOM and COMP, each with its own switch. A node's box on the graph asks "Does it change with the sound?": NO, WHEN BAND IS LOUD or FOLLOWS A RING. The EQ that follows the whole track's level is "Overall level EQ" (it was "Loud EQ"). The Extras page is gone: its controls sit with what they change.

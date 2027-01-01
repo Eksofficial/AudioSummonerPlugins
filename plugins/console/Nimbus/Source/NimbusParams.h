@@ -153,7 +153,7 @@ namespace nmb
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Init Cloud",        { { pMix, 50 }, { pReverb, 20 } } },
+            { "Init Cloud",        { { pMix, 50 } } },                                          // (what a new Nimbus opens with)
             { "Soft Dust",         { { pPosition, 55 }, { pSize, 28 }, { pDensity, 38 }, { pTexture, 20 }, { pScatter, 40 }, { pSpread, 80 }, { pMix, 55 }, { pReverb, 35 }, { pWkTgt, 0 }, { pWkSpeed, 20 }, { pWkDepth, 30 }, { pFolAmt, 30 }, { pFolTgt, 0 }, { pRevTime, 3.94f }, { pRevDamp, 53 }, { pRevPre, 15 }, { pRevMod, 39 }, { pRvWidth, 85 }, { pRvDuck, 15 }, { pJitter, 5 }, { pFeedback, 8 }, { pL1Tgt, 0 }, { pL1Shape, 0 }, { pL1Rate, 0.13f }, { pL1Depth, 12 }, { pStability, 13 } } },
             { "Swarm",             { { pPosition, 30 }, { pSize, 12 }, { pDensity, 88 }, { pTexture, 42 }, { pScatter, 55 }, { pSpread, 100 }, { pMix, 70 }, { pReverb, 20 }, { pL1Tgt, 3 }, { pL1Shape, 4 }, { pL1Rate, 1.5 }, { pL1Depth, 40 }, { pMotion, 1 }, { pMotionRate, 55 }, { pJitter, 6 }, { pFeedback, 8 }, { pWkTgt, 0 }, { pWkSpeed, 20 }, { pWkDepth, 14 }, { pDistance, 90 }, { pStability, 16 } } },
             { "Glitch Rain",       { { pPosition, 62 }, { pSize, 6 }, { pDensity, 30 }, { pTexture, 85 }, { pScatter, 75 }, { pJitter, 25 }, { pSpread, 90 }, { pMix, 65 }, { pReverb, 28 }, { pWkTgt, 0 }, { pWkSpeed, 70 }, { pWkDepth, 50 }, { pTrig, 1 }, { pFolThr, -30 }, { pFeedback, 8 }, { pL1Tgt, 0 }, { pL1Shape, 0 }, { pL1Rate, 0.13f }, { pL1Depth, 12 }, { pStability, 13 } } },

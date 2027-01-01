@@ -17,6 +17,7 @@ summoner_add_plugin(Chantry2 Chn2 "Fx|Modulation|Delay|Reverb|Distortion"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChantryDice.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChantryParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChantryPresets.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ChantryUse.h
 )
 if(CHANTRY2_ASSETS)
     target_link_libraries(Chantry2 PRIVATE Chantry2Assets)

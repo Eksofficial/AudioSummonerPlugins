@@ -43,7 +43,7 @@ namespace chy
                 { 'M', make ("Jet Nave",            { { fSweep, 90, 0.12f, 75 }, { fReverb, 34, 2.6f, 35 } }) },
                 { 'M', make ("Bowed Halo",          { { fStrings, 72, 5.0f, 2 }, { fShimmer, 48, 8.0f, 50 } }, { 0, 9, 0 }) },
                 { 'M', make ("Bell Garden",         { { fStrings, 75, 6.0f, 0 }, { fEcho, 40, 4, 45 }, { fReverb, 28, 4.0f, 30 } }, { 0, 0, 3 }) },
-                { 'M', make ("Broken Hymn",         { { fStutter, 62, 3, 0, mAnswers, 40 }, { fChoir, 50, 6, 30 }, { fReverb, 45, 4.5f, 45 } }) },
+                { 'M', make ("Broken Hymn",         { { fStutter, 62, 3, 0, mFollows, 40 }, { fChoir, 50, 6, 30 }, { fReverb, 45, 4.5f, 45 } }) },
                 { 'M', make ("Slow Tide",           { { fFilter, 65, 420, 0, mBreathes, 80 }, { fChoir, 55, 7, 0 }, { fReverb, 40, 5.0f, 40 } }, { 0, 0, 0, 4 }) },
                 { 'M', make ("Grain Organ",         { { fGrains, 78, 180, 12 }, { fStrings, 45, 3.5f, 2 }, { fReverb, 35, 4.0f, 40 } }, { 0, 0, 3 }) },
                 { 'M', make ("Torn Vestments",      { { fDirt, 75, 7500, 65 }, { fSweep, 48, 0.4f, -60 }, { fEcho, 28, 2, 35 } }, { 0, 0, 0, 3, -1.5f }) },
