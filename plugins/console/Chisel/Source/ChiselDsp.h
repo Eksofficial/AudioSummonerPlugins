@@ -128,6 +128,17 @@ namespace rkn
         const double w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w);
         return norm ((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al);
     }
+    // 1.31.0: the low and high cut at 12, 24 or 48 dB per octave: one, two or four Butterworth sections. Resonance rings the sharpest section, by the same
+    // factor at every slope, so the peak at the corner is the same height whatever the slope. At 12 dB it is the filter it always was.
+    constexpr int kCutSections = 4;
+    inline int cutSections (float slope) { const int s = (int) (slope + 0.5f); return s <= 0 ? 1 : (s == 1 ? 2 : 4); }
+    inline double cutQ (int sections, int i, float ring)
+    {
+        if (sections == 1) return 0.7071 + 0.07 * ring;
+        static const double two[2] = { 0.54119610, 1.30656296 }, four[4] = { 0.50979558, 0.60134489, 0.89997622, 2.56291545 };
+        const double q = sections == 2 ? two[i] : four[i];
+        return i == sections - 1 ? q * (1.0 + 0.07 * ring / 0.7071) : q;
+    }
     inline Coef bandpass (double sr, double f, double q)                                        // constant 0 dB peak
     {
         const double w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w);
@@ -156,10 +167,12 @@ namespace rkn
             std::array<float, sk::SpecAnalyser::kCols> specIn {}, specOut {};   // the live spectrum, as Matterize draws it (SkSpectrum.h)
             std::array<float, sk::SpecAnalyser::kCols> specLearn {};             // the input for LEARN: the same columns, finer, untilted (ChiselSpec.h)
             std::array<float, kNodes> nodeLevel {}, nodeOffset {}; // each node's band level (dB) and what its dynamic adds now (dB)
+            std::array<float, kNodes> nodeThr {};                  // 1.31.0: the level each node moves above now (dB): the set one, or the one it found
             std::array<float, 8> carveCut {}, partner {}, own {};  // Carve: what is taken off each band (dB), what the other instance sends, what this one measures
             std::array<float, kHelpers> helperGain {};             // the Fix layer: what each helper takes off now (dB)
             std::array<float, 4> mbGr {}, mbLevel {}; int mbBands = 0;   // the multiband compressor: what each band takes off (dB) and its level (dB); 0 = single band
             float gr = 0.0f, inLevel = 0.0f, outLevel = 0.0f, lufs = -70.0f, autoMakeup = 0.0f;   // autoMakeup: what Auto Makeup adds now (dB)
+            bool limiting = false;                                  // 1.31.0: the limiter has turned something down in the last half second
             bool carveLive = false;
             // 1.15.0: the nodes as they are NOW (frequency, gain with the dynamic and Gale added, Q), whether a node follows the sound, how much of its gain is in (0..1.5) and how far its peak (or dip) sticks out (dB)
             std::array<float, kNodes> nodeF {}, nodeG {}, nodeQ {}, trkLevel {}, trkExcess {};
@@ -177,8 +190,8 @@ namespace rkn
         {
             double db = 0.0;
             for (int k = 0; k < kNodes; ++k) db += magDb (nodeCoef (v, k, sr, 0.0), f, sr);
-            if (v[pHP] > 21.0f) db += magDb (highpass (sr, v[pHP], 0.7071 + 0.07 * v[pHPRes]), f, sr);   // one 12 dB section, with its resonance
-            if (v[pLP] < 19990.0f) db += magDb (lowpass (sr, v[pLP], 0.7071 + 0.07 * v[pLPRes]), f, sr);
+            if (v[pHP] > 21.0f) { const int n = cutSections (v[pHPSlope]); for (int i = 0; i < n; ++i) db += magDb (highpass (sr, v[pHP], cutQ (n, i, v[pHPRes])), f, sr); }
+            if (v[pLP] < 19990.0f) { const int n = cutSections (v[pLPSlope]); for (int i = 0; i < n; ++i) db += magDb (lowpass (sr, v[pLP], cutQ (n, i, v[pLPRes])), f, sr); }
             return db;
         }
         // 1.29.0: the whole EQ as it is NOW, for the window: the nodes where they are (chasing, reacting, the Loud EQ), the low and high cut, the auto cuts
@@ -223,6 +236,7 @@ namespace rkn
         }
         static Coef nodeCoef (const float* v, int k, double sr, double dynDb)
         {
+            if (v[pOn (k)] < 0.5f) return {};
             const double f = v[pF (k)], g = v[pG (k)] + dynDb, q = v[pQ (k)];
             const int ty = std::clamp ((int) (v[pType (k)] + 0.5f), 0, 5);
             if (ty == tNotch) return notch (sr, f, std::max (0.3, q));
@@ -262,7 +276,8 @@ namespace rkn
         void reset()
         {
             for (auto& ch : eq) for (auto& b : ch) b.reset();
-            for (auto& b : hp) b.reset(); for (auto& b : lp) b.reset(); for (auto& b : scHp) b.reset();
+            for (auto& ch : hp) for (auto& b : ch) b.reset(); for (auto& ch : lp) for (auto& b : ch) b.reset(); for (auto& b : scHp) b.reset();
+            for (int k = 0; k < kNodes; ++k) { nodeMean[k] = 0.0; nodeHeardS[k] = 0.0; nodeThr[k] = cur[pDT (k)]; }
             for (auto& ch : carve) for (auto& b : ch) b.reset();
             for (auto& ch : an) for (auto& b : ch) b.reset();
             for (auto& ch : pw) for (auto& v : ch) v = 0.0;
@@ -270,6 +285,7 @@ namespace rkn
             for (auto& b : hDet) b.reset(); for (auto& c : hq) for (auto& b : c) b.reset();
             for (int h = 0; h < kHelpers; ++h) { hPw[h] = 0.0; hMean[h] = -120.0; hGain[h] = 0.0; hRaw[h] = 0.0; hAct[h] = false; } bPw = 0.0; aMean = -120.0; aMeanSeed = true;
             for (auto& l : lim) l.reset();
+            for (auto& b : hearBq) b.reset(); limHold = 0;
             la.reset(); laDet.reset(); laIn.reset();
             meter.reset(); specIn.reset(); specOut.reset(); specLearn.reset();
             grS = 0.0; grPrev = 0.0; pkEnv = 0.0; pkHold = 0; grMean = 0.0; mb.reset(); tick = 0; for (auto& v : nodeEnv) v = 0.0; for (auto& v : nodeOff) v = 0.0; for (auto& v : cutNow) v = 0.0; for (auto& v : cutWant) v = 0.0;
@@ -306,13 +322,17 @@ namespace rkn
         {
             auto ch = [] (float a) { return (int) (a + 0.5f); };
             if (ch (v[pEqMode]) != ch (raw[pEqMode]) || ch (v[pLook]) != ch (raw[pLook])) return true;
+            if (ch (v[pHPSlope]) != ch (raw[pHPSlope]) && (v[pHP] > 21.0f || raw[pHP] > 21.0f)) return true;
+            if (ch (v[pLPSlope]) != ch (raw[pLPSlope]) && (v[pLP] < 19990.0f || raw[pLP] < 19990.0f)) return true;
             const bool comp = v[pCompOn] > 0.5f && raw[pCompOn] > 0.5f;
             if (comp && (ch (v[pOrder]) != ch (raw[pOrder]) || ch (v[pMbMode]) != ch (raw[pMbMode]))) return true;
             for (int k = 0; k < kNodes; ++k)
             {
                 const int a = ch (raw[pType (k)]), b = ch (v[pType (k)]);
-                if (a == b) continue;
+                if (ch (raw[pOn (k)]) != ch (v[pOn (k)]) && (a > tHighShelf || std::abs (raw[pG (k)]) > 0.01f || raw[pD (k)] != 0.0f)) return true;   // switching a node that does something
                 const auto flat = [k] (const float* q, int ty) { return ty <= tHighShelf && std::abs (q[pG (k)]) < 0.01f && q[pD (k)] == 0.0f && q[pAllD] == 0.0f && q[pGale] == 0.0f; };
+                if (ch (v[pCh (k)]) != ch (raw[pCh (k)]) && ! (flat (raw, a) && flat (v, b))) return true;
+                if (a == b) continue;
                 if (! (flat (raw, a) && flat (v, b))) return true;
             }
             return false;
@@ -328,8 +348,9 @@ namespace rkn
             makeupDb = v[pMakeup]; autoOn = v[pAuto] > 0.5f; order = v[pOrder] > 0.5f ? 1 : 0; eqMode = std::clamp ((int) (v[pEqMode] + 0.5f), 0, 2);
             carveMode = std::clamp ((int) (v[pCarveMode] + 0.5f), 0, 2); carveSlot = std::clamp ((int) (v[pCarveSlot] + 0.5f), 0, 7); carveDepth = v[pCarveDepth] * 0.01;
             outG = sk::dbToLin (v[pOutput]);
-            ceilLin = sk::dbToLin (v[pCeiling]);
+            ceilLin = v[pCeiling] > -0.05f ? 1.0e12 : sk::dbToLin (v[pCeiling]);          // 0 dB: the limiter is off (it only delays)
             ceil();
+            hear = std::clamp ((int) (v[pHear] + 0.5f), 0, kNodes); keyOn = v[pKey] > 0.5f;
             const double aa = std::exp (-1.0 / (std::max (0.05, (double) v[pAttack]) * 0.001 * sr)), rr = std::exp (-1.0 / (std::max (1.0, (double) v[pRelease]) * 0.001 * sr));
             atkC = aa; relC = rr;
             holdN = (int) std::lround (0.013 * sr); pkRel = std::exp (-1.0 / (0.005 * sr)); mkK = 1.0 - std::exp (-1.0 / (1.0 * sr));
@@ -339,6 +360,16 @@ namespace rkn
             cv2Slot = std::clamp ((int) (v[pCv2Slot] + 0.5f), 0, 8) - 1; cv2Depth = v[pCv2Depth] * 0.01; cv3Slot = std::clamp ((int) (v[pCv3Slot] + 0.5f), 0, 8) - 1; cv3Depth = v[pCv3Depth] * 0.01;
             { static const double tau[3] = { 0.25, 0.1, 0.04 }; kPow = 1.0 - std::exp (-1.0 / (tau[std::clamp ((int) (v[pAnSpeed] + 0.5f), 0, 2)] * sr)); }
             dynAtk = std::max (0.001, (double) v[pDynAtk] * 0.001); dynRel = std::max (0.01, (double) v[pDynRel] * 0.001);
+            for (int k = 0; k < kNodes; ++k)
+            {
+                const int c = std::clamp ((int) (v[pCh (k)] + 0.5f), 0, 3);
+                if (c != nodeCh[k]) { nodeCh[k] = c; for (auto& ch : eq) ch[(size_t) k].reset(); }
+            }
+            {
+                const int h = cutSections (v[pHPSlope]), l = cutSections (v[pLPSlope]);
+                if (h != hpN) { hpN = h; for (auto& ch : hp) for (auto& b : ch) b.reset(); }
+                if (l != lpN) { lpN = l; for (auto& ch : lp) for (auto& b : ch) b.reset(); }
+            }
             { const double g = std::pow (10.0, tilt / 20.0); tiltLo = 1.0 / g; tiltHi = g; tiltK = std::exp (-6.283185307179586 * 1000.0 / sr); }
             std::memcpy (cur, v, sizeof cur);
             applyAll (cur);
@@ -348,7 +379,7 @@ namespace rkn
             {
                 const int ty = std::clamp ((int) (cur[pType (k)] + 0.5f), 0, 5);
                 const bool was = trkOnK[k];
-                trkOnK[k] = v[pTrk (k)] > 0.5f && (ty == tBell || ty == tNotch);
+                trkOnK[k] = v[pTrk (k)] > 0.5f && v[pOn (k)] > 0.5f && (ty == tBell || ty == tNotch);
                 if (trkOnK[k]) trkAny = true;
                 if (was && ! trkOnK[k] && snapped) { for (int q : { pF (k), pG (k), pQ (k) }) sm[q] = wk[q]; }       // set to Static: it glides home from where it was
                 if (! trkOnK[k] || ! trkSeeded) seedTrack (k);                                                    // (a new engine starts at the place that is set, not at 20 Hz)
@@ -382,6 +413,9 @@ namespace rkn
         double grNow() const { return grS; }
         double grApplied() const { return thru || ! compOn ? 0.0 : std::max (grS, extGr); }   // what is taken off this pair now (the link included)
         bool compActive() const { return compOn && ! thru; }
+        bool limiting() const { return limHold > 0; }
+        // 1.31.0: the sidechain input, sample by sample (have: the host's bus is on)
+        void setSidechain (double l, double r, bool have) { scL = std::isfinite (l) ? l : 0.0; scR = std::isfinite (r) ? r : 0.0; scHas = have; }
         void copyCarve (const Dsp& L)
         {
             linkOn = L.linkOn;
@@ -398,7 +432,7 @@ namespace rkn
         {
             for (int b = 0; b < kBands; ++b) { v.inBands[(size_t) b] = (float) bandDb (0, b); v.outBands[(size_t) b] = (float) bandDb (1, b); }
             v.specIn = specIn.cols(); v.specOut = specOut.cols(); v.specLearn = specLearn.cols();
-            for (int k = 0; k < kNodes; ++k) { v.nodeLevel[(size_t) k] = (float) nodeEnv[k]; v.nodeOffset[(size_t) k] = (float) nodeOff[k]; v.nodeLoud[(size_t) k] = (float) nodeLoud[k]; }
+            for (int k = 0; k < kNodes; ++k) { v.nodeLevel[(size_t) k] = (float) nodeEnv[k]; v.nodeOffset[(size_t) k] = (float) nodeOff[k]; v.nodeLoud[(size_t) k] = (float) nodeLoud[k]; v.nodeThr[(size_t) k] = (float) nodeThr[k]; }
             for (int i = 0; i < 8; ++i) { v.carveCut[(size_t) i] = (float) cutNow[i]; v.partner[(size_t) i] = (float) partnerDb[i]; v.own[(size_t) i] = (float) ownDb[i]; }
             for (int h = 0; h < kHelpers; ++h) v.helperGain[(size_t) h] = (float) hGain[h];
             v.mbBands = mbN; for (int b = 0; b < 4; ++b) { v.mbGr[(size_t) b] = b < mbN ? (compActive() ? (float) mb.grOf (b) : 0.0f) : 0.0f; v.mbLevel[(size_t) b] = b < mbN ? (float) mb.levelOf (b) : -120.0f; }
@@ -412,6 +446,7 @@ namespace rkn
             }
             v.galeMorph = (float) galeM; v.galeLevelDb = (float) (10.0 * std::log10 (galePw + 1.0e-12) + 3.01);
             v.gr = (float) grApplied(); v.autoMakeup = compActive() ? (float) autoDb : 0.0f; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.lufs = (float) meter.momentary(); v.carveLive = linkOn;
+            v.limiting = limiting();
             v.rate = (float) sr; v.carveQ = (float) cvQ; for (int i = 0; i < 3; ++i) v.roomLive[(size_t) i] = roomLive[i];
         }
 
@@ -421,16 +456,17 @@ namespace rkn
             if (! std::isfinite (inR)) inR = 0.0;
             if ((tick++ & 15) == 0) update();
             autoDb = autoOn ? std::min (18.0, 0.5 * grMean) : 0.0;
-            if (! gSnap) { outS = outG * pairTrim; cmS = compMix; mkS = autoDb + makeupDb; compW = compOn ? 1.0 : 0.0; eqW = eqOn ? 1.0 : 0.0; listenW = listen ? 1.0 : 0.0; thruW = thru ? 1.0 : 0.0; ceil(); gSnap = true; }
+            if (! gSnap) { outS = outG * pairTrim; cmS = compMix; mkS = autoDb + makeupDb; compW = compOn ? 1.0 : 0.0; eqW = eqOn ? 1.0 : 0.0; hearW = hear > 0 ? 1.0 : 0.0; listenW = listen ? 1.0 : 0.0; thruW = thru ? 1.0 : 0.0; ceil(); gSnap = true; }
             if (dipState != 0) dip();
             // Compressor, Listen and a pair's On fade over 8 ms instead of switching from one sample to the next
             if (compW != (compOn ? 1.0 : 0.0)) { if (compOn && compW == 0.0 && mbN > 0) mb.reset(); step (compW, compOn); }
             if (eqW != (eqOn ? 1.0 : 0.0))
             {
-                if (eqOn && eqW == 0.0) { for (auto& ch : eq) for (auto& b : ch) b.reset(); for (auto& b : hp) b.reset(); for (auto& b : lp) b.reset(); }
+                if (eqOn && eqW == 0.0) { for (auto& ch : eq) for (auto& b : ch) b.reset(); for (auto& ch : hp) for (auto& b : ch) b.reset(); for (auto& ch : lp) for (auto& b : ch) b.reset(); }
                 step (eqW, eqOn);
             }
             if (listenW != (listen ? 1.0 : 0.0)) step (listenW, listen);
+            if (hearW != (hear > 0 ? 1.0 : 0.0)) { if (hear > 0 && hearW == 0.0) for (auto& b : hearBq) b.reset(); step (hearW, hear > 0); }
             if (thruW != (thru ? 1.0 : 0.0)) { step (thruW, thru); if (thruW >= 1.0) ceil(); }
             outS += (outG * pairTrim - outS) * smK; cmS += (compMix - cmS) * smK; mkS += (autoDb + makeupDb - mkS) * smK;   // 1.20.0: Output, Trim, Mix and Makeup glide
             galePw += (0.5 * (inL * inL + inR * inR) - galePw) * (1.0 / (0.3 * sr));
@@ -439,6 +475,7 @@ namespace rkn
             inPk = std::max (inPk * pkFall, std::max (std::abs (inL), std::abs (inR)));
             // the analyser, and the node detectors, hear the input
             const double mi = 0.5 * (inL + inR);
+            sideIn = 0.5 * (inL - inR);
             if (! follower) { analyse (0, mi); specIn.push (mi); }                       // (only the first pair's pictures are shown)
             if (! follower || trkAny) specLearn.push (mi);
             if (order == 0) { eqStage (x, mi); compStage (x); }
@@ -448,6 +485,12 @@ namespace rkn
             const double lsL = laN > 0 ? laDet.get (0, laN) : detL, lsR = laN > 0 ? laDet.get (1, laN) : detR;      // Listen stays in time with the other tracks
             if (listenW >= 1.0) { x[0] = lsL; x[1] = lsR; }
             else if (listenW > 0.0) { x[0] += (lsL - x[0]) * listenW; x[1] += (lsR - x[1]) * listenW; }
+            if (hearW > 0.0)                                                                    // one node's band alone, from the sound that comes in
+            {
+                const bool sideOnly = hear > 0 && nodeCh[hear - 1] == 3;                        // (a Side node: the band of what is different)
+                const double sd = 0.5 * (thruX[0] - thruX[1]);
+                for (int c = 0; c < 2; ++c) { const double y = hearBq[(size_t) c].process (sideOnly ? sd : thruX[c]); x[c] += (y - x[c]) * hearW; }
+            }
             if (thruW >= 1.0) { const double g = lookDip ? dipG * dipG * (3.0 - 2.0 * dipG) : 1.0; x[0] = thruX[0] * g; x[1] = thruX[1] * g; }   // Off: no Output or Trim either
             else
             {
@@ -455,6 +498,7 @@ namespace rkn
                 for (int c = 0; c < 2; ++c) x[c] *= g;
                 if (thruW > 0.0) { x[0] += (thruX[0] - x[0]) * thruW; x[1] += (thruX[1] - x[1]) * thruW; }
             }
+            if (! thru && std::max (std::abs (x[0]), std::abs (x[1])) > ceilLin) limHold = (int) (0.5 * sr); else if (limHold > 0) --limHold;
             lim[0].process (x[0], x[1], x[0], x[1]);
             if (! std::isfinite (x[0]) || ! std::isfinite (x[1])) { x[0] = x[1] = 0.0; reset(); }
             if (! follower) { analyse (1, 0.5 * (x[0] + x[1])); specOut.push (0.5 * (x[0] + x[1])); meter.process (x[0], x[1]); }
@@ -626,30 +670,46 @@ namespace rkn
                 if (detF[k] != v[pF (k)] || detQ[k] != v[pQ (k)]) { detF[k] = v[pF (k)]; detQ[k] = v[pQ (k)]; det[(size_t) k].c = bandpass (sr, v[pF (k)], std::max (0.5, (double) v[pQ (k)])); }
                 const double lv = 10.0 * std::log10 (2.0 * detPow[k] + 1.0e-12);
                 nodeEnv[k] = lv;
-                const double dyn = v[pD (k)] * 0.01;
-                const double amt = std::clamp ((lv - v[pDT (k)]) / 12.0, 0.0, 1.0);
+                const double dyn = v[pOn (k)] > 0.5f ? v[pD (k)] * 0.01 : 0.0;
+                // the node's own average level (about 2 s, silence left out): where Auto puts its line. At the start it averages what it has heard so far.
+                if (lv > -75.0)
+                {
+                    nodeHeardS[k] = std::min (2.0, nodeHeardS[k] + dt);
+                    nodeMean[k] += (lv - nodeMean[k]) * std::min (1.0, dt / std::max (dt, nodeHeardS[k]));
+                }
+                const bool autoThr = v[pDAuto (k)] > 0.5f;
+                nodeThr[k] = autoThr ? (nodeHeardS[k] > 0.0 ? std::clamp (nodeMean[k] + (double) v[pAllDT], -75.0, 0.0) : 0.0) : (double) v[pDT (k)];
+                const double amt = autoThr && ! (nodeHeardS[k] > 0.0) ? 0.0 : std::clamp ((lv - nodeThr[k]) / (autoThr ? 9.0 : 12.0), 0.0, 1.0);
                 const double want = dyn * 12.0 * amt;
-                const double c = 1.0 - std::exp (-dt / (std::abs (want) > std::abs (nodeOff[k]) ? dynAtk : dynRel));
+                const double atk = v[pNAtk (k)] > 0.5f ? 0.001 * v[pNAtk (k)] : dynAtk, rel = v[pNRel (k)] > 0.5f ? 0.001 * std::max (10.0f, v[pNRel (k)]) : dynRel;
+                const double c = 1.0 - std::exp (-dt / (std::abs (want) > std::abs (nodeOff[k]) ? atk : rel));
                 nodeOff[k] += (want - nodeOff[k]) * c;
                 if (std::abs (dyn) < 0.005 && std::abs (nodeOff[k]) < 0.01) nodeOff[k] = 0.0;
             }
             for (int k = 0; k < kNodes; ++k)
             {
-                nodeLoud[k] = galeAmt * galeM * ((double) v[pGaleG0 + k] - (double) v[pG (k)]);
+                nodeLoud[k] = v[pOn (k)] > 0.5f ? galeAmt * galeM * ((double) v[pGaleG0 + k] - (double) v[pG (k)]) : 0.0;
                 const double add = nodeOff[k] + nodeLoud[k];
-                const double key[5] = { v[pType (k)], v[pF (k)], v[pG (k)], v[pQ (k)], add };
+                const double key[5] = { v[pOn (k)] > 0.5f ? v[pType (k)] : -1.0f, v[pF (k)], v[pG (k)], v[pQ (k)], add };
                 if (std::equal (key, key + 5, ncKey[k])) continue;                                                  // nothing moved: the same filter
                 std::copy (key, key + 5, ncKey[k]);
                 const Coef c = nodeCoef (v, k, sr, add);
                 for (int ch = 0; ch < 2; ++ch) eq[(size_t) ch][(size_t) k].c = c;
+            }
+            if (hear > 0)                                                       // the band the node works on, where it is now
+            {
+                const int k = hear - 1, ty = std::clamp ((int) (v[pType (k)] + 0.5f), 0, 5);
+                const double f = v[pF (k)], q = std::max (0.5, (double) v[pQ (k)]);
+                const Coef c = ty == tLowShelf || ty == tLowCut ? lowpass (sr, f) : ty == tHighShelf || ty == tHighCut ? highpass (sr, f) : bandpass (sr, f, q);
+                for (auto& b : hearBq) b.c = c;
             }
             updateHelpers (v, dt);
             if (dirty || moving)
             {
                 for (int ch = 0; ch < 2; ++ch)
                 {
-                    hp[(size_t) ch].c = highpass (sr, v[pHP], 0.7071 + 0.07 * v[pHPRes]);
-                    lp[(size_t) ch].c = lowpass (sr, v[pLP], 0.7071 + 0.07 * v[pLPRes]);
+                    for (int i = 0; i < hpN; ++i) hp[(size_t) ch][(size_t) i].c = highpass (sr, v[pHP], cutQ (hpN, i, v[pHPRes]));
+                    for (int i = 0; i < lpN; ++i) lp[(size_t) ch][(size_t) i].c = lowpass (sr, v[pLP], cutQ (lpN, i, v[pLPRes]));
                     scHp[(size_t) ch].c = highpass (sr, std::max (20.0, (double) v[pScHP]));
                 }
                 dirty = false; if (settled) moving = false;
@@ -729,15 +789,16 @@ namespace rkn
         inline void eqStage (double* x, double mi)
         {
             // the node detectors listen to the (mono) sound that comes in to the EQ
-            for (int k = 0; k < kNodes; ++k) { const double y = det[(size_t) k].process (mi); detPow[k] += (y * y - detPow[k]) * k002; }
+            for (int k = 0; k < kNodes; ++k) { const double y = det[(size_t) k].process (keyOn && scHas ? 0.5 * (scL + scR) : (nodeCh[k] == 3 ? sideIn : mi)); detPow[k] += (y * y - detPow[k]) * k002; }
             if (helpersLive) { for (int h = 0; h < kHelpers; ++h) { const double y = hDet[(size_t) h].process (mi); hPw[h] += (y * y - hPw[h]) * k002; } bPw += (mi * mi - bPw) * k002; }
             // High Pass and Low Pass fade in and out over 8 ms
             const bool hpWant = cur[pHP] > 21.0f, lpWant = cur[pLP] < 19990.0f;
-            if (hpW != (hpWant ? 1.0 : 0.0)) { if (hpWant && hpW == 0.0) for (auto& f : hp) f.reset(); step (hpW, hpWant); }
-            if (lpW != (lpWant ? 1.0 : 0.0)) { if (lpWant && lpW == 0.0) for (auto& f : lp) f.reset(); step (lpW, lpWant); }
+            if (hpW != (hpWant ? 1.0 : 0.0)) { if (hpWant && hpW == 0.0) for (auto& ch : hp) for (auto& f : ch) f.reset(); step (hpW, hpWant); }
+            if (lpW != (lpWant ? 1.0 : 0.0)) { if (lpWant && lpW == 0.0) for (auto& ch : lp) for (auto& f : ch) f.reset(); step (lpW, lpWant); }
             const bool hpOn = hpW > 0.0, lpOn = lpW > 0.0;
-            double a = x[0], b = x[1];
             const int em = eqOv >= 0 ? eqOv : eqMode;
+            for (int k = 0; k < kNodes; ++k) if (nodeCh[k] != 0 && nodeCh[k] - 1 != em) { eqMixed (x, em, hpOn, lpOn); return; }
+            double a = x[0], b = x[1];
             if (em != 0) { const double m = 0.5 * (a + b), s = 0.5 * (a - b); a = m; b = s; }
             double* tgt[2] = { &a, &b };
             const int first = em == 2 ? 1 : 0, last = em == 1 ? 0 : 1;
@@ -747,20 +808,44 @@ namespace rkn
                 if (eqW > 0.0)                                                    // (the EQ's own switch fades over 8 ms; the auto cuts between its two parts stay)
                 {
                     const double in = y;
-                    if (hpOn) { const double f = hp[(size_t) c].process (y); y = hpW >= 1.0 ? f : y + (f - y) * hpW; }
+                    if (hpOn) { double f = y; for (int i = 0; i < hpN; ++i) f = hp[(size_t) c][(size_t) i].process (f); y = hpW >= 1.0 ? f : y + (f - y) * hpW; }
                     for (int k = 0; k < kNodes; ++k) y = eq[(size_t) c][(size_t) k].process (y);
                     if (eqW < 1.0) y = in + (y - in) * eqW;
                 }
                 for (int h = 0; h < kHelpers; ++h) if (hAct[h]) y = hq[(size_t) c][(size_t) h].process (y);
-                if (lpOn && eqW > 0.0) { const double f = lp[(size_t) c].process (y), w = lpW * eqW; y = w >= 1.0 ? f : y + (f - y) * w; }
+                if (lpOn && eqW > 0.0) { double f = y; for (int i = 0; i < lpN; ++i) f = lp[(size_t) c][(size_t) i].process (f); const double w = lpW * eqW; y = w >= 1.0 ? f : y + (f - y) * w; }
                 *tgt[c] = y;
             }
             if (em != 0) { x[0] = a + b; x[1] = a - b; } else { x[0] = a; x[1] = b; }
         }
 
+        // 1.31.0: at least one node works on something else than the rest of the EQ: every stage goes to its own part and back (the same order as above)
+        inline void eqMixed (double* x, int em, bool hpOn, bool lpOn)
+        {
+            double l = x[0], r = x[1];
+            auto on = [&] (int mode, auto&& f)          // mode 0: both channels, 1: the middle, 2: the sides
+            {
+                if (mode == 0) { l = f (0, l); r = f (1, r); return; }
+                double m = 0.5 * (l + r), s = 0.5 * (l - r);
+                if (mode == 1) m = f (0, m); else s = f (1, s);
+                l = m + s; r = m - s;
+            };
+            if (eqW > 0.0)
+            {
+                const double inL = l, inR = r;
+                if (hpOn) on (em, [&] (int c, double y) { double f = y; for (int i = 0; i < hpN; ++i) f = hp[(size_t) c][(size_t) i].process (f); return hpW >= 1.0 ? f : y + (f - y) * hpW; });
+                for (int k = 0; k < kNodes; ++k) on (nodeCh[k] == 0 ? em : nodeCh[k] - 1, [&] (int c, double y) { return eq[(size_t) c][(size_t) k].process (y); });
+                if (eqW < 1.0) { l = inL + (l - inL) * eqW; r = inR + (r - inR) * eqW; }
+            }
+            for (int h = 0; h < kHelpers; ++h) if (hAct[h]) on (em, [&] (int c, double y) { return hq[(size_t) c][(size_t) h].process (y); });
+            if (lpOn && eqW > 0.0) on (em, [&] (int c, double y) { double f = y; for (int i = 0; i < lpN; ++i) f = lp[(size_t) c][(size_t) i].process (f); const double w = lpW * eqW; return w >= 1.0 ? f : y + (f - y) * w; });
+            x[0] = l; x[1] = r;
+        }
+
         inline void compStage (double* x)
         {
-            const double now[2] = { x[0], x[1] };                                  // Look-ahead: the detector hears this, the gain goes on what came in 3 ms ago
+            const bool keyed = keyOn && scHas && mbN == 0;                          // (3 and 4 bands listen to the sound itself)
+            const double now[2] = { keyed ? scL : x[0], keyed ? scR : x[1] };      // Look-ahead: the detector hears this, the gain goes on what came in 3 ms ago
             la.push (x[0], x[1]); if (laN > 0) { x[0] = la.get (0, laN); x[1] = la.get (1, laN); }
             if (compW <= 0.0) { if (listenW > 0.0) detector (now); return; }          // (Listen works with the compressor off too: it played a frozen value)
             const double dx[2] = { x[0], x[1] };
@@ -814,6 +899,8 @@ namespace rkn
             for (int c = 0; c < 2; ++c) { double y = x[c]; for (int i = 0; i < 8; ++i) if (cutNow[i] > 0.02) y = carve[(size_t) c][(size_t) i].process (y); x[c] = y; }
         }
 
+        // 1.31.0: one node's band alone, the sidechain, the limiter's light
+        std::array<Bq, 2> hearBq; int hear = 0, limHold = 0; double hearW = 0.0, scL = 0.0, scR = 0.0; bool keyOn = false, scHas = false;
         // page 2
         bool detRms = false, listen = false, follower = false, thru = false; int eqOv = -1, cv2Slot = -1, cv3Slot = -1; bool rangeOn[8] = { true, true, true, true, true, true, true, true };
         double tilt = 0.0, tiltLo = 1.0, tiltHi = 1.0, tiltK = 0.9, tLo[2] = { 0.0, 0.0 }, rmsPw = 0.0, detL = 0.0, detR = 0.0, cvAtk = 0.03, cvRel = 0.2, cvQ = 0.8, cv2Depth = 0.5, cv3Depth = 0.5, dynAtk = 0.008, dynRel = 0.12, pairTrim = 1.0, extGr = 0.0;
@@ -849,7 +936,10 @@ namespace rkn
         double slopeU = 0.5, pkEnv = 0.0, pkRel = 0.996, grMean = 0.0, mkK = 2.0e-5, ceilLin = 0.89; int pkHold = 0, holdN = 624;
         int order = 0, eqMode = 0, carveMode = 0, carveSlot = 0, carveTick = 0; unsigned tick = 0;
         std::array<std::array<Bq, kNodes>, 2> eq;
-        std::array<Bq, 2> hp, lp, scHp;
+        std::array<Bq, 2> scHp; std::array<std::array<Bq, kCutSections>, 2> hp, lp; int hpN = 1, lpN = 1;
+        int nodeCh[kNodes] {}; double sideIn = 0.0;                                   // 1.31.0: each node's own channel, and the sides of the sound that comes in
+        double nodeMean[kNodes] {}, nodeThr[kNodes] {}, nodeHeardS[kNodes] {};   // (and how long it has been heard, s)
+           // 1.31.0: Auto threshold
         std::array<std::array<Bq, 8>, 2> carve;
         std::array<std::array<Bq, kBands>, 2> an;
         std::array<std::array<double, kBands>, 2> pw {};
@@ -884,9 +974,18 @@ namespace rkn
         Multi& operator= (const Multi&) = default;                               // (each engine keeps its own place among the Chisels: RoomRef, RoomPtr)
         // Make room: this Chisel's place among the others. The plugin feeds it from the message thread; it lives as long as anyone holds it
         const std::shared_ptr<RoomClient>& roomClient() const { return room.p; }
+        // 1.31.0: the window's UNDO and REDO are kept here, so closing the window keeps them (only the window touches them; not saved with the session)
+        struct History { std::vector<std::vector<float>> states; int at = -1; };
+        History& history() const { return *past.p; }
 
         void prepare (double sampleRate) { for (auto& e : eng) e.prepare (sampleRate); eng[0].setFollower (false); for (int i = 1; i < kPairs; ++i) eng[(size_t) i].setFollower (true); reset(); }
         void reset() { for (auto& e : eng) e.reset(); tick = 0; tlTick = 0; for (auto& v : lvl) v = 0.0; }
+        // 1.31.0: the kit gives the plugin a "Sidechain" input bus; every pair hears the same one
+        void sidechain (const double* sc, int numSc)
+        {
+            const double l = numSc > 0 ? sc[0] : 0.0, r = numSc > 1 ? sc[1] : l;
+            for (auto& e : eng) e.setSidechain (l, r, numSc > 0);
+        }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
@@ -971,6 +1070,7 @@ namespace rkn
         {
             eng[0].fillView (v);
             v.slots = slotsUsed;
+            for (int p = 1; p < (slotsUsed >= 8 ? 5 : slotsUsed >= 6 ? 4 : 1); ++p) v.limiting = v.limiting || eng[(size_t) p].limiting();
             for (int p = 0; p < kPairs; ++p) { v.pairGr[(size_t) p] = (float) eng[(size_t) p].grApplied(); v.pairLevel[(size_t) p] = (float) std::min (1.0, lvl[p]); }
         }
 
@@ -1021,6 +1121,7 @@ namespace rkn
 
     private:
         struct RoomRef { std::shared_ptr<RoomClient> p = std::make_shared<RoomClient>(); RoomRef() = default; RoomRef (const RoomRef&) {} RoomRef& operator= (const RoomRef&) { return *this; } } room;
+        struct PastRef { std::shared_ptr<History> p = std::make_shared<History>(); PastRef() = default; PastRef (const PastRef&) {} PastRef& operator= (const PastRef&) { return *this; } } past;
         std::array<Dsp, kPairs> eng;
         std::vector<int8_t> tlTab = std::vector<int8_t> ((size_t) kCells * kHelpers, 0);
         std::vector<uint8_t> tlValid = std::vector<uint8_t> ((size_t) kCells, 0);

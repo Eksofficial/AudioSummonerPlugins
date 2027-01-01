@@ -16,7 +16,8 @@ struct ChiselTraits
     static constexpr bool kBinaural = true;        // the monitor key: Binaural, Lo/Ro, Lt/Rt, Mono (virtual 7.1 on a stereo track)
     static constexpr bool kLatencyFromParams = true;   // Look-ahead: the host has the right latency from the moment a session loads
     static int latencyFor (const float* p, double sr) { return rkn::Dsp::latencyFor (p, sr); }
-    static constexpr int kLinkKeepFirst = rkn::pLook, kLinkKeepLast = rkn::pLook;   // (it changes the latency: Puppeteer leaves it alone)
+    static constexpr int kLinkKeepFirst = rkn::pLook, kLinkKeepLast = rkn::kNumParams - 1;   // Look-ahead changes the latency, the rest are switches: Puppeteer leaves them alone
+    static constexpr int kKeepParam = rkn::pKey;   // choosing a preset leaves the sidechain choice
     static constexpr int kCeilingParam = rkn::pCeiling;
     static const sk::ParamInfo* params() { return rkn::kParams; }
     static const std::vector<sk::Preset>& presets() { return rkn::presets(); }

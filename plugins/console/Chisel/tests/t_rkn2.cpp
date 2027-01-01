@@ -9,7 +9,7 @@ using namespace rkn;
 static int fails = 0, total = 0;
 static void check (bool ok, const char* w) { ++total; std::printf ("%s %s\n", ok ? "ok  " : "FAIL", w); if (! ok) ++fails; }
 static const double SR = 48000.0;
-struct Rig { Multi d; float v[kNumParams]; Rig() { d.prepare (SR); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; d.setParams (v); } void set (int p, float x) { v[p] = x; d.setParams (v); } };
+struct Rig { Multi d; float v[kNumParams]; Rig() { d.prepare (SR); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pCompOn] = 1; v[pCeiling] = -1; d.setParams (v); } void set (int p, float x) { v[p] = x; d.setParams (v); } };
 // every channel gets noise of its own amplitude (amps[k]) or a sine
 static std::vector<std::vector<double>> run (Rig& r, int slots, int n, std::vector<double> amps, bool sine = false, double f = 200.0, std::function<double (int)> g = nullptr)
 {

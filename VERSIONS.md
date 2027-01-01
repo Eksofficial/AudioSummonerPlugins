@@ -95,7 +95,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vane | 1.27.0 |
 | | | Chantry 2 | 2.2.0 |
 | | | Chantry (retired) | 1.31.0 |
-| | | Chisel | 1.30.1 |
+| | | Chisel | 1.31.0 |
 | | | Nimbus | 1.26.0 |
 | | | Anvil | 1.22.0 |
 | | | Warden | 1.12.0 |
@@ -147,6 +147,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Chisel 1.31.0 (2026-12-31): a simpler window, and four new EQ features
+- **A new Chisel changes nothing.** The compressor is off until you, Learn or a preset switches it on, and the limiter is off until you choose it at the foot. A saved session keeps what it had.
+- **One window, three EQ jobs made plain:** LEARN, EQ, MAKE ROOM and COMP, each with its own switch. A node's box on the graph asks "Does it change with the sound?": NO, WHEN BAND IS LOUD or FOLLOWS A RING. The EQ that follows the whole track's level is "Overall level EQ" (it was "Loud EQ"). The Extras page is gone: its controls sit with what they change.
+- **Low and high cut at 12, 24 or 48 dB per octave** (12 as before).
+- **Auto threshold** on a dynamic node: it acts when its band gets louder than usual for this sound. Each node can have its own attack and release.
+- **Each node can work on the middle, the sides or both.**
+- **Undo and redo** keys in the header.
+- **Nodes:** right-click for its type, to hear its band alone or switch it off; double-click an empty place to add one of the six. Click a value to type it.
+- **Sidechain:** the compressor (1 band) and the dynamic nodes can listen to the sidechain input.
+- **Learn:** STOP keeps what it heard for APPLY; it takes the nodes that are off or flat first, so your own stay while there is room.
+- **Presets** (still 59) use the new features: dynamic presets use auto threshold, rumble and band-limit presets use steeper cuts, and three old or settings-only presets became Mono Bass, De-Ess and Boom Control.
+- Old settings sound as before; the parameter ids did not change. New tests `tests/t_ease.cpp`, `tests/t_bands.cpp`.
+
 ### Warband 2.5.3 (2026-12-31): a "v2!" war banner on the title
 - A small "v2!" war banner is planted at the end of the name, in Dark and Light. Sound, presets and sessions are unchanged.
 

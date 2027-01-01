@@ -9,7 +9,7 @@ static void check (bool ok, const std::string& w) { ++total; std::printf ("%s %s
 struct Rig
 {
     Multi d; float v[kNumParams]; double sr;
-    Rig (double rate = 48000.0) : sr (rate) { d.prepare (sr); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; d.setParams (v); }
+    Rig (double rate = 48000.0) : sr (rate) { d.prepare (sr); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pCompOn] = 1; v[pCeiling] = -1; d.setParams (v); }
     void set (int p, float x) { v[p] = x; d.setParams (v); }
 };
 int main()
@@ -18,7 +18,7 @@ int main()
     for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
     {   // the latency, and that everything comes out exactly that late: a neutral sound, a pair that is Off, the compressor off, 3 and 4 bands (one band's impulse peak)
         Rig r (sr); const int most = r.d.maxLatencySamples(), off = r.d.getLatencySamples(); check (off == Dsp::latencyFor (r.v, sr), "off: the latency told before audio runs is the engine's");
-        r = Rig (sr); { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pLook] = 1; v[pCompThresh] = 0; v[pAuto] = 0; Multi m; m.prepare (sr); m.setParams (v);
+        r = Rig (sr); { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pCompOn] = 1; v[pCeiling] = -1; v[pLook] = 1; v[pCompThresh] = 0; v[pAuto] = 0; Multi m; m.prepare (sr); m.setParams (v);
             const int lat = m.getLatencySamples(); check (lat == off + (int) std::lround (0.003 * sr) && lat <= most && lat == Dsp::latencyFor (v, sr), "on, " + std::to_string ((int) sr) + ": " + std::to_string (lat) + " samples, " + std::to_string (1000.0 * lat / sr) + " ms");
             v[pChOn0 + 1] = 0; m.setParams (v); for (int i = 0; i < (int) sr / 10; ++i) m.processMulti (in, 8, out);
             size_t at[8] = {}; double pk[8] = {}; for (int i = 0; i < 4000; ++i) { for (double& q : in) q = i == 100 ? 0.05 : 0.0; m.processMulti (in, 8, out); for (int c = 0; c < 8; ++c) if (std::abs (out[c]) > pk[c]) { pk[c] = std::abs (out[c]); at[c] = (size_t) i; } }

@@ -36,13 +36,20 @@ int main()
         for (int i = 0; i < 9600; ++i) { const double x = 0.1 * std::sin (i * 0.1); m->processMulti (&x, 1, o); d = std::max (d, std::abs (o[0] - o[1])); p = std::max (p, std::abs (o[1])); }
         check (p > 0.09 && d == 0.0, "mono in: both sides carry it");
     }
-    {   // the preset "Quick Loudness Bell" was a plain cut: its node had no Loudness (called Dynamic then)
+    {   // the preset "Quick Dynamic Bell": a plain cut on a steady sound, and more of it when its band gets louder than usual (1.31.0: Auto Threshold)
         V v = defs(); bool found = false;
-        for (const auto& p : presets()) if (std::string (p.name) == "Quick Loudness Bell") { found = true; for (const auto& kv : p.values) v[(size_t) kv.first] = kv.second; }
-        v[pCompOn] = 0; double g[2]; int k = 0;
-        for (double a : { 0.003, 0.3 }) { auto m = make (v); double e = 0, f = 0; for (int i = 0; i < 48000; ++i) { const double x = a * std::sin (tau * 2800.0 * i / 48000.0), in[2] = { x, x }; m->processMulti (in, 2, o); if (i > 24000) { e += o[0] * o[0]; f += x * x; } } g[k++] = 10.0 * std::log10 (e / f); }
-        std::printf ("     quiet %.1f dB, loud %.1f dB\n", g[0], g[1]);
-        check (found && std::abs (g[0] + 4.0) < 0.3 && g[1] < g[0] - 3.0, "Quick Loudness Bell cuts a loud band more than a quiet one");
+        for (const auto& p : presets()) if (std::string (p.name) == "Quick Dynamic Bell") { found = true; for (const auto& kv : p.values) v[(size_t) kv.first] = kv.second; }
+        v[pCompOn] = 0; auto m = make (v); double e = 0, f = 0, g[2];
+        for (int i = 0; i < 48000 * 4; ++i)
+        {
+            const bool burst = i >= 48000 * 3; const double x = (burst ? 0.3 : 0.03) * std::sin (tau * 2800.0 * i / 48000.0), in[2] = { x, x };
+            m->processMulti (in, 2, o);
+            if ((i > 48000 * 2 && ! burst) || (i > 48000 * 3 + 2400 && i < 48000 * 3 + 12000)) { e += o[0] * o[0]; f += x * x; }
+            if (i == 48000 * 3 - 1) { g[0] = 10.0 * std::log10 (e / f); e = f = 0; }
+        }
+        g[1] = 10.0 * std::log10 (e / f);
+        std::printf ("     steady %.1f dB, burst %.1f dB\n", g[0], g[1]);
+        check (found && std::abs (g[0] + 4.0) < 0.5 && g[1] < g[0] - 3.0, "Quick Dynamic Bell cuts a sudden loud band more than a steady one");
     }
     {   // Solo of band 4 with 3 bands
         V v = defs(); v[pMbMode] = 1; v[pMbSolo] = 4; auto m = make (v); double p = 0;

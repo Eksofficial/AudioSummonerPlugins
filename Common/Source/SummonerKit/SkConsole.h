@@ -242,6 +242,8 @@ namespace sk::con
         bool fader = false;
         bool plated = false;                                   // the 3D look: the collar and the cap are on the plate (never a fader)
         bool rnd = true;                                       // opt-out: RND leaves this dial alone (Thud: Wind-up, which delays the track)
+        // opt-in: the knob stands at this (plain) value, e.g. what a "0: as the shared one" setting uses now; and other words in the value window (Chisel)
+        std::function<float()> shownValue; std::function<juce::String()> valueText;
         Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), baseIndex (idx), label (lbl), baseLabel (lbl)
         {
             prm = proc.state->getParameter (proc.info (idx).id);
@@ -293,7 +295,7 @@ namespace sk::con
             if (active() != lastActive) { lastActive = active(); repaint(); }
             if (greyOn) { const bool gr = greyOn(); if (gr != greyed) { greyed = gr; setAlpha (gr ? 0.4f : 1.0f); } }
             if (proc.linkOn()) { const float o = proc.linkOffset (index); if (std::abs (o - linkOff) > 0.002f || (o == 0.0f) != (linkOff == 0.0f)) { linkOff = o; repaint(); } }
-            const float v = proc.getParam (index);
+            const float v = shownValue ? shownValue() : proc.getParam (index);
             if (v != lastValue) { lastValue = v; repaint(); atMax = dark && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); }
         }
         void paint (juce::Graphics& g) override
@@ -439,7 +441,7 @@ namespace sk::con
             const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
             if (! dark) { g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f); }
             g.setColour (hw ? kInkDim : kText); g.setFont (mono (9.5f));
-            g.drawText (pick && ! active() ? juce::String ("-") : skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
+            g.drawText (valueText ? valueText() : pick && ! active() ? juce::String ("-") : skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
             if (! active() && ! pick) { g.setColour (kCream.withAlpha (0.66f)); g.fillRect (b.expanded (0.0f)); }
         }
     private:
@@ -461,7 +463,7 @@ namespace sk::con
             if (runes.empty() && ! atMax) stopTimer();
             repaint();
         }
-        float norm() const { return prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f; }
+        float norm() const { return prm != nullptr ? prm->convertTo0to1 (shownValue ? shownValue() : proc.getParam (index)) : 0.0f; }
         void setNorm (float n) { if (prm != nullptr) prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, n)); }
         struct Rune { float t, life, dx; int glyph; };
         std::vector<Rune> runes;

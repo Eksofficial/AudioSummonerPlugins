@@ -11,7 +11,7 @@ static const double SR = 48000.0;
 struct Rig
 {
     Dsp d; float v[kNumParams];
-    Rig() { d.prepare (SR); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pCompOn] = 0; d.setParams (v); }
+    Rig() { d.prepare (SR); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pCeiling] = -1; v[pCompOn] = 0; d.setParams (v); }
     void set (int p, float x) { v[p] = x; d.setParams (v); }
     // a sine: the rms of the output over the last half of n samples against the input's
     double gainDb (double hz, double ampDb, int n = 48000, int ch = 0, double sideSign = 1.0)
