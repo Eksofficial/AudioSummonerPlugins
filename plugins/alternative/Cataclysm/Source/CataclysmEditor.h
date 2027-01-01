@@ -83,7 +83,7 @@ private:
     sk::rite::Glyph help { sk::rite::Glyph::help }, gear { sk::rite::Glyph::gear };
     Sheet settings { "Settings" }, about { "What it does" };
     sk::rite::Row output, ceiling, listen, sound2x;
-    sk::rite::RiteButton presets2x { "Load a 2.x preset" }, light { "Light mode" };
+    sk::rite::RiteButton presets2x { "Your presets" }, light { "Light mode" };
     std::unique_ptr<juce::ButtonParameterAttachment> bypassOn;
     struct SoftTip : sk::help::StyledTipWindow { using sk::help::StyledTipWindow::StyledTipWindow; } tips;   // (a window of its own, as in the Rites)
     bool classicShown = false;

@@ -101,7 +101,8 @@ PrismConsole::PrismConsole (PrismProcessor& p)
     secs = longest * 1.06;
 
     footFaders (pMix, pOutput, 548, 80);
-    undoKeys ({ 384, 556, 62, 24 }, { 454, 556, 62, 24 });
+    undoKeys ({ 366, 556, 52, 24 }, { 422, 556, 52, 24 });
+    abKeys ({ 480, 556, 26, 24 }, { 508, 556, 26, 24 });
     buildSimple();                                                       // MAIN: the glass and five dials (PrismSimple.h)
     beginPage (1); buildExtras();
     beginPage (2); buildGame();

@@ -467,7 +467,8 @@ Chantry2Console::Chantry2Console (Chantry2Processor& p) : Console (p, "Chantry",
     }
     // the foot: the Ceiling and the Output
     footFaders (-1, pOutput, 548, 80);
-    undoKeys ({ 384, 556, 62, 24 }, { 454, 556, 62, 24 });
+    undoKeys ({ 366, 556, 52, 24 }, { 422, 556, 52, 24 });
+    abKeys ({ 480, 556, 26, 24 }, { 508, 556, 26, 24 });
     fader (pCeiling, "CEILING", { 32, 552, 328, 32 }, 56.0f)->rnd = false;
 
     //==========================================================================

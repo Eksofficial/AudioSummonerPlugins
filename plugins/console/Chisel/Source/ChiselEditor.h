@@ -157,6 +157,7 @@ private:
     void historyTick();
     void historyStep (int by);
     bool canUndo(); bool canRedo();
+    void abSwitched() override;
     std::vector<float> seen; int stillTicks = 0; bool touched = false; int idleTicks = 0;
     std::unique_ptr<Touch> touch;
 

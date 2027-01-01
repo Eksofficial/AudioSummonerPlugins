@@ -52,6 +52,7 @@ public:
     // What the editor shows and the state saves.
     scribe::Fields fields;
     juce::String outputFolder;
+    juce::String userPreset;                              // your preset of name fields last saved or loaded ("" = none)
     int mode = 0;                       // 0 rename, 1 export
     int takeCounter = 0;
     bool writeMeta = true;              // put the UCS fields in the file as iXML

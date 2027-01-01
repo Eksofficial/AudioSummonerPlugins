@@ -498,7 +498,8 @@ void NimbusConsole::drawMini (juce::Graphics& g, juce::Rectangle<float> r)
 NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granular cloud . reverb", kW, kH), typed (p)
 {
     footFaders (pMix, pOutput, 548, 80);
-    undoKeys ({ 384, 556, 62, 24 }, { 454, 556, 62, 24 });
+    undoKeys ({ 366, 556, 52, 24 }, { 422, 556, 52, 24 });
+    abKeys ({ 480, 556, 26, 24 }, { 508, 556, 26, 24 });
 
     //==========================================================================
     // MAIN (1.27.0, the simple page): the buffer across the whole glass, five big dials that follow the mode, Freeze, Mode and Trigger.

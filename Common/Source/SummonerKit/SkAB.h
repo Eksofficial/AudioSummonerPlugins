@@ -14,6 +14,7 @@ namespace sk
     {
     public:
         explicit ABSlots (SkProcessorBase& p) : proc (p) {}
+        std::function<bool (int)> leaves;   // opt-in: parameters a switch leaves as they are (Bypass, Solo)
 
         int active() const { return juce::jlimit (0, 1, (int) proc.state->state.getProperty ("abActive", 0)); }
         bool filled (int slot) const { return proc.state->state.getProperty (key (slot)).toString().isNotEmpty(); }
@@ -48,7 +49,8 @@ namespace sk
         {
             const auto v = juce::StringArray::fromTokens (s, ",", "");
             for (int i = 0; i < proc.numParams() && i < v.size(); ++i)
-                if (auto* p = proc.state->getParameter (proc.info (i).id))
+                if (leaves && leaves (i)) continue;
+                else if (auto* p = proc.state->getParameter (proc.info (i).id))
                 {
                     const float nv = v[i].getFloatValue();
                     if (std::abs (p->getValue() - nv) < 1.0e-6f) continue;

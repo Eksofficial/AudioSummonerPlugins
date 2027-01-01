@@ -280,6 +280,18 @@ void ApothecaryAudioProcessor::applyPreset (int index)
     editorState.userPreset.clear();
 }
 
+bool ApothecaryAudioProcessor::userPresetMenu (int r, juce::Component& owner, std::function<void()> changed)
+{
+    juce::StringArray ids;   // what a preset holds: as the factory presets, not Bypass, Auto Doctor or Context
+    for (int p = 0; p < kNumParams; ++p) if (! presetSkips (p)) ids.add (kParams[p].id);
+    const sk::extra::ParamSet set { apvts, ids };
+    applying.store (true);   // a loaded preset's own spec values stand (a save or delete writes nothing)
+    const bool ours = sk::extra::handleMenu (r, 1000, owner, userPresets, set, editorState.userPreset, std::move (changed));
+    lastSpec = (int) raw[(size_t) pSpec]->load();
+    applying.store (false);
+    return ours;
+}
+
 void ApothecaryAudioProcessor::parameterChanged (const juce::String&, float)
 {
     if (loading.load() || applying.load()) return;

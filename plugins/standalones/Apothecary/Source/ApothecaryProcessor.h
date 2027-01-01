@@ -70,6 +70,9 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     sk::extra::EditorState editorState;   // window scale, undo stacks
     sk::extra::ParamSet undoSet;
+    sk::extra::UserPresets userPresets { "Apothecary" };
+    // your own presets: the menu's extra numbers (load, save, delete); true if r was one of them
+    bool userPresetMenu (int r, juce::Component& owner, std::function<void()> changed);
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();

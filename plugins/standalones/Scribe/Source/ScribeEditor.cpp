@@ -158,6 +158,9 @@ ScribeEditor::ScribeEditor (ScribeAudioProcessor& p) : juce::AudioProcessorEdito
     for (auto* t : { &userCat, &vendorCat, &fx, &creator, &source, &userData, &startNum, &description, &keywords }) t->onTextChange = changed;
     numbering.onClick = changed;
 
+    addAndMakeVisible (presetsBtn);
+    presetsBtn.setTooltip ("Save the name fields (category, creator, source and the rest) as a preset, or load one you saved.");
+    presetsBtn.onClick = [this] { presetMenu(); };
     pushFields();
     catHits = scribe::search ("");
     catList.updateContent();
@@ -166,6 +169,67 @@ ScribeEditor::ScribeEditor (ScribeAudioProcessor& p) : juce::AudioProcessorEdito
 }
 
 ScribeEditor::~ScribeEditor() { proc.saveRemembered(); }
+
+// a preset holds the name fields; not the output folder, the take number or the files in the window
+void ScribeEditor::savePreset (const juce::String& name)
+{
+    const auto clean = sk::extra::UserPresets::safeName (name);
+    if (clean.isEmpty()) return;
+    pullFields();
+    const auto& f = proc.fields;
+    juce::XmlElement x ("AudioSummonerScribePreset");
+    const std::pair<const char*, const std::string*> text[] = { { "cat", &f.catId }, { "userCat", &f.userCategory }, { "vendorCat", &f.vendorCategory }, { "fx", &f.fxName },
+        { "creator", &f.creatorId }, { "source", &f.sourceId }, { "userData", &f.userData }, { "desc", &f.description }, { "keys", &f.keywords } };
+    for (auto& t : text) x.setAttribute (t.first, juce::String::fromUTF8 (t.second->c_str()));
+    x.setAttribute ("numbering", f.numbering); x.setAttribute ("start", f.startNumber); x.setAttribute ("digits", f.digits); x.setAttribute ("meta", proc.writeMeta);
+    userPresets.folder().createDirectory();
+    if (x.writeTo (userPresets.folder().getChildFile (clean + ".aspreset"))) { proc.userPreset = clean; setStatus ("Saved the preset " + clean + "."); }
+    else setStatus ("The preset couldn't be written to " + userPresets.folder().getFullPathName(), true);
+}
+
+void ScribeEditor::loadPreset (const juce::String& name)
+{
+    auto x = juce::XmlDocument::parse (userPresets.folder().getChildFile (name + ".aspreset"));
+    if (x == nullptr || ! x->hasTagName ("AudioSummonerScribePreset")) return;
+    auto& f = proc.fields;
+    const std::pair<const char*, std::string*> text[] = { { "cat", &f.catId }, { "userCat", &f.userCategory }, { "vendorCat", &f.vendorCategory }, { "fx", &f.fxName },
+        { "creator", &f.creatorId }, { "source", &f.sourceId }, { "userData", &f.userData }, { "desc", &f.description }, { "keys", &f.keywords } };
+    for (auto& t : text) *t.second = x->getStringAttribute (t.first).toStdString();
+    f.numbering = x->getBoolAttribute ("numbering", true); f.startNumber = x->getIntAttribute ("start", 1); f.digits = x->getIntAttribute ("digits", 2);
+    proc.writeMeta = x->getBoolAttribute ("meta", true);
+    proc.userPreset = name;
+    pushFields();
+    refreshPreview();
+    repaint();
+}
+
+void ScribeEditor::presetMenu()
+{
+    juce::PopupMenu m;
+    sk::extra::addUserPresetItems (m, userPresets, proc.userPreset, 1000);
+    m.setLookAndFeel (&getLookAndFeel());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetsBtn), [safe = juce::Component::SafePointer<ScribeEditor> (this)] (int r)
+    {
+        if (safe == nullptr || r < 1000) return;
+        const auto names = safe->userPresets.list();
+        if (r >= 1010 && r < 1010 + names.size()) safe->loadPreset (names[r - 1010]);
+        else if (r == 1001)
+        {
+            auto* w = new juce::AlertWindow ("Save preset", "Name your preset.", juce::MessageBoxIconType::NoIcon, safe.getComponent());
+            w->setLookAndFeel (&safe->getLookAndFeel());
+            w->addTextEditor ("name", safe->proc.userPreset.isNotEmpty() ? safe->proc.userPreset : juce::String ("My preset"));
+            w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+            w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int res)
+            {
+                w->setLookAndFeel (nullptr);
+                if (safe != nullptr && res == 1) safe->savePreset (w->getTextEditorContents ("name"));
+            }), true);
+        }
+        else if (r == 1002 && safe->proc.userPreset.isNotEmpty()) { safe->userPresets.remove (safe->proc.userPreset); safe->proc.userPreset.clear(); }
+        else if (r == 1003) { safe->userPresets.folder().createDirectory(); safe->userPresets.folder().startAsProcess(); }
+    });
+}
 
 void ScribeEditor::pushFields()
 {
@@ -648,6 +712,7 @@ void ScribeEditor::resized()
 {
     const int W = getWidth(), H = getHeight(), m = 18;
     auto head = juce::Rectangle<int> (W - m - 330, 12, 330, 30);
+    presetsBtn.setBounds (head.getX() - 113, head.getY(), 104, head.getHeight());
     renameTab.setBounds (head.removeFromLeft (104));
     head.removeFromLeft (9);
     exportTab.setBounds (head.removeFromLeft (104));

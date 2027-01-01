@@ -31,6 +31,9 @@ private:
     juce::Rectangle<float> clearBounds() const;
     juce::Rectangle<float> modeBounds() const;
     juce::Rectangle<float> helpBounds() const;
+    void presetMenu();                       // your own presets: every solo, mute, trim and the click mode
+    juce::TextButton presetKey { "PRESETS" };
+    sk::extra::UserPresets userPresets { "QuickSolo71" };
 
     QuickSolo71AudioProcessor& proc;
     grimoire::StyleSwitch styleSwitch;

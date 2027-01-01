@@ -75,6 +75,7 @@ public:
     juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState apvts;
     int uiW = 540, uiH = 244;   // the window size, remembered with the project
+    juce::String userPreset;    // your preset last saved or loaded ("" = none)
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();

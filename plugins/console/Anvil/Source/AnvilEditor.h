@@ -33,6 +33,10 @@ private:
     std::vector<std::unique_ptr<Caption>> captions;
     anv::Live live() const { return anv::liveNow ([this] (int i) { return typed.getParam (i); }); }
     std::function<bool()> idle (int param) const { return [this, param] { return ! lives.can (param); }; }      // greyed: it changes nothing just now (AnvilLive.h)
+    static juce::Rectangle<float> bandMapIn (juce::Rectangle<float> scope);
+    class SplitDrag;
+    std::unique_ptr<juce::Component> splits;
+    int splitHot = -1;                                // the split line under the mouse
     void drawScope (juce::Graphics& g, juce::Rectangle<float> r);
     void drawMini (juce::Graphics& g, juce::Rectangle<float> r, int band);
     void drawMap (juce::Graphics& g, juce::Rectangle<float> r);

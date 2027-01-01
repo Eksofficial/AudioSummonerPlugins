@@ -2,6 +2,7 @@
 
 #include "ScribeProcessor.h"
 #include "SummonerKit/SkTactile.h"
+#include "SummonerKit/SkExtras.h"
 #include "ScribeWav.h"
 
 // Scribe's window, in the Grimoire look: category search, name fields, a colour-coded ribbon of the next file name,
@@ -44,6 +45,9 @@ private:
     void timerCallback() override;
     void pullFields();
     void pushFields();
+    void presetMenu();                                     // your own presets of the name fields
+    void savePreset (const juce::String& name);
+    void loadPreset (const juce::String& name);
     void setMode (int m);
     void addFiles (const juce::StringArray&);
     void browse();
@@ -60,6 +64,8 @@ private:
     std::vector<juce::File> files;
     std::vector<juce::String> fxOverride;
 
+    Btn presetsBtn { "PRESETS" };
+    sk::extra::UserPresets userPresets { "Scribe" };
     Btn renameTab { "RENAME" }, exportTab { "EXPORT" }, checkTab { "CHECK" }, fxFromBtn { "FX FROM FILES" }, browseBtn { "BROWSE" }, folderBtn { "FOLDER" }, goBtn { "WRITE COPIES" }, clearBtn { "CLEAR" };
     juce::TextEditor search, userCat, vendorCat, fx, creator, source, userData, startNum, description, keywords;
     juce::ToggleButton numbering { "Number the files" }, metaToggle { "Write the fields into the file (iXML)" };

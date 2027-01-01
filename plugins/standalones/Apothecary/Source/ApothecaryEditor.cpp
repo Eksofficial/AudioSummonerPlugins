@@ -214,8 +214,14 @@ ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioP
     addAndMakeVisible (helpButton);
     for (int i = 0; i < proc.getNumPrograms(); ++i) presetBar.names.add (proc.getProgramName (i));
     presetBar.onSelect = [this] (int i) { proc.applyPreset (i); presetBar.setState (i, false); };
+    presetBar.addExtraItems = [this] (juce::PopupMenu& m) { sk::extra::addUserPresetItems (m, proc.userPresets, proc.editorState.userPreset, 1000); };
+    presetBar.onExtra = [this] (int r)
+    {
+        proc.userPresetMenu (r, *this, [this] { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); });
+    };
+    presetBar.overrideName = proc.editorState.userPreset;
     presetBar.setState (proc.getCurrentProgram(), presetEdited());
-    presetBar.setTooltip ("Factory presets: click for the list, the arrows step through. Each sets only what it needs; bypass and Auto-Fix stay as they are.");
+    presetBar.setTooltip ("Click for the list and your own presets; the arrows step through. Each sets only what it needs; bypass and Auto-Fix stay as they are.");
     addAndMakeVisible (sBypass);
 
     // ---- doctor ----
@@ -663,6 +669,7 @@ void ApothecaryAudioProcessorEditor::timerCallback()
     undoButton.setEnabled (undo.canUndo());
     redoButton.setEnabled (undo.canRedo());
     presetBar.setState (proc.getCurrentProgram(), presetEdited());
+    if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     placeDoctor();
     updateTabs();
 

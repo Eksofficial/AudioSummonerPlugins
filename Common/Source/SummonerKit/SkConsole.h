@@ -12,6 +12,7 @@
 #include "SkSlate.h"
 #include "SkPathStrip.h"
 #include "SkPresetMenu.h"
+#include "SkAB.h"
 #include "SkSkinPref.h"
 #include "SkRandom.h"
 #include "SkGameBand.h"
@@ -747,12 +748,7 @@ namespace sk::con
         {
             undoOn = true;
             undone.clear();
-            for (int i = 0; i < proc.numParams() + 3; ++i)
-            {
-                const juce::String nm (proc.info (i).name); bool keep = true;
-                for (const char* w : { "Solo", "Listen", "Learn", "Bypass", "Export", "Purge" }) keep = keep && ! nm.contains (w);
-                undone.push_back (keep);
-            }
+            for (int i = 0; i < proc.numParams() + 3; ++i) undone.push_back (undoKeeps (i));
             undoKey.text = "UNDO"; redoKey.text = "REDO";
             for (auto* k : { &undoKey, &redoKey }) { k->font = 9.0f; k->isOn = [] { return false; }; addAndMakeVisible (*k); }
             undoKey.setBounds (undoAt); redoKey.setBounds (redoAt);
@@ -762,6 +758,48 @@ namespace sk::con
             undoKey.setTooltip ("Takes back your last change in this window."); redoKey.setTooltip ("Puts the change back.");
             addMouseListener (&watch, true);
         }
+        // ---- A and B (opt-in): two settings to compare, kept with the project (SkAB.h). A click switches; a right-click copies the one you hear to the other.
+        void abKeys (juce::Rectangle<int> aAt, juce::Rectangle<int> bAt)
+        {
+            ab = std::make_unique<sk::ABSlots> (proc);
+            ab->leaves = [this] (int i) { return ! undoKeeps (i); };
+            for (int s = 0; s < 2; ++s)
+            {
+                auto& k = abKey[s];
+                k.text = s == 0 ? "A" : "B"; k.font = 9.5f;
+                k.isOn = [this, s] { return ab->active() == s; };
+                k.onClick = [this, s] { abSelect (s); };
+                k.onRightClick = [this] { abCopy(); };
+                k.setTooltip (juce::String ("Setting ") + (s == 0 ? "A" : "B") + " of two to compare. Click to switch. Right-click copies what you hear to the other one.");
+                addAndMakeVisible (k);
+            }
+            abKey[0].setBounds (aAt); abKey[1].setBounds (bAt);
+        }
+        static const char* abPresetKey (int s) { return s == 0 ? "abPresetA" : "abPresetB"; }
+        void abSelect (int s)
+        {
+            if (s == ab->active()) return;
+            proc.state->state.setProperty (abPresetKey (ab->active()), proc.getPresetIndex(), nullptr);
+            ab->select (s);
+            if (const auto v = proc.state->state.getProperty (abPresetKey (s)); ! v.isVoid()) proc.showPreset ((int) v);
+            proc.undoStack.clear(); proc.redoStack.clear(); proc.undoSnap.clear(); changing = false; touchTicks = 0;   // (Undo never crosses from one to the other)
+            abSwitched();
+            for (auto& k : abKey) k.repaint();
+            repaint();
+        }
+        void abCopy()
+        {
+            ab->copyToOther();
+            proc.state->state.setProperty (abPresetKey (1 - ab->active()), proc.getPresetIndex(), nullptr);
+        }
+        bool undoKeeps (int i) const    // what UNDO and A/B set back: not Solo, Listen and the like
+        {
+            const juce::String nm (proc.info (i).name); bool keep = true;
+            for (const char* w : { "Solo", "Listen", "Learn", "Bypass", "Export", "Purge" }) keep = keep && ! nm.contains (w);
+            return keep;
+        }
+        virtual void abSwitched() {}   // a window with an Undo of its own starts it afresh here (Chisel)
+
         std::vector<float> settingsNow() const
         {
             std::vector<float> v (undone.size() + 1, 0.0f);
@@ -1267,10 +1305,11 @@ namespace sk::con
             juce::PopupMenu m;
             const int cur = proc.getPresetIndex();
             sk::fillPresetMenu (m, proc, cur);                                            // grouped when the plugin has presetGroups()
+            sk::addPresetSaveItems (m, proc, cur);
             sk::clip::addItems (m, proc, proc.getName());                                 // PLACE: copy / paste between consoles (SkPlaceClip.h)
             m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                             [this] (int r) { if (r <= 0 || sk::clip::handle (r, proc, proc.getName())) return; proc.applyPreset (r - 1); });   // 0: dismissed, and the window may be gone already
+                             [this] (int r) { if (r <= 0 || sk::handlePresetSave (r, proc, *this) || sk::clip::handle (r, proc, proc.getName())) return; proc.applyPreset (r - 1); });   // 0: dismissed, and the window may be gone already
         }
 
         void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
@@ -1395,7 +1434,7 @@ namespace sk::con
                 return false;
             };
             for (auto& k : keys) k->plated = k->getParentComponent() == this && ! k->screenStyle && ! onGlass (k.get());
-            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey, &undoKey, &redoKey }) k->plated = true;
+            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey, &undoKey, &redoKey, &abKey[0], &abKey[1] }) k->plated = k->getParentComponent() == this;
             for (auto& d : dials) d->plated = d->getParentComponent() == this && ! d->fader;
             for (auto& x : screens) x->plated = x->getParentComponent() == this;
             for (auto* x : { &brand, &presetScreen }) x->plated = true;
@@ -1426,7 +1465,7 @@ namespace sk::con
                 d->setProperty ("r", rect (k.getBounds().toFloat())); d->setProperty ("t", k.text); d->setProperty ("font", k.font);
                 d->setProperty ("lit", (int) (k.lit.getARGB() & 0xffffff)); d->setProperty ("own", k.lit.getARGB() != 0); ks.add (o);
             };
-            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey, &undoKey, &redoKey }) addKey (*k);
+            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey, &undoKey, &redoKey, &abKey[0], &abKey[1] }) if (k->getParentComponent() == this) addKey (*k);
             for (auto& k : keys) addKey (*k);
             for (auto& dl : dials) if (dl->plated && shown (*dl)) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (dl->getBounds().toFloat())); ds.add (o); }
             for (auto* x : { &brand, &presetScreen }) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (x->getBounds().toFloat())); ss.add (o); }
@@ -1472,10 +1511,11 @@ namespace sk::con
         std::vector<std::pair<Key*, int>> popCycles;
         Key randKey;
         Key undoKey, redoKey;                                                             // opt-in: undoKeys()
+        Key abKey[2]; std::unique_ptr<sk::ABSlots> ab;                                    // opt-in: abKeys()
         struct Watch : public juce::MouseListener
         {
             explicit Watch (Console& c) : owner (c) {}
-            void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent != &owner.undoKey && e.eventComponent != &owner.redoKey) owner.touchTicks = 45; }
+            void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent != &owner.undoKey && e.eventComponent != &owner.redoKey && e.eventComponent != &owner.abKey[0] && e.eventComponent != &owner.abKey[1]) owner.touchTicks = 45; }
             void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { owner.touchTicks = 45; }
             Console& owner;
         } watch { *this };

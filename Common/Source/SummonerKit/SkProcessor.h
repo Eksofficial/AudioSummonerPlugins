@@ -1592,6 +1592,16 @@ namespace sk
                 extras.push_back (xml->getStringAttribute ("extra").toStdString());
                 if constexpr (HasPresetPattern<T>::value) steps.push_back (xml->getStringAttribute ("steps").toStdString());
             }
+            // the Undo history and the A and B keys remember presets by number: move the numbers along with the names
+            {
+                const int first = numFactoryPresets();
+                auto moved = [&] (int i) { if (i < first || i - first >= userNames.size()) return i; const int u = names.indexOf (userNames[i - first]); return u >= 0 ? first + u : -1; };
+                auto move = [&] (std::vector<float>& v) { if (! v.empty()) v.back() = (float) moved ((int) v.back()); };
+                for (auto* stack : { &undoStack, &redoStack }) for (auto& v : *stack) move (v);
+                move (undoSnap);
+                for (const char* key : { "abPresetA", "abPresetB" })
+                    if (const auto v = apvts.state.getProperty (key); ! v.isVoid()) apvts.state.setProperty (key, moved ((int) v), nullptr);
+            }
             userNames = names;
             userValues = std::move (values);
             userSeeds = std::move (seeds);

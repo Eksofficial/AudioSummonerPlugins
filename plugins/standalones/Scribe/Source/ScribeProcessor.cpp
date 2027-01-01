@@ -181,6 +181,7 @@ void ScribeAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
     xml.setAttribute ("meta", writeMeta);
     xml.setAttribute ("desc", juce::String (fields.description));
     xml.setAttribute ("keys", juce::String (fields.keywords));
+    xml.setAttribute ("preset", userPreset);
     copyXmlToBinary (xml, dest);
 }
 
@@ -204,6 +205,7 @@ void ScribeAudioProcessor::setStateInformation (const void* data, int size)
         writeMeta = xml->getBoolAttribute ("meta", true);
         fields.description = xml->getStringAttribute ("desc").toStdString();
         fields.keywords = xml->getStringAttribute ("keys").toStdString();
+        userPreset = xml->getStringAttribute ("preset");
     }
 }
 

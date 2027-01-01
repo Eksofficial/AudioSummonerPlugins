@@ -14,6 +14,10 @@ QuickSolo71AudioProcessorEditor::QuickSolo71AudioProcessorEditor (QuickSolo71Aud
 {
     addAndMakeVisible (styleSwitch);
     styleSwitch.setWantsKeyboardFocus (false);
+    addAndMakeVisible (presetKey);
+    presetKey.setWantsKeyboardFocus (false);
+    presetKey.setTooltip ("Save these solos, mutes and trims as a preset, or load one you saved.");
+    presetKey.onClick = [this] { presetMenu(); };
 
     addChildComponent (storeLink);
     storeLink.setVisible (juce::String (sk::extra::storeUrl()).isNotEmpty());
@@ -35,6 +39,7 @@ void QuickSolo71AudioProcessorEditor::resized()
 {
     ambient.setBounds (getLocalBounds());
     styleSwitch.setBounds (getWidth() - (int) margin - switchW, getHeight() - 53, switchW, 24);
+    presetKey.setBounds (getWidth() - (int) margin - switchW - 94, getHeight() - 53, 86, 24);
     storeLink.setBounds ((int) margin + 3, getHeight() - 21, 220, 16);
     if (ready) { proc.uiW = getWidth(); proc.uiH = getHeight(); }
 }
@@ -60,7 +65,23 @@ juce::Rectangle<float> QuickSolo71AudioProcessorEditor::helpBounds() const
 {
     const auto cb = clearBounds();
     const float x = cb.getRight() + 14.0f;
-    return { x, cb.getY(), juce::jmax (40.0f, (float) getWidth() - x - margin - (float) switchW - 12.0f), cb.getHeight() };
+    return { x, cb.getY(), juce::jmax (40.0f, (float) getWidth() - x - margin - (float) switchW - 106.0f), cb.getHeight() };
+}
+
+void QuickSolo71AudioProcessorEditor::presetMenu()
+{
+    juce::PopupMenu m;
+    sk::extra::addUserPresetItems (m, userPresets, proc.userPreset, 1000);
+    m.setLookAndFeel (&getLookAndFeel());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetKey),
+                     [safe = juce::Component::SafePointer<QuickSolo71AudioProcessorEditor> (this)] (int r)
+    {
+        if (safe == nullptr || r <= 0) return;
+        juce::StringArray ids;
+        for (auto* p : safe->proc.getParameters())
+            if (auto* q = dynamic_cast<juce::RangedAudioParameter*> (p)) ids.add (q->paramID);
+        sk::extra::handleMenu (r, 1000, *safe, safe->userPresets, { safe->proc.apvts, ids }, safe->proc.userPreset, {});
+    });
 }
 
 void QuickSolo71AudioProcessorEditor::paint (juce::Graphics& g)
@@ -159,7 +180,7 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
     g.setColour (juce::Colour::fromFloatRGBA (0.60f, 0.60f, 0.65f, 1.0f));
     g.drawFittedText (proc.isExclusiveMode() ? "Keys 1-8 solo, 0 clears, Shift+click adds"
                                              : "Click adds, Shift+click solos one, 0 clears, right-click mutes",
-                      helpBounds().toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                      helpBounds().toNearestInt(), juce::Justification::centredLeft, 2, 0.85f);
 }
 
 //==============================================================================
@@ -250,7 +271,7 @@ void QuickSolo71AudioProcessorEditor::paintGrimoire (juce::Graphics& g)
     g.setFont (grimoire::italic (15.0f));
     g.drawFittedText (proc.isExclusiveMode() ? (juce::String ("Keys 1 to ") + juce::String (proc.channelCount()) + " solo, 0 clears, Shift+click adds, right-click mutes").toRawUTF8()
                                              : "Click adds, Shift+click solos one, 0 clears, right-click mutes",
-                      helpBounds().toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                      helpBounds().toNearestInt(), juce::Justification::centredLeft, 2, 0.85f);
 }
 
 //==============================================================================

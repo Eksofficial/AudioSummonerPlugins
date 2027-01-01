@@ -22,6 +22,59 @@ juce::Colour AnvilConsole::bandColour (int i)
 }
 
 //==============================================================================
+// The band map under MAIN's graph (1.24.0: its three split lines drag): where it stands, given the rectangle drawScope draws in
+juce::Rectangle<float> AnvilConsole::bandMapIn (juce::Rectangle<float> r)
+{
+    const auto a = r.reduced (12.0f, 26.0f).withTrimmedRight (150.0f).withTrimmedBottom (16.0f);
+    return { a.getX(), a.getBottom() + 10.0f, a.getWidth(), 15.0f };
+}
+
+// the mouse on the band map: the nearest split line follows it sideways; a double-click puts that one back
+class AnvilConsole::SplitDrag : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    SplitDrag (AnvilConsole& o, juce::Rectangle<float> mapHere) : owner (o), map (mapHere)
+    {
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        setTooltip ("The four bands, low to high. Drag a line sideways to move a split; double-click a line to put it back.");
+    }
+    ~SplitDrag() override { end(); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu()) return;
+        end(); held = nearest (e.position.x); prm = owner.typed.state->getParameter (owner.typed.info (pX1 + held).id);
+        from = e.position.x - xOf (owner.typed.getParam (pX1 + held));
+        if (std::abs (from) > 8.0f) from = 0.0f;                     // pressed beside the line: it comes to the mouse
+        if (prm != nullptr) prm->beginChangeGesture();
+        owner.splitHot = held; move (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { move (e); }
+    void mouseUp (const juce::MouseEvent&) override { end(); }
+    void mouseMove (const juce::MouseEvent& e) override { owner.splitHot = nearest (e.position.x); }
+    void mouseExit (const juce::MouseEvent&) override { if (prm == nullptr) owner.splitHot = -1; }
+    void mouseDoubleClick (const juce::MouseEvent& e) override { const int i = pX1 + nearest (e.position.x); owner.typed.setParamFromUi (i, owner.typed.info (i).def); }
+private:
+    float xOf (float hz) const { return map.getX() + map.getWidth() * (float) (std::log (juce::jlimit (20.0f, 20000.0f, hz) / 20.0f) / std::log (1000.0f)); }
+    int nearest (float x) const
+    {
+        int best = 0;
+        for (int i = 1; i < 3; ++i) if (std::abs (x - xOf (owner.typed.getParam (pX1 + i))) < std::abs (x - xOf (owner.typed.getParam (pX1 + best)))) best = i;
+        return best;
+    }
+    void move (const juce::MouseEvent& e)
+    {
+        if (prm == nullptr) return;
+        float hz = 20.0f * std::pow (1000.0f, juce::jlimit (0.0f, 1.0f, (e.position.x - from - map.getX()) / map.getWidth()));
+        const auto& info = owner.typed.info (pX1 + held);            // a line stays in its own range and between its neighbours
+        const float lo = juce::jmax (info.lo, held > 0 ? owner.typed.getParam (pX1 + held - 1) : info.lo);
+        const float hi = juce::jmin (info.hi, held < 2 ? owner.typed.getParam (pX1 + held + 1) : info.hi);
+        hz = juce::jlimit (lo, juce::jmax (lo, hi), hz);
+        prm->setValueNotifyingHost (prm->convertTo0to1 (hz));
+    }
+    void end() { if (prm != nullptr) prm->endChangeGesture(); prm = nullptr; }
+    AnvilConsole& owner; juce::Rectangle<float> map; juce::RangedAudioParameter* prm = nullptr; int held = 0; float from = 0.0f;
+};
+
 void AnvilConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const bool small = r.getHeight() < 140.0f;                       // the compact shared graph on the other pages
@@ -47,7 +100,7 @@ void AnvilConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r)
     if (bandMap)
     {
         // a map of the spectrum, 20 Hz to 20 kHz: each band's stretch in its colour, and the three crossovers at their frequencies
-        const juce::Rectangle<float> m (a.getX(), a.getBottom() + 10.0f, a.getWidth(), 15.0f);
+        const auto m = bandMapIn (r);
         auto xOf = [&] (float hzv) { return m.getX() + m.getWidth() * (float) (std::log (juce::jlimit (20.0f, 20000.0f, hzv) / 20.0f) / std::log (1000.0f)); };
         const float f1 = typed.getParam (pX1), f2 = juce::jmax (f1, typed.getParam (pX2)), f3 = juce::jmax (f2, typed.getParam (pX3));
         const float edge[5] = { 20.0f, f1, f2, f3, 20000.0f };
@@ -64,7 +117,8 @@ void AnvilConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r)
         for (int i = 1; i < 4; ++i)
         {
             const float x = xOf (edge[i]);
-            g.setColour (kText); g.fillRect (x - 1.0f, m.getY() - 4.0f, 2.0f, m.getHeight() + 4.0f);
+            const float w = splitHot == i - 1 ? 4.0f : 2.0f;           // the line the mouse would take
+            g.setColour (kText); g.fillRect (x - w * 0.5f, m.getY() - 4.0f, w, m.getHeight() + 4.0f);
             g.drawText (hzText (edge[i]), juce::Rectangle<float> (x - 32.0f, m.getBottom() + 2.0f, 64.0f, 10.0f), juce::Justification::centred, false);
         }
     }
@@ -482,7 +536,8 @@ void AnvilConsole::drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r)
 AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient shaper . saturator", kW, kH), typed (p)
 {
     footFaders (pMix, pOutput, 548, 80);
-    undoKeys ({ 384, 556, 62, 24 }, { 454, 556, 62, 24 });
+    undoKeys ({ 366, 556, 52, 24 }, { 422, 556, 52, 24 });
+    abKeys ({ 480, 556, 26, 24 }, { 508, 556, 26, 24 });
 
     //==========================================================================
     // MAIN. The glass: the crossovers | Auto Place, Speed, Ceiling; every band's gain over time in the middle. Under it the four bands.
@@ -490,6 +545,12 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
         const juce::Rectangle<int> G (30, 72, 840, 218);
         panel ({ 20, 64, 860, 234 });
         glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawScope (g, pad.reduced (4.0f, 2.0f)); });
+        {
+            const auto P = padRect (G).toFloat().reduced (4.0f, 2.0f);
+            const auto at = bandMapIn (P).expanded (6.0f, 0.0f).withTop (bandMapIn (P).getY() - 10.0f).withBottom (bandMapIn (P).getBottom() + 12.0f).toNearestInt();
+            splits = std::make_unique<SplitDrag> (*this, bandMapIn (P).translated ((float) -at.getX(), (float) -at.getY()));
+            splits->setBounds (at); addAndMakeVisible (*splits); reg (*splits);
+        }
         valueCell (cellRect (G, false, 0), "LOW ENDS AT", pX1, idle (pX1));
         valueCell (cellRect (G, false, 1), "LOW MID ENDS AT", pX2, idle (pX2));
         valueCell (cellRect (G, false, 2), "HIGH MID ENDS AT", pX3, idle (pX3));

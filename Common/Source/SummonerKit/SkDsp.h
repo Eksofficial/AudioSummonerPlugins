@@ -36,7 +36,7 @@ namespace sk
             return t;
         }();
         const double x = (phase - std::floor (phase)) * 4096.0;
-        const int i = (int) x;
+        const int i = x < 4096.0 ? (int) x : 4095;   // (a phase a hair under a whole number rounds to 4096, one past the last step)
         const double f = x - i;
         return table[(size_t) i] + (table[(size_t) (i + 1)] - table[(size_t) i]) * f;
     }

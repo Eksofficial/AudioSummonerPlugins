@@ -1,5 +1,6 @@
 #include "AtlasEditor.h"
 #include "SummonerKit/SkMaterialArt.h"
+#include "SkPresetMenu.h"
 #include <cmath>
 
 using namespace atl;
@@ -1782,9 +1783,10 @@ void AtPresets::mouseDown (const juce::MouseEvent& e)
     if (proc.numPresets() > proc.numFactoryPresets()) m.addSeparator();
     for (int i = proc.numFactoryPresets(); i < proc.numPresets(); ++i)
         m.addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
+    sk::addPresetSaveItems (m, proc, proc.getPresetIndex());
     m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<AtPresets> (this)] (int r)
-    { if (safe != nullptr && r > 0) { safe->proc.applyPreset (r - 1); safe->repaint(); if (safe->onApplied) safe->onApplied(); } });
+    { if (safe != nullptr && r > 0 && ! sk::handlePresetSave (r, safe->proc, *safe)) { safe->proc.applyPreset (r - 1); safe->repaint(); if (safe->onApplied) safe->onApplied(); } });
 }
 
 //==============================================================================

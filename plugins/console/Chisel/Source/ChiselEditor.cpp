@@ -1360,6 +1360,11 @@ void ChiselConsole::historyTick()
     else { h.states.resize ((size_t) h.at + 1); h.states[(size_t) h.at] = std::move (now); }
     touched = false;
 }
+void ChiselConsole::abSwitched()   // Undo never crosses from A to B: it starts again from what is heard now
+{
+    auto& h = typed.engineForUi().history();
+    seen = settingsNow(); h.states.assign (1, seen); h.at = 0; touched = false; stillTicks = 0;
+}
 void ChiselConsole::historyStep (int by)
 {
     closeValue (false); later.stopTimer();
@@ -1683,12 +1688,13 @@ ChiselConsole::ChiselConsole (ChiselProcessor& p) : Console (p, "Chisel", "EQ . 
     // the foot of every page: Output and the limiter
     footFaders (-1, -1);
     {
-        auto f = std::make_unique<Fader> (p, pOutput, "OUTPUT"); f->foot = true; f->rnd = false; f->labelW = 56.0f; f->setBounds (32, 552, 616, 32);
+        auto f = std::make_unique<Fader> (p, pOutput, "OUTPUT"); f->foot = true; f->rnd = false; f->labelW = 56.0f; f->setBounds (32, 552, 560, 32);
         addAndMakeVisible (*f); faders.push_back (std::move (f));
     }
     ceilKey = fixed ("LIMITER: OFF", { 664, 554, 204, 28 }, 9.5f, [this] { return haveView && view.limiting; }, [this] { ceilMenu(); },
                      "A limiter at the output: off, or the most the sound may reach. The key lights while it turns something down.");
     ceilKey->lit = kOnCol;
+    abKeys ({ 600, 554, 28, 28 }, { 632, 554, 28, 28 });
 
     box = std::make_unique<NodeBox> (*this); addChildComponent (*box);               // over everything else on the graph
     beginPage (0);

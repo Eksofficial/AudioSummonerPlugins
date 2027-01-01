@@ -49,4 +49,50 @@ namespace sk
             for (int i = nf; i < n; ++i) m.addItem (i + 1, p.presetName (i), true, i == current);
         }
     }
+
+    // YOUR PRESETS in a console's menu: save what you have under a name, save over your own, or delete it. The processor keeps the files (SkProcessor.h);
+    // the menu's other numbers are the presets (1..n) and PLACE (90001..), so these stand clear of both.
+    enum { kPresetSaveAs = 100001, kPresetSaveOver, kPresetDelete };
+    inline void addPresetSaveItems (juce::PopupMenu& m, const SkProcessorBase& p, int current)
+    {
+        m.addSeparator();
+        m.addItem (kPresetSaveAs, "Save as new preset...");
+        if (p.isUserPreset (current))
+        {
+            m.addItem (kPresetSaveOver, "Save over \"" + p.presetName (current) + "\"");
+            m.addItem (kPresetDelete, "Delete \"" + p.presetName (current) + "\"...");
+        }
+    }
+
+    // true: r was one of the three, and is dealt with. `owner` is the window the name box stands on.
+    inline bool handlePresetSave (int r, SkProcessorBase& p, juce::Component& owner)
+    {
+        if (r < kPresetSaveAs || r > kPresetDelete) return false;
+        const int cur = p.getPresetIndex();
+        auto save = [&p] (const juce::String& name)
+        {
+            if (! p.saveUserPreset (name))
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't save",
+                                                        "The preset couldn't be written to " + p.userPresetFolder().getFullPathName());
+        };
+        if (r == kPresetSaveOver) { if (p.isUserPreset (cur)) save (p.presetName (cur)); return true; }
+        const bool remove = r == kPresetDelete;
+        if (remove && ! p.isUserPreset (cur)) return true;
+        auto* w = new juce::AlertWindow (remove ? "Delete preset" : "Save preset",
+                                         remove ? "Delete \"" + p.presetName (cur) + "\"? This can't be undone." : juce::String ("Name your preset."),
+                                         juce::MessageBoxIconType::NoIcon, &owner);
+        w->setLookAndFeel (&owner.getLookAndFeel());
+        if (! remove) w->addTextEditor ("name", p.isUserPreset (cur) ? p.presetName (cur) : "My " + p.presetName (juce::jmax (0, cur)));
+        w->addButton (remove ? "Delete" : "Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<juce::Component> (&owner), w, &p, save, remove, cur] (int res)
+        {
+            w->setLookAndFeel (nullptr);
+            if (safe == nullptr || res != 1) return;
+            if (remove) p.deleteUserPreset (cur);
+            else if (const auto name = w->getTextEditorContents ("name").trim(); name.isNotEmpty()) save (name);
+            safe->repaint();
+        }), true);
+        return true;
+    }
 }

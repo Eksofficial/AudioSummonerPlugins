@@ -177,6 +177,42 @@ void VaneConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r, bool co
     if (dark) sk::slate::cracks (g, r);
 }
 
+// The mouse on the filter's shape (1.29.0): left and right sets the cutoff to the pitch under the mouse, up and down turns the resonance
+class VaneConsole::ShapeDrag : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit ShapeDrag (VaneConsole& o) : owner (o)
+    {
+        setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor);
+        setTooltip ("Drag on the picture: left and right moves the cutoff, up and down the resonance. Double-click puts both back.");
+    }
+    ~ShapeDrag() override { end(); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu()) return;
+        end();
+        cut = owner.typed.state->getParameter (owner.typed.info (pCut).id); reso = owner.typed.state->getParameter (owner.typed.info (pReso).id);
+        if (cut == nullptr || reso == nullptr) { cut = reso = nullptr; return; }
+        cut->beginChangeGesture(); reso->beginChangeGesture();
+        from = reso->getValue(); move (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { move (e); }
+    void mouseUp (const juce::MouseEvent&) override { end(); }
+    void mouseDoubleClick (const juce::MouseEvent&) override { for (int i : { (int) pCut, (int) pReso }) owner.typed.setParamFromUi (i, owner.typed.info (i).def); }
+private:
+    void move (const juce::MouseEvent& e)
+    {
+        if (cut == nullptr) return;
+        const float w = (float) getWidth() - 23.0f;                          // the curve runs from 30 Hz to 20 kHz, 11.5 in from each side (drawShape)
+        const float hz = 30.0f * std::pow (20000.0f / 30.0f, juce::jlimit (0.0f, 1.0f, (e.position.x - 11.5f) / juce::jmax (1.0f, w)));
+        const auto& info = owner.typed.info (pCut);
+        cut->setValueNotifyingHost (cut->convertTo0to1 (juce::jlimit (info.lo, info.hi, hz)));
+        reso->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, from - (float) e.getDistanceFromDragStartY() / 120.0f));
+    }
+    void end() { if (cut != nullptr) { cut->endChangeGesture(); reso->endChangeGesture(); } cut = reso = nullptr; }
+    VaneConsole& owner; juce::RangedAudioParameter* cut = nullptr; juce::RangedAudioParameter* reso = nullptr; float from = 0.0f;
+};
+
 // the filter's shape (1.28.0): how loud each pitch comes through. Bright: the Cutoff dial; faint: where each speaker's filter is now
 void VaneConsole::drawShape (juce::Graphics& g, juce::Rectangle<float> r)
 {
@@ -606,7 +642,8 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
                                                                                                                                        { return passJob (s, p.hostBpm.load (std::memory_order_relaxed), c, o); })
 {
     footFaders (pMix, pOutput, 548, 80);                                            // Mix and Output, long faders at the foot of every page
-    undoKeys ({ 384, 556, 62, 24 }, { 454, 556, 62, 24 });
+    undoKeys ({ 366, 556, 52, 24 }, { 422, 556, 52, 24 });
+    abKeys ({ 480, 556, 26, 24 }, { 508, 556, 26, 24 });
     // what has no effect just now is greyed: no Orbit depth, no Follow, or a speaker this track does not have
     // (the rule is in VaneWords.h, and tests/t_controls.cpp holds every control to it)
     auto grey = [this] (int param) { return [this, param] { return isIdle (param); }; };
@@ -646,6 +683,8 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     // the filter: its curve, and what it is doing in words
     card ({ 308, 388, 330, 152 }, "THE FILTER'S SHAPE");
     statusScreen = screen ({ 316, 410, 206, 122 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawShape (g, r); });
+    shapeDrag = std::make_unique<ShapeDrag> (*this);
+    shapeDrag->setBounds (316, 410, 206, 122); addAndMakeVisible (*shapeDrag); reg (*shapeDrag);
     wordScreen = screen ({ 526, 410, 104, 122 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWords (g, r); });
     // the speakers, each its own cutoff (in octaves)
     card ({ 646, 388, 234, 152 }, "EACH SPEAKER", "IN OCTAVES");

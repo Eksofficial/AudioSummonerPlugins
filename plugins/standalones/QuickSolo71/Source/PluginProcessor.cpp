@@ -295,6 +295,7 @@ void QuickSolo71AudioProcessor::getStateInformation (juce::MemoryBlock& destData
     auto state = apvts.copyState();
     state.setProperty ("uiW", uiW, nullptr);
     state.setProperty ("uiH", uiH, nullptr);
+    state.setProperty ("userPresetName", userPreset, nullptr);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
 }
@@ -310,6 +311,8 @@ void QuickSolo71AudioProcessor::setStateInformation (const void* data, int sizeI
         uiH = juce::jlimit (200, 700, (int) tree.getProperty ("uiH", 244));
         tree.removeProperty ("uiW", nullptr);
         tree.removeProperty ("uiH", nullptr);
+        userPreset = tree.getProperty ("userPresetName", "").toString();
+        tree.removeProperty ("userPresetName", nullptr);
         apvts.replaceState (tree);
     }
 }

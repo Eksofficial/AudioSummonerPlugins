@@ -1034,12 +1034,13 @@ void TemperConsole::presetMenu()
     juce::PopupMenu m;
     const int cur = typed.getPresetIndex();
     sk::fillPresetMenu (m, typed, cur);
+    sk::addPresetSaveItems (m, typed, cur);
     sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
     m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
                      [this] (int r)
                      {
-                         if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1);
+                         if (r <= 0 || sk::handlePresetSave (r, typed, *this) || sk::clip::handle (r, typed, typed.getName())) return; typed.applyPreset (r - 1);
                      });
 }
 

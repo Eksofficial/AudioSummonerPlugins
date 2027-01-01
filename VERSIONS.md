@@ -25,7 +25,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.8.1 | Gauntlet | 1.16.10 |
+| QuickSolo71 | 1.9.0 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.9.2 | Castbound (retired) | 1.22.0 |
 | Matterize | 1.16.0 | Leviathan | 1.14.0 |
 | Warband | 2.5.3 | Loot | 3.2.1 |
@@ -69,7 +69,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.29.0 |
+| | | Temper | 2.30.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -79,8 +79,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 2.0.0 |
 | | |  |  |
-| | | Atlas | 1.30.0 |
-| | | Cataclysm | 3.0.2 |
+| | | Atlas | 1.31.0 |
+| | | Cataclysm | 3.1.0 |
 | | | Orbit | 1.6.1 |
 | | | Biome | 2.8.0 |
 | | | Colosseum | 0.2.0 |
@@ -91,17 +91,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.7.1 |
 | | | Reach | 2.0.0 |
 | | | Delve (retired) | 1.4.0 |
-| | | Prism | 4.3.0 |
-| | | Vane | 1.28.0 |
-| | | Chantry 2 | 2.3.0 |
+| | | Prism | 4.4.0 |
+| | | Vane | 1.29.0 |
+| | | Chantry 2 | 2.4.0 |
 | | | Chantry (retired) | 1.31.0 |
-| | | Chisel | 1.31.0 |
-| | | Nimbus | 1.27.0 |
-| | | Anvil | 1.23.0 |
-| | | Warden | 1.12.0 |
-| | | Fray | 1.16.0 |
-| | | Vault | 1.17.0 |
-| | | Thud | 1.18.0 |
+| | | Chisel | 1.32.0 |
+| | | Nimbus | 1.28.0 |
+| | | Anvil | 1.24.0 |
+| | | Warden | 1.13.0 |
+| | | Fray | 1.17.0 |
+| | | Vault | 1.18.0 |
+| | | Thud | 1.19.0 |
 | | | Throng (retired) | 1.3.1 |
 | | | Conflagration | 0.18.2 |
 | | | Sanctum (retired) | 0.16.0 |
@@ -130,12 +130,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Palisade | 0.8.0 |
 | DownmixCheck | 1.16.4 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
-| Apothecary | 1.12.0 | | |
+| Apothecary | 1.13.0 | | |
 | Masonry | 1.29.1 | | |
 | Hollow | 1.28.0 | | |
 | Pan71 | 1.15.0 | Sieve | 1.15.0 |
 | Conjure | 1.16.9 | | |
-| Scribe | 1.6.0 | | |
+| Scribe | 1.7.0 | | |
 | | | Acolyte | 0.3.3 |
 | | | Deathwatch | 0.1.4 |
 | | | CabalBench (test tool) | 0.2.0 |
@@ -147,6 +147,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Anvil 1.24.0, Vane 1.29.0, Chisel 1.32.0, Chantry 2 2.4.0, Nimbus 1.28.0, Prism 4.4.0 (2027-01-01): drag on the picture, A and B, your own presets
+- **Your own presets**: the preset list of these windows has Save as new preset, Save over and Delete.
+- **A and B**: two settings to compare, at the bottom. A click switches; a right-click copies the one you hear to the other.
+- **Anvil**: drag the lines between the bands on the picture to move the splits. A double-click puts one back.
+- **Vane**: drag the filter's curve: left and right for the cutoff, up and down for the resonance. A double-click puts both back.
+- **Chantry 2**: fixed a rare read one step past the end of the sine table (shared code, the sound is the same).
+
+### Warden 1.13.0, Fray 1.17.0, Thud 1.19.0, Vault 1.18.0, Temper 2.30.0, Atlas 1.31.0, Cataclysm 3.1.0, Apothecary 1.13.0, QuickSolo71 1.9.0, Scribe 1.7.0 (2027-01-01): your own presets
+- Every plugin can now save your settings as a preset, load it and delete it. These were the ones that could not.
+- **Cataclysm**: Your presets is in the settings (the diamond button).
+- **Scribe**: PRESETS keeps the name fields (category, creator, source and the rest). **QuickSolo71**: PRESETS keeps solos, mutes and trims.
+
 ### Prism 4.3.1 (2027-01-01): the Repeat dial stays a Repeat dial
 Sounds, presets and saved sessions are as before.
 - On the simple page, turning Repeat or Feedback down to zero no longer turns the dial into the other one under your hand (it did with four or fewer echoes).

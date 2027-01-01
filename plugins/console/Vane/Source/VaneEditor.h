@@ -22,6 +22,8 @@ private:
     class Hit;                                                  // the mouse over the room screen
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r, bool compact = false);
     void drawShape (juce::Graphics& g, juce::Rectangle<float> r);
+    class ShapeDrag;                                            // the mouse on that picture
+    std::unique_ptr<juce::Component> shapeDrag;
     void drawWords (juce::Graphics& g, juce::Rectangle<float> r);
     void drawCutoffs (juce::Graphics& g, juce::Rectangle<float> r);
     void drawPath (juce::Graphics& g, juce::Rectangle<float> r);

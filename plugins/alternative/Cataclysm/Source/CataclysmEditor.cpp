@@ -1,4 +1,5 @@
 #include "CataclysmEditor.h"
+#include "SkPresetMenu.h"
 #include <cmath>
 
 using cat::Heavy;
@@ -208,7 +209,7 @@ CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
 
     for (auto* r : { &output, &ceiling, &listen, &sound2x }) { r->gmX0 = 118.0f; settings.addChildComponent (*r); }
     settings.addChildComponent (presets2x); settings.addAndMakeVisible (light);
-    presets2x.setTooltip ("Presets you saved with Cataclysm 2.x. They play with their old sound.");
+    presets2x.setTooltip ("Your presets: save these settings, or load one you saved. Presets from Cataclysm 2.x play with their old sound.");
     presets2x.onClick = [this] { openPresets(); };
     light.setTooltip ("The same window on parchment (kept for every Audio Summoner plugin that has it).");
     light.onClick = [this] { sk::lightmode::set (! sk::lightmode::on()); cataclysmPalette(); refreshLook(); };
@@ -249,11 +250,12 @@ void CataclysmEditor::openPresets()
     juce::PopupMenu m;
     m.setLookAndFeel (&lnf);
     for (int i = proc.numFactoryPresets(); i < proc.numPresets(); ++i) m.addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
+    sk::addPresetSaveItems (m, proc, proc.getPresetIndex());
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (presets2x), [safe = juce::Component::SafePointer<CataclysmEditor> (this)] (int r)
     {
-        if (safe == nullptr || r <= 0) return;
-        safe->proc.state->state.setProperty (CataclysmTraits::from2x(), true, nullptr);
+        if (safe == nullptr || r <= 0 || sk::handlePresetSave (r, safe->proc, *safe)) return;
         safe->proc.applyPreset (r - 1);
+        if (safe->isClassic()) safe->proc.state->state.setProperty (CataclysmTraits::from2x(), true, nullptr);   // (a 2.x preset: the gear offers the way back)
         safe->settings.setVisible (false);
     });
 }
@@ -279,7 +281,7 @@ void CataclysmEditor::resized()
         if (r->isVisible()) { r->setBounds (22, y, sheet.getWidth() - 44, 26); y += 34; }
     }
     y += 8;
-    presets2x.setVisible (proc.numPresets() > proc.numFactoryPresets());
+    presets2x.setVisible (true);
     const int bw = (sheet.getWidth() - 44 - 10) / 2;
     light.setBounds (22, y, bw, 32); presets2x.setBounds (22 + bw + 10, y, bw, 32);
 }
