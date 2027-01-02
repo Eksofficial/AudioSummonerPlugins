@@ -6,8 +6,8 @@
 #include <memory>
 #include <vector>
 
-// Crone's window (900 x 560, grimoire look): the voice along the top (oscillators, mixer, filter, envelope) and what moves it
-// below (LFO, playing, arpeggiator). Dials are the kit's; choices are rows of keys.
+// Crone's window (grimoire look). Hearth: the voice along the top (oscillators, mixer, filter, envelope) and what moves it
+// below (LFO, playing, arpeggiator). Thicket takes the same places. Dials are the kit's; choices are rows of keys.
 
 // A choice parameter as a row of keys. With wave = true the keys show the four waveforms instead of words.
 class CroneKeys : public juce::Component, public juce::SettableTooltipClient
@@ -53,6 +53,7 @@ class CroneBay : public juce::Component, public juce::TooltipClient
 {
 public:
     explicit CroneBay (CroneProcessor& p) : proc (p) {}
+    void setMachine (int m) { if (m != machine) { machine = m; from = {}; over = {}; shown = -1; repaint(); } }
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
@@ -68,8 +69,11 @@ public:
 private:
     struct Jack { bool out = false; int i = -1; };
     Jack hit (juce::Point<float> at) const;
-    int cable (int input) const { return juce::roundToInt (proc.getParam (crone::pCable + input)) - 1; }
-    void plug (int input, int output) { proc.setParamFromUi (crone::pCable + input, (float) (output + 1)); repaint(); }
+    int numOut() const { return machine == 1 ? (int) crone::thk::numOuts : (int) crone::numOuts; }
+    int numIn()  const { return machine == 1 ? (int) crone::thk::numIns : (int) crone::numIns; }
+    int first() const { return machine == 1 ? (int) crone::tCable : (int) crone::pCable; }
+    int cable (int input) const { return juce::roundToInt (proc.getParam (first() + input)) - 1; }
+    void plug (int input, int output) { proc.setParamFromUi (first() + input, (float) (output + 1)); repaint(); }
     static juce::Path cord (juce::Point<float> a, juce::Point<float> b);
     int cordAt (juce::Point<float> at) const;
 
@@ -77,6 +81,28 @@ private:
     Jack over, from;                 // from: the end that stays put while a cable is dragged
     juce::Point<float> mouse;
     juce::int64 shown = 0;
+    int machine = 0;
+};
+
+// One of Thicket's sequencers: eight steps. Drag in a column for its note, click the mark under it to switch the step on or off.
+class ThicketSteps : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    ThicketSteps (CroneProcessor& p, int sequencer);
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void poll (const crone::Dsp::View* view);
+    float value (int i) const { return shown[i]; }
+    int bits() const { return on; }
+
+private:
+    void set (const juce::MouseEvent& e);
+    int length() const { return juce::roundToInt (proc.getParam (seq == 0 ? crone::tLengthA : crone::tLengthB)); }
+    CroneProcessor& proc;
+    int seq, on = 0, at = -1, held = -1;
+    float shown[8] {};
+    juce::int64 state = -1;
 };
 
 class CroneEditor : public juce::Component, private juce::Timer
@@ -102,6 +128,7 @@ private:
         Sheet() { addAndMakeVisible (close); }
         void paint (juce::Graphics& g) override;
         void resized() override { close.setBounds (getWidth() - 38, 10, 26, 26); }
+        bool thicket = false;
         sk::rite::Glyph close { sk::rite::Glyph::close };
     };
 
@@ -120,6 +147,13 @@ private:
     CroneWord word;
     CroneBay bay;
     sk::steps::Strip strip;
+    CroneKeys* machineKeys = nullptr;
+    ThicketSteps stepsA, stepsB;
+    sk::rite::RiteButton shiftA { "Shift" }, shiftB { "Shift" }, restore { "Reset" }, keep { "Keep" };
+    std::vector<juce::Component*> hearthParts, thicketParts;
+    sk::rite::Node* thicketTempo = nullptr;
+    int machine = -1;
+    void showMachine();
     sk::rite::Node *cutoff = nullptr, *tempo = nullptr, *lfoRate = nullptr;
     juce::Rectangle<float> noteR;
     int note = -1, presetSeen = -2;

@@ -3,6 +3,8 @@
 // crone_test <folder>  also writes the demo sounds there as WAV files
 
 #include "CroneKit.h"
+#include <random>
+#include <chrono>
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -418,6 +420,102 @@ int main (int argc, char** argv)
         check (tuned == 3, "three presets bring a tune", tuned);
     }
 
+    {   // Thicket: the second machine
+        const auto base = [] (const char* name = "Thicket Init")
+        {
+            for (const auto& preset : presets()) if (std::string (preset.name) == name) return sk::presetValues (preset, kParams, kNumParams);
+            return std::vector<float> (kNumParams, 0.0f);
+        };
+        const auto render = [] (Dsp& d, int n, double bpm = 120.0, bool playing = false)
+        {
+            std::vector<float> b; double out[8];
+            for (int i = 0; i < n; ++i)
+            {
+                if (i % 128 == 0) d.setTransport (bpm, i * bpm / 60.0 / 48000.0, playing);
+                d.process (0, 0, out); b.push_back ((float) out[0]);
+            }
+            return b;
+        };
+        const auto differ = [] (const std::vector<float>& a, const std::vector<float>& b) { double m = 0.0; for (size_t i = 0; i < a.size(); ++i) m = std::max (m, (double) std::abs (a[i] - b[i])); return m; };
+
+        auto v = base();
+        check (presetSide (0) == 0 && paramSide (pCutoff) == 0 && paramSide (tCutoff) == 1 && paramSide (pSpring) == -1, "each machine owns its controls", 1.0);
+        check (v[pMachine] > 0.5f && v[tRun] < 0.5f, "a Thicket preset turns Thicket on and does not press Run", v[pMachine]);
+        { Dsp d; d.prepare (48000.0); d.setParams (v.data()); check (peak (render (d, 24000)) < 1.0e-6, "silent until run, played or the song plays", 0.0); }
+        v[tRun] = 1.0f;
+        std::vector<float> first;
+        { Dsp d; d.prepare (48000.0); d.setParams (v.data()); first = render (d, 96000); check (rms (first) > 0.01, "Run plays by itself", rms (first)); }
+        { Dsp d; d.prepare (48000.0); d.setParams (v.data()); check (differ (first, render (d, 96000)) < 1.0e-6, "the same seed repeats", 0.0); }
+        { auto w = base(); Dsp d; d.prepare (48000.0); d.setParams (w.data()); check (rms (render (d, 48000, 120.0, true)) > 0.01, "it runs while the project plays", 1.0); }
+
+        {   // Corrupt rewrites the sequence, the project keeps it, restore brings the dials back
+            auto w = v; w[tCorrupt] = 80.0f;
+            Dsp d; d.prepare (48000.0); d.setParams (w.data()); render (d, 192000);
+            Dsp::View view; d.fillView (view);
+            int moved = 0; for (int i = 0; i < 8; ++i) if (std::abs (view.step[0][i] - w[tStepA + i] * 0.01f) > 0.001f) ++moved;
+            check (moved >= 4, "Corrupt rewrites steps", moved);
+            d.setParams (w.data()); Dsp::View same; d.fillView (same);
+            check (same.step[0][3] == view.step[0][3] && same.bits[0] == view.bits[0], "and the dials do not undo it by themselves", 1.0);
+            const std::string saved = d.saveExtra();
+            Dsp e; e.prepare (48000.0); e.loadExtra (saved); e.setParams (w.data());
+            Dsp::View back; e.fillView (back);
+            bool equal = back.bits[0] == view.bits[0] && back.bits[1] == view.bits[1];
+            for (int s = 0; s < 2; ++s) for (int i = 0; i < 8; ++i) equal = equal && std::abs (back.step[s][i] - view.step[s][i]) < 1.0e-3f;
+            check (equal, "a project brings the corrupted sequence back", equal);
+            d.command (Dsp::cmdRestore); d.fillView (back);
+            check (std::abs (back.step[0][3] - w[tStepA + 3] * 0.01f) < 1.0e-6 && back.bits[0] == (int) w[tBitsA], "restore", back.step[0][3]);
+            d.command (Dsp::cmdShiftA); d.fillView (view);
+            check (std::abs (view.step[0][1] - back.step[0][0]) < 1.0e-6 && std::abs (view.step[0][0] - back.step[0][7]) < 1.0e-6, "shift moves every step on", view.step[0][1]);
+        }
+        {   // unequal lengths, steps off, scale
+            auto w = v; w[tLengthA] = 8; w[tLengthB] = 3;
+            Dsp d; d.prepare (48000.0); d.setParams (w.data()); render (d, 6000 * 11 + 100);
+            Dsp::View view; d.fillView (view);
+            check (view.at[0] == 3 && view.at[1] == 2, "the sequencers keep their own lengths", view.at[0] * 10 + view.at[1]);
+            w[tBitsA] = 0; w[tBitsB] = 0;
+            Dsp e; e.prepare (48000.0); e.setParams (w.data());
+            check (peak (render (e, 48000)) < 1.0e-6, "steps off are rests", 0.0);
+            check (thk::quantise (1.0, 2) == 0.0 && thk::quantise (6.0, 3) == 5.0 && thk::quantise (3.4, 0) == 3.4, "the scale", thk::quantise (6.0, 3));
+        }
+        {   // every jack does something, and nothing blows up
+            std::mt19937 r (7);
+            double worst = 0.0; bool finite = true;
+            for (int n = 0; n < 200; ++n)
+            {
+                auto w = v;
+                for (int i = pMachine + 1; i < kNumParams; ++i)
+                {
+                    const auto& info = kParams[i];
+                    const float x = (float) (r() % 1001) / 1000.0f;
+                    w[(size_t) i] = info.lo + std::floor (x * (info.hi - info.lo) + 0.5f);
+                }
+                w[tRun] = 1.0f;
+                Dsp d; d.prepare (48000.0); d.setParams (w.data());
+                for (float s : render (d, 6000, 200.0)) { finite = finite && std::isfinite (s); worst = std::max (worst, (double) std::abs (s)); }
+            }
+            check (finite && worst <= 1.0, "200 random Thickets stay finite", worst);
+            int deaf = 0;
+            for (int i = 0; i < thk::numIns; ++i)
+            {
+                auto w = v; w[tEnvFm] = 40.0f; w[tNoise] = 30.0f; w[tBlend] = 50.0f;
+                Dsp a; a.prepare (48000.0); a.setParams (w.data()); const auto plain = render (a, 48000);
+                w[tCable + i] = (float) (thk::oSeqB + 1);
+                if (i == thk::iTrigA || i == thk::iTrigB) w[tCable + i] = (float) (thk::oTrigB + 1);
+                Dsp b; b.prepare (48000.0); b.setParams (w.data());
+                if (differ (plain, render (b, 48000)) < 1.0e-3) { ++deaf; std::printf ("      silent jack %d\n", i); }
+            }
+            check (deaf == 0, "every Thicket input jack is heard", deaf);
+        }
+        for (double sr : { 48000.0, 96000.0 })
+        {
+            Dsp d; d.prepare (sr); d.setParams (v.data()); double out[8];
+            const auto t0 = std::chrono::steady_clock::now();
+            for (int i = 0; i < (int) (sr * 5.0); ++i) { if (i % 128 == 0) d.setTransport (120.0, 0.0, false); d.process (0, 0, out); }
+            const double took = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+            check (took / 5.0 * 100.0 < 12.0, sr < 80000.0 ? "Thicket CPU, % of one core, 48000" : "Thicket CPU, % of one core, 96000", took / 5.0 * 100.0);
+        }
+    }
+
     {   // release ends in silence
         Synth s; s.prepare (48000.0); s.noteOn (60, 100); play (s, 48000.0, 0.3); s.noteOff (60);
         play (s, 48000.0, 1.5);
@@ -461,7 +559,7 @@ int main (int argc, char** argv)
             const int index = (int) (&preset - list.data());
             sk::steps::Pattern tune; tune.tuned = true; presetPattern (index, tune);
             if (! tune.empty()) { d.pattern().load (tune.save()); d.pattern().play.store (true); }
-            else d.midiEvent (1, 1, 48, 100);
+            else d.midiEvent (1, 1, presetSide (index) == 1 ? 60 : 48, 100);
             for (int i = 0; i < 192000; ++i)
             {
                 if (i % 256 == 0) d.setTransport (120.0, 0.0, false);

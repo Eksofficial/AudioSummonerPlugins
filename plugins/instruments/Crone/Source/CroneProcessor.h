@@ -13,6 +13,11 @@ struct CroneTraits
     static constexpr int kNumParams = crone::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;
+    // two machines in one: each has its own controls and presets (SkProcessor.h "two sides"); presets leave Run alone
+    static constexpr int kSideParam = crone::pMachine;
+    static constexpr int kKeepParam = crone::tRun;
+    static int paramSide (int i) { return crone::paramSide (i); }
+    static int presetSide (int i) { return crone::presetSide (i); }
     static const sk::ParamInfo* params() { return crone::kParams; }
     static const std::vector<sk::Preset>& presets() { return crone::presets(); }
     static void presetPattern (int i, sk::steps::Pattern& p) { crone::presetPattern (i, p); }   // a preset brings its tune

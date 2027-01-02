@@ -117,6 +117,7 @@ namespace sk
     // A preset then sets its own side's controls and turns that side on, and leaves the other side's alone; each side remembers its preset; the
     // preset menu shows the side that is on first, and its arrows stay on it; undo starts afresh when the side changes; Puppeteer cannot move it.
     // A user preset without the side parameter (saved before the plugin had two) belongs to side 0.
+    // A step pattern (Traits presetPattern) belongs to side 0: a preset of side 1 leaves it alone.
     template <class X, class = void> struct TwoSides : std::false_type { static constexpr int param = -1; };
     template <class X> struct TwoSides<X, std::void_t<decltype (X::kSideParam), decltype (X::paramSide (0)), decltype (X::presetSide (0))>> : std::true_type { static constexpr int param = X::kSideParam; };
 
@@ -1867,6 +1868,8 @@ namespace sk
         {
             if constexpr (HasPresetPattern<T>::value)
             {
+                // (with two sides the step pattern is side 0's: a preset of the other side leaves it alone)
+                if constexpr (TwoSides<T>::value) if (presetSideOf (index) != 0) return;
                 auto& steps = dsp.pattern(); const bool user = isUserPreset (index);
                 const auto fresh = std::make_unique<sk::steps::Pattern>(); fresh->tuned = steps.tuned; fresh->voices = steps.voices; fresh->strokes = steps.strokes; fresh->markAlone = steps.markAlone;
                 if (! user) T::presetPattern (index, *fresh);
