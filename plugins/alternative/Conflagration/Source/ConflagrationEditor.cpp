@@ -105,11 +105,11 @@ namespace
         "Strike the match and the fire climbs by itself: it starts on the next bar line and lands on a bar line, as many bars later as you choose. Then your patch drops back, burns out to silence or stays lit.\n\n"
         "Fire: turn it up and a flame runs along the fuses toward the Out. Every card it reaches goes wild, and your dials stay as you set them. Automate Fire in your host to build up to a drop: back at 0, the patch is as it was. Right-click a card to keep the fire off it. Mix sets how much of the patch you hear against your own sound.\n\n"
         "Kindle: light it and drag a dial to where the fire should take it. The dial stays as you set it. Double-click for the usual place; right-click a dial for its curve, to swap rest and hot, or to keep the fire off it. Mix and Output can be sent somewhere too.\n\n"
-        "Under the match: start on the bar or at once, hold to burn, there and back, repeat, and whether tails ring out. Timing sets when each card catches; Simple view shows the fire and a few dials without the cables. Gutter stops the tape, Seize repeats the beat.\n\n"
+        "Under the match: start on the bar or at once, hold to burn, there and back, repeat, and whether tails ring out. Timing sets when each card catches; Gutter stops the tape, Seize repeats the beat.\n\n"
         "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.\n\n"
         "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
         "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.\n\n"
-        "Add a card opens the sidebar: drag a card into the patch. Under More: the matrix of every fuse and its amount, and Slots, which gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer). The presets are the starter patches. Hover anything to read what it does.";
+        "The window opens on the rack: the fire as one dial, then the effects in order. Set a dial in its middle and drag its outer ring to where the fire should take it. The + slot adds an effect; drag a card by its name to move it. Patch view shows the same patch with its cables.\n\nIn the patch view, Add a card opens the sidebar: drag a card into the patch. Under More: the matrix of every fuse and its amount, and Slots, which gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer). The presets are the starter patches. Hover anything to read what it does.";
 }
 
 //==============================================================================
@@ -2227,7 +2227,7 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     // the header's keys: what is used all the time; the rest is under More
     addB = button ("Add a card", [this]
     {
-        if (viewNow != 0) showView (0); sidebarOpen = ! sidebarOpen; sidebar.setVisible (sidebarOpen); addB->setToggleState (sidebarOpen, juce::dontSendNotification); resized(); if (sidebarOpen) canvas.fit();
+        if (viewNow == 2) { rackView->openPicker(); addB->setToggleState (false, juce::dontSendNotification); return; } if (viewNow != 0) showView (0); sidebarOpen = ! sidebarOpen; sidebar.setVisible (sidebarOpen); addB->setToggleState (sidebarOpen, juce::dontSendNotification); resized(); if (sidebarOpen) canvas.fit();
     });
     addB->setTooltip ("A sidebar with a picture of every card: drag one into the patch, or click it");
     rollB = button ("Roll", [this] { rollMenu(); });
@@ -2251,13 +2251,17 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     match = std::make_unique<MatchStrip> (p); match->note = [this] { return canvas.statusText(); }; addAndMakeVisible (*match);
     viewHost.kindling = [this] { return canvas.kindling(); };
     viewHost.edited = [this] { canvas.fireEdited(); };
-    viewHost.close = [this] { showView (0); };
+    viewHost.close = [this] { showView ((int) proc.state->state.getProperty ("cflView", 2)); };
+    viewHost.fireValue = [this] { auto* q = proc.state->getParameter ("fire"); return q != nullptr ? q->getValue() : 0.0f; };
+    viewHost.setFireValue = [this] (float v) { if (auto* q = proc.state->getParameter ("fire")) q->setValueNotifyingHost (v); };
+    viewHost.fireGesture = [this] (bool begin) { if (auto* q = proc.state->getParameter ("fire")) { if (begin) q->beginChangeGesture(); else q->endChangeGesture(); } };
     viewHost.dialMenu = [this] (int id, int k, juce::Point<int> s) { canvas.openDialMenu (id, k, s); };
     timingView = std::make_unique<TimingPanel> (p.engineForUi().graph(), viewHost);
-    simpleView = std::make_unique<SimplePanel> (p.engineForUi().graph(), viewHost);
-    addChildComponent (*timingView); addChildComponent (*simpleView);
+    rackView = std::make_unique<RackPanel> (p.engineForUi().graph(), viewHost);
+    addChildComponent (*timingView); addChildComponent (*rackView);
     match->showView = [this] (int v) { showView (v == viewNow ? 0 : v); };
     match->viewNow = [this] { return viewNow; };
+    showView ((int) proc.state->state.getProperty ("cflView", 2));      // the rack, unless this session was left in the patch
     setting (cfl::pLevel, "Output");
     settingButton ("Copy the patch", [this] { canvas.copyPatch(); });
     settingButton ("Paste a patch", [this] { canvas.pastePatch(); });
@@ -2281,15 +2285,18 @@ void ConflagrationEditor::resized()
     canvas.setBounds (r);
     matrix.setBounds (stageR);
     if (timingView != nullptr) timingView->setBounds (stageR);
-    if (simpleView != nullptr) simpleView->setBounds (stageR);
+    if (rackView != nullptr) rackView->setBounds (stageR);
 }
 
 void ConflagrationEditor::showView (int v)
 {
-    viewNow = v;
-    if (v != 0) matrix.setVisible (false);
+    viewNow = v = juce::jlimit (0, 2, v);
+    if (v != 1) proc.state->state.setProperty ("cflView", v, nullptr);
+    if (v != 0) { matrix.setVisible (false); canvas.setKindle (false); }
+    if (fitB != nullptr) fitB->setEnabled (v == 0);
+    if (kindleB != nullptr) kindleB->setEnabled (v == 0);
     canvas.setVisible (v == 0); sidebar.setVisible (v == 0 && sidebarOpen);
-    timingView->setVisible (v == 1); simpleView->setVisible (v == 2);
+    timingView->setVisible (v == 1); rackView->setVisible (v == 2);
     match->repaint();
 }
 

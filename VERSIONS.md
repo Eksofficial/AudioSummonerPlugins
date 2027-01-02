@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.18.0 |
 | | | Thud | 1.19.0 |
 | | | Throng (retired) | 1.3.1 |
-| | | Conflagration | 0.23.0 |
+| | | Conflagration | 0.24.0 |
 | | | Sanctum (retired) | 0.16.0 |
 | | | Sanctum2 | 2.1.1 |
 | | | Gurdy (retired) | 0.8.0 |
@@ -168,6 +168,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Conflagration 0.24.0 (2027-01-02): the rack
+- The window opens on a rack (after Transit 2's layout): the fire as one big dial, the effects in signal order four to a row, and a + slot with a picture picker. It replaces Simple view.
+- Each dial is set in its middle; dragging its outer ring sets where the fire takes it, without Kindle.
+- In a straight chain, cards are added, removed and moved by their names; branched patches are rewired in the patch view. Sounds are unchanged. Test `t_chain.cpp`.
+
 ### Conflagration 0.23.0 (2027-01-02): the rest of the transition plan
 - **Ways to burn:** start on the bar or at once; hold to burn; there and back; repeat; tails ring out. Five new host settings; older sessions open with them off.
 - **Gutter** (tape stop: Pull, Time, Curve, Return) and **Seize** (beat repeat: Hold, Length, Shorten, Speed, Flip, Smooth, Mix), both bit for bit at rest.

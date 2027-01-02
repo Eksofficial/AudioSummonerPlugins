@@ -317,8 +317,8 @@ private:
     DragGhost ghost;
     bool sidebarOpen = false;
     std::unique_ptr<MatchStrip> match;
-    ViewHost viewHost; std::unique_ptr<TimingPanel> timingView; std::unique_ptr<SimplePanel> simpleView;
-    int viewNow = 0;                                           // 0 the patch, 1 timing, 2 simple
+    ViewHost viewHost; std::unique_ptr<TimingPanel> timingView; std::unique_ptr<RackPanel> rackView;
+    int viewNow = 0;                                           // 0 the patch, 1 timing, 2 the rack
     void showView (int v);
     sk::rite::RiteButton* addB = nullptr; sk::rite::RiteButton* fitB = nullptr; sk::rite::RiteButton* moreB = nullptr; sk::rite::RiteButton* lookB = nullptr; sk::rite::RiteButton* kindleB = nullptr;
     sk::rite::RiteButton* undoB = nullptr; sk::rite::RiteButton* redoB = nullptr; sk::rite::RiteButton* rollB = nullptr;

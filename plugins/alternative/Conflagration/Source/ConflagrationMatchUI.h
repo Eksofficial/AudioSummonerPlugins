@@ -63,7 +63,7 @@ public:
         label (g, startLabel, "Start");
         static const char* const wn[kWays] = { "On the bar", "At once", "Hold to burn", "There and back", "Repeat", "Tails ring out" };
         for (int i = 0; i < kWays; ++i) key (g, wayR[i], wn[i], wayOn (i), over == kWay + i);
-        for (int i = 0; i < 2; ++i) key (g, viewR[i], i == 0 ? "Timing" : "Simple view", viewNow && viewNow() == i + 1, over == kView + i);
+        for (int i = 0; i < 2; ++i) key (g, viewR[i], i == 0 ? "Timing" : viewNow && viewNow() == 2 ? "Patch view" : "Rack view", i == 0 && viewNow && viewNow() == 1, over == kView + i);
         // ---- the road
         const float x0 = road.getX() + 6.0f, x1 = road.getRight() - 6.0f, y = road.getY() + 14.0f, xf = x0 + (x1 - x0) * at;
         const auto groove = juce::Rectangle<float> (x0 - 5.0f, y - 7.0f, x1 - x0 + 10.0f, 14.0f);
@@ -105,7 +105,7 @@ public:
         if (e.mods.isPopupMenu()) return;
         const int w = at (e.position);
         if (w == kMatch) strike();
-        else if (w >= kView) { if (showView) showView (w - kView + 1); }
+        else if (w >= kView) { if (showView) showView (w == kView ? 1 : viewNow && viewNow() == 2 ? 0 : 2); }
         else if (w >= kWay && w < kWay + kWays)
         {
             const int i = w - kWay;
@@ -132,7 +132,7 @@ public:
     {
         const int w = at (getMouseXYRelative().toFloat());
         if (w == kMatch) return cfl::help (cfl::pStrike);
-        if (w >= kView) return w == kView ? "When each card starts to burn and when it is fully hot." : "The same patch without the cables: the fire and a few dials a card.";
+        if (w >= kView) return w == kView ? "When each card starts to burn and when it is fully hot." : "Rack view: the fire and the effects in a grid. Patch view: the same patch with its cables.";
         if (w >= kWay && w < kWay + kWays) { static const int p[kWays] = { cfl::pAtOnce, cfl::pAtOnce, cfl::pHold, cfl::pBack, cfl::pRepeat, cfl::pTails }; return cfl::help (p[w - kWay]); }
         if (w >= kEnd) return cfl::help (cfl::pThen);
         if (w >= kLen) return cfl::help (cfl::pLength);

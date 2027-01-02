@@ -160,3 +160,6 @@ A patch's own hot place per dial (line `h`, there since 0.15), now set in the wi
 - **Views** (`ConflagrationViews.h`): Timing and Simple, over the canvas, opened from the match strip.
 - **Transition patches** (`ConflagrationTransitions.h`): 24, at the end of the preset list. Length and the ways to burn are the session's, not the preset's. A stop patch held with Stay lit is silent.
 - Not built: sidechain (the kit has no bus), LFO or follower as a Fire driver, MIDI triggers, timing per dial.
+
+## 0.24.0 (2027-01-02): the rack
+What the window opens on (`RackPanel` in `ConflagrationViews.h`; patch view is a button away, and the session remembers which). Add, remove and move work only when one audio line runs from Input to one Out (`ConflagrationChain.h`, `tests/t_chain.cpp`): 45 of the 112 presets. Other patches show their cards and dials, and a new card goes in before the Out. Source cards (Siren, Static) and control cards are not in the picker.
