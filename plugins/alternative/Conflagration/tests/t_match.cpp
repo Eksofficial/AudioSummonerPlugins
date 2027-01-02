@@ -65,7 +65,9 @@ int main()
         check (worst < 1.0e-4, nm + ": the same in blocks of 256 and 1024 (" + std::to_string (worst) + ")");
         check (std::abs (c - a) < 1.5 && std::abs (b - a) < 6.0, nm + ": before " + std::to_string (a) + ", last bar " + std::to_string (b) + ", after the drop " + std::to_string (c));
         play (1, 256, z, a, b, c, e); check (e < -100.0, nm + ": burnt out is silent (" + std::to_string (e) + ")");
-        play (2, 256, w, a, b, c, e); check (std::abs (e - b) < 5.0, nm + ": stays lit at " + std::to_string (e) + " (last bar " + std::to_string (b) + ")");
+        play (2, 256, w, a, b, c, e); bool stops = false; { Graph q; q.prepare (48000.0); loadStarter (q, s); for (int id : q.ids()) if (std::string (q.get (id)->type()) == "gutter") stops = true; }
+        if (stops) check (e < -60.0, nm + ": a stopped tape stays stopped while lit (" + std::to_string (e) + ")");
+        else check (std::abs (e - b) < 5.0, nm + ": stays lit at " + std::to_string (e) + " (last bar " + std::to_string (b) + ")");
     }
     std::printf ("%d failed\n", fails); return fails;
 }

@@ -227,6 +227,15 @@ namespace cfl
             }
             juce::Path a; a.addEllipse (cx - rx, cy - ry, rx * 2.0f, ry * 2.0f); line (a, P.line, false);
         }
+        else if (type == "gutter")
+        {
+            juce::Path a; a.startNewSubPath (x + 8, cy - h * 0.3f); a.cubicTo (cx, cy - h * 0.3f, cx + w * 0.2f, cy, x + w - 10, cy + h * 0.32f); line (a, P.accent, true);
+            g.setColour (P.accent2); g.drawEllipse (x + 10, cy - 2, h * 0.34f, h * 0.34f, 1.6f);
+        }
+        else if (type == "seize")
+        {
+            for (int i = 0; i < 4; ++i) { const float px = x + 10 + (float) i * (w - 20) / 4.0f; juce::Path a; a.startNewSubPath (px, cy + h * 0.25f); a.lineTo (px + 3, cy - h * 0.3f); a.quadraticTo (px + 8, cy, px + (w - 20) / 4.0f - 3, cy + h * 0.2f); line (a, i == 0 ? P.accent2 : P.accent, i == 0); }
+        }
         else if (type == "crypt")
         {
             juce::Path a; a.startNewSubPath (x + 12, y + h - 8); a.lineTo (x + 12, cy - 4); a.addCentredArc (cx, cy - 4, (w - 24) * 0.5f, h * 0.36f, 0.0f, -kPi * 0.5f, kPi * 0.5f, false); a.lineTo (x + w - 12, y + h - 8); line (a, P.accent2, true);

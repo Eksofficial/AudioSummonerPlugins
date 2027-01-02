@@ -5,6 +5,8 @@
 //   - Strike (a host switch) going on strikes. Going off does nothing during a burn, and puts out a fire that has landed.
 //   - while the host plays a strike waits for the next bar line; one that comes just after a bar line (a block late) counts as on it
 //   - the burn counts its own beats, so a loop that jumps back does not start it again; stopping the host ends it
+//   - ways to burn: at once instead of on the bar line; held (it burns only while Strike is on, and stands at the top); there and back (up over
+//     the length, down over the same again); repeat (it starts over until it is put out, or Repeat is switched off and the burn running finishes)
 
 #include <algorithm>
 #include <cmath>
@@ -23,14 +25,15 @@ namespace cfl
         void cool() { state = cold; pos = 0.0; }                                           // put out, at once
         void setLength (int i) { length = std::clamp (i, 0, kLengths - 1); }
         void setThen (int i) { then = std::clamp (i, 0, 2); }
+        void setWays (bool atOnce, bool held, bool thereAndBack, bool again) { now_ = atOnce; hold = held; back = thereAndBack; repeat = again; }
         void setSwitch (bool on, bool playing)                                             // once a block
         {
             if (! known) { known = true; was = on && ! playing; }                          // a session that opens with the switch on does not burn
             if (on && ! was) strike();
-            else if (! on && was && (state == lit || state == burnt)) cool();
+            else if (! on && was && (hold || state == lit || state == burnt)) cool();
             was = on;
         }
-        void strike() { state = waiting; pos = 0.0; waited = 0.0; }
+        void strike() { state = waiting; pos = run = 0.0; waited = 0.0; }
 
         // where the host is, for every sample: bpm, its place in quarter notes, the last bar line and how many quarter notes a bar has
         double tick (double bpm, bool playing, double ppq, double barStart, double barLength)
@@ -41,20 +44,33 @@ namespace cfl
             const double bar = barLength > 0.0 ? barLength : 4.0;
             if (state == waiting)
             {
-                if (seconds || ! playing) { state = burning; pos = 0.0; }
+                if (seconds || ! playing || now_) { state = burning; run = 0.0; }
                 else
                 {
                     double in = std::fmod (ppq - barStart, bar); if (in < 0.0) in += bar;
                     waited += bpm / 60.0 / sr;                                         // (a loop shorter than a bar may never pass a bar line)
-                    if (in < kLate || in > bar - 1.0e-6 || waited > bar * 1.05) { state = burning; pos = in < kLate ? in / (bars() * bar) : 0.0; }
+                    if (in < kLate || in > bar - 1.0e-6 || waited > bar * 1.05) { state = burning; run = in < kLate ? in / (bars() * bar) : 0.0; }
                     else left = bar - in;
                 }
             }
             if (state == burning)
             {
-                pos += seconds ? 1.0 / (sr * secs()) : bpm / 60.0 / sr / (bars() * bar);
-                left = seconds ? (1.0 - pos) * secs() : (1.0 - pos) * bars();
-                if (pos >= 1.0 - 1.0e-9) { pos = 1.0; state = then == dropBack ? cold : then == stayLit ? lit : burnt; if (state == cold) pos = 0.0; ashStep = 1.0 / std::max (1.0, 60.0 / std::max (1.0, bpm) * bar * sr); }
+                const double whole = back ? 2.0 : 1.0;                                 // `run` counts lengths: up is 0 to 1, the way back 1 to 2
+                run += seconds ? 1.0 / (sr * secs()) : bpm / 60.0 / sr / (bars() * bar);
+                left = std::max (0.0, whole - run) * (seconds ? secs() : bars());
+                if (run >= whole - 1.0e-9)
+                {
+                    const bool more = repeat || (hold && back);
+                    if (more) run = std::max (0.0, run - whole);
+                    else
+                    {
+                        run = whole; state = hold ? lit : then == burnOut ? burnt : (then == stayLit && ! back) ? lit : cold;
+                        ashStep = 1.0 / std::max (1.0, 60.0 / std::max (1.0, bpm) * bar * sr);
+                    }
+                }
+                pos = state == cold ? 0.0 : run <= 1.0 ? run : std::max (0.0, 2.0 - run);
+                if (state == lit) pos = back ? 0.0 : 1.0;
+                else if (state == burnt) pos = back ? 0.0 : 1.0;
             }
             // burnt out: the sound goes in one bar, and comes back when the match is put out or struck again
             if (state == burnt) { ash = std::max (0.0, ash - ashStep); if (ash <= 0.0) pos = 0.0; }
@@ -72,7 +88,8 @@ namespace cfl
         double bars() const { static const double b[5] = { 1.0, 2.0, 4.0, 8.0, 16.0 }; return b[std::min (length, 4)]; }
         double secs() const { static const double s[3] = { 2.0, 5.0, 10.0 }; return s[std::clamp (length - 5, 0, 2)]; }
         State state = cold;
-        double sr = 48000.0, pos = 0.0, left = 0.0, ash = 1.0, ashStep = 0.0, ashK = 0.004, waited = 0.0;
+        bool now_ = false, hold = false, back = false, repeat = false;
+        double run = 0.0, sr = 48000.0, pos = 0.0, left = 0.0, ash = 1.0, ashStep = 0.0, ashK = 0.004, waited = 0.0;
         int length = 2, then = dropBack;
         bool known = false, was = false, wasPlaying = false;
     };

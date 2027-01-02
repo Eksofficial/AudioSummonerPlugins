@@ -16,6 +16,7 @@ public:
         startTimerHz (30);
     }
     std::function<juce::String()> note;                              // the line under the road while nothing burns
+    std::function<void (int)> showView; std::function<int()> viewNow;   // 1: Timing, 2: Simple
     void visibilityChanged() override { if (isVisible()) startTimerHz (30); else stopTimer(); }
 
     void resized() override
@@ -27,6 +28,9 @@ public:
         secLabel = { x + 2.0f, y, 70.0f, h };
         road = { 208.0f, 48.0f, 716.0f, 66.0f };
         endLabel = { 962.0f, 8.0f, 110.0f, 20.0f };
+        startLabel = { 208.0f, 121.0f, 60.0f, 26.0f };
+        viewR[0] = { 960.0f, 124.0f, 112.0f, 26.0f }; viewR[1] = { 1104.0f, 124.0f, 190.0f, 26.0f };
+        { float wx = 268.0f; const float ww[kWays] = { 92.0f, 80.0f, 108.0f, 118.0f, 72.0f, 116.0f }; for (int i = 0; i < kWays; ++i) { wayR[i] = { wx, 121.0f, ww[i], 26.0f }; wx += ww[i] + (i == 1 ? 24.0f : 7.0f); } }
         for (int i = 0; i < 3; ++i) endR[i] = { 960.0f, 30.0f + (float) i * 28.5f, 112.0f, 26.0f };
         fire.setBounds (1100, 2, 100, 120); mix.setBounds (1212, 2, 92, 120);
     }
@@ -56,6 +60,10 @@ public:
         for (int i = 0; i < cfl::Match::kLengths; ++i) key (g, lenR[i], ln[i], i == len, over == kLen + i);
         for (int i = 0; i < 3; ++i) key (g, endR[i], cfl::kThenNames[i], i == end, over == kEnd + i);
         for (float x : { 943.0f, 1088.0f }) { g.setColour (sk::gm::gold (0.3f)); g.fillRect (x, 14.0f, 1.0f, (float) getHeight() - 28.0f); }
+        label (g, startLabel, "Start");
+        static const char* const wn[kWays] = { "On the bar", "At once", "Hold to burn", "There and back", "Repeat", "Tails ring out" };
+        for (int i = 0; i < kWays; ++i) key (g, wayR[i], wn[i], wayOn (i), over == kWay + i);
+        for (int i = 0; i < 2; ++i) key (g, viewR[i], i == 0 ? "Timing" : viewNow && viewNow() == 2 ? "Patch view" : "Rack view", i == 0 && viewNow && viewNow() == 1, over == kView + i);
         // ---- the road
         const float x0 = road.getX() + 6.0f, x1 = road.getRight() - 6.0f, y = road.getY() + 14.0f, xf = x0 + (x1 - x0) * at;
         const auto groove = juce::Rectangle<float> (x0 - 5.0f, y - 7.0f, x1 - x0 + 10.0f, 14.0f);
@@ -97,6 +105,13 @@ public:
         if (e.mods.isPopupMenu()) return;
         const int w = at (e.position);
         if (w == kMatch) strike();
+        else if (w >= kView) { if (showView) showView (w == kView ? 1 : viewNow && viewNow() == 2 ? 0 : 2); }
+        else if (w >= kWay && w < kWay + kWays)
+        {
+            const int i = w - kWay;
+            if (i < 2) set (cfl::pAtOnce, (float) i);
+            else { const int p = i == 2 ? cfl::pHold : i == 3 ? cfl::pBack : i == 4 ? cfl::pRepeat : cfl::pTails; set (p, value (p) != 0 ? 0.0f : 1.0f); }
+        }
         else if (w >= kEnd) set (cfl::pThen, (float) (w - kEnd));
         else if (w >= kLen) set (cfl::pLength, (float) (w - kLen));
         repaint();
@@ -107,7 +122,8 @@ public:
     // A click is a short press of the host's Strike switch (so a host that is recording writes it down); while the match is lit it puts it out.
     void strike()
     {
-        if (view.match != cfl::Match::cold) { proc.sendCommand (cfl::Dsp::cmdPutOut); return; }
+        const bool held = value (cfl::pHold) != 0;
+        if (view.match != cfl::Match::cold && ! held) { proc.sendCommand (cfl::Dsp::cmdPutOut); return; }
         if (value (cfl::pStrike) != 0) { proc.sendCommand (cfl::Dsp::cmdStrike); return; }      // held on by the host already
         pressed = true; pressedAt = juce::Time::getMillisecondCounter(); set (cfl::pStrike, 1.0f);
     }
@@ -116,13 +132,15 @@ public:
     {
         const int w = at (getMouseXYRelative().toFloat());
         if (w == kMatch) return cfl::help (cfl::pStrike);
+        if (w >= kView) return w == kView ? "When each card starts to burn and when it is fully hot." : "Rack view: the fire and the effects in a grid. Patch view: the same patch with its cables.";
+        if (w >= kWay && w < kWay + kWays) { static const int p[kWays] = { cfl::pAtOnce, cfl::pAtOnce, cfl::pHold, cfl::pBack, cfl::pRepeat, cfl::pTails }; return cfl::help (p[w - kWay]); }
         if (w >= kEnd) return cfl::help (cfl::pThen);
         if (w >= kLen) return cfl::help (cfl::pLength);
         return road.contains (getMouseXYRelative().toFloat()) ? "The road of the fire: every card it reaches goes wild, from your track toward the Out. Right-click a card in the patch to keep the fire off it." : "";
     }
 
 private:
-    enum { kMatch = 0, kLen = 10, kEnd = 30 };
+    enum { kMatch = 0, kLen = 10, kEnd = 30, kWay = 40, kView = 50, kWays = 6 };
     struct Stop { float at; juce::String name; };
 
     static juce::String caption (const cfl::Dsp::View& v)
@@ -142,7 +160,14 @@ private:
         if (matchR.contains (p)) return kMatch;
         for (int i = 0; i < cfl::Match::kLengths; ++i) if (lenR[i].contains (p)) return kLen + i;
         for (int i = 0; i < 3; ++i) if (endR[i].contains (p)) return kEnd + i;
+        for (int i = 0; i < kWays; ++i) if (wayR[i].contains (p)) return kWay + i;
+        for (int i = 0; i < 2; ++i) if (viewR[i].contains (p)) return kView + i;
         return -1;
+    }
+    bool wayOn (int i) const
+    {
+        if (i < 2) return value (cfl::pAtOnce) == i;
+        return value (i == 2 ? cfl::pHold : i == 3 ? cfl::pBack : i == 4 ? cfl::pRepeat : cfl::pTails) != 0;
     }
     int value (int param) const { return juce::roundToInt (proc.state->getRawParameterValue (cfl::kParams[param].id)->load()); }
     void set (int param, float v)
@@ -150,7 +175,7 @@ private:
         auto* p = proc.state->getParameter (cfl::kParams[param].id);
         p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (v)); p->endChangeGesture();
     }
-    void letGo() { if (pressed) { if (juce::Time::getMillisecondCounter() - pressedAt < 200u && isTimerRunning()) { release = true; return; } pressed = release = false; set (cfl::pStrike, 0.0f); } }
+    void letGo() { if (pressed) { if (value (cfl::pHold) == 0 && juce::Time::getMillisecondCounter() - pressedAt < 200u && isTimerRunning()) { release = true; return; } pressed = release = false; set (cfl::pStrike, 0.0f); } }
 
     void timerCallback() override
     {
@@ -198,7 +223,7 @@ private:
     }
 
     ConflagrationProcessor& proc; cfl::Graph& graph; sk::rite::Node fire, mix; cfl::Dsp::View view;
-    juce::Rectangle<float> matchR, lenLabel, barsLabel, secLabel, endLabel, road, lenR[cfl::Match::kLengths], endR[3];
+    juce::Rectangle<float> matchR, lenLabel, barsLabel, secLabel, endLabel, road, lenR[cfl::Match::kLengths], endR[3], startLabel, wayR[kWays], viewR[2];
     std::vector<Stop> stops; int over = -1, version = -1, slow = 0, frame = 0; float shownFire = 0.0f; juce::String shownNote;
     bool pressed = false, release = false; juce::uint32 pressedAt = 0;
 };

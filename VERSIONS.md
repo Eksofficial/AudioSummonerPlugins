@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.18.0 |
 | | | Thud | 1.19.0 |
 | | | Throng (retired) | 1.3.1 |
-| | | Conflagration | 0.19.0 |
+| | | Conflagration | 0.25.0 |
 | | | Sanctum (retired) | 0.16.0 |
 | | | Sanctum2 | 2.2.0 |
 | | | Gurdy (retired) | 0.8.0 |
@@ -155,14 +155,6 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Shade
 
-### Liturgy 1.22.0 (2027-01-02): a wavetable voice, real scales and finishing tools
-- **Tune To:** your voice can snap to Chromatic, Major, Minor, Harmonic Minor, Dorian, Phrygian, the two pentatonics or Blues on the Root, or to twelve keys of your own (**Own Notes**). **As Scale** is the old behaviour. The choir, cant and drones keep to Root and Scale.
-- **Wavetable voice:** **Wave** rebuilds your voice from single-cycle waves at the tuned note, with your vowels, and your consonants between them. Six tables (Buzz, Square, Pulse, Glass, Organ, Bell), **Position** and **FM**. No added latency, no MIDI.
-- **Motion and finishing:** Vibrato and its rate, Widen, Low Cut, High Cut, De-ess and Clean Gate.
-- A second row of cards, on the **TUNE & WAVE** key on the plate.
-- **100 presets:** 52 new, and the older ones (all but **Ancient Core**) reworked with the new tools and trimmed to an even level, so they sound different from 1.21.
-- The new controls are off by default: the defaults and Ancient Core are bit-identical (the engine was checked on all 48 old presets before they were reworked), and older sessions open with them off. Reach is unchanged.
-
 ### Shade 0.1.1 (2027-01-01): MIDI files drop in
 - Drop (or LOAD) a MIDI file: notes with their pitch bend and CC11, chords, drums (channel 10), or the movement MIDI Shade writes. The keys and GHOST play it; drag it out again quantized or tuned.
 
@@ -177,10 +169,37 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Aether 1.25.0, Atlas 1.32.0, Biome 2.9.0, Cataclysm 3.2.0, Colosseum 0.3.0, Conflagration 0.19.0, Coven 1.13.0, Exorcist 2.7.0, Glacier 0.3.0, Herald 1.11.0, Orbit 1.7.0, Puppeteer 2.1.0, Revenant 2.10.0, Shade 0.2.0, Vessel 2.14.0, Beastiary 1.38.0, Siegecraft 2.19.0, Lich 4.2.0, Loot 3.3.0, Liturgy 1.23.0, Bonecrawl 1.20.0, Crema 2.4.0, Gnomicide 1.17.0, GoblinGate 1.17.0, Leyline 1.12.0, Mimic 1.18.0, Sieve 1.16.0, SirLongbody 1.18.0, Slumber 1.1.0, Congregation 1.19.0, Corruption 1.20.0, Farcall 4.2.0, Grindstone 1.20.0, Ono 2.2.0, Ouroboros 1.23.0, Wayfarer 1.16.0, Blinkstep 0.9.0, Forsaken 0.5.0, Gradient 0.4.0, Horizon 1.8.0, Reach 2.1.0, Reaver 2.7.0, Scour 0.9.0, Starchaser 1.9.0, Tank 0.4.0, Trim 0.7.0, Acolyte 0.4.0, Caltrop 0.12.0, Crone 0.8.0, Deadfall 0.14.0, Deathwatch 0.2.0, Forged 0.9.0, Palisade 0.9.0, Springald 0.12.0, Testudo 0.12.0, Sanctum2 2.2.0, Apothecary 1.14.0, DownmixCheck 1.17.0, Hollow 1.29.0, Masonry 1.30.0, Matterize 1.17.0, Pan71 1.16.0, QuickSolo71 1.10.0, Scribe 1.8.0, Upmix71 2.10.0, Warband 2.6.0 (2027-01-02): one preset panel
+### Aether 1.25.0, Atlas 1.32.0, Biome 2.9.0, Cataclysm 3.2.0, Colosseum 0.3.0, Conflagration 0.25.0, Coven 1.13.0, Exorcist 2.7.0, Glacier 0.3.0, Herald 1.11.0, Orbit 1.7.0, Puppeteer 2.1.0, Revenant 2.10.0, Shade 0.2.0, Vessel 2.14.0, Beastiary 1.38.0, Siegecraft 2.19.0, Lich 4.2.0, Loot 3.3.0, Liturgy 1.23.0, Bonecrawl 1.20.0, Crema 2.4.0, Gnomicide 1.17.0, GoblinGate 1.17.0, Leyline 1.12.0, Mimic 1.18.0, Sieve 1.16.0, SirLongbody 1.18.0, Slumber 1.1.0, Congregation 1.19.0, Corruption 1.20.0, Farcall 4.2.0, Grindstone 1.20.0, Ono 2.2.0, Ouroboros 1.23.0, Wayfarer 1.16.0, Blinkstep 0.9.0, Forsaken 0.5.0, Gradient 0.4.0, Horizon 1.8.0, Reach 2.1.0, Reaver 2.7.0, Scour 0.9.0, Starchaser 1.9.0, Tank 0.4.0, Trim 0.7.0, Acolyte 0.4.0, Caltrop 0.12.0, Crone 0.8.0, Deadfall 0.14.0, Deathwatch 0.2.0, Forged 0.9.0, Palisade 0.9.0, Springald 0.12.0, Testudo 0.12.0, Sanctum2 2.2.0, Apothecary 1.14.0, DownmixCheck 1.17.0, Hollow 1.29.0, Masonry 1.30.0, Matterize 1.17.0, Pan71 1.16.0, QuickSolo71 1.10.0, Scribe 1.8.0, Upmix71 2.10.0, Warband 2.6.0 (2027-01-02): one preset panel
 - The preset list is now a panel of one size, **640 x 720**, in two columns with larger names (21 px, was about 15), in place of a drop-down that was as big as its contents. Each plugin keeps its colours, lettering and sigils. Save, Delete and the preset folder stand along the bottom; long lists scroll, and it closes on Esc or a click elsewhere. Pillars keep their grouped menu and Cabal its own browser. No sound, preset or parameter changes.
 - Grouped lists (Atlas, and plugins that had preset submenus) are now headings in the one list.
 - Kit: `SkPresetPanel.h` (`sk::presetPanel::show`), used by `PresetBar`, the Cantrip chip and the Rite chip.
+
+### Conflagration 0.24.0 (2027-01-02): the rack
+- The window opens on a rack (after Transit 2's layout): the fire as one big dial, the effects in signal order four to a row, and a + slot with a picture picker. It replaces Simple view.
+- Each dial is set in its middle; dragging its outer ring sets where the fire takes it, without Kindle.
+- In a straight chain, cards are added, removed and moved by their names; branched patches are rewired in the patch view. Sounds are unchanged. Test `t_chain.cpp`.
+
+### Conflagration 0.23.0 (2027-01-02): the rest of the transition plan
+- **Ways to burn:** start on the bar or at once; hold to burn; there and back; repeat; tails ring out. Five new host settings; older sessions open with them off.
+- **Gutter** (tape stop: Pull, Time, Curve, Return) and **Seize** (beat repeat: Hold, Length, Shorten, Speed, Flip, Smooth, Mix), both bit for bit at rest.
+- **Timing view:** a start and an end per burning card (line `w` in the patch; older versions skip it). **Simple view:** the burning cards without cables.
+- **24 transition patches** in six groups (build-ups, washes, stops, rolls, backwards, breakdowns), added at the end of the list: 112 presets.
+- Tests `t_ways.cpp`, `t_cuts.cpp`.
+
+### Conflagration 0.19.0 (2027-01-02): Kindle
+- **Kindle** (a key in the header): drag a dial to where the fire should take it. The dial stays as it is; an ember arc shows the way. Double-click: the usual hot place.
+- Right-click a dial: curve (even, late, early), swap rest and hot, stays put, back to the usual. Switches and rows of steps can be kindled too: they jump as the card catches.
+- Mix and Output can be sent somewhere by the fire. A copied or duplicated card keeps its hot places.
+- After such an edit a patch that has loudness numbers is measured again; at rest it stays as loud as before.
+- Untouched patches sound the same. Older versions skip the new lines. Test `tests/t_kindle.cpp`.
+
+### Liturgy 1.22.0 (2027-01-02): a wavetable voice, real scales and finishing tools
+- **Tune To:** your voice can snap to Chromatic, Major, Minor, Harmonic Minor, Dorian, Phrygian, the two pentatonics or Blues on the Root, or to twelve keys of your own (**Own Notes**). **As Scale** is the old behaviour. The choir, cant and drones keep to Root and Scale.
+- **Wavetable voice:** **Wave** rebuilds your voice from single-cycle waves at the tuned note, with your vowels, and your consonants between them. Six tables (Buzz, Square, Pulse, Glass, Organ, Bell), **Position** and **FM**. No added latency, no MIDI.
+- **Motion and finishing:** Vibrato and its rate, Widen, Low Cut, High Cut, De-ess and Clean Gate.
+- A second row of cards, on the **TUNE & WAVE** key on the plate.
+- **100 presets:** 52 new, and the older ones (all but **Ancient Core**) reworked with the new tools and trimmed to an even level, so they sound different from 1.21.
+- The new controls are off by default: the defaults and Ancient Core are bit-identical (the engine was checked on all 48 old presets before they were reworked), and older sessions open with them off. Reach is unchanged.
 
 ### Anvil 1.24.0, Vane 1.29.0, Chisel 1.32.0, Chantry 2 2.4.0, Nimbus 1.28.0, Prism 4.4.0 (2027-01-01): drag on the picture, A and B, your own presets
 - **Your own presets**: the preset list of these windows has Save as new preset, Save over and Delete.

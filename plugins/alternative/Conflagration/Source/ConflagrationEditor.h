@@ -16,6 +16,7 @@
 #include "SkRite.h"
 #include "ConflagrationLayout.h"
 #include "ConflagrationGenerator.h"
+#include "ConflagrationViews.h"
 #include <atomic>
 #include <map>
 #include <set>
@@ -88,6 +89,13 @@ public:
     bool canUndo() const { return graph.canUndo(); }
     bool canRedo() const { return graph.canRedo(); }
     juce::String statusText() const;
+    // Kindle: dials are dragged to where the fire takes them, and Mix and Output can be sent somewhere too
+    void setKindle (bool on);
+    bool kindling() const { return kindle; }
+    void fireEdited() { relevel(); }
+    void openDialMenu (int id, int k, juce::Point<int> screen) { refreshInfo(); dialMenu (id, k, screen); }
+    std::function<void()> kindleChanged;
+    std::function<float (int)> restOf;                        // a host parameter as it is set (Mix, Output)
     int moduleCount() const { return graph.moduleCount(); }
     int fuseCount() const { return (int) graph.allFuses().size(); }
     int latency() const { return graph.latency(); }
@@ -95,7 +103,7 @@ public:
 private:
     struct Info { std::string type, title; std::vector<cfl::ParamDef> params; };
     struct JackHit { int m = -1, port = -1; bool isOut = false; };
-    enum class Drag { none, pan, card, knob, fuse, widget, rope };
+    enum class Drag { none, pan, card, knob, fuse, widget, rope, kindle, chip };
 
     void timerCallback() override;
     void refreshInfo();
@@ -194,6 +202,18 @@ private:
 
     juce::String toast;
     double toastUntil = 0.0;
+
+    bool kindle = false; int chip = -1;
+    static juce::Rectangle<float> chipRect (int i) { return { 18.0f + (float) i * 226.0f, 16.0f, 216.0f, 28.0f }; }   // 0: Mix, 1: Output (on the canvas, not in the patch)
+    void drawKindle (juce::Graphics&, int id, int k, juce::Point<float> c) const;
+    void drawChips (juce::Graphics&) const;
+    juce::String fireWords (int id, int k) const;
+    void dialMenu (int id, int k, juce::Point<int> screen);
+    // after the fire's places change, the patch's loudness is measured again on a worker thread
+    void relevel() { if (graph.getTrim() != cfl::Graph::Trim {}) { levelAt = juce::Time::getMillisecondCounterHiRes() + 700.0; levelTries = 0; } }
+    void stepLevel();
+    std::thread leveller; std::atomic<bool> levelDone { false }, levelStop { false }; bool levelling = false; int levelTries = 0; double levelAt = 0.0;
+    std::string levelText; cfl::Graph::Trim levelResult {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchCanvas)
 };
@@ -297,7 +317,10 @@ private:
     DragGhost ghost;
     bool sidebarOpen = false;
     std::unique_ptr<MatchStrip> match;
-    sk::rite::RiteButton* addB = nullptr; sk::rite::RiteButton* fitB = nullptr; sk::rite::RiteButton* moreB = nullptr; sk::rite::RiteButton* lookB = nullptr;
+    ViewHost viewHost; std::unique_ptr<TimingPanel> timingView; std::unique_ptr<RackPanel> rackView;
+    int viewNow = 0;                                           // 0 the patch, 1 timing, 2 the rack
+    void showView (int v);
+    sk::rite::RiteButton* addB = nullptr; sk::rite::RiteButton* fitB = nullptr; sk::rite::RiteButton* moreB = nullptr; sk::rite::RiteButton* lookB = nullptr; sk::rite::RiteButton* kindleB = nullptr;
     sk::rite::RiteButton* undoB = nullptr; sk::rite::RiteButton* redoB = nullptr; sk::rite::RiteButton* rollB = nullptr;
     int shownPreset = -2;
 };

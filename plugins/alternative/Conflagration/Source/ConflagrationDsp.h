@@ -34,7 +34,7 @@ namespace cfl
             unsigned need = 1024; while ((int) need < maxLatencySamples() + 1024) need <<= 1;
             dry.assign (need, { 0.0, 0.0 }); dryW = 0; mix = mixTo = 1.0; mixK = 1.0 - std::exp (-1.0 / (0.01 * sr));
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
-            gain = 1.0; match.prepare (sr);
+            gain = 1.0; hotGain = -1.0; match.prepare (sr);
         }
         void reset() { level = 0.0; std::fill (dry.begin(), dry.end(), std::array<double, 2> { 0.0, 0.0 }); lim.reset(); limC.reset(); limS.reset(); limR.reset(); }
         void regenerate (unsigned int) {}
@@ -47,11 +47,12 @@ namespace cfl
 
         void setParams (const float* v)
         {
-            gain = sk::dbToLin (v[pLevel]);
+            gain = sk::dbToLin (v[pLevel]); levelDb = v[pLevel];
             sh->applySlots (v);
             hand = std::clamp ((double) v[pFire] * 0.01, 0.0, 1.0);
             match.setLength ((int) std::lround (v[pLength])); match.setThen ((int) std::lround (v[pThen])); strikeOn = v[pStrike] > 0.5f;
             mixTo = std::clamp ((double) v[pMix] * 0.01, 0.0, 1.0);
+            match.setWays (v[pAtOnce] > 0.5f, v[pHold] > 0.5f, v[pBack] > 0.5f, v[pRepeat] > 0.5f); sh->setTails (v[pTails] > 0.5f);
         }
 
         inline void process (double inL, double inR, double* out)
@@ -69,7 +70,9 @@ namespace cfl
             if (sh->hasMulti()) { const double* mm = sh->multiOut(); for (int k = 0; k < 8; ++k) v[k] += mm[k]; }
             // Mix: the sound that came in, held back as long as the patch takes. At 100 % nothing is added and nothing is changed.
             if (! dry.empty()) { dry[dryW & (dry.size() - 1)] = { inL, inR }; ++dryW; }
-            if (mix != mixTo) { mix += (mixTo - mix) * mixK; if (std::abs (mixTo - mix) < 1.0e-5) mix = mixTo; }
+            const double flame = sh->fire(), mixHot = sh->mixHot(), outHot = sh->outHot();                          // Mix and Output follow the fire where the patch says so
+            const double mixAim = mixHot >= 0.0 ? mixTo + (mixHot - mixTo) * flame : mixTo;
+            if (mix != mixAim) { mix += (mixAim - mix) * mixK; if (std::abs (mixAim - mix) < 1.0e-5) mix = mixAim; }
             if (mix < 1.0 && ! dry.empty())
             {
                 const auto& d = dry[(dryW - 1 - (size_t) std::min (sh->latency(), maxLatencySamples())) & (dry.size() - 1)];
@@ -77,7 +80,16 @@ namespace cfl
                 v[0] += d[0] * (1.0 - mix); v[1] += d[1] * (1.0 - mix);
             }
             inLevel = std::max (inLevel * 0.9999, std::max (std::abs (inL), std::abs (inR)));
-            const double out0 = gain * match.gain();
+            double level0 = gain;
+            if (outHot > Graph::kNoHot || hotGain >= 0.0)
+            {
+                const bool on = outHot > Graph::kNoHot && flame > 0.0;
+                const double aim = on ? sk::dbToLin (levelDb + (outHot - levelDb) * flame) : gain;
+                if (hotGain < 0.0) hotGain = gain;
+                hotGain += (aim - hotGain) * mixK; level0 = hotGain;
+                if (! on && std::abs (gain - hotGain) < 1.0e-5) { hotGain = -1.0; level0 = gain; }
+            }
+            const double out0 = level0 * match.gain();
             for (double& d : v) { d *= out0; if (! std::isfinite (d)) d = 0.0; }
             // a track with fewer channels than the Nave makes: fold what it lacks into what it has
             if (outMode == sk::OutMode::stereo || outMode == sk::OutMode::binaural)
@@ -132,7 +144,7 @@ namespace cfl
         std::shared_ptr<Graph> sh;
         sk::Limiter lim, limC, limS, limR;
         sk::OutMode outMode = sk::OutMode::stereo;
-        double sr = 48000.0, bpm = 120.0, ppqBlock = 0.0, gain = 1.0, level = 0.0;
+        double sr = 48000.0, bpm = 120.0, ppqBlock = 0.0, gain = 1.0, level = 0.0, levelDb = 0.0, hotGain = -1.0;
         Match match; double hand = 0.0, barStart = 0.0, barLength = 4.0; bool strikeOn = false;
         std::shared_ptr<std::atomic<bool>> newPreset = std::make_shared<std::atomic<bool>> (false);   // a new preset puts the match out
         bool playing = false, started = false;

@@ -129,6 +129,10 @@ namespace cfl
         // before what is patched into it. A place with a direction never turns a dial the other way (a dial already past its hot place stays put).
         void setHot (int i, float to, int dir) { if (i >= 0 && i < kMaxParams) { hot[(size_t) i].store (to, std::memory_order_relaxed); hotDir[(size_t) i].store (dir, std::memory_order_relaxed); } }
         void clearHot() { for (auto& h : hot) h.store (-1.0f, std::memory_order_relaxed); }
+        void setHotCurveOf (int i, int c) { if (i >= 0 && i < kMaxParams) hotCurve[(size_t) i].store (c, std::memory_order_relaxed); }   // 0 even, 1 late, 2 early
+        int hotDirOf (int i) const { return i >= 0 && i < kMaxParams ? hotDir[(size_t) i].load (std::memory_order_relaxed) : 0; }
+        // where dial i stands when the fire is all the way up (below zero: the fire leaves it)
+        float hotShown (int i) const { const float to = hotOf (i); if (to < 0.0f) return -1.0f; const int d = hotDirOf (i); const float s = base (i); return d > 0 ? std::max (s, to) : d < 0 ? std::min (s, to) : to; }
         float hotOf (int i) const { return i >= 0 && i < kMaxParams ? hot[(size_t) i].load (std::memory_order_relaxed) : -1.0f; }    // below zero: the fire leaves this dial alone
         bool hasHot() const { for (int i = 0; i < nParams; ++i) if (hotOf (i) >= 0.0f) return true; return false; }
 
@@ -154,12 +158,15 @@ namespace cfl
                 float& s = sm[(size_t) i];
                 if (s != t) { s = stepMask[(size_t) i] || std::abs (t - s) < 1.0e-5f ? t : s + (t - s) * (float) k; }
                 float lean = s;
-                if (heat > 0.0f && ! stepMask[(size_t) i])
+                if (heat > 0.0f)
                     if (const float to = hotOf (i); to >= 0.0f)
                     {
-                        const int dir = hotDir[(size_t) i].load (std::memory_order_relaxed);
+                        const int dir = hotDir[(size_t) i].load (std::memory_order_relaxed), cv = hotCurve[(size_t) i].load (std::memory_order_relaxed);
+                        const float h = cv == 1 ? heat * heat : cv == 2 ? heat * (2.0f - heat) : heat;
                         const float at = dir > 0 ? std::max (s, to) : dir < 0 ? std::min (s, to) : to;
-                        lean = s + (at - s) * heat;
+                        // a switch or a row of steps only moves where the patch itself says so (dir 0), and jumps half way
+                        if (! stepMask[(size_t) i]) lean = s + (at - s) * h;
+                        else if (dir == 0 && h >= 0.5f) lean = at;
                     }
                 const float e = std::clamp (lean + mod[(size_t) i], 0.0f, 1.0f);
                 if (e != last[(size_t) i]) { last[(size_t) i] = e; eff[(size_t) i].store (e, std::memory_order_relaxed); }
@@ -185,6 +192,7 @@ namespace cfl
         double coolAge = -1.0, oldG = 0.0; bool coolDone = true;
         std::array<std::atomic<float>, kMaxParams> hot;
         std::array<std::atomic<int>, kMaxParams> hotDir;
+        std::array<std::atomic<int>, kMaxParams> hotCurve {};
         std::array<std::atomic<float>, kMaxParams> p, eff;
         std::array<float, kMaxParams> sm {}, mod {}, last {};
         std::array<bool, kMaxParams> stepMask {};
@@ -216,6 +224,7 @@ namespace cfl
         In in[kMaxModules][kMaxTargets];
         // Fire: where along the burn (0 to 1) each card catches; below zero: it does not burn. The last one catches before the flame reaches the Out at 1.
         double fireAt[kMaxModules] {};
+        double fireEnd[kMaxModules] {};   // a card with its own timing: fully hot here (0: by the cables)
         int fireSteps = 0;
         bool quiet = false;                              // only the fire's order changed: no fade is needed to swap this plan in
         std::vector<int> par[kMaxModules];               // the dials that have something patched into them
@@ -284,6 +293,7 @@ namespace cfl
         // `f` 0 to 1: how far the flame has come. It starts at the cards farthest from the Out, and every card that has somewhere hot to go catches as it arrives.
         void setFire (float f) { fireTo.store (std::clamp (f, 0.0f, 1.0f), std::memory_order_relaxed); }                       // any thread
         float fire() const { return fireTo.load (std::memory_order_relaxed); }
+        void setTails (bool ring) { ringOut.store (ring, std::memory_order_relaxed); }   // when the fire drops: let the tails ring, or cut them
         float heatOf (int id) const { return id >= 0 && id < kMaxModules ? heatSeen[id].load (std::memory_order_relaxed) : 0.0f; }   // for the window
         double catchesAt (int id) const { const Plan* p = cur.load (std::memory_order_acquire); return p != nullptr && id >= 0 && id < kMaxModules && p->used[id] ? p->fireAt[id] : -1.0; }
         int fireSteps() const { const Plan* p = cur.load (std::memory_order_acquire); return p != nullptr ? p->fireSteps : 0; }
@@ -294,8 +304,40 @@ namespace cfl
         void setHotPlace (int id, int k, float to)
         {
             if (! valid (id) || k < 0 || k >= slots[(size_t) id].m->paramCount()) return;
-            mark(); own[(size_t) id][(size_t) k] = to < 0.0f ? -1.0f : std::min (to, 1.0f); heatUp (id); orderFire();
+            mark (dialKey ("hot", id, k)); own[(size_t) id][(size_t) k] = to < 0.0f ? -1.0f : std::min (to, 1.0f); if (to >= 0.0f) stay[(size_t) id][(size_t) k] = false; reheat (id);
         }
+        float hotPlace (int id, int k) const { return dial (id, k) ? own[(size_t) id][(size_t) k] : -1.0f; }   // the patch's own (below zero: the usual)
+        bool staysPut (int id, int k) const { return dial (id, k) && stay[(size_t) id][(size_t) k]; }
+        void setStaysPut (int id, int k, bool on) { if (! dial (id, k) || stay[(size_t) id][(size_t) k] == on) return; mark(); stay[(size_t) id][(size_t) k] = on; if (on) own[(size_t) id][(size_t) k] = -1.0f; reheat (id); }
+        int hotCurve (int id, int k) const { return dial (id, k) ? curv[(size_t) id][(size_t) k] : 0; }
+        void setHotCurve (int id, int k, int c) { c = std::clamp (c, 0, 2); if (! dial (id, k) || curv[(size_t) id][(size_t) k] == c) return; mark(); curv[(size_t) id][(size_t) k] = c; reheat (id); }
+        void usualHot (int id, int k) { if (! dial (id, k)) return; mark(); own[(size_t) id][(size_t) k] = -1.0f; stay[(size_t) id][(size_t) k] = false; curv[(size_t) id][(size_t) k] = 0; reheat (id); }
+        // start and end change places: the dial goes where the fire took it, and the fire brings it back
+        void swapHot (int id, int k)
+        {
+            if (! dial (id, k)) return;
+            Module& m = *slots[(size_t) id].m; const float to = m.hotShown (k), from = m.base (k);
+            if (to < 0.0f) return;
+            OneStep one (*this); m.setParam (k, to); setHotPlace (id, k, from);
+        }
+        // the fire on Mix (0..1) and on Output (dB); kNoHot: it leaves them alone
+        static constexpr float kNoHot = -1000.0f;
+        float mixHot() const { return mixTo.load (std::memory_order_relaxed); }
+        float outHot() const { return outTo.load (std::memory_order_relaxed); }
+        void setMixHot (float v) { mark ("mixhot"); mixTo.store (v < 0.0f ? kNoHot : std::min (v, 1.0f), std::memory_order_relaxed); }
+        void setOutHot (float db) { mark ("outhot"); outTo.store (db <= kNoHot ? kNoHot : std::clamp (db, -24.0f, 12.0f), std::memory_order_relaxed); }
+        // a card's own timing: heat 0 at `from` of the fire, fully hot at `to` (below zero: by its place in the cables, as ever)
+        void setTiming (int id, float from, float to)
+        {
+            if (! valid (id)) return;
+            if (from >= 0.0f) { from = std::clamp (from, 0.0f, 0.95f); to = std::clamp (to, from + 0.05f, 1.0f); } else from = to = -1.0f;
+            if (tFrom[(size_t) id] == from && tTo[(size_t) id] == to) return;
+            mark ("time" + std::to_string (id)); tFrom[(size_t) id] = from; tTo[(size_t) id] = to; orderFire();
+        }
+        bool timing (int id, float& from, float& to) const { if (! valid (id) || tFrom[(size_t) id] < 0.0f) return false; from = tFrom[(size_t) id]; to = tTo[(size_t) id]; return true; }
+        // where a burning card stands on the road, for the window: its own timing or the cables'
+        bool burnSpan (int id, float& from, float& to) const { const double a = catchesAt (id); if (a < 0.0) return false; if (timing (id, from, to)) return true; from = (float) a; to = 1.0f; return true; }
+
         // what evens out the patch's loudness, in dB: at rest, then with the flame just lit and at 25, 50, 75 and 100 % (worked out once, saved with the patch; a new patch has none)
         using Trim = std::array<float, 6>;
         void setTrim (const Trim& t) { for (size_t i = 0; i < t.size(); ++i) trim[i].store (std::isfinite (t[i]) ? std::clamp (t[i], -30.0f, 24.0f) : 0.0f, std::memory_order_relaxed); }
@@ -315,7 +357,7 @@ namespace cfl
             auto& s = slots[(size_t) id];
             m->applyDefaults(); m->prepare (sr); m->reset();
             s.ins = m->ins(); s.outs = m->outs(); s.x = s.y = 0.0f;
-            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false; proof[(size_t) id] = false; own[(size_t) id].fill (-1.0f);
+            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false; proof[(size_t) id] = false; clearDials (id);
             if ((int) s.ins.size() > kMaxIn || (int) s.outs.size() > kMaxOut) { s.ins.clear(); s.outs.clear(); return -1; }
             s.m = std::move (m);
             heatUp (id);
@@ -338,6 +380,7 @@ namespace cfl
         {
             mark();
             fuses.clear(); for (auto& a : assign) a = {};
+            mixTo.store (kNoHot); outTo.store (kNoHot);
             for (auto& row : amt) for (auto& a : row) a.store (1.0f);
             for (auto& row : swg) for (auto& a : row) a.store (0.0f);
             for (int i = 0; i < kMaxModules; ++i) if (slots[(size_t) i].m) retire (i);
@@ -454,8 +497,10 @@ namespace cfl
                 if (offT[(size_t) i].load (std::memory_order_relaxed)) o << "o " << i << '\n';
                 if (coll[(size_t) i]) o << "c " << i << '\n';
                 if (proof[(size_t) i]) o << "b " << i << '\n';                                                         // (a version without the fire skips these lines)
-                for (int k = 0; k < np && k < kMaxParams; ++k) if (own[(size_t) i][(size_t) k] >= 0.0f) o << "h " << i << ' ' << k << ' ' << own[(size_t) i][(size_t) k] << '\n';
+                writeDials (o, i, i, np);
             }
+            if (const float v = mixHot(); v > kNoHot) o << "x m " << v << '\n';
+            if (const float v = outHot(); v > kNoHot) o << "x o " << v << '\n';
             if (const Trim t = getTrim(); t != Trim {}) { o << 'l'; for (float d : t) o << ' ' << d; o << '\n'; }
             for (const auto& f : fuses) { o << "f " << f.fm << ' ' << f.fp << ' ' << f.tm << ' ' << f.tp; const float a = amount (f.tm, f.tp), w = swing (f.tm, f.tp); if (a != 1.0f || w != 0.0f) o << ' ' << a; if (w != 0.0f) o << ' ' << w; o << '\n'; }
             for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0) o << "s " << i << ' ' << assign[i].m << ' ' << assign[i].p << '\n';
@@ -474,6 +519,7 @@ namespace cfl
             o << '\n';
             const std::string t = s.m->getText();
             if (! t.empty()) { o << "t 0 "; for (char ch : t) { if (ch == '\n') o << "\\n"; else if (ch == '\\') o << "\\\\"; else o << ch; } o << '\n'; }
+            writeDials (o, id, 0, np);
             return o.str();
         }
         // adds the card in `text` (no cables), moved by dx, dy; -1 if it is not a card or the patch is full
@@ -482,10 +528,15 @@ namespace cfl
             if (text.rfind ("CFLM1", 0) != 0) return -1;
             std::istringstream in (text); std::string line; std::getline (in, line);
             std::unique_ptr<Module> mod; float x = 0, y = 0; std::vector<float> pv; std::string txt; bool hasText = false;
+            std::vector<std::pair<int, float>> hots; std::vector<std::pair<int, int>> curves; std::vector<int> stays; float wa = -1.0f, wb = -1.0f;
             while (std::getline (in, line))
             {
                 std::istringstream ls (line); std::string tag; ls >> tag;
                 if (tag == "m") { int id; std::string type; ls >> id >> type >> x >> y; mod = make (type); float v; while (ls >> v) pv.push_back (v); }
+                else if (tag == "h") { int id, k; float to; if (ls >> id >> k >> to) hots.push_back ({ k, to }); }
+                else if (tag == "hc") { int id, k, c; if (ls >> id >> k >> c) curves.push_back ({ k, c }); }
+                else if (tag == "hs") { int id, k; if (ls >> id >> k) stays.push_back (k); }
+                else if (tag == "w") { int id; if (! (ls >> id >> wa >> wb)) wa = wb = -1.0f; }
                 else if (tag == "t")
                 {
                     int id; ls >> id; std::string rest; std::getline (ls, rest);
@@ -501,6 +552,7 @@ namespace cfl
             setPos (id, x + dx, y + dy);
             for (size_t k = 0; k < pv.size() && k < (size_t) slots[(size_t) id].m->paramCount(); ++k) slots[(size_t) id].m->setParam ((int) k, pv[k]);
             if (hasText) slots[(size_t) id].m->setText (txt);
+            { NoMark quiet (*this); for (const auto& h : hots) setHotPlace (id, h.first, h.second); for (const auto& c : curves) setHotCurve (id, c.first, c.second); for (int k : stays) setStaysPut (id, k, true); if (wa >= 0.0f) setTiming (id, wa, wb); }
             return id;
         }
         int duplicate (int id, const Factory& make) { return pasteCard (cardText (id), make, 36.0f, 36.0f); }
@@ -539,6 +591,10 @@ namespace cfl
                 else if (tag == "c") { int id; if (ls >> id && valid (id)) coll[(size_t) id] = true; }
                 else if (tag == "b") { int id; if (ls >> id && valid (id)) proof[(size_t) id] = true; }
                 else if (tag == "h") { int id, k; float to; if (ls >> id >> k >> to && valid (id)) setHotPlace (id, k, to); }
+                else if (tag == "hc") { int id, k, c; if (ls >> id >> k >> c && valid (id)) setHotCurve (id, k, c); }
+                else if (tag == "hs") { int id, k; if (ls >> id >> k && valid (id)) setStaysPut (id, k, true); }
+                else if (tag == "w") { int id; float a, b; if (ls >> id >> a >> b && valid (id) && std::isfinite (a) && std::isfinite (b)) setTiming (id, a, b); }
+                else if (tag == "x") { char w; float v; if (ls >> w >> v && std::isfinite (v)) { if (w == 'm') setMixHot (v); else if (w == 'o') setOutHot (v); } }
                 else if (tag == "l") { Trim t {}; for (float& d : t) if (! (ls >> d)) d = 0.0f; setTrim (t); }
             }
             for (const auto& f : fs) if (connect (f.a, f.b, f.c, f.d).ok) { setAmount (f.c, f.d, f.amount); setSwing (f.c, f.d, f.swing); }
@@ -590,7 +646,7 @@ namespace cfl
                 // the drop: the fire goes out all at once (not turned down by hand)
                 wasHot += (flame - wasHot) * coolK;
                 if (flame > 0.02) dropped = false;
-                else if (! dropped && wasHot > 0.3 && flameSeen > 0.02) { dropped = true; for (int k = 0; k < pl.count; ++k) if (heat[pl.order[k]] > 0.1f) pl.mod[pl.order[k]]->dropTail(); }
+                else if (! dropped && wasHot > 0.3 && flameSeen > 0.02 && ! ringOut.load (std::memory_order_relaxed)) { dropped = true; for (int k = 0; k < pl.count; ++k) if (heat[pl.order[k]] > 0.1f) pl.mod[pl.order[k]]->dropTail(); }
                 flameSeen = flame;
                 if (flame <= 0.0 && wasHot < 1.0e-4) { burning = false; wasHot = 0.0; for (auto& h : heat) h = 0.0f; for (auto& h : heatSeen) h.store (0.0f, std::memory_order_relaxed); }
             }
@@ -626,7 +682,9 @@ namespace cfl
                 if (burning)
                 {
                     const double at = pl.fireAt[m];
-                    const float to = at < 0.0 || flame <= at ? 0.0f : (float) (kCatch + (1.0 - kCatch) * std::min (1.0, (flame - at) / std::max (0.2, 1.0 - at)));
+                    const double end = pl.fireEnd[m];                                   // (own timing: a straight climb from nothing; the cables': the card catches half hot)
+                    const float to = at < 0.0 || flame <= at ? 0.0f : end > 0.0 ? (float) std::min (1.0, (flame - at) / (end - at))
+                                                                   : (float) (kCatch + (1.0 - kCatch) * std::min (1.0, (flame - at) / std::max (0.2, 1.0 - at)));
                     float& h = heat[m];
                     h += (to - h) * (float) heatK; if (std::abs (to - h) < 1.0e-4f) h = to;
                     if ((peekTick & 255) == 0) heatSeen[m].store (h, std::memory_order_relaxed);
@@ -757,6 +815,22 @@ namespace cfl
             for (const auto& h : fire::usual (m.type()))
                 for (size_t k = 0; k < pd.size() && k < (size_t) kMaxParams; ++k) if (std::strcmp (pd[k].id, h.dial) == 0) m.setHot ((int) k, h.to, h.dir);
             for (size_t k = 0; k < pd.size() && k < (size_t) kMaxParams; ++k) if (own[(size_t) id][k] >= 0.0f) m.setHot ((int) k, own[(size_t) id][k], 0);
+            for (int k = 0; k < kMaxParams; ++k) { if (stay[(size_t) id][(size_t) k]) m.setHot (k, -1.0f, 0); m.setHotCurveOf (k, curv[(size_t) id][(size_t) k]); }
+        }
+        bool dial (int id, int k) const { return valid (id) && k >= 0 && k < slots[(size_t) id].m->paramCount(); }
+        static std::string dialKey (const char* what, int id, int k) { return std::string (what) + std::to_string (id) + "_" + std::to_string (k); }
+        // the fire's order only changes when a card gains or loses its last hot dial
+        void reheat (int id) { Module& m = *slots[(size_t) id].m; const bool was = m.hasHot(); heatUp (id); if (m.hasHot() != was) orderFire(); }
+        void clearDials (int id) { tFrom[(size_t) id] = tTo[(size_t) id] = -1.0f; own[(size_t) id].fill (-1.0f); stay[(size_t) id].fill (false); curv[(size_t) id].fill (0); }
+        void writeDials (std::ostream& o, int i, int as, int np) const
+        {
+            if (tFrom[(size_t) i] >= 0.0f) o << "w " << as << ' ' << tFrom[(size_t) i] << ' ' << tTo[(size_t) i] << '\n';
+            for (int k = 0; k < np && k < kMaxParams; ++k)
+            {
+                if (own[(size_t) i][(size_t) k] >= 0.0f) o << "h " << as << ' ' << k << ' ' << own[(size_t) i][(size_t) k] << '\n';
+                if (curv[(size_t) i][(size_t) k] != 0) o << "hc " << as << ' ' << k << ' ' << curv[(size_t) i][(size_t) k] << '\n';   // (an older version skips these two)
+                if (stay[(size_t) i][(size_t) k]) o << "hs " << as << ' ' << k << '\n';
+            }
         }
         void orderFire() { if (batch > 0) { dirty = true; return; } quietNext = true; compileImpl (true); quietNext = false; }
 
@@ -764,7 +838,7 @@ namespace cfl
         {
             grave.push_back ({ std::move (slots[(size_t) id].m), compiles + 1 });   // gone from the next plan: freed once the audio thread runs that plan or a later one
             slots[(size_t) id].ins.clear(); slots[(size_t) id].outs.clear();
-            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false; proof[(size_t) id] = false; own[(size_t) id].fill (-1.0f);
+            offT[(size_t) id].store (false, std::memory_order_relaxed); coll[(size_t) id] = false; proof[(size_t) id] = false; clearDials (id);
         }
 
         // plans and modules the audio thread can no longer be using
@@ -850,7 +924,7 @@ namespace cfl
             if (! publish) return true;
             {   // the fire's road: how many cards stand between each card and an Out (the longest way), then the cards that can burn in that order, evenly along the burn
                 int far[kMaxModules] {};
-                for (int i = 0; i < kMaxModules; ++i) pl.fireAt[i] = -1.0;
+                for (int i = 0; i < kMaxModules; ++i) { pl.fireAt[i] = -1.0; pl.fireEnd[i] = 0.0; }
                 for (int k = pl.count - 1; k >= 0; --k)
                 {
                     const int m = pl.order[k];
@@ -872,6 +946,7 @@ namespace cfl
                     const int m = pl.order[k]; if (! burns (m)) continue;
                     const auto at = std::find (steps.begin(), steps.end(), far[m]) - steps.begin();
                     pl.fireAt[m] = (double) at / (double) steps.size() * 0.96;
+                    if (tFrom[(size_t) m] >= 0.0f) { pl.fireAt[m] = tFrom[(size_t) m]; pl.fireEnd[m] = tTo[(size_t) m]; }
                 }
                 pl.quiet = quietNext;
             }
@@ -928,6 +1003,12 @@ namespace cfl
         // the fire
         static constexpr double kCatch = 0.5;                  // how hot a card is the moment it catches
         std::array<bool, kMaxModules> proof {};                // message thread: cards the fire passes over
+        std::array<std::array<bool, kMaxParams>, kMaxModules> stay {};
+        std::array<std::array<int, kMaxParams>, kMaxModules> curv {};
+        std::array<float, kMaxModules> tFrom = none(), tTo = none();
+        static std::array<float, kMaxModules> none() { std::array<float, kMaxModules> a; a.fill (-1.0f); return a; }
+        std::atomic<float> mixTo { kNoHot }, outTo { kNoHot };
+        std::atomic<bool> ringOut { false };
         std::array<std::array<float, kMaxParams>, kMaxModules> own = [] { std::array<std::array<float, kMaxParams>, kMaxModules> a; for (auto& r : a) r.fill (-1.0f); return a; }();
         bool quietNext = false;
         std::atomic<float> fireTo { 0.0f }, heatSeen[kMaxModules] {};

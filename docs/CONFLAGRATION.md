@@ -149,3 +149,17 @@ A sink of eight channels. `NaveModule` (`ConflagrationSurround.h`) runs Canopy's
 `ConflagrationBurns2.h`, `loadBurn2`. The menu groups them by sound (`kBurnGroups`, one letter a patch). Each has its own hot places, and its first card is the loudest change. An input takes one fuse, so a split sound (Sunder) comes back together in an Offering. Echoes in time follow a Candle with Follow on, which never burns. `gen_trims.cpp` lifts the burn of the six patches for hits and lows by 2 to 3.5 dB, because the chord in the test sound feeds a burn more than drums do. The output limiter reads its peaks exactly (`preciseTruePeak`) and holds them at 0.89; its 16 samples come out of the 1.5 ms look-ahead, so the latency did not change. `t_fire` and `t_starters` take `part parts` to run in several processes.
 
 **Next.** Price, bundle and key. The manual, cover, pictures and readme are for 0.18.1 (`website/plugins/Conflagration.json`; the emblem has its own `flame` motif in `build.mjs`).
+
+## 0.19.0 (2027-01-02): Kindle, step 1 of the transition plan
+A patch's own hot place per dial (line `h`, there since 0.15), now set in the window; curve (`hc`), stays put (`hs`), Mix and Output (`x m`, `x o`). `tests/t_kindle.cpp`.
+
+## 0.23.0 (2027-01-02): the rest of the transition plan (after Baby Audio's Transit 2)
+- **Match** (`ConflagrationMatch.h`, `tests/t_ways.cpp`): at once, held (burns only while Strike is on), there and back, repeat; tails (the graph does not cut echoes at the drop). Host parameters 22 to 26.
+- **Cuts** (`ConflagrationCuts.h`, `tests/t_cuts.cpp`): Gutter and Seize. Gutter held part way keeps falling behind, up to about 20 s, until Pull returns to 0.
+- **Timing:** `Graph::setTiming`: heat climbs straight from 0 at the start to full at the end. Untouched cards follow the cables as before.
+- **Views** (`ConflagrationViews.h`): Timing and Simple, over the canvas, opened from the match strip.
+- **Transition patches** (`ConflagrationTransitions.h`): 24, at the end of the preset list. Length and the ways to burn are the session's, not the preset's. A stop patch held with Stay lit is silent.
+- Not built: sidechain (the kit has no bus), LFO or follower as a Fire driver, MIDI triggers, timing per dial.
+
+## 0.24.0 (2027-01-02): the rack
+What the window opens on (`RackPanel` in `ConflagrationViews.h`; patch view is a button away, and the session remembers which). Add, remove and move work only when one audio line runs from Input to one Out (`ConflagrationChain.h`, `tests/t_chain.cpp`): 45 of the 112 presets. Other patches show their cards and dials, and a new card goes in before the Out. Source cards (Siren, Static) and control cards are not in the picker.
