@@ -6,7 +6,7 @@ product's name goes on it, the site or the manual.
 
 ## State
 0.3.0 is a playable VST3 instrument: engine (`CroneDsp.h`), kit layer (`CroneKit.h`), window
-(`CroneEditor.cpp`, grimoire look, 900 x 560) and ten presets. Sustain pedal, pitch wheel and mod
+(`CroneEditor.cpp`, grimoire look, 900 x 660) and eleven presets. Sustain pedal, pitch wheel and mod
 wheel work; the arpeggiator follows the host's tempo and position. The window has no on-screen
 keys, no jacks yet, and no dial for the patch-only high-pass. Nothing was measured from hardware:
 the model comes from circuit theory, so treat its match to any real unit as unverified.
@@ -21,6 +21,11 @@ glide, last-note priority. The one-pole high-pass is only heard when patched.
 Up, down, up and down, the order played, or random; one to three octaves; steps per beat at a
 tempo, and a gate length. With latch on the chord runs on after the keys, and the first key
 after all are let go starts a new chord. With Host tempo on it follows the project.
+
+**Word.** Up to 16 letters, kept as 16 hidden parameters so presets and projects hold it. With a
+word the arpeggiator plays it instead of the chord: A to G are those notes, H is the next A, and
+on up (Z is an E three octaves higher). A space is a rest. The lowest held key places it (with C,
+the letters sound as written). Up and Played spell it forwards; Down, Up/Down and Random reorder it.
 
 ## Patching
 `Patch::patch[input] = output` replaces that input's normal connection. One cable per input,

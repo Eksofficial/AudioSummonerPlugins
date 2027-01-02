@@ -141,10 +141,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shade | 0.1.1 |
 | | | CabalBench (test tool) | 0.2.0 |
 | | | CabalBenchFX (test tool) | 0.2.0 |
-| | | Crone | 0.3.0 |
+| | | Crone | 0.4.0 |
 
 ## Crone
 
+- **0.4.0** (2027-01-02): type a word and the arpeggiator plays it, a note a letter; a tidier window.
 - **0.3.0** (2027-01-02): the plugin: window, ten presets, MIDI with sustain and wheels, the arpeggiator on the host's tempo.
 - **0.2.0** (2027-01-02): a built-in arpeggiator with latch.
 - **0.1.0** (2027-01-02): new, the sound engine only: two oscillators, ladder filter, envelope, LFO, high-pass and patch jacks. No window and no build yet.

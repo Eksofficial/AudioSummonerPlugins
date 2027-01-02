@@ -15,8 +15,8 @@ namespace
     const Panel kPanels[] = {
         { "Oscillators", { 16, 70, 308, 262 } }, { "Mixer",    { 332, 70, 108, 262 } },
         { "Filter",      { 448, 70, 196, 262 } }, { "Envelope", { 652, 70, 232, 262 } },
-        { "Slow spirit", { 16, 342, 324, 180 } }, { "Hands",    { 348, 342, 104, 180 } },
-        { "Spinning arp", { 460, 342, 424, 180 } },
+        { "Slow spirit", { 16, 342, 308, 284 } }, { "Hands",    { 332, 342, 152, 284 } },
+        { "Spinning arp", { 492, 342, 392, 284 } },
     };
 
     // a spindle wound with thread
@@ -55,6 +55,7 @@ namespace
         "Two oscillators and noise meet in the mixer, go through a four-stage ladder filter and out through the amp. The envelope shapes the amp and the filter; the slow spirit (an LFO) moves pitch, filter and pulse width.\n\n"
         "Play it from a MIDI track or keyboard. The last key wins. Overlapping keys glide without restarting the envelope unless Retrigger is on.\n\n"
         "Spinning arp: switch on Arp and hold a chord. With Latch the pattern runs on after you let go, and the next chord replaces it. With Host tempo it follows the project.\n\n"
+        "Word: type one and the arp plays it, a note a letter: A to G are those notes, H is the next A, and on up. A space is a rest. Hold C to hear the letters as written; another key moves them all.\n\n"
         "Drive pushes the mixer into the filter. Near the top of Resonance the filter sings by itself; with both mixer dials at zero and Key tracking on Full it plays in tune.";
 }
 
@@ -109,6 +110,95 @@ void CroneKeys::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+CroneWord::CroneWord (CroneProcessor& p) : proc (p)
+{
+    field.setInputRestrictions (16, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ ");
+    field.setJustification (juce::Justification::centred);
+    field.setTooltip ("Type a word and the arpeggiator plays it. Empty: it plays the keys you hold.");
+    sk::help::setTipTitle (field, "Word");
+    field.onTextChange = [this] { take(); };
+    field.onReturnKey = [this] { field.giveAwayKeyboardFocus(); };
+    addAndMakeVisible (field);
+    refreshLook();
+}
+
+void CroneWord::refreshLook()
+{
+    const auto& P = sk::rite::pal();
+    field.setFont (gm::book (17.0f));
+    field.setColour (juce::TextEditor::backgroundColourId, juce::Colour (gm::theme().card));
+    field.setColour (juce::TextEditor::outlineColourId, gm::gold (0.5f));
+    field.setColour (juce::TextEditor::focusedOutlineColourId, gm::gold (0.95f));
+    field.setColour (juce::CaretComponent::caretColourId, P.ink);
+    field.applyColourToAllText (P.ink);
+    field.setColour (juce::TextEditor::textColourId, P.ink);
+    field.setTextToShowWhenEmpty ("type a word", P.dim);
+    field.applyFontToAllText (gm::book (17.0f));
+}
+
+juce::String CroneWord::spelled() const
+{
+    juce::String s;
+    for (int i = 0; i < 16; ++i)
+    {
+        const int l = letter (i);
+        s += l >= 1 && l <= 26 ? juce::String::charToString ((juce::juce_wchar) ('A' + l - 1)) : juce::String (" ");
+    }
+    return s.trimEnd();
+}
+
+void CroneWord::take()
+{
+    const auto text = field.getText().toUpperCase();
+    for (int i = 0; i < 16; ++i)
+    {
+        const auto c = i < text.length() ? text[i] : 0;
+        const int value = c >= 'A' && c <= 'Z' ? (int) (c - 'A') + 1 : c == ' ' ? 27 : 0;
+        if (value != letter (i)) proc.setParamFromUi (crone::pWord + i, (float) value);
+    }
+    shown = spelled();
+    repaint();
+}
+
+void CroneWord::poll (int playing)
+{
+    // a preset, undo or a reopened project changed the word
+    if (const auto now = spelled(); now != shown && ! field.hasKeyboardFocus (true))
+    {
+        shown = now;
+        field.setText (now, false);
+        repaint();
+    }
+    if (playing != lit) { lit = playing; repaint(); }
+}
+
+void CroneWord::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal();
+    static const char* notes[7] = { "a", "b", "c", "d", "e", "f", "g" };
+    const float w = (float) getWidth() / 16.0f;
+    for (int i = 0; i < 16; ++i)
+    {
+        const int l = letter (i);
+        if (l < 1 || l > 27) continue;
+        const auto cell = juce::Rectangle<float> (w * (float) i, 32.0f, w, 26.0f).reduced (1.0f, 0.0f);
+        gm::key (g, cell, i == lit, false, false);
+        g.setColour (gm::keyInk (i == lit));
+        g.setFont (gm::book (14.0f));
+        // the note's name, and a dot for each octave above the first
+        g.drawText (l == 27 ? "-" : notes[(l - 1) % 7], cell.withTrimmedBottom (6.0f), juce::Justification::centred, false);
+        if (l <= 26)
+            for (int d = 0, n = (l - 1) / 7; d < n; ++d)
+                gm::diamond (g, { cell.getCentreX() + 5.0f * ((float) d - 0.5f * (float) (n - 1)), cell.getBottom() - 5.0f }, 1.8f, gm::keyInk (i == lit));
+    }
+    if (shown.isEmpty())
+    {
+        g.setColour (P.dim); g.setFont (gm::italic (12.5f));
+        g.drawText ("a to g are notes, h is the next a, and on up", juce::Rectangle<float> (0.0f, 34.0f, (float) getWidth(), 20.0f), juce::Justification::centred, false);
+    }
+}
+
+//==============================================================================
 void CroneEditor::Sheet::paint (juce::Graphics& g)
 {
     const auto& P = sk::rite::pal();
@@ -150,19 +240,19 @@ void CroneEditor::toggle (int param, const juce::String& text, juce::Rectangle<i
     attachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (*proc.state->getParameter (proc.info (param).id), b, nullptr));
 }
 
-CroneEditor::CroneEditor (CroneProcessor& p) : proc (p), chip (p), tips (this, 600)
+CroneEditor::CroneEditor (CroneProcessor& p) : proc (p), chip (p), word (p), tips (this, 600)
 {
     setLookAndFeel (&lnf);
 
     // oscillators: a wave row and an octave row for each, then what they share
-    keys (pWave1,   { 44, 94, 128, 30 }, true);
-    keys (pOctave1, { 176, 94, 140, 30 });
-    keys (pWave2,   { 44, 136, 128, 30 }, true);
-    keys (pOctave2, { 176, 136, 140, 30 });
-    dial (pTune, "Tune", 28, 182);
-    dial (pDetune, "Detune", 100, 182);
-    dial (pDrift, "Drift", 172, 182);
-    toggle (pSync, "Sync", { 250, 198, 62, 30 });
+    keys (pWave1,   { 44, 100, 128, 32 }, true);
+    keys (pOctave1, { 176, 100, 140, 32 });
+    keys (pWave2,   { 44, 150, 128, 32 }, true);
+    keys (pOctave2, { 176, 150, 140, 32 });
+    dial (pTune, "Tune", 28, 218);
+    dial (pDetune, "Detune", 100, 218);
+    dial (pDrift, "Drift", 172, 218);
+    toggle (pSync, "Sync", { 250, 234, 62, 30 });
 
     dial (pMix1, "Osc I", 350, 90);
     dial (pMix2, "Osc II", 350, 170);
@@ -175,32 +265,33 @@ CroneEditor::CroneEditor (CroneProcessor& p) : proc (p), chip (p), tips (this, 6
     keys (pKeyTrack, { 462, 288, 168, 28 });
 
     dial (pAttack, "Attack", 662, 90);
-    dial (pDecay, "Decay", 730, 90);
+    dial (pDecay, "Decay", 736, 90);
     dial (pSustain, "Sustain", 662, 176);
-    dial (pRelease, "Release", 730, 176);
-    toggle (pRetrigger, "Retrig", { 812, 120, 62, 30 });
+    dial (pRelease, "Release", 736, 176);
+    toggle (pRetrigger, "Retrig", { 814, 158, 60, 30 });
     keys (pVca, { 664, 288, 208, 28 });
 
-    keys (pLfoShape, { 30, 370, 296, 28 });
-    dial (pLfoRate, "Rate", 28, 414);
-    dial (pLfoPitch, "Pitch", 104, 414);
-    dial (pLfoCutoff, "Filter", 180, 414);
-    dial (pLfoWidth, "Width", 256, 414);
+    keys (pLfoShape, { 30, 386, 280, 32 });
+    dial (pLfoRate, "Rate", 52, 438);
+    dial (pLfoPitch, "Pitch", 216, 438);
+    dial (pLfoCutoff, "Filter", 52, 528);
+    dial (pLfoWidth, "Width", 216, 528);
 
-    dial (pGlide, "Glide", 364, 358);
-    dial (pBend, "Bend", 364, 436);
+    dial (pGlide, "Glide", 336, 392);
+    dial (pBend, "Bend", 408, 392);
+    dial (pVolume, "Volume", 372, 500);
 
-    toggle (pArp, "Arp", { 474, 368, 72, 30 });
-    toggle (pLatch, "Latch", { 552, 368, 72, 30 });
-    keys (pArpMode, { 632, 369, 240, 28 });
-    keys (pArpRate, { 474, 406, 270, 28 });
-    keys (pArpOctaves, { 752, 406, 120, 28 });
-    dial (pArpGate, "Gate", 480, 438);
-    toggle (pHostTempo, "Host tempo", { 570, 458, 104, 30 });
-    tempo = dial (pTempo, "Tempo", 688, 438);
-    noteR = { 778.0f, 448.0f, 92.0f, 56.0f };
-
-    dial (pVolume, "Volume", 798, 196)->setBounds (806, 180, 72, 80);
+    toggle (pArp, "Arp", { 504, 368, 70, 30 });
+    toggle (pLatch, "Latch", { 580, 368, 70, 30 });
+    keys (pArpOctaves, { 740, 369, 132, 28 });
+    keys (pArpMode, { 504, 404, 368, 28 });
+    keys (pArpRate, { 504, 438, 368, 28 });
+    dial (pArpGate, "Gate", 504, 472);
+    toggle (pHostTempo, "Host tempo", { 586, 492, 100, 30 });
+    tempo = dial (pTempo, "Tempo", 698, 472);
+    noteR = { 782.0f, 478.0f, 90.0f, 60.0f };
+    word.setBounds (504, 558, 368, 60);
+    addAndMakeVisible (word);
 
     addAndMakeVisible (chip); addAndMakeVisible (light); addAndMakeVisible (help);
     addChildComponent (about);
@@ -226,12 +317,13 @@ void CroneEditor::resized()
     chip.setBounds (kW - 18 - 28 - 8 - 66 - 10 - 220, 16, 220, 28);
     light.setBounds (kW - 18 - 28 - 8 - 66, 16, 66, 28);
     help.setBounds (kW - 18 - 28, 16, 28, 28);
-    about.setBounds (140, 78, kW - 280, 400);
+    about.setBounds (140, 78, kW - 280, 460);
 }
 
 void CroneEditor::refreshLook()
 {
     lnf.refresh();
+    word.refreshLook();
     light.setToggleState (sk::lightmode::on(), juce::dontSendNotification);
     std::function<void (juce::Component&)> all = [&] (juce::Component& c) { c.repaint(); for (auto* k : c.getChildren()) all (*k); };
     all (*this);
@@ -245,6 +337,7 @@ void CroneEditor::timerCallback()
     // the cutoff dial glows with the envelope
     const float lit = have ? v.env : 0.0f;
     if (std::abs (lit - cutoff->lit) > 0.02f) { cutoff->lit = lit; cutoff->repaint(); }
+    word.poll (have ? v.arpLetter : -1);
     const int now = have ? v.arpNote : -1;
     if (now != note) { note = now; repaint (noteR.toNearestInt()); }
     const bool free = proc.getParam (pHostTempo) < 0.5f;
@@ -273,8 +366,8 @@ void CroneEditor::paint (juce::Graphics& g)
     }
 
     g.setColour (P.dim); g.setFont (gm::book (17.0f));
-    g.drawText ("I",  juce::Rectangle<int> (22, 94, 20, 30), juce::Justification::centred, false);
-    g.drawText ("II", juce::Rectangle<int> (22, 136, 20, 30), juce::Justification::centred, false);
+    g.drawText ("I",  juce::Rectangle<int> (22, 100, 20, 32), juce::Justification::centred, false);
+    g.drawText ("II", juce::Rectangle<int> (22, 150, 20, 32), juce::Justification::centred, false);
     g.setFont (gm::italic (12.0f));
     g.drawText ("key tracking", juce::Rectangle<int> (462, 270, 168, 16), juce::Justification::centred, false);
     g.drawText ("amp follows",  juce::Rectangle<int> (664, 270, 208, 16), juce::Justification::centred, false);
@@ -282,10 +375,12 @@ void CroneEditor::paint (juce::Graphics& g)
     // the note the arpeggiator holds
     static const char* names[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     gm::panel (g, noteR, 7.0f, juce::Colour (gm::theme().card), note >= 0 ? 0.9f : 0.35f, 0.12f, {}, false);
+    g.setColour (P.dim); g.setFont (gm::italic (11.5f));
+    g.drawText ("note", noteR.withHeight (16.0f).translated (0.0f, 3.0f), juce::Justification::centred, false);
     g.setColour (note >= 0 ? P.ink : P.dim.withAlpha (0.5f));
     g.setFont (gm::book (22.0f));
     g.drawText (note >= 0 ? juce::String (names[note % 12]) + juce::String (note / 12 - 1) : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x93")),
-                noteR, juce::Justification::centred, false);
+                noteR.withTrimmedTop (14.0f), juce::Justification::centred, false);
 
-    gm::footer (g, (float) kW, 541.0f, "Mono voice");
+    gm::footer (g, (float) kW, 642.0f, "Mono voice");
 }

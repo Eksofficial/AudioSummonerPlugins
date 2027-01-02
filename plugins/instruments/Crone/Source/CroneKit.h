@@ -14,7 +14,7 @@ namespace crone
         struct View
         {
             float env = 0.0f;
-            int arpNote = -1;
+            int arpNote = -1, arpLetter = -1;
         };
 
         void prepare (double sampleRate) { sr = sampleRate; reset(); }
@@ -47,6 +47,7 @@ namespace crone
             p.arpMode = choice (pArpMode); p.arpOctaves = choice (pArpOctaves) + 1;
             p.arpRate = kStepsPerBeat[std::min (5, std::max (0, choice (pArpRate)))];
             p.arpGate = part (pArpGate);
+            for (int i = 0; i < 16; ++i) p.word[(size_t) i] = (int) (v[pWord + i] + 0.5f);
             followHost = v[pHostTempo] > 0.5f; ownTempo = v[pTempo];
             p.tempo = followHost && hostTempo > 0.0 ? (float) hostTempo : ownTempo;
         }
@@ -82,6 +83,7 @@ namespace crone
         {
             v.env = (float) synth.envelopeLevel();
             v.arpNote = synth.arpSounding();
+            v.arpLetter = synth.arpLetter();
         }
 
         void process (double, double, double* out)

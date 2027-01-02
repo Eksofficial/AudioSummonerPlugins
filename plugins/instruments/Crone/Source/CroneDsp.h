@@ -76,6 +76,8 @@ namespace crone
         float arpRate = 4.0f;                // steps per beat (4 = sixteenths)
         float arpGate = 0.6f;                // part of a step the note is held
         float tempo = 120.0f;                // beats per minute
+        // a word for the arpeggiator to spell: 0 = nothing, 1..26 = A..Z, 27 = a rest
+        std::array<int, 16> word {};
         // playing
         float glide = 0.0f;                  // s
         float bendRange = 2.0f;              // semitones
@@ -332,7 +334,7 @@ namespace crone
             patchedGate = false; amp = 0.0; snap = true; synced = false;
             driftNow.fill (0.0); driftTo.fill (0.0); driftCount = 0;
             chance.seed (seedValue * 69069u + 5u);
-            downCount = poolCount = 0; arpWas = false; arpNote = -1; arpStep = noStep; arpPos = 0.0; arpCount = 0;
+            downCount = poolCount = 0; arpWas = false; arpNote = -1; arpStep = noStep; arpPos = 0.0; arpCount = 0; letterAt = -1;
         }
 
         // ---- keys -------------------------------------------------------------
@@ -365,6 +367,22 @@ namespace crone
 
         // the note the arpeggiator is holding, or -1
         int arpSounding() const { return arpNote; }
+        // which letter of the word the arpeggiator is on, or -1
+        int arpLetter() const { return poolCount > 0 && p.arp ? letterAt : -1; }
+
+        int wordLength() const
+        {
+            int n = (int) p.word.size();
+            while (n > 0 && p.word[(size_t) (n - 1)] <= 0) --n;
+            return n;
+        }
+
+        // Semitones above the A under the root: A to G are those notes, H is the next A, and on up.
+        static int letterStep (int letter)   // 1..26
+        {
+            static constexpr int minor[7] = { 0, 2, 3, 5, 7, 8, 10 };
+            return 12 * ((letter - 1) / 7) + minor[(letter - 1) % 7];
+        }
         void setBend (double minusOneToOne) { bend = minusOneToOne; }
         void setWheel (double zeroToOne) { wheel = zeroToOne; }
 
@@ -467,26 +485,43 @@ namespace crone
             arpStep = noStep; arpCount = 0;
         }
 
-        // the note for step number `step` of the pattern over the pool
+        // where in a line of n the pattern is at step `step`, in the chosen order
+        int arpPlace (long step, int n)
+        {
+            if (p.arpMode == arpRandom) return std::min (n - 1, (int) ((chance.next() * 0.5f + 0.5f) * (float) n));
+            if (p.arpMode == arpDown) return (int) (n - 1 - step % n);
+            if (p.arpMode == arpUpDown && n > 1)
+            {
+                const long i = step % (2 * n - 2);
+                return (int) (i < n ? i : 2 * n - 2 - i);
+            }
+            return (int) (step % n);
+        }
+
+        // the note for step number `step` of the pattern, or -1 for a rest
         int arpPick (long step)
         {
+            letterAt = -1;
+            const int octaves = std::min (3, std::max (1, p.arpOctaves));
+            if (const int length = wordLength(); length > 0)
+            {
+                // the word, spelled from the lowest key: with C held every letter is its own note
+                const int at = arpPlace (step, length * octaves);
+                letterAt = at % length;
+                const int letter = p.word[(size_t) letterAt];
+                if (letter < 1 || letter > 26) return -1;
+                const int root = *std::min_element (pool.begin(), pool.begin() + poolCount);
+                return std::min (127, std::max (0, root - 3 + letterStep (letter) + 12 * (at / length)));
+            }
+
             std::array<int, 48> line {};
             int n = 0;
             Notes order = pool;
             if (p.arpMode != arpPlayed) std::sort (order.begin(), order.begin() + poolCount);
-            const int octaves = std::min (3, std::max (1, p.arpOctaves));
             for (int o = 0; o < octaves; ++o)
                 for (int i = 0; i < poolCount; ++i)
                     line[(size_t) n++] = std::min (127, order[(size_t) i] + 12 * o);
-            if (p.arpMode == arpRandom)
-                return line[(size_t) (std::min (n - 1, (int) ((chance.next() * 0.5f + 0.5f) * (float) n)))];
-            if (p.arpMode == arpDown) return line[(size_t) (n - 1 - step % n)];
-            if (p.arpMode == arpUpDown && n > 1)
-            {
-                const long i = step % (2 * n - 2);
-                return line[(size_t) (i < n ? i : 2 * n - 2 - i)];
-            }
-            return line[(size_t) (step % n)];
+            return line[(size_t) arpPlace (step, n)];
         }
 
         void arpTick()
@@ -509,7 +544,11 @@ namespace crone
             {
                 arpStep = step;
                 hush();
-                if (into < gate) { arpNote = arpPick (arpCount++); keyOn (arpNote); }
+                if (into < gate)
+                {
+                    arpNote = arpPick (arpCount++);
+                    if (arpNote >= 0) keyOn (arpNote);
+                }
             }
             else if (step == arpStep && into >= gate)
                 hush();
@@ -650,7 +689,7 @@ namespace crone
         Noise chance;
         static constexpr long noStep = -1000000000L;
         bool arpWas = false, synced = false, snap = true;
-        int arpNote = -1;
+        int arpNote = -1, letterAt = -1;
         long arpStep = noStep, arpCount = 0;
         double arpPos = 0.0;
         std::array<double, 6> soft {};   // the mixer, resonance, drive and volume, eased

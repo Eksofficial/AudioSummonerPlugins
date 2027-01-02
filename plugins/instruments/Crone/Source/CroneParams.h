@@ -16,6 +16,8 @@ namespace crone
         pLfoShape, pLfoRate, pLfoPitch, pLfoCutoff, pLfoWidth,
         pGlide, pBend, pVolume,
         pArp, pLatch, pArpMode, pArpOctaves, pArpRate, pArpGate, pHostTempo, pTempo,
+        pWord,                                  // sixteen in a row: the word's letters
+        pWordLast = pWord + 15,
         kNumParams
     };
 
@@ -27,6 +29,9 @@ namespace crone
     inline const char* const kArpModeNames[] = { "Up", "Down", "Up/Down", "Played", "Random" };
     inline const char* const kArpOctaveNames[] = { "1", "2", "3" };
     inline const char* const kArpRateNames[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
+
+    inline sk::ParamInfo hidden (sk::ParamInfo p) { p.automatable = false; return p; }
+    #define CRONE_LETTER(n) hidden (sk::cont ("word" n, "Word letter " n, 0, 27, 1, 0, 0, ""))
 
     inline constexpr float kStepsPerBeat[] = { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f };
 
@@ -69,6 +74,10 @@ namespace crone
         sk::cont ("arpgate", "Arp gate", 5, 97, 1, 60, 0, "%"),
         sk::toggle ("hosttempo", "Host tempo", true),
         sk::cont ("tempo", "Tempo", 40, 240, 1, 120, 0, "bpm"),
+        CRONE_LETTER ("1"),  CRONE_LETTER ("2"),  CRONE_LETTER ("3"),  CRONE_LETTER ("4"),
+        CRONE_LETTER ("5"),  CRONE_LETTER ("6"),  CRONE_LETTER ("7"),  CRONE_LETTER ("8"),
+        CRONE_LETTER ("9"),  CRONE_LETTER ("10"), CRONE_LETTER ("11"), CRONE_LETTER ("12"),
+        CRONE_LETTER ("13"), CRONE_LETTER ("14"), CRONE_LETTER ("15"), CRONE_LETTER ("16"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -93,12 +102,15 @@ namespace crone
                             {pResonance,35}, {pDrive,60}, {pEnvAmount,40}, {pDecay,160}, {pSustain,0}, {pRetrigger,1} } },
             { "Broom Wind", { {pMix1,0}, {pMix2,0}, {pNoise,70}, {pResonance,75}, {pCutoff,700}, {pKeyTrack,2}, {pEnvAmount,10},
                               {pAttack,600}, {pSustain,100}, {pRelease,1500}, {pLfoRate,0.2f}, {pLfoCutoff,30} } },
+            { "Her Name", { {pArp,1}, {pLatch,1}, {pArpRate,1}, {pArpGate,70}, {pWord,3}, {pWord+1,18}, {pWord+2,15}, {pWord+3,14}, {pWord+4,5},
+                            {pWord+5,27}, {pCutoff,700}, {pResonance,45}, {pEnvAmount,40}, {pDecay,300}, {pSustain,20}, {pRelease,300} } },
         };
         return list;
     }
 
     inline const char* help (int i)
     {
+        if (i >= pWord && i <= pWordLast) return "A letter of the word the arpeggiator spells.";
         switch (i)
         {
             case pWave1: case pWave2:     return "The shape of this oscillator: triangle is soft, saw is bright, square is hollow, pulse is thin.";

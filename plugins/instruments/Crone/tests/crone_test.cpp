@@ -320,6 +320,26 @@ int main (int argc, char** argv)
         }
     }
 
+    {   // a word: with C held, every letter is its own note; H is the next A; a space rests
+        const auto heard = [] (int root, std::initializer_list<int> letters, int mode, int steps)
+        {
+            Synth s; s.p.arp = true; s.p.arpMode = mode;
+            size_t i = 0; for (int l : letters) s.p.word[i++] = l;
+            s.prepare (48000.0); s.noteOn (root, 100);
+            std::vector<int> notes; std::vector<float> b (6000);
+            for (int n = 0; n < steps; ++n)
+            {
+                s.render (b.data(), 100); notes.push_back (s.arpSounding());
+                s.render (b.data(), 5900);
+            }
+            return notes;
+        };
+        // C A B, a rest, H: 48, 45, 47, -1, 57
+        check (heard (48, { 3,1,2,27,8 }, arpUp, 6) == std::vector<int> { 48,45,47,-1,57,48 }, "a word is spelled", 6.0);
+        check (heard (50, { 3,1,2 }, arpUp, 3) == std::vector<int> { 50,47,49 }, "another key moves the word", 3.0);
+        check (heard (48, { 3,1,2 }, arpDown, 3) == std::vector<int> { 47,45,48 }, "and it runs backwards", 3.0);
+    }
+
     {   // release ends in silence
         Synth s; s.prepare (48000.0); s.noteOn (60, 100); play (s, 48000.0, 0.3); s.noteOff (60);
         play (s, 48000.0, 1.5);

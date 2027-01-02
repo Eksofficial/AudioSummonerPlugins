@@ -26,6 +26,26 @@ private:
     bool wave;
 };
 
+// The word the arpeggiator spells: type it, and under each letter stands the note it plays (with C held).
+class CroneWord : public juce::Component
+{
+public:
+    explicit CroneWord (CroneProcessor& p);
+    void paint (juce::Graphics& g) override;
+    void resized() override { field.setBounds (0, 0, getWidth(), 28); }
+    void poll (int playing);
+    void refreshLook();
+
+private:
+    int letter (int i) const { return juce::roundToInt (proc.getParam (crone::pWord + i)); }
+    juce::String spelled() const;
+    void take();
+    CroneProcessor& proc;
+    juce::TextEditor field;
+    juce::String shown;
+    int lit = -1;
+};
+
 class CroneEditor : public juce::Component, private juce::Timer
 {
 public:
@@ -35,7 +55,7 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
 
-    static constexpr int kW = 900, kH = 560;
+    static constexpr int kW = 900, kH = 660;
 
 private:
     void timerCallback() override;
@@ -64,6 +84,7 @@ private:
     std::vector<std::unique_ptr<CroneKeys>> keyRows;
     std::vector<std::unique_ptr<sk::rite::RiteButton>> toggles;
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> attachments;
+    CroneWord word;
     sk::rite::Node *cutoff = nullptr, *tempo = nullptr;
     juce::Rectangle<float> noteR;
     int note = -1, presetSeen = -2;
