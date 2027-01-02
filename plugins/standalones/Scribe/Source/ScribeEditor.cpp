@@ -1,5 +1,6 @@
 #include "ScribeEditor.h"
 #include "Grimoire.h"
+#include "SummonerKit/SkPresetPanel.h"
 #include <cmath>
 
 namespace
@@ -208,7 +209,7 @@ void ScribeEditor::presetMenu()
     juce::PopupMenu m;
     sk::extra::addUserPresetItems (m, userPresets, proc.userPreset, 1000);
     m.setLookAndFeel (&getLookAndFeel());
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetsBtn), [safe = juce::Component::SafePointer<ScribeEditor> (this)] (int r)
+    sk::presetPanel::show (m, presetsBtn, [safe = juce::Component::SafePointer<ScribeEditor> (this)] (int r)
     {
         if (safe == nullptr || r < 1000) return;
         const auto names = safe->userPresets.list();

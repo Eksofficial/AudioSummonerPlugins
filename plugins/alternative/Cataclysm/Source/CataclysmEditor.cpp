@@ -1,5 +1,6 @@
 #include "CataclysmEditor.h"
 #include "SkPresetMenu.h"
+#include "SkPresetPanel.h"
 #include <cmath>
 
 using cat::Heavy;
@@ -251,7 +252,7 @@ void CataclysmEditor::openPresets()
     m.setLookAndFeel (&lnf);
     for (int i = proc.numFactoryPresets(); i < proc.numPresets(); ++i) m.addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
     sk::addPresetSaveItems (m, proc, proc.getPresetIndex());
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (presets2x), [safe = juce::Component::SafePointer<CataclysmEditor> (this)] (int r)
+    sk::presetPanel::show (m, presets2x, [safe = juce::Component::SafePointer<CataclysmEditor> (this)] (int r)
     {
         if (safe == nullptr || r <= 0 || sk::handlePresetSave (r, safe->proc, *safe)) return;
         safe->proc.applyPreset (r - 1);

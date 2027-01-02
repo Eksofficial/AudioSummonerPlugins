@@ -13,6 +13,7 @@
 
 #include "SkUI.h"
 #include "SkRenderer.h"
+#include "SkPresetPanel.h"
 #include "SkLight.h"
 #ifdef SK_GRIMOIRE
  #include "SkGrimoire.h"   // opt-in look (summoner_grimoire in plugin.cmake)
@@ -720,7 +721,7 @@ namespace sk::rite
             m.addItem (kSave, "Save as new preset...");
             if (proc.isUserPreset (cur)) m.addItem (kDelete, "Delete \"" + proc.presetName (cur) + "\"");
             m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
-            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+            sk::presetPanel::show (m, *this,
                              [safe = juce::Component::SafePointer<Chip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
         }
 

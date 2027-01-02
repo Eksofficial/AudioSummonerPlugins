@@ -10,6 +10,7 @@
 #include "SkLight.h"
 #include "SkAnim.h"
 #include "SkRenderer.h"
+#include "SkPresetPanel.h"
 #ifdef SK_GRIMOIRE_CANTRIP
  #include "SkGrimoire.h"       // opt-in look (summoner_grimoire_cantrip in plugin.cmake)
  #include "SkGrimoireHand.h"   // (its keys and rules)
@@ -650,8 +651,7 @@ namespace sk::cantrip
             m.addItem (kSave, "Save as new preset...");
             if (proc.isUserPreset (cur)) m.addItem (kDelete, "Delete \"" + proc.presetName (cur) + "\"");
             m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
-            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-                             [safe = juce::Component::SafePointer<PresetChip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
+            sk::presetPanel::show (m, *this, [safe = juce::Component::SafePointer<PresetChip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
         }
 
     private:
