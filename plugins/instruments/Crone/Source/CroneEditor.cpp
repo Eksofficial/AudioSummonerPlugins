@@ -16,7 +16,7 @@ namespace
         { "Oscillators", { 16, 70, 308, 262 } }, { "Mixer",    { 332, 70, 108, 262 } },
         { "Filter",      { 448, 70, 196, 262 } }, { "Envelope", { 652, 70, 232, 262 } },
         { "Slow spirit", { 16, 342, 308, 284 } }, { "Hands",    { 332, 342, 152, 284 } },
-        { "Spinning arp", { 492, 342, 392, 284 } },
+        { "Spinning arp", { 492, 342, 392, 284 } }, { "Patch bay", { 900, 70, 244, 556 } },
     };
 
     // a spindle wound with thread
@@ -56,6 +56,7 @@ namespace
         "Play it from a MIDI track or keyboard. The last key wins. Overlapping keys glide without restarting the envelope unless Retrigger is on.\n\n"
         "Spinning arp: switch on Arp and hold a chord. With Latch the pattern runs on after you let go, and the next chord replaces it. With Host tempo it follows the project.\n\n"
         "Word: type one and the arp plays it, a note a letter: A to G are those notes, H is the next A, and on up. A space is a rest. Hold C to hear the letters as written; another key moves them all.\n\n"
+        "Patch bay: drag from a jack on the left to a jack on the right. A cable replaces that input's usual connection. Take a plugged input to move its cable; drop it on nothing, double-click the cord or right-click the input to pull it.\n\n"
         "Drive pushes the mixer into the filter. Near the top of Resonance the filter sings by itself; with both mixer dials at zero and Key tracking on Full it plays in tune.";
 }
 
@@ -199,6 +200,144 @@ void CroneWord::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+CroneBay::Jack CroneBay::hit (juce::Point<float> at) const
+{
+    for (int i = 0; i < numOuts; ++i) if (jack (true, i).getDistanceFrom (at) < 13.0f) return { true, i };
+    for (int i = 0; i < numIns; ++i)  if (jack (false, i).getDistanceFrom (at) < 13.0f) return { false, i };
+    return {};
+}
+
+juce::Path CroneBay::cord (juce::Point<float> a, juce::Point<float> b)
+{
+    // it leaves each jack sideways and sags, more the shorter it is
+    const float reach = (b.x >= a.x ? 1.0f : -1.0f) * juce::jmax (24.0f, std::abs (b.x - a.x) * 0.45f);
+    const float sag = juce::jlimit (6.0f, 34.0f, 44.0f - a.getDistanceFrom (b) * 0.12f);
+    juce::Path p;
+    p.startNewSubPath (a);
+    p.cubicTo (a.translated (reach, sag), b.translated (-reach, sag), b);
+    return p;
+}
+
+int CroneBay::cordAt (juce::Point<float> at) const
+{
+    for (int i = numIns - 1; i >= 0; --i)
+        if (const int o = cable (i); o >= 0)
+        {
+            const auto p = cord (jack (true, o), jack (false, i));
+            juce::Point<float> near;
+            p.getNearestPoint (at, near);
+            if (near.getDistanceFrom (at) < 6.0f) return i;
+        }
+    return -1;
+}
+
+void CroneBay::mouseDown (const juce::MouseEvent& e)
+{
+    from = {};
+    mouse = e.position;
+    const auto j = hit (e.position);
+    if (j.i < 0) return;
+    if (e.mods.isPopupMenu()) { if (! j.out && cable (j.i) >= 0) plug (j.i, -1); return; }
+    from = j;
+    if (! j.out)
+        if (const int o = cable (j.i); o >= 0) { from = { true, o }; plug (j.i, -1); }
+    repaint();
+}
+
+void CroneBay::mouseDrag (const juce::MouseEvent& e)
+{
+    mouse = e.position;
+    over = hit (e.position);
+    repaint();
+}
+
+void CroneBay::mouseUp (const juce::MouseEvent& e)
+{
+    const auto to = hit (e.position);
+    if (from.i >= 0 && to.i >= 0 && to.out != from.out)
+        plug (from.out ? to.i : from.i, from.out ? from.i : to.i);
+    from = {};
+    repaint();
+}
+
+void CroneBay::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (hit (e.position).i < 0)
+        if (const int i = cordAt (e.position); i >= 0) plug (i, -1);
+}
+
+void CroneBay::mouseMove (const juce::MouseEvent& e)
+{
+    mouse = e.position;
+    const auto now = hit (e.position);
+    if (now.i != over.i || now.out != over.out) { over = now; repaint(); }
+    setMouseCursor (now.i >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+juce::String CroneBay::getTooltip()
+{
+    static const char* outs[numOuts] = { "Oscillator I.", "Oscillator II.", "White noise.", "The mixer's sum.", "The filter's output.", "The high-pass's output.",
+        "The envelope.", "The LFO.", "The key's pitch, 0 at middle C.", "On while a key is down.", "How hard the key was played.", "The mod wheel.", "The attenuator's output." };
+    static const char* ins[numIns] = { "Moves oscillator I's pitch.", "Moves oscillator II's pitch.", "Moves the pulse width.", "Added to the mixer.", "Replaces the mixer into the filter.",
+        "Moves the cutoff.", "Into the high-pass.", "Replaces the filter into the amp.", "Opens the amp instead of the envelope.", "Starts the envelope instead of the keys.",
+        "Moves the LFO's speed.", "Into the attenuator." };
+    if (from.i >= 0 || over.i < 0) return {};
+    return over.out ? outs[over.i] : ins[over.i];
+}
+
+void CroneBay::poll()
+{
+    juce::int64 now = 0;
+    for (int i = 0; i < numIns; ++i) now = now * 16 + (cable (i) + 1);
+    if (now != shown) { shown = now; repaint(); }
+}
+
+void CroneBay::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal();
+    static const juce::uint32 thread[] = { 0xffc4607e, 0xffbf9f5f, 0xff74a794, 0xffa892c8, 0xffd9824e, 0xff7c9cc4 };
+    const auto colour = [] (int output) { return juce::Colour (thread[output % 6]); };
+
+    g.setFont (gm::book (12.5f));
+    for (int side = 0; side < 2; ++side)
+    {
+        const bool out = side == 0;
+        for (int i = 0; i < (out ? (int) numOuts : (int) numIns); ++i)
+        {
+            const auto c = jack (out, i);
+            g.setColour (P.ink);
+            g.drawText (out ? kOutNames[i] : kInNames[i], out ? juce::Rectangle<float> (0.0f, c.y - 9.0f, c.x - 13.0f, 18.0f) : juce::Rectangle<float> (c.x + 13.0f, c.y - 9.0f, 66.0f, 18.0f),
+                        out ? juce::Justification::centredRight : juce::Justification::centredLeft, false);
+        }
+    }
+
+    const auto drawCord = [&g] (const juce::Path& p, juce::Colour col)
+    {
+        const auto line = [&] (float w, float alpha) { g.setColour (col.withAlpha (alpha)); g.strokePath (p, juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); };
+        line (9.0f, 0.10f); line (5.0f, 0.22f); line (2.4f, 0.95f);
+    };
+    const auto drawJack = [&] (bool out, int i, int plugged)
+    {
+        const auto c = jack (out, i);
+        const bool target = from.i >= 0 && out != from.out, hot = over.i == i && over.out == out;
+        g.setColour (juce::Colour (gm::theme().card)); g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f);
+        g.setColour (gm::gold (hot || target ? 1.0f : 0.6f)); g.drawEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f, hot ? 2.0f : 1.2f);
+        g.setColour (plugged >= 0 ? colour (plugged) : juce::Colour (0xff0d0f13)); g.fillEllipse (c.x - 4.0f, c.y - 4.0f, 8.0f, 8.0f);
+    };
+
+    for (int i = 0; i < numIns; ++i)
+        if (const int o = cable (i); o >= 0) drawCord (cord (jack (true, o), jack (false, i)), colour (o));
+    for (int o = 0; o < numOuts; ++o)
+    {
+        int used = -1;
+        for (int i = 0; i < numIns; ++i) if (cable (i) == o) used = o;
+        drawJack (true, o, used);
+    }
+    for (int i = 0; i < numIns; ++i) drawJack (false, i, cable (i));
+    if (from.i >= 0) drawCord (cord (jack (from.out, from.i), mouse), from.out ? colour (from.i) : P.ink);
+}
+
+//==============================================================================
 void CroneEditor::Sheet::paint (juce::Graphics& g)
 {
     const auto& P = sk::rite::pal();
@@ -240,7 +379,7 @@ void CroneEditor::toggle (int param, const juce::String& text, juce::Rectangle<i
     attachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (*proc.state->getParameter (proc.info (param).id), b, nullptr));
 }
 
-CroneEditor::CroneEditor (CroneProcessor& p) : proc (p), chip (p), word (p), tips (this, 600)
+CroneEditor::CroneEditor (CroneProcessor& p) : proc (p), chip (p), word (p), bay (p), tips (this, 600)
 {
     setLookAndFeel (&lnf);
 
@@ -293,6 +432,12 @@ CroneEditor::CroneEditor (CroneProcessor& p) : proc (p), chip (p), word (p), tip
     word.setBounds (504, 558, 368, 60);
     addAndMakeVisible (word);
 
+    bay.setBounds (904, 96, 236, 434);
+    addAndMakeVisible (bay);
+    dial (pHighPass, "High-pass", 934, 538);
+    dial (pAttenuator, "Attenuator", 1038, 538);
+
+
     addAndMakeVisible (chip); addAndMakeVisible (light); addAndMakeVisible (help);
     addChildComponent (about);
     help.setTooltip ("What Crone does");
@@ -317,7 +462,7 @@ void CroneEditor::resized()
     chip.setBounds (kW - 18 - 28 - 8 - 66 - 10 - 220, 16, 220, 28);
     light.setBounds (kW - 18 - 28 - 8 - 66, 16, 66, 28);
     help.setBounds (kW - 18 - 28, 16, 28, 28);
-    about.setBounds (140, 78, kW - 280, 460);
+    about.setBounds (270, 78, kW - 540, 500);
 }
 
 void CroneEditor::refreshLook()
@@ -338,6 +483,7 @@ void CroneEditor::timerCallback()
     const float lit = have ? v.env : 0.0f;
     if (std::abs (lit - cutoff->lit) > 0.02f) { cutoff->lit = lit; cutoff->repaint(); }
     word.poll (have ? v.arpLetter : -1);
+    bay.poll();
     const int now = have ? v.arpNote : -1;
     if (now != note) { note = now; repaint (noteR.toNearestInt()); }
     const bool free = proc.getParam (pHostTempo) < 0.5f;

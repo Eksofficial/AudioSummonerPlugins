@@ -48,6 +48,9 @@ namespace crone
             p.arpRate = kStepsPerBeat[std::min (5, std::max (0, choice (pArpRate)))];
             p.arpGate = part (pArpGate);
             for (int i = 0; i < 16; ++i) p.word[(size_t) i] = (int) (v[pWord + i] + 0.5f);
+            p.highPass = v[pHighPass]; p.attenuator = v[pAttenuator];
+            static_assert (numIns == pCableLast - pCable + 1, "a parameter for every input jack");
+            for (int i = 0; i < numIns; ++i) p.patch[(size_t) i] = (int) (v[pCable + i] + 0.5f) - 1;
             followHost = v[pHostTempo] > 0.5f; ownTempo = v[pTempo];
             p.tempo = followHost && hostTempo > 0.0 ? (float) hostTempo : ownTempo;
         }

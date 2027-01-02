@@ -46,6 +46,38 @@ private:
     int lit = -1;
 };
 
+// The patch bay: drag from a jack to a jack of the other side. An input holds one cable; an output feeds as many as you like.
+// Take a plugged input to move its cable; let go over nothing, double-click the cable or right-click the input to pull it.
+class CroneBay : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit CroneBay (CroneProcessor& p) : proc (p) {}
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent&) override { over = {}; repaint(); }
+    juce::String getTooltip() override;
+    void poll();
+
+    static juce::Point<float> jack (bool out, int i) { return { out ? 80.0f : 156.0f, 12.0f + 33.0f * (float) i + (out ? 0.0f : 16.0f) }; }
+
+private:
+    struct Jack { bool out = false; int i = -1; };
+    Jack hit (juce::Point<float> at) const;
+    int cable (int input) const { return juce::roundToInt (proc.getParam (crone::pCable + input)) - 1; }
+    void plug (int input, int output) { proc.setParamFromUi (crone::pCable + input, (float) (output + 1)); repaint(); }
+    static juce::Path cord (juce::Point<float> a, juce::Point<float> b);
+    int cordAt (juce::Point<float> at) const;
+
+    CroneProcessor& proc;
+    Jack over, from;                 // from: the end that stays put while a cable is dragged
+    juce::Point<float> mouse;
+    juce::int64 shown = 0;
+};
+
 class CroneEditor : public juce::Component, private juce::Timer
 {
 public:
@@ -55,7 +87,7 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
 
-    static constexpr int kW = 900, kH = 660;
+    static constexpr int kW = 1160, kH = 660;
 
 private:
     void timerCallback() override;
@@ -85,6 +117,7 @@ private:
     std::vector<std::unique_ptr<sk::rite::RiteButton>> toggles;
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> attachments;
     CroneWord word;
+    CroneBay bay;
     sk::rite::Node *cutoff = nullptr, *tempo = nullptr;
     juce::Rectangle<float> noteR;
     int note = -1, presetSeen = -2;

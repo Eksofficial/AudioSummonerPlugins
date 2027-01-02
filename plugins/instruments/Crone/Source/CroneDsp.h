@@ -331,7 +331,7 @@ namespace crone
             jack.fill (0.0);
             held = 0; lfoPhase = 0.0; highPassState = 0.0; dcIn = dcOut = 0.0;
             pitch = target = 60.0; started = false; velocity = 0.0; wheel = 0.0; bend = 0.0;
-            patchedGate = false; amp = 0.0; snap = true; synced = false;
+            patchedGate = false; gateCabled = false; amp = 0.0; snap = true; synced = false;
             driftNow.fill (0.0); driftTo.fill (0.0); driftCount = 0;
             chance.seed (seedValue * 69069u + 5u);
             downCount = poolCount = 0; arpWas = false; arpNote = -1; arpStep = noStep; arpPos = 0.0; arpCount = 0; letterAt = -1;
@@ -604,7 +604,13 @@ namespace crone
             jack[oAtten] = in (iAtten, 1.0) * p.attenuator;
 
             // envelope
-            if (p.patch[iGate] >= 0)
+            if (gateCabled && p.patch[iGate] < 0)   // the cable was pulled: the keys have the envelope again
+            {
+                if (held > 0) env.start(); else env.stop();
+                patchedGate = false;
+            }
+            gateCabled = p.patch[iGate] >= 0;
+            if (gateCabled)
             {
                 const bool g = in (iGate, 0.0) > 0.5;
                 if (g && ! patchedGate) env.start();
@@ -697,6 +703,6 @@ namespace crone
         double pitch = 60.0, target = 60.0, velocity = 0.0, wheel = 0.0, bend = 0.0;
         double lfoPhase = 0.0, highPassState = 0.0, cutoffSmooth = 1200.0, amp = 0.0;
         double dcIn = 0.0, dcOut = 0.0;
-        bool started = false, patchedGate = false;
+        bool started = false, patchedGate = false, gateCabled = false;
     };
 }

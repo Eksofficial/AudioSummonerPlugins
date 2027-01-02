@@ -6,9 +6,9 @@ product's name goes on it, the site or the manual.
 
 ## State
 0.3.0 is a playable VST3 instrument: engine (`CroneDsp.h`), kit layer (`CroneKit.h`), window
-(`CroneEditor.cpp`, grimoire look, 900 x 660) and eleven presets. Sustain pedal, pitch wheel and mod
+(`CroneEditor.cpp`, grimoire look, 1160 x 660) and thirteen presets. Sustain pedal, pitch wheel and mod
 wheel work; the arpeggiator follows the host's tempo and position. The window has no on-screen
-keys, no jacks yet, and no dial for the patch-only high-pass. Nothing was measured from hardware:
+keys yet. Nothing was measured from hardware:
 the model comes from circuit theory, so treat its match to any real unit as unverified.
 
 ## The voice
@@ -30,13 +30,13 @@ the letters sound as written). Up and Played spell it forwards; Down, Up/Down an
 ## Patching
 `Patch::patch[input] = output` replaces that input's normal connection. One cable per input,
 any number from an output. The attenuator (-5..5) turns an unpatched input into a steady
-value. The jacks are the `Out` and `In` lists in `CroneDsp.h`.
+value. The jacks are the `Out` and `In` lists in `CroneDsp.h`. In the plugin each input's cable is
+a hidden parameter, and the patch bay (`CroneBay`) is where you drag them.
 
 ## Still to come
-1. Drag cables between jacks (and the high-pass with them).
-2. Step sequencer.
-3. The spring reverb (from Tank).
-4. A manual and website page. Later, maybe: a two-note mode.
+1. Step sequencer.
+2. The spring reverb (from Tank).
+3. A manual and website page. Later, maybe: a two-note mode.
 
 ## Test
 `tests/crone_test.cpp` (build line at its top). Give it a folder to get seven demo WAVs.

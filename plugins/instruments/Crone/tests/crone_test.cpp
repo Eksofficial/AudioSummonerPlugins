@@ -340,6 +340,25 @@ int main (int argc, char** argv)
         check (heard (48, { 3,1,2 }, arpDown, 3) == std::vector<int> { 47,45,48 }, "and it runs backwards", 3.0);
     }
 
+    {   // pulling a gate cable hands the envelope back to the keys, and parameters carry the cables
+        Synth s; s.p.cable (oLfo, iGate); s.p.lfoRate = 0.2f; s.prepare (48000.0);
+        play (s, 48000.0, 0.5);
+        s.p.patch[iGate] = -1; play (s, 48000.0, 2.0);
+        check (s.envelopeLevel() < 0.001, "a pulled gate cable leaves nothing stuck", s.envelopeLevel());
+
+        const auto sound = [] (std::vector<float> v)
+        {
+            Dsp d; d.prepare (48000.0); d.setParams (v.data()); d.midiEvent (1, 1, 48, 100);
+            std::vector<float> b; double out[8];
+            for (int i = 0; i < 24000; ++i) { d.process (0, 0, out); b.push_back ((float) out[0]); }
+            return b;
+        };
+        auto v = sk::presetValues (presets()[0], kParams, kNumParams);
+        const auto plain = sound (v);
+        v[pCable + iFilter] = (float) (oNoise + 1);
+        check (sound (v) != plain, "a cable parameter reaches the engine", 1.0);
+    }
+
     {   // release ends in silence
         Synth s; s.prepare (48000.0); s.noteOn (60, 100); play (s, 48000.0, 0.3); s.noteOff (60);
         play (s, 48000.0, 1.5);

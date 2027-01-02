@@ -18,6 +18,9 @@ namespace crone
         pArp, pLatch, pArpMode, pArpOctaves, pArpRate, pArpGate, pHostTempo, pTempo,
         pWord,                                  // sixteen in a row: the word's letters
         pWordLast = pWord + 15,
+        pHighPass, pAttenuator,
+        pCable,                                 // twelve in a row, one an input jack: 0 = none, else the output + 1
+        pCableLast = pCable + 11,
         kNumParams
     };
 
@@ -31,6 +34,11 @@ namespace crone
     inline const char* const kArpRateNames[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
 
     inline sk::ParamInfo hidden (sk::ParamInfo p) { p.automatable = false; return p; }
+    #define CRONE_CABLE(n) hidden (sk::cont ("cable" n, "Cable " n, 0, 13, 1, 0, 0, ""))
+    inline const char* const kOutNames[] = { "Osc I", "Osc II", "Noise", "Mixer", "Filter", "High-pass", "Envelope", "LFO",
+                                             "Keys", "Gate", "Velocity", "Wheel", "Atten" };
+    inline const char* const kInNames[] = { "Pitch I", "Pitch II", "Width", "Mix in", "Filter in", "Cutoff", "HP in", "Amp in",
+                                            "Amp level", "Env gate", "LFO rate", "Atten in" };
     #define CRONE_LETTER(n) hidden (sk::cont ("word" n, "Word letter " n, 0, 27, 1, 0, 0, ""))
 
     inline constexpr float kStepsPerBeat[] = { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f };
@@ -78,6 +86,10 @@ namespace crone
         CRONE_LETTER ("5"),  CRONE_LETTER ("6"),  CRONE_LETTER ("7"),  CRONE_LETTER ("8"),
         CRONE_LETTER ("9"),  CRONE_LETTER ("10"), CRONE_LETTER ("11"), CRONE_LETTER ("12"),
         CRONE_LETTER ("13"), CRONE_LETTER ("14"), CRONE_LETTER ("15"), CRONE_LETTER ("16"),
+        sk::cont ("highpass", "High-pass", 20, 2000, 1, 120, 0, "Hz", 250.0f),
+        sk::cont ("attenuator", "Attenuator", -5.0f, 5.0f, 0.01f, 1.0f, 2, ""),
+        CRONE_CABLE ("1"), CRONE_CABLE ("2"), CRONE_CABLE ("3"), CRONE_CABLE ("4"),  CRONE_CABLE ("5"),  CRONE_CABLE ("6"),
+        CRONE_CABLE ("7"), CRONE_CABLE ("8"), CRONE_CABLE ("9"), CRONE_CABLE ("10"), CRONE_CABLE ("11"), CRONE_CABLE ("12"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -104,6 +116,12 @@ namespace crone
                               {pAttack,600}, {pSustain,100}, {pRelease,1500}, {pLfoRate,0.2f}, {pLfoCutoff,30} } },
             { "Her Name", { {pArp,1}, {pLatch,1}, {pArpRate,1}, {pArpGate,70}, {pWord,3}, {pWord+1,18}, {pWord+2,15}, {pWord+3,14}, {pWord+4,5},
                             {pWord+5,27}, {pCutoff,700}, {pResonance,45}, {pEnvAmount,40}, {pDecay,300}, {pSustain,20}, {pRelease,300} } },
+            { "Bent Reed", { {pSync,1}, {pMix1,0}, {pMix2,90}, {pDetune,7}, {pCutoff,5000}, {pResonance,15}, {pEnvAmount,10}, {pGlide,80},
+                             {pDecay,900}, {pSustain,25}, {pRetrigger,1}, {pAttenuator,2},
+                             {pCable+11,7}, {pCable+1,13} } },                   // envelope -> atten -> pitch II
+            { "Moth at the Lamp", { {pMix1,80}, {pMix2,0}, {pOctave2,0}, {pWave2,0}, {pCutoff,600}, {pResonance,65}, {pEnvAmount,20},
+                                    {pAttenuator,0.4f}, {pCable+11,2}, {pCable+5,13},       // osc II -> atten -> cutoff
+                                    {pHighPass,300}, {pCable+6,4}, {pCable+4,6} } },        // mixer -> high-pass -> filter
         };
         return list;
     }
@@ -111,6 +129,9 @@ namespace crone
     inline const char* help (int i)
     {
         if (i >= pWord && i <= pWordLast) return "A letter of the word the arpeggiator spells.";
+        if (i >= pCable && i <= pCableLast) return "A patch cable.";
+        if (i == pHighPass) return "The separate high-pass. It is heard only when cables lead through it.";
+        if (i == pAttenuator) return "Scales what is patched into Atten in, up to five times, or turns it upside down. With nothing patched, Atten is a steady value.";
         switch (i)
         {
             case pWave1: case pWave2:     return "The shape of this oscillator: triangle is soft, saw is bright, square is hollow, pulse is thin.";
