@@ -6,6 +6,7 @@
 #include "SkSteps.h"
 #include <string>
 #include <vector>
+#include "CroneThicket.h"
 
 namespace crone
 {
@@ -24,6 +25,15 @@ namespace crone
         pCable,                                 // twelve in a row, one an input jack: 0 = none, else the output + 1
         pCableLast = pCable + 11,
         pSpring, pSpringLength, pLfoSync, pVelFilter, pVelVolume,
+        pMachine,                               // which of the two machines is on; from here on the controls are Thicket's
+        tRun, tPitch, tModPitch, tWave, tModWave, tOsc, tMod, tRing, tNoise, tFm,
+        tFold, tBias, tCutoff, tResonance, tBand, tOrder, tBlend,
+        tDecayA, tDecayB, tEnvFm, tEnvPitch, tEnvCutoff, tEnvFold,
+        tRangeA, tRangeB, tLengthA, tLengthB, tCorrupt, tScale, tRate, tVolume,
+        tBitsA, tBitsB,
+        tStepA, tStepALast = tStepA + 7,
+        tStepB, tStepBLast = tStepB + 7,
+        tCable, tCableLast = tCable + 12,
         kNumParams
     };
 
@@ -46,6 +56,17 @@ namespace crone
 
     inline const char* const kLfoSyncNames[] = { "Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T" };
     inline constexpr double kLfoBeats[] = { 0.0, 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0 };
+
+    inline const char* const kMachineNames[] = { "Hearth", "Thicket" };
+    inline const char* const kThicketWaves[] = { "Sine", "Triangle", "Square" };
+    inline const char* const kOrderNames[] = { "Fold > filter", "Side by side", "Filter > fold" };
+    inline const char* const kScaleNames[] = { "Free", "Chromatic", "Major", "Minor", "Pentatonic", "Phrygian", "Whole tone" };
+    inline const char* const kThicketRateNames[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
+    inline const char* const kThicketOuts[] = { "Osc", "Mod", "Ring", "Noise", "Filter", "Folder", "Env A", "Env B", "Seq A", "Seq B", "Trig A", "Trig B" };
+    inline const char* const kThicketIns[] = { "Pitch", "Mod pitch", "FM", "Noise in", "Filter in", "Cutoff", "Fold", "Bias", "Blend", "Amp",
+                                               "Strike A", "Strike B", "Corrupt" };
+    #define CRONE_STEP(s, n, v) hidden (sk::cont ("step" s n, "Step " s " " n, 0, 100, 1, v, 0, "%"))
+    #define CRONE_TCABLE(n) hidden (sk::cont ("tcable" n, "Thicket cable " n, 0, 12, 1, 0, 0, ""))
 
     inline constexpr float kStepsPerBeat[] = { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f };
 
@@ -101,6 +122,46 @@ namespace crone
         sk::choice ("lfosync", "LFO sync", kLfoSyncNames, 0),
         sk::cont ("velfilter", "Velocity to filter", 0, 100, 1, 0, 0, "%"),
         sk::cont ("velvolume", "Velocity to volume", 0, 100, 1, 0, 0, "%"),
+        sk::choice ("machine", "Machine", kMachineNames, 0),
+        sk::toggle ("trun", "Run", false),
+        sk::cont ("tpitch", "Pitch", 24, 84, 1, 45, 0, ""),
+        sk::cont ("tmodpitch", "Mod pitch", 12, 108, 1, 57, 0, ""),
+        sk::choice ("twave", "Wave", kThicketWaves, 0),
+        sk::choice ("tmodwave", "Mod wave", kThicketWaves, 0),
+        sk::cont ("tosc", "Osc", 0, 100, 1, 80, 0, "%"),
+        sk::cont ("tmod", "Mod", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("tring", "Ring", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("tnoise", "Noise", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("tfm", "FM", 0, 100, 1, 12, 0, "%"),
+        sk::cont ("tfold", "Fold", 0, 100, 1, 25, 0, "%"),
+        sk::cont ("tbias", "Bias", -100, 100, 1, 0, 0, "%"),
+        sk::cont ("tcutoff", "Cutoff", 20, 20000, 1, 1800, 0, "Hz", 640.0f),
+        sk::cont ("tresonance", "Resonance", 0, 100, 1, 30, 0, "%"),
+        sk::cont ("tband", "Low to band", 0, 100, 1, 0, 0, "%"),
+        sk::choice ("torder", "Order", kOrderNames, 0),
+        sk::cont ("tblend", "Blend", 0, 100, 1, 30, 0, "%"),
+        sk::cont ("tdecaya", "Decay A", 5, 4000, 1, 260, 0, "ms", 300.0f),
+        sk::cont ("tdecayb", "Decay B", 5, 4000, 1, 180, 0, "ms", 300.0f),
+        sk::cont ("tenvfm", "Env to FM", 0, 100, 1, 25, 0, "%"),
+        sk::cont ("tenvpitch", "Env to pitch", -100, 100, 1, 0, 0, "%"),
+        sk::cont ("tenvcutoff", "Env to cutoff", -100, 100, 1, 35, 0, "%"),
+        sk::cont ("tenvfold", "Env to fold", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("trangea", "Range A", 0, 48, 1, 12, 0, "st"),
+        sk::cont ("trangeb", "Range B", 0, 48, 1, 19, 0, "st"),
+        sk::cont ("tlengtha", "Length A", 1, 8, 1, 8, 0, ""),
+        sk::cont ("tlengthb", "Length B", 1, 8, 1, 6, 0, ""),
+        sk::cont ("tcorrupt", "Corrupt", 0, 100, 1, 0, 0, "%"),
+        sk::choice ("tscale", "Scale", kScaleNames, 3),
+        sk::choice ("trate", "Step", kThicketRateNames, 3),
+        sk::cont ("tvolume", "Volume", 0, 100, 1, 65, 0, "%"),
+        hidden (sk::cont ("tbitsa", "Steps A on", 0, 255, 1, 221, 0, "")),
+        hidden (sk::cont ("tbitsb", "Steps B on", 0, 255, 1, 41, 0, "")),
+        CRONE_STEP ("A", "1", 0), CRONE_STEP ("A", "2", 25), CRONE_STEP ("A", "3", 0), CRONE_STEP ("A", "4", 100),
+        CRONE_STEP ("A", "5", 0), CRONE_STEP ("A", "6", 60), CRONE_STEP ("A", "7", 25), CRONE_STEP ("A", "8", 85),
+        CRONE_STEP ("B", "1", 0), CRONE_STEP ("B", "2", 40), CRONE_STEP ("B", "3", 60), CRONE_STEP ("B", "4", 100),
+        CRONE_STEP ("B", "5", 20), CRONE_STEP ("B", "6", 75), CRONE_STEP ("B", "7", 0), CRONE_STEP ("B", "8", 50),
+        CRONE_TCABLE ("1"), CRONE_TCABLE ("2"), CRONE_TCABLE ("3"), CRONE_TCABLE ("4"), CRONE_TCABLE ("5"), CRONE_TCABLE ("6"), CRONE_TCABLE ("7"),
+        CRONE_TCABLE ("8"), CRONE_TCABLE ("9"), CRONE_TCABLE ("10"), CRONE_TCABLE ("11"), CRONE_TCABLE ("12"), CRONE_TCABLE ("13"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -175,8 +236,37 @@ namespace crone
                               {pVelFilter,60}, {pVolume,100} } },
             { "Lantern Walk", { {pWave1,0}, {pWave2,3}, {pOctave2,2}, {pMix2,30}, {pCutoff,900}, {pEnvAmount,30}, {pDecay,400}, {pSustain,20},
                                 {pRelease,500}, {pSpring,40}, {pSpringLength,60}, {pVolume,100} } },
+            // ---- Thicket, the second machine ----
+            { "Thicket Init", { {pMachine,1}, {tVolume,65} } },
+            { "Knock on Oak", { {pMachine,1}, {tPitch,40}, {tFm,0}, {tEnvFm,45}, {tEnvPitch,35}, {tDecayA,140}, {tDecayB,45}, {tFold,15}, {tCutoff,900}, {tRangeA,7}, {tLengthA,8}, {tLengthB,8}, {tBitsA,219}, {tBitsB,255}, {tStepA+0,0}, {tStepA+1,0}, {tStepA+2,40}, {tStepA+3,0}, {tStepA+4,0}, {tStepA+5,0}, {tStepA+6,100}, {tStepA+7,30}, {tStepB+0,0}, {tStepB+1,0}, {tStepB+2,0}, {tStepB+3,0}, {tStepB+4,0}, {tStepB+5,0}, {tStepB+6,0}, {tStepB+7,0}, {tVolume,75} } },
+            { "Brass Beetle", { {pMachine,1}, {tPitch,52}, {tModPitch,83}, {tFm,45}, {tRing,50}, {tOsc,40}, {tFold,45}, {tCutoff,4200}, {tDecayA,120}, {tDecayB,90}, {tBlend,60}, {tScale,4}, {tBitsA,247}, {tBitsB,29}, {tStepA+0,0}, {tStepA+1,70}, {tStepA+2,30}, {tStepA+3,100}, {tStepA+4,0}, {tStepA+5,55}, {tStepA+6,85}, {tStepA+7,20}, {tStepB+0,50}, {tStepB+1,0}, {tStepB+2,90}, {tStepB+3,30}, {tStepB+4,70}, {tStepB+5,10}, {tStepB+6,100}, {tStepB+7,40}, {tVolume,94} } },
+            { "Marsh Bells", { {pMachine,1}, {tPitch,60}, {tModPitch,79}, {tFm,18}, {tEnvFm,30}, {tDecayA,900}, {tDecayB,600}, {tFold,8}, {tCutoff,6000}, {tEnvCutoff,0}, {tRangeA,19}, {tScale,4}, {tRate,1}, {pSpring,45}, {pSpringLength,70}, {tBitsA,109}, {tBitsB,21}, {tStepA+0,0}, {tStepA+1,40}, {tStepA+2,75}, {tStepA+3,20}, {tStepA+4,100}, {tStepA+5,55}, {tStepA+6,10}, {tStepA+7,65}, {tStepB+0,0}, {tStepB+1,30}, {tStepB+2,0}, {tStepB+3,60}, {tStepB+4,0}, {tStepB+5,90}, {tStepB+6,0}, {tStepB+7,20}, {tVolume,61} } },
+            { "Root Drum", { {pMachine,1}, {tPitch,33}, {tEnvPitch,45}, {tDecayA,420}, {tDecayB,60}, {tFm,0}, {tEnvFm,0}, {tFold,20}, {tCutoff,500}, {tEnvCutoff,20}, {tRangeA,0}, {tRate,1}, {tBitsA,85}, {tBitsB,17}, {tStepA+0,0}, {tStepA+1,0}, {tStepA+2,0}, {tStepA+3,0}, {tStepA+4,0}, {tStepA+5,0}, {tStepA+6,0}, {tStepA+7,0}, {tStepB+0,0}, {tStepB+1,0}, {tStepB+2,0}, {tStepB+3,0}, {tStepB+4,0}, {tStepB+5,0}, {tStepB+6,0}, {tStepB+7,0}, {tVolume,78} } },
+            { "Dry Seeds", { {pMachine,1}, {tOsc,0}, {tNoise,90}, {tCutoff,3500}, {tResonance,55}, {tBand,100}, {tEnvCutoff,30}, {tDecayA,60}, {tDecayB,40}, {tFold,0}, {tBlend,0}, {tRate,3}, {tBitsA,255}, {tBitsB,73}, {tStepA+0,0}, {tStepA+1,0}, {tStepA+2,0}, {tStepA+3,0}, {tStepA+4,0}, {tStepA+5,0}, {tStepA+6,0}, {tStepA+7,0}, {tStepB+0,0}, {tStepB+1,0}, {tStepB+2,0}, {tStepB+3,0}, {tStepB+4,0}, {tStepB+5,0}, {tStepB+6,0}, {tStepB+7,0}, {tVolume,100} } },
+            { "Fold and Fen", { {pMachine,1}, {tPitch,36}, {tWave,0}, {tFold,60}, {tEnvFold,45}, {tBias,25}, {tBlend,80}, {tCutoff,1400}, {tResonance,45}, {tOrder,2}, {tDecayA,380}, {tRangeA,12}, {tScale,5}, {tBitsA,189}, {tBitsB,27}, {tStepA+0,0}, {tStepA+1,0}, {tStepA+2,90}, {tStepA+3,10}, {tStepA+4,0}, {tStepA+5,60}, {tStepA+6,0}, {tStepA+7,100}, {tStepB+0,0}, {tStepB+1,50}, {tStepB+2,0}, {tStepB+3,100}, {tStepB+4,0}, {tStepB+5,25}, {tStepB+6,0}, {tStepB+7,75}, {tVolume,81} } },
+            { "Ring the Changes", { {pMachine,1}, {tPitch,57}, {tModPitch,64}, {tOsc,0}, {tRing,100}, {tFm,0}, {tFold,20}, {tCutoff,5000}, {tDecayA,220}, {tRangeA,24}, {tRangeB,24}, {tLengthA,7}, {tLengthB,5}, {tScale,2}, {pSpring,20}, {tBitsA,127}, {tBitsB,31}, {tStepA+0,0}, {tStepA+1,50}, {tStepA+2,25}, {tStepA+3,75}, {tStepA+4,100}, {tStepA+5,40}, {tStepA+6,60}, {tStepA+7,0}, {tStepB+0,100}, {tStepB+1,0}, {tStepB+2,66}, {tStepB+3,33}, {tStepB+4,50}, {tStepB+5,0}, {tStepB+6,0}, {tStepB+7,0}, {tVolume,68} } },
+            { "Band of Crickets", { {pMachine,1}, {tPitch,72}, {tModPitch,96}, {tFm,70}, {tEnvFm,0}, {tBand,100}, {tResonance,70}, {tCutoff,2800}, {tDecayA,45}, {tDecayB,30}, {tRate,5}, {tCorrupt,25}, {tRangeA,24}, {tBitsA,173}, {tBitsB,53}, {tStepA+0,20}, {tStepA+1,80}, {tStepA+2,0}, {tStepA+3,100}, {tStepA+4,40}, {tStepA+5,60}, {tStepA+6,10}, {tStepA+7,90}, {tStepB+0,0}, {tStepB+1,30}, {tStepB+2,60}, {tStepB+3,90}, {tStepB+4,15}, {tStepB+5,45}, {tStepB+6,75}, {tStepB+7,100}, {tVolume,100} } },
+            { "Slow Rot", { {pMachine,1}, {tPitch,45}, {tFm,10}, {tDecayA,700}, {tCorrupt,30}, {tScale,3}, {tRate,1}, {tLengthA,8}, {tLengthB,3}, {tEnvCutoff,50}, {tCutoff,800}, {tResonance,60}, {pSpring,35}, {tBitsA,255}, {tBitsB,5}, {tStepA+0,0}, {tStepA+1,25}, {tStepA+2,0}, {tStepA+3,50}, {tStepA+4,0}, {tStepA+5,75}, {tStepA+6,25}, {tStepA+7,100}, {tStepB+0,0}, {tStepB+1,60}, {tStepB+2,30}, {tStepB+3,0}, {tStepB+4,0}, {tStepB+5,0}, {tStepB+6,0}, {tStepB+7,0}, {tVolume,56} } },
+            { "Overgrown", { {pMachine,1}, {tPitch,40}, {tCorrupt,75}, {tFm,30}, {tRing,25}, {tFold,40}, {tCutoff,2200}, {tDecayA,180}, {tScale,3}, {tOrder,1}, {tBlend,50}, {tBitsA,213}, {tBitsB,37}, {tStepA+0,0}, {tStepA+1,25}, {tStepA+2,50}, {tStepA+3,75}, {tStepA+4,100}, {tStepA+5,75}, {tStepA+6,50}, {tStepA+7,25}, {tStepB+0,50}, {tStepB+1,50}, {tStepB+2,0}, {tStepB+3,100}, {tStepB+4,0}, {tStepB+5,50}, {tStepB+6,100}, {tStepB+7,0}, {tVolume,93} } },
+            { "Low Growth", { {pMachine,1}, {tPitch,33}, {tModPitch,45}, {tFm,20}, {tEnvFm,10}, {tCutoff,300}, {tResonance,55}, {tEnvCutoff,60}, {tFold,35}, {tDecayA,300}, {tDecayB,220}, {tRangeA,12}, {tScale,3}, {tBitsA,239}, {tBitsB,145}, {tStepA+0,0}, {tStepA+1,0}, {tStepA+2,25}, {tStepA+3,0}, {tStepA+4,100}, {tStepA+5,0}, {tStepA+6,60}, {tStepA+7,25}, {tStepB+0,0}, {tStepB+1,0}, {tStepB+2,0}, {tStepB+3,0}, {tStepB+4,0}, {tStepB+5,0}, {tStepB+6,0}, {tStepB+7,0}, {tVolume,64} } },
+            { "Singing Thorn", { {pMachine,1}, {tOsc,25}, {tResonance,100}, {tCutoff,600}, {tEnvCutoff,45}, {tDecayA,600}, {tDecayB,500}, {tFold,0}, {tBlend,0}, {tRate,1}, {pSpring,40}, {tCable+5,9}, {tBitsA,255}, {tBitsB,255}, {tStepA+0,0}, {tStepA+1,60}, {tStepA+2,30}, {tStepA+3,100}, {tStepA+4,0}, {tStepA+5,45}, {tStepA+6,80}, {tStepA+7,15}, {tStepB+0,0}, {tStepB+1,58}, {tStepB+2,33}, {tStepB+3,75}, {tStepB+4,17}, {tStepB+5,92}, {tStepB+6,42}, {tStepB+7,8}, {tVolume,100} } },
+            { "Trigger Moss", { {pMachine,1}, {tPitch,43}, {tFm,15}, {tNoise,20}, {tDecayA,90}, {tDecayB,250}, {tFold,30}, {tEnvPitch,-25}, {tCutoff,1600}, {tCable+3,3}, {tCable+0,8}, {tLengthA,8}, {tLengthB,3}, {tBitsA,255}, {tBitsB,5}, {tStepA+0,0}, {tStepA+1,30}, {tStepA+2,0}, {tStepA+3,70}, {tStepA+4,0}, {tStepA+5,50}, {tStepA+6,0}, {tStepA+7,100}, {tStepB+0,100}, {tStepB+1,0}, {tStepB+2,40}, {tStepB+3,0}, {tStepB+4,0}, {tStepB+5,0}, {tStepB+6,0}, {tStepB+7,0}, {tVolume,80} } },
         };
         return list;
+    }
+
+    // The two machines (SkProcessor.h "two sides"): each has its own controls and presets; these few are shared.
+    inline int paramSide (int i)
+    {
+        if (i == pMachine || i == pSpring || i == pSpringLength || i == pHostTempo || i == pTempo) return -1;
+        return i > pMachine ? 1 : 0;
+    }
+    inline int presetSide (int index)
+    {
+        const auto& list = presets();
+        if (index < 0 || index >= (int) list.size()) return 0;
+        for (const auto& v : list[(size_t) index].values) if (v.first == pMachine) return v.second > 0.5f ? 1 : 0;
+        return 0;
     }
 
     // What a factory preset puts on the step strip: rows of a minor scale above the key (0 = the key, 7 = an octave up,
@@ -219,6 +309,36 @@ namespace crone
         if (i == pAttenuator) return "Scales what is patched into Atten in, up to five times, or turns it upside down. With nothing patched, Atten is a steady value.";
         switch (i)
         {
+            case pMachine:  return "Which of the two machines is on. Each keeps its own sound and presets.";
+            case tRun:      return "Starts Thicket's two sequencers. It also runs while the project plays (with Host tempo) and while a key is held.";
+            case tPitch:    return "The note of the oscillator on the lowest step. A key moves both oscillators from middle C.";
+            case tModPitch: return "The note of the modulator on the lowest step.";
+            case tOsc:      return "How much of the oscillator goes into the filter and folder.";
+            case tMod:      return "How much of the modulator is heard itself.";
+            case tRing:     return "The two oscillators multiplied: clangs and bells.";
+            case tNoise:    return "White noise into the filter and folder.";
+            case tFm:       return "How far the modulator shakes the oscillator's pitch.";
+            case tFold:     return "Folds the wave back on itself: more fold, more harmonics.";
+            case tBias:     return "Pushes the wave off centre before folding, which changes the colour of the folds.";
+            case tCutoff:   return "The filter's frequency.";
+            case tResonance:return "The filter's ring. At the top it sings.";
+            case tBand:     return "From low-pass to band-pass.";
+            case tOrder:    return "Folder into filter, both side by side, or filter into folder.";
+            case tBlend:    return "Left: what comes out of the filter. Right: what comes out of the folder.";
+            case tDecayA:   return "How long each strike of sequencer A lasts.";
+            case tDecayB:   return "How long the second envelope lasts, struck by sequencer B.";
+            case tEnvFm:    return "Envelope B adds FM.";
+            case tEnvPitch: return "Envelope B bends the oscillator's pitch: right for a drum's drop.";
+            case tEnvCutoff:return "Envelope B moves the cutoff.";
+            case tEnvFold:  return "Envelope B adds fold.";
+            case tRangeA:   return "How far sequencer A's highest step is above its lowest.";
+            case tRangeB:   return "How far sequencer B's highest step is above its lowest.";
+            case tLengthA:  return "How many steps sequencer A plays before it starts over.";
+            case tLengthB:  return "How many steps sequencer B plays. Unequal lengths drift against each other.";
+            case tCorrupt:  return "Rewrites steps as they pass. Up to the middle only the notes change; past it steps also switch on and off.";
+            case tScale:    return "Keeps the notes of both sequencers in a scale.";
+            case tRate:     return "The length of a step.";
+            case tVolume:   return "Thicket's level.";
             case pSpring:       return "How much of the spring tank is heard.";
             case pSpringLength: return "How long the springs ring.";
             case pLfoSync:      return "Lock the LFO to the tempo: one turn every so many bars or notes. Free: the Rate dial.";

@@ -34,6 +34,27 @@ project and in the user's own presets. A factory preset brings its own tune, or 
 tank (not Tank's). LFO sync locks its turn to the tempo and, while the host plays, to the song.
 Velocity to filter and to volume are off by default.
 
+## Thicket, the second machine (0.7.0)
+The switch at the top picks Hearth (everything above) or Thicket. Each keeps its own controls and
+presets (the kit's "two sides"); spring, Host tempo and Tempo are shared. Only the one that is on
+sounds. Engine: `CroneThicket.h`.
+
+It is modelled on the signal path of a parallel generative percussion synth, from its published
+description and general knowledge; the makers' manual could not be fetched, so envelope times,
+Corrupt's odds and the patch points are this plugin's own choices.
+
+- **Two paths** of eight steps, each with its own length and range, quantised to a scale. The first
+  gives the oscillator its notes and strikes envelope A (the amp); the second gives the modulator
+  its notes and strikes envelope B (to FM, pitch, cutoff and fold).
+- **Corrupt**: up to the middle it only rewrites notes; past it steps switch on and off too. The
+  sequence that plays is saved with the project. Keep writes it into the steps (so a user preset
+  holds it); Reset goes back to the steps.
+- **Voice**: oscillator and modulator (sine, triangle, square) with FM, ring and noise, a wave
+  folder with bias, a low-pass to band-pass filter, three orders and a blend of the two outputs.
+- **Running**: the Run button, a held key, or the project playing (with Host tempo). A key moves
+  both paths from middle C. Presets leave Run alone.
+- **Patch bay**: 12 outputs, 13 inputs.
+
 ## Patching
 `Patch::patch[input] = output` replaces that input's normal connection. One cable per input,
 any number from an output. The attenuator (-5..5) turns an unpatched input into a steady
