@@ -1,0 +1,291 @@
+// g++ -std=c++17 -O2 -I plugins/instruments/Crone/Source plugins/instruments/Crone/tests/crone_test.cpp -o /tmp/crone_test
+// crone_test           checks tuning, aliasing, the filter, cables, extremes and CPU
+// crone_test <folder>  also writes the demo sounds there as WAV files
+
+#include "CroneDsp.h"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <string>
+#include <vector>
+
+using namespace crone;
+static int failures = 0;
+static void check (bool ok, const char* what, double got)
+{
+    std::printf ("%s  %-46s %.4f\n", ok ? "ok  " : "FAIL", what, got);
+    if (! ok) ++failures;
+}
+
+static std::vector<float> play (Synth& s, double rate, double seconds)
+{
+    std::vector<float> b ((size_t) (rate * seconds));
+    s.render (b.data(), (int) b.size());
+    return b;
+}
+static double rms (const std::vector<float>& b, size_t from = 0)
+{
+    double sum = 0.0; for (size_t i = from; i < b.size(); ++i) sum += (double) b[i] * b[i];
+    return std::sqrt (sum / (double) (b.size() - from));
+}
+static double peak (const std::vector<float>& b)
+{
+    double m = 0.0; for (float v : b) m = std::max (m, (double) std::abs (v)); return m;
+}
+// frequency from the first to the last rising zero crossing after the start
+static double pitchOf (const std::vector<float>& b, double rate)
+{
+    double first = -1.0, last = 0.0; int count = 0;
+    for (size_t i = b.size() / 4; i < b.size(); ++i)
+        if (b[i - 1] < 0.0f && b[i] >= 0.0f)
+        {
+            const double t = (double) (i - 1) + (double) b[i - 1] / (b[i - 1] - b[i]);
+            if (first < 0.0) first = t; else ++count;
+            last = t;
+        }
+    return count > 0 ? count * rate / (last - first) : 0.0;
+}
+static double cents (double got, double want) { return 1200.0 * std::log2 (got / want); }
+
+static double toneAt (const std::vector<float>& b, double rate, double hz)
+{
+    const double pi = 3.14159265358979323846;
+    double re = 0.0, im = 0.0, norm = 0.0;
+    const size_t from = b.size() / 4, n = b.size() - from;
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double w = 0.5 - 0.5 * std::cos (2.0 * pi * (double) i / (double) n);
+        re += w * b[from + i] * std::cos (2.0 * pi * hz * (double) i / rate);
+        im += w * b[from + i] * std::sin (2.0 * pi * hz * (double) i / rate);
+        norm += w;
+    }
+    return 2.0 * std::sqrt (re * re + im * im) / norm;
+}
+
+static Patch open()   // oscillator 1 alone, filter out of the way
+{
+    Patch p; p.cutoff = 20000.0f; p.resonance = 0.0f; p.drive = 0.0f; p.envAmount = 0.0f;
+    p.keyTrack = 0.0f; p.drift = 0.0f; p.sustain = 1.0f; p.mix1 = 0.5f;
+    return p;
+}
+
+static void writeWav (const std::string& path, const std::vector<float>& b, int rate)
+{
+    FILE* f = std::fopen (path.c_str(), "wb");
+    if (f == nullptr) { ++failures; return; }
+    const auto u32 = [f] (uint32_t v) { std::fwrite (&v, 4, 1, f); };
+    const auto u16 = [f] (uint16_t v) { std::fwrite (&v, 2, 1, f); };
+    const uint32_t bytes = (uint32_t) b.size() * 2;
+    std::fwrite ("RIFF", 1, 4, f); u32 (36 + bytes); std::fwrite ("WAVEfmt ", 1, 8, f);
+    u32 (16); u16 (1); u16 (1); u32 ((uint32_t) rate); u32 ((uint32_t) rate * 2); u16 (2); u16 (16);
+    std::fwrite ("data", 1, 4, f); u32 (bytes);
+    for (float v : b) u16 ((uint16_t) (int16_t) std::lrint (std::max (-1.0f, std::min (1.0f, v)) * 32767.0f));
+    std::fclose (f);
+}
+
+// ---- demo sounds -----------------------------------------------------------
+struct Step { int note; double beats, gate; };   // note < 0 is a rest; gate > 1 ties into the next
+
+static std::vector<float> sequence (const Patch& patch, const std::vector<Step>& steps, double bpm,
+                                    int rounds, std::function<void (Patch&, double)> move = {})
+{
+    Synth s; s.p = patch; s.prepare (48000.0, 7);
+    std::vector<float> out;
+    double total = 0.0; for (auto& st : steps) total += st.beats * rounds;
+    const double beat = 60.0 / bpm;
+    double done = 0.0;
+    int tied = -1;
+    const auto run = [&] (double seconds)
+    {
+        int n = (int) std::lrint (seconds * 48000.0);
+        while (n > 0)
+        {
+            const int block = std::min (n, 64);
+            if (move) move (s.p, (double) out.size() / (total * beat * 48000.0));
+            const size_t at = out.size(); out.resize (at + (size_t) block);
+            s.render (out.data() + at, block); n -= block;
+        }
+    };
+    for (int r = 0; r < rounds; ++r)
+        for (auto& st : steps)
+        {
+            const double len = st.beats * beat;
+            if (st.note >= 0) s.noteOn (st.note, 100);
+            if (tied >= 0 && tied != st.note) s.noteOff (tied);
+            tied = -1;
+            if (st.note >= 0 && st.gate > 1.0) { tied = st.note; run (len); }
+            else if (st.note >= 0) { run (len * st.gate); s.noteOff (st.note); run (len * (1.0 - st.gate)); }
+            else run (len);
+            done += st.beats;
+        }
+    s.allNotesOff();
+    run (1.5);
+    return out;
+}
+
+static void demos (const std::string& dir)
+{
+    const auto save = [&] (const char* name, std::vector<float> b)
+    {
+        std::printf ("      %-24s %5.1f s  peak %.2f  rms %.1f dB\n", name, b.size() / 48000.0, peak (b), 20.0 * std::log10 (rms (b) + 1.0e-12));
+        writeWav (dir + "/" + name + ".wav", b, 48000);
+    };
+    {   // two detuned saws, short filter envelope
+        Patch p; p.octave1 = -1; p.octave2 = -1; p.detune2 = 0.08f; p.mix1 = 0.8f; p.mix2 = 0.8f;
+        p.cutoff = 180.0f; p.resonance = 0.3f; p.drive = 0.55f; p.envAmount = 0.45f;
+        p.attack = 0.002f; p.decay = 0.22f; p.sustain = 0.15f; p.release = 0.1f; p.retrigger = true; p.volume = 0.8f;
+        save ("crone_1_bass", sequence (p, { {36,.5,.6},{36,.5,.5},{48,.5,.4},{36,.5,.6},{39,.5,.6},{36,.5,.5},{43,.5,.8},{41,.5,.5} }, 112, 4));
+    }
+    {   // one drone, cutoff swept by hand at high resonance
+        Patch p; p.octave1 = -1; p.octave2 = -2; p.wave2 = square; p.mix1 = 0.7f; p.mix2 = 0.6f;
+        p.resonance = 0.82f; p.drive = 0.4f; p.envAmount = 0.0f; p.vcaMode = vcaKeys;
+        save ("crone_2_sweep", sequence (p, { {36,16,.98} }, 100, 1, [] (Patch& q, double t)
+              { q.cutoff = (float) (80.0 * std::pow (2.0, 6.5 * std::sin (3.14159265 * std::min (1.0, t)))); }));
+    }
+    {   // hard sync, oscillator 2 bent by the envelope through a cable
+        Patch p; p.sync = true; p.mix1 = 0.0f; p.mix2 = 0.9f; p.wave2 = saw; p.detune2 = 7.0f;
+        p.cutoff = 5000.0f; p.resonance = 0.15f; p.envAmount = 0.1f; p.glide = 0.08f;
+        p.decay = 0.9f; p.sustain = 0.25f; p.retrigger = true; p.attenuator = 2.0f;
+        p.cable (oEnv, iAtten); p.cable (oAtten, iPitch2);
+        p.lfoPitch = 0.08f; p.lfoRate = 5.5f;
+        save ("crone_3_sync_lead", sequence (p, { {60,1,1.1},{63,1,1.1},{67,1,.9},{70,1,1.1},{72,2,.9},{67,2,.9} }, 100, 2));
+    }
+    {   // slow pulse-width pad
+        Patch p; p.wave1 = square; p.wave2 = square; p.detune2 = 0.12f; p.mix1 = 0.6f; p.mix2 = 0.6f;
+        p.lfoRate = 0.45f; p.lfoWidth = 0.75f; p.lfoShape = lfoSine; p.cutoff = 900.0f; p.resonance = 0.25f;
+        p.envAmount = 0.2f; p.attack = 0.9f; p.decay = 2.0f; p.sustain = 0.7f; p.release = 1.4f; p.drift = 0.6f;
+        save ("crone_4_pwm", sequence (p, { {48,4,.9},{44,4,.9},{46,4,.9},{43,4,.9} }, 100, 1));
+    }
+    {   // plucks: fast envelope, triangle plus a narrow pulse an octave up
+        Patch p; p.wave1 = triangle; p.wave2 = pulse; p.octave2 = 1; p.mix1 = 0.9f; p.mix2 = 0.35f;
+        p.cutoff = 250.0f; p.resonance = 0.55f; p.envAmount = 0.6f; p.keyTrack = 1.0f;
+        p.attack = 0.001f; p.decay = 0.3f; p.sustain = 0.0f; p.release = 0.3f; p.retrigger = true; p.volume = 0.85f;
+        save ("crone_5_pluck", sequence (p, { {60,.25,.6},{67,.25,.6},{72,.25,.6},{75,.25,.6},{74,.25,.6},{72,.25,.6},{67,.25,.6},{63,.25,.6} }, 100, 6));
+    }
+    {   // cables only: the filter sings and is the voice, oscillator 2 shakes it
+        Patch p; p.mix1 = 0.0f; p.resonance = 1.0f; p.cutoff = 261.63f; p.keyTrack = 1.0f; p.envAmount = 0.0f;
+        p.octave2 = -1; p.wave2 = triangle; p.glide = 0.15f; p.attack = 0.05f; p.decay = 1.0f; p.sustain = 0.8f; p.release = 0.8f;
+        p.attenuator = 0.25f; p.cable (oOsc2, iAtten); p.cable (oAtten, iCutoff); p.volume = 0.85f;
+        save ("crone_6_singing_filter", sequence (p, { {60,2,1.1},{67,2,1.1},{65,2,.9},{72,2,1.1},{70,4,.9} }, 100, 1,
+              [] (Patch& q, double t) { q.attenuator = (float) (0.9 * t); }));
+    }
+}
+
+int main (int argc, char** argv)
+{
+    const double rates[] = { 44100.0, 48000.0, 96000.0, 192000.0 };
+
+    for (double rate : rates)       // every wave in tune, at two heights
+    {
+        double worst = 0.0;
+        for (int wave = triangle; wave <= pulse; ++wave)
+            for (int note : { 33, 93 })
+            {
+                Synth s; s.p = open(); s.p.wave1 = wave; s.prepare (rate); s.noteOn (note, 100);
+                const double want = 440.0 * std::pow (2.0, (note - 69) / 12.0);
+                worst = std::max (worst, std::abs (cents (pitchOf (play (s, rate, 1.0), rate), want)));
+            }
+        check (worst < 2.0, ("oscillator tuning, cents, " + std::to_string ((int) rate)).c_str(), worst);
+    }
+
+    {   // anything between the harmonics of a high saw is aliasing
+        Synth s; s.p = open(); s.prepare (48000.0); s.noteOn (99, 100);   // 2489 Hz
+        auto b = play (s, 48000.0, 1.0);
+        const double f = 440.0 * std::pow (2.0, (99 - 69) / 12.0), base = toneAt (b, 48000.0, f);
+        double worst = 0.0;
+        for (double hz = 60.0; hz < 16000.0; hz += 37.0)
+        {
+            bool harmonic = false;
+            for (int h = 1; h <= 10; ++h) if (std::abs (hz - h * f) < 25.0) harmonic = true;
+            if (! harmonic) worst = std::max (worst, toneAt (b, 48000.0, hz));
+        }
+        const double db = 20.0 * std::log10 (worst / base);
+        check (db < -45.0, "aliasing below 16 kHz, dB under the note", db);
+    }
+
+    {   // a singing filter tracks the keys
+        double worst = 0.0;
+        for (int note : { 36, 48, 60, 72, 84 })
+        {
+            Synth s; s.p = open(); s.p.mix1 = 0.0f; s.p.resonance = 1.0f; s.p.cutoff = 261.6256f; s.p.keyTrack = 1.0f;
+            s.prepare (48000.0); s.noteOn (note, 100);
+            play (s, 48000.0, 5.0);   // let the low notes settle
+            auto b = play (s, 48000.0, 2.0);
+            worst = std::max (worst, std::abs (cents (pitchOf (b, 48000.0), 440.0 * std::pow (2.0, (note - 69) / 12.0))));
+            check (rms (b, b.size() / 2) > 0.05, "filter sings by itself, rms", rms (b, b.size() / 2));
+        }
+        check (worst < 25.0, "singing filter tuning, cents", worst);
+    }
+
+    {   // slope: about 24 dB per octave well above the cutoff
+        const auto level = [] (int note)
+        {
+            Synth s; s.p = open(); s.p.wave1 = triangle; s.p.mix1 = 0.2f; s.p.cutoff = 200.0f;
+            s.prepare (48000.0); s.noteOn (note, 100);
+            return toneAt (play (s, 48000.0, 1.0), 48000.0, 440.0 * std::pow (2.0, (note - 69) / 12.0));
+        };
+        const double slope = 20.0 * std::log10 (level (93) / level (105));   // 1760 -> 3520 Hz
+        check (slope > 22.0 && slope < 28.0, "filter slope, dB per octave", slope);
+    }
+
+    {   // cables change the sound; a second run with the same seed is the same
+        const auto run = [] (bool cabled, uint32_t seed)
+        {
+            Synth s; s.p.noise = 0.2f; s.p.drift = 1.0f;
+            if (cabled) { s.p.cable (oNoise, iHighPass); s.p.cable (oHighPass, iFilter); }
+            s.prepare (48000.0, seed); s.noteOn (48, 100);
+            return play (s, 48000.0, 0.5);
+        };
+        check (run (false, 3) == run (false, 3), "same seed repeats", 1.0);
+        check (run (false, 3) != run (false, 4), "another seed differs", 1.0);
+        check (run (false, 3) != run (true, 3), "cables change the sound", 1.0);
+        Synth s; s.p = open(); s.p.cable (oGate, iAmp); s.p.vcaMode = vcaDrone; s.prepare (48000.0);
+        check (peak (play (s, 48000.0, 0.2)) < 1.0e-6, "gate cable keeps a drone shut", 0.0);
+    }
+
+    {   // release ends in silence
+        Synth s; s.prepare (48000.0); s.noteOn (60, 100); play (s, 48000.0, 0.3); s.noteOff (60);
+        play (s, 48000.0, 1.5);
+        auto tail = play (s, 48000.0, 0.2);
+        check (peak (tail) < 1.0e-4, "silent after release, peak", peak (tail));
+    }
+
+    {   // random patches, cables and keys: finite and never over full scale
+        std::srand (11);
+        const auto r = [] { return (float) std::rand() / (float) RAND_MAX; };
+        double worst = 0.0; bool finite = true;
+        for (int trial = 0; trial < 300; ++trial)
+        {
+            Synth s; auto& p = s.p;
+            p.wave1 = std::rand() % 4; p.wave2 = std::rand() % 4; p.octave1 = std::rand() % 5 - 2; p.octave2 = std::rand() % 5 - 2;
+            p.detune2 = r() * 14.0f - 7.0f; p.sync = r() > 0.5f; p.drift = r(); p.mix1 = r(); p.mix2 = r(); p.noise = r();
+            p.cutoff = 20.0f + r() * 19980.0f; p.resonance = r() > 0.5f ? 1.0f : r(); p.drive = r(); p.envAmount = r() * 2.0f - 1.0f;
+            p.lfoRate = r() * 500.0f; p.lfoShape = std::rand() % 4; p.lfoPitch = r(); p.lfoCutoff = r(); p.lfoWidth = r();
+            p.attack = r() * 0.1f; p.attenuator = r() * 10.0f - 5.0f; p.volume = 1.0f; p.glide = r() * 0.2f; p.vcaMode = std::rand() % 3;
+            for (int i = 0; i < numIns; ++i) if (r() > 0.7f) p.patch[(size_t) i] = std::rand() % numOuts;
+            s.prepare (rates[trial % 4], (uint32_t) trial);
+            for (int n = 0; n < 6; ++n)
+            {
+                if (r() > 0.3f) s.noteOn (std::rand() % 128, 1 + std::rand() % 127); else s.noteOff (std::rand() % 128);
+                s.setBend (r() * 2.0f - 1.0f); s.setWheel (r());
+                for (float v : play (s, rates[trial % 4], 0.03)) { if (! std::isfinite (v)) finite = false; worst = std::max (worst, (double) std::abs (v)); }
+            }
+        }
+        check (finite, "random patches stay finite", 300.0);
+        check (worst <= 1.0, "random patches, peak", worst);
+    }
+
+    for (double rate : { 48000.0, 96000.0 })
+    {
+        Synth s; s.p.mix2 = 0.8f; s.p.resonance = 0.7f; s.p.lfoCutoff = 0.4f; s.prepare (rate); s.noteOn (48, 100);
+        const auto t0 = std::chrono::steady_clock::now();
+        play (s, rate, 10.0);
+        const double load = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() * 10.0;
+        check (load < 20.0, ("CPU, % of one core, " + std::to_string ((int) rate)).c_str(), load);
+    }
+
+    if (argc > 1) demos (argv[1]);
+    std::printf ("%d failure(s)\n", failures);
+    return failures == 0 ? 0 : 1;
+}

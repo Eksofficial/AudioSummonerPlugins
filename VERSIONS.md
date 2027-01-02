@@ -141,6 +141,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shade | 0.1.1 |
 | | | CabalBench (test tool) | 0.2.0 |
 | | | CabalBenchFX (test tool) | 0.2.0 |
+| | | Crone (engine only) | 0.1.0 |
+
+## Crone
+
+- **0.1.0** (2027-01-02): new, the sound engine only: two oscillators, ladder filter, envelope, LFO, high-pass and patch jacks. No window and no build yet.
 
 ## Shade
 

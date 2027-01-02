@@ -51,6 +51,7 @@ Tune from my listening notes:
 - **Palisade** 0.1.0 (`docs/PALISADE.md`): preset levels, the stones against the hands, Buzz, the yard; its name and moss green are proposals.
 - **Acolyte** 0.2.0 (`docs/ACOLYTE.md`): the 56 melodies against Cabal's presets by ear.
 - **Deathwatch** 0.1.1 (`docs/DEATHWATCH.md`): preset levels, the food sounds and the four woods by ear; free for now.
+- **Crone** 0.1.0 (`docs/CRONE.md`): engine only; tune the six demo sounds from my notes, then the plugin, drag cables, sequencer and spring.
 - **Cabal Bench** 0.1.0 (`docs/CABAL_BENCH.md`): test each source, filter and effect in it, then fix Cabal from my notes.
 - **Cabal** 1.27.0: the six front instruments' sounds by ear (presets, controls, loops, Epic without its hit, how far Surprise me goes); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
