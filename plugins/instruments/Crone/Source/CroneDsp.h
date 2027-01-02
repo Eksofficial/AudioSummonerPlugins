@@ -21,6 +21,7 @@ namespace crone
     enum Wave { triangle, saw, square, pulse };
     enum LfoShape { lfoSine, lfoSaw, lfoRamp, lfoSquare };
     enum VcaMode { vcaEnv, vcaKeys, vcaDrone };
+    enum ArpMode { arpUp, arpDown, arpUpDown, arpPlayed, arpRandom };
 
     // Output jacks. Audio is about -1..1; pitch CV is in octaves from middle C.
     enum Out { oOsc1, oOsc2, oNoise, oMix, oFilter, oHighPass, oEnv, oLfo,
@@ -67,6 +68,14 @@ namespace crone
         int   lfoShape = lfoSine;
         float lfoRate = 4.0f;                // Hz
         float lfoPitch = 0.0f, lfoCutoff = 0.0f, lfoWidth = 0.0f;               // 0..1
+        // arpeggiator
+        bool  arp = false;
+        bool  latch = false;                 // keeps the chord; the next one replaces it
+        int   arpMode = arpUp;
+        int   arpOctaves = 1;                // 1..3
+        float arpRate = 4.0f;                // steps per beat (4 = sixteenths)
+        float arpGate = 0.6f;                // part of a step the note is held
+        float tempo = 120.0f;                // beats per minute
         // playing
         float glide = 0.0f;                  // s
         float bendRange = 2.0f;              // semitones
@@ -322,31 +331,40 @@ namespace crone
             pitch = target = 60.0; started = false; velocity = 0.0; wheel = 0.0; bend = 0.0;
             patchedGate = false; amp = 0.0; cutoffSmooth = p.cutoff;
             driftNow.fill (0.0); driftTo.fill (0.0); driftCount = 0;
+            chance.seed (seedValue * 69069u + 5u);
+            downCount = poolCount = 0; arpWas = false; arpNote = -1; arpStep = -1; arpPos = 0.0;
         }
 
         // ---- keys -------------------------------------------------------------
         void noteOn (int note, int vel)
         {
             if (vel <= 0) { noteOff (note); return; }
-            const bool wasHeld = held > 0;
-            remove (note);
-            if (held == (int) stack.size()) remove (stack[0]);
-            stack[(size_t) held++] = note;
+            followArpSwitch();
+            // latched: the first key after all were let go starts a new chord
+            const bool fresh = p.latch && downCount == 0;
+            take (keysDown, downCount, note);
+            add (keysDown, downCount, note);
             velocity = vel / 127.0;
-            target = note;
-            if (! started || p.glide <= 0.0f) { pitch = target; started = true; }
-            if (p.patch[iGate] < 0 && (! wasHeld || p.retrigger)) env.start();
+            if (! p.arp) { keyOn (note); return; }
+            const bool wasEmpty = poolCount == 0;
+            if (fresh) poolCount = 0;
+            take (pool, poolCount, note);
+            add (pool, poolCount, note);
+            if (wasEmpty) { arpPos = 0.0; arpStep = -1; }   // the first step sounds now
         }
 
         void noteOff (int note)
         {
-            if (held == 0) return;
-            remove (note);
-            if (held > 0) target = stack[(size_t) (held - 1)];
-            else if (p.patch[iGate] < 0) env.stop();
+            followArpSwitch();
+            take (keysDown, downCount, note);
+            if (! p.arp) keyOff (note);
+            else if (! p.latch) { take (pool, poolCount, note); if (poolCount == 0) hush(); }
         }
 
-        void allNotesOff() { held = 0; env.stop(); }
+        void allNotesOff() { downCount = poolCount = 0; held = 0; arpNote = -1; env.stop(); }
+
+        // the note the arpeggiator is holding, or -1
+        int arpSounding() const { return arpNote; }
         void setBend (double minusOneToOne) { bend = minusOneToOne; }
         void setWheel (double zeroToOne) { wheel = zeroToOne; }
 
@@ -380,12 +398,105 @@ namespace crone
             return std::copysign (knee + (1.0 - knee) * std::tanh (over1), x);
         }
 
-        void remove (int note)
+        using Notes = std::array<int, 16>;
+
+        static void take (Notes& list, int& count, int note)
         {
             int w = 0;
-            for (int i = 0; i < held; ++i)
-                if (stack[(size_t) i] != note) stack[(size_t) w++] = stack[(size_t) i];
-            held = w;
+            for (int i = 0; i < count; ++i)
+                if (list[(size_t) i] != note) list[(size_t) w++] = list[(size_t) i];
+            count = w;
+        }
+        static void add (Notes& list, int& count, int note)   // full: the oldest goes
+        {
+            if (count == (int) list.size()) take (list, count, list[0]);
+            list[(size_t) count++] = note;
+        }
+
+        void keyOn (int note)     // the voice's own key, last note first
+        {
+            const bool wasHeld = held > 0;
+            take (stack, held, note);
+            add (stack, held, note);
+            target = note;
+            if (! started || p.glide <= 0.0f) { pitch = target; started = true; }
+            if (p.patch[iGate] < 0 && (! wasHeld || p.retrigger)) env.start();
+        }
+
+        void keyOff (int note)
+        {
+            if (held == 0) return;
+            take (stack, held, note);
+            if (held > 0) target = stack[(size_t) (held - 1)];
+            else if (p.patch[iGate] < 0) env.stop();
+        }
+
+        void hush()
+        {
+            if (arpNote >= 0) keyOff (arpNote);
+            arpNote = -1;
+        }
+
+        void followArpSwitch()
+        {
+            if (p.arp == arpWas) return;
+            arpWas = p.arp;
+            held = 0; arpNote = -1; env.stop();
+            poolCount = 0;
+            for (int i = 0; i < downCount; ++i)
+            {
+                if (p.arp) add (pool, poolCount, keysDown[(size_t) i]);
+                else keyOn (keysDown[(size_t) i]);
+            }
+            arpPos = 0.0; arpStep = -1;
+        }
+
+        // the note for step number `step` of the pattern over the pool
+        int arpPick (long step)
+        {
+            std::array<int, 48> line {};
+            int n = 0;
+            Notes order = pool;
+            if (p.arpMode != arpPlayed) std::sort (order.begin(), order.begin() + poolCount);
+            const int octaves = std::min (3, std::max (1, p.arpOctaves));
+            for (int o = 0; o < octaves; ++o)
+                for (int i = 0; i < poolCount; ++i)
+                    line[(size_t) n++] = std::min (127, order[(size_t) i] + 12 * o);
+            if (p.arpMode == arpRandom)
+                return line[(size_t) (std::min (n - 1, (int) ((chance.next() * 0.5f + 0.5f) * (float) n)))];
+            if (p.arpMode == arpDown) return line[(size_t) (n - 1 - step % n)];
+            if (p.arpMode == arpUpDown && n > 1)
+            {
+                const long i = step % (2 * n - 2);
+                return line[(size_t) (i < n ? i : 2 * n - 2 - i)];
+            }
+            return line[(size_t) (step % n)];
+        }
+
+        void arpTick()
+        {
+            followArpSwitch();
+            if (! p.arp) return;
+            if (! p.latch)   // latch let go: keep only what is under the fingers
+                for (int i = poolCount - 1; i >= 0; --i)
+                {
+                    const int note = pool[(size_t) i];
+                    if (std::find (keysDown.begin(), keysDown.begin() + downCount, note) == keysDown.begin() + downCount)
+                        take (pool, poolCount, note);
+                }
+            if (poolCount == 0) { hush(); return; }
+
+            const long step = (long) arpPos;
+            if (step != arpStep)
+            {
+                arpStep = step;
+                hush();
+                arpNote = arpPick (step);
+                keyOn (arpNote);
+            }
+            else if (arpPos - (double) step >= std::min (0.97, std::max (0.05, (double) p.arpGate)))
+                hush();
+            arpPos += std::max (1.0, (double) p.tempo) / 60.0 * std::max (0.25, (double) p.arpRate) / rate;
         }
 
         double in (In which, double normal) const
@@ -405,6 +516,8 @@ namespace crone
                 for (auto& d : driftTo) d = wander.next();
             }
             for (size_t i = 0; i < driftNow.size(); ++i) driftNow[i] += (driftTo[i] - driftNow[i]) * (6.0 / rate);
+
+            arpTick();
 
             // glide
             if (p.glide > 0.0f) pitch += (target - pitch) * (1.0 - std::exp (-3.0 / (p.glide * rate)));
@@ -510,8 +623,13 @@ namespace crone
         Decimator down;
 
         std::array<double, numOutsInternal> jack {};
-        std::array<int, 16> stack {};
-        int held = 0, driftCount = 0;
+        Notes stack {}, keysDown {}, pool {};
+        int held = 0, downCount = 0, poolCount = 0, driftCount = 0;
+        Noise chance;
+        bool arpWas = false;
+        int arpNote = -1;
+        long arpStep = -1;
+        double arpPos = 0.0;
         std::array<double, 3> driftNow {}, driftTo {};
         double pitch = 60.0, target = 60.0, velocity = 0.0, wheel = 0.0, bend = 0.0;
         double lfoPhase = 0.0, highPassState = 0.0, cutoffSmooth = 1200.0, amp = 0.0;

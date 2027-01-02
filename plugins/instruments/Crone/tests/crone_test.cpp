@@ -3,6 +3,7 @@
 // crone_test <folder>  also writes the demo sounds there as WAV files
 
 #include "CroneDsp.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -163,6 +164,27 @@ static void demos (const std::string& dir)
         p.attack = 0.001f; p.decay = 0.3f; p.sustain = 0.0f; p.release = 0.3f; p.retrigger = true; p.volume = 0.85f;
         save ("crone_5_pluck", sequence (p, { {60,.25,.6},{67,.25,.6},{72,.25,.6},{75,.25,.6},{74,.25,.6},{72,.25,.6},{67,.25,.6},{63,.25,.6} }, 100, 6));
     }
+    {   // latched arpeggio: four chords, each played once and left to run
+        Patch p; p.arp = true; p.latch = true; p.arpMode = arpUpDown; p.arpOctaves = 2; p.tempo = 118.0f;
+        p.arpRate = 4.0f; p.arpGate = 0.55f; p.mix1 = 0.75f; p.mix2 = 0.6f; p.detune2 = 0.1f; p.wave2 = square;
+        p.cutoff = 300.0f; p.resonance = 0.6f; p.drive = 0.4f; p.envAmount = 0.5f;
+        p.attack = 0.002f; p.decay = 0.18f; p.sustain = 0.1f; p.release = 0.15f; p.volume = 0.8f;
+        Synth s; s.p = p; s.prepare (48000.0, 7);
+        const std::vector<std::vector<int>> chords { { 48,51,55 }, { 44,48,51 }, { 46,50,53 }, { 43,46,50 } };
+        std::vector<float> out;
+        const int bar = (int) std::lrint (4.0 * 60.0 / 118.0 * 48000.0);
+        for (size_t c = 0; c < chords.size() * 2; ++c)
+        {
+            for (int n : chords[c % chords.size()]) s.noteOn (n, 100);
+            for (int n : chords[c % chords.size()]) s.noteOff (n);
+            const size_t at = out.size(); out.resize (at + (size_t) bar);
+            s.p.cutoff = 300.0f + 150.0f * (float) c;
+            s.render (out.data() + at, bar);
+        }
+        s.allNotesOff();
+        const size_t at = out.size(); out.resize (at + 48000); s.render (out.data() + at, 48000);
+        save ("crone_7_latch_arp", out);
+    }
     {   // cables only: the filter sings and is the voice, oscillator 2 shakes it
         Patch p; p.mix1 = 0.0f; p.resonance = 1.0f; p.cutoff = 261.63f; p.keyTrack = 1.0f; p.envAmount = 0.0f;
         p.octave2 = -1; p.wave2 = triangle; p.glide = 0.15f; p.attack = 0.05f; p.decay = 1.0f; p.sustain = 0.8f; p.release = 0.8f;
@@ -242,6 +264,60 @@ int main (int argc, char** argv)
         check (run (false, 3) != run (true, 3), "cables change the sound", 1.0);
         Synth s; s.p = open(); s.p.cable (oGate, iAmp); s.p.vcaMode = vcaDrone; s.prepare (48000.0);
         check (peak (play (s, 48000.0, 0.2)) < 1.0e-6, "gate cable keeps a drone shut", 0.0);
+    }
+
+    {   // the arpeggiator: 120 beats a minute in sixteenths is a step every 0.125 s
+        const auto heard = [] (Synth& s, int steps)
+        {
+            std::vector<int> notes; std::vector<float> b (6000);
+            for (int i = 0; i < steps; ++i)
+            {
+                s.render (b.data(), 100); notes.push_back (s.arpSounding());
+                s.render (b.data(), 5900);
+            }
+            return notes;
+        };
+        const auto make = [] (int mode, bool latch)
+        {
+            Synth s; s.p.arp = true; s.p.latch = latch; s.p.arpMode = mode; s.prepare (48000.0);
+            s.noteOn (64, 100); s.noteOn (60, 100); s.noteOn (67, 100);
+            return s;
+        };
+        const auto is = [&] (Synth& s, std::vector<int> want, const char* what)
+        { check (heard (s, (int) want.size()) == want, what, (double) want.size()); };
+
+        { auto s = make (arpUp, false);     is (s, { 60,64,67,60,64,67 }, "arp up"); }
+        { auto s = make (arpDown, false);   is (s, { 67,64,60,67 }, "arp down"); }
+        { auto s = make (arpUpDown, false); is (s, { 60,64,67,64,60,64 }, "arp up and down"); }
+        { auto s = make (arpPlayed, false); is (s, { 64,60,67,64 }, "arp in the order played"); }
+        { auto s = make (arpUp, false); s.p.arpOctaves = 2; is (s, { 60,64,67,72,76,79,60 }, "arp over two octaves"); }
+        {
+            auto s = make (arpUp, true);
+            s.noteOff (60); s.noteOff (64); s.noteOff (67);
+            is (s, { 60,64,67,60 }, "latch keeps the chord after the keys");
+            s.noteOn (65, 100); s.noteOn (69, 100); s.noteOff (65); s.noteOff (69);
+            const auto next = heard (s, 4);
+            check (std::all_of (next.begin(), next.end(), [] (int n) { return n == 65 || n == 69; }), "the next chord replaces the latched one", 4.0);
+            s.p.latch = false;
+            std::vector<float> b (96000); s.render (b.data(), 96000); s.render (b.data(), 9600);
+            b.resize (9600);
+            check (s.arpSounding() < 0 && peak (b) < 1.0e-3, "latch off with no keys goes quiet", peak (b));
+        }
+        {
+            auto s = make (arpUp, false);
+            s.noteOff (60); s.noteOff (64); s.noteOff (67);
+            check (heard (s, 2) == std::vector<int> { -1, -1 }, "no latch: stops with the keys", 0.0);
+        }
+        {
+            auto s = make (arpUp, false);
+            heard (s, 2); s.p.arp = false;
+            std::vector<float> b (24000); s.render (b.data(), 24000);
+            check (s.arpSounding() < 0 && rms (b, 12000) > 0.01, "arp off: held keys play on", rms (b, 12000));
+        }
+        {
+            auto a = make (arpRandom, true), b = make (arpRandom, true);
+            check (heard (a, 16) == heard (b, 16), "random order repeats with its seed", 16.0);
+        }
     }
 
     {   // release ends in silence
