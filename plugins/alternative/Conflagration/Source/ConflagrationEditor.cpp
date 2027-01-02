@@ -105,7 +105,7 @@ namespace
         "Strike the match and the fire climbs by itself: it starts on the next bar line and lands on a bar line, as many bars later as you choose. Then your patch drops back, burns out to silence or stays lit.\n\n"
         "Fire: turn it up and a flame runs along the fuses toward the Out. Every card it reaches goes wild, and your dials stay as you set them. Automate Fire in your host to build up to a drop: back at 0, the patch is as it was. Right-click a card to keep the fire off it. Mix sets how much of the patch you hear against your own sound.\n\n"
         "Kindle: light it and drag a dial to where the fire should take it. The dial stays as you set it. Double-click for the usual place; right-click a dial for its curve, to swap rest and hot, or to keep the fire off it. Mix and Output can be sent somewhere too.\n\n"
-        "Under the match: start on the bar or at once, hold to burn, there and back, repeat, and whether tails ring out. Timing sets when each card catches; Gutter stops the tape, Seize repeats the beat.\n\n"
+        "Under the match, Drive picks what moves the fire: Sequencer (strike, from the next bar), Gate (hold a length), LFO, Follower or Macro (the dial alone). Timing sets when each card catches; Gutter stops the tape, Seize repeats the beat.\n\n"
         "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.\n\n"
         "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
         "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.\n\n"
@@ -2247,7 +2247,7 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     });
     lookB->setTooltip ("The window on dark slate or on paper. It is kept for every Audio Summoner plugin that has both.");
 
-    for (int q : { cfl::pFire, cfl::pMix, cfl::pStrike, cfl::pLength, cfl::pThen, cfl::pAtOnce, cfl::pHold, cfl::pBack, cfl::pRepeat, cfl::pTails }) claimMain (q);
+    for (int q : { cfl::pFire, cfl::pMix, cfl::pStrike, cfl::pLength, cfl::pThen, cfl::pMode, cfl::pBack, cfl::pRepeat, cfl::pTails, cfl::pRate, cfl::pShape, cfl::pReach, cfl::pSens, cfl::pAttack, cfl::pRelease }) claimMain (q);
     match = std::make_unique<MatchStrip> (p); match->note = [this] { return canvas.statusText(); }; addAndMakeVisible (*match);
     viewHost.kindling = [this] { return canvas.kindling(); };
     viewHost.edited = [this] { canvas.fireEdited(); };

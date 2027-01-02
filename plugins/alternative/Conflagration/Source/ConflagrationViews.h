@@ -141,7 +141,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& P = sk::rite::pal();
-        chain = cfl::chain::read (graph);
+        chain = line();
         const int n = (int) chain.ids.size(), cells = juce::jmax (8, (n + 2 + 3) / 4 * 4);
         contentH = (cells / 4) * (cellH() + kGap) - 44;
         for (int t = 0; t < cells; ++t)
@@ -173,7 +173,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         part = 0; held = -1; dragId = -1; moved = false;
-        chain = cfl::chain::read (graph);
+        chain = line();
         if (picking)
         {
             const int i = pickAt (e.position); picking = false; over = -1;
@@ -251,7 +251,7 @@ public:
         const auto p = getMouseXYRelative().toFloat();
         if (picking) { const int i = pickAt (p); return i >= 0 ? juce::String (cfl::blurbOf (kEffects[i])) : juce::String(); }
         if (macroHit (p)) return "The fire. Drag it up and every dial travels toward its ring.";
-        const auto c = cfl::chain::read (graph); const int t = cardAt (p);
+        const auto c = line(); const int t = cardAt (p);
         if (t < 0 || t >= (int) c.ids.size()) return {};
         const int id = c.ids[(size_t) t]; int k; bool ring;
         if (dialHit (p, cell (t + 1), id, k, ring))
@@ -273,6 +273,20 @@ private:
     static juce::Rectangle<float> closeBox (juce::Rectangle<float> r) { return { r.getRight() - 32.0f, r.getY() + 8.0f, 24.0f, 24.0f }; }
     static juce::Rectangle<float> pageBox (juce::Rectangle<float> r) { return { r.getRight() - 84.0f, r.getY() + 8.0f, 48.0f, 24.0f }; }
 
+    cfl::chain::Chain line() const
+    {
+        auto c = cfl::chain::read (graph);
+        if (c.out >= 0 && cfl::chain::isType (graph, c.out, "nave")) c.ids.push_back (c.out);
+        return c;
+    }
+    // the control cards that move this one (their cables are only in the patch view)
+    juce::String movers (int id) const
+    {
+        juce::StringArray names;
+        for (const auto& f : graph.allFuses())
+            if (f.tm == id && (f.tp >= cfl::kParamBase || graph.insOf (id)[(size_t) f.tp].type != cfl::Sig::Audio) && graph.get (f.fm) != nullptr) names.addIfNotAlreadyThere (graph.get (f.fm)->title());
+        return names.joinIntoString (", ");
+    }
     // the four dials a card shows first; the rest are a page further on
     std::vector<int> order (int id) const
     {
@@ -313,11 +327,11 @@ private:
     }
     int cardAt (juce::Point<float> p) const
     {
-        const auto c = cfl::chain::read (graph);
+        const auto c = line();
         for (int t = 0; t < (int) c.ids.size(); ++t) if (cell (t + 1).contains (p)) return t;
         return -1;
     }
-    bool plusHit (juce::Point<float> p) const { return cell ((int) cfl::chain::read (graph).ids.size() + 1).contains (p); }
+    bool plusHit (juce::Point<float> p) const { return cell ((int) line().ids.size() + 1).contains (p); }
     juce::Point<float> macroCentre (juce::Rectangle<float> r) const { return { r.getCentreX(), r.getCentreY() + 12.0f }; }
     float macroR (juce::Rectangle<float> r) const { return juce::jmin (r.getWidth(), r.getHeight() - 60.0f) * 0.36f; }
     bool macroHit (juce::Point<float> p) const { const auto r = cell (0); return macroCentre (r).getDistanceFrom (p) < macroR (r) + 20.0f; }
@@ -343,7 +357,7 @@ private:
         const auto pb = powerBox (r).reduced (5.0f);
         g.setColour (off ? P.dim.withAlpha (0.5f) : ember()); if (off) g.drawEllipse (pb, 1.6f); else g.fillEllipse (pb);
         g.setColour (off ? P.dim : P.ink); g.setFont (sk::gm::book (21.0f)); g.drawText (m->title(), juce::Rectangle<float> (r.getX() + 38.0f, r.getY() + 6.0f, r.getWidth() - 130.0f, 28.0f), juce::Justification::centredLeft, true);
-        if (proof) { g.setColour (P.dim); g.setFont (sk::gm::italic (12.0f)); g.drawText ("kept from the fire", juce::Rectangle<float> (r.getX() + 38.0f, r.getBottom() - 18.0f, r.getWidth() - 76.0f, 14.0f), juce::Justification::centred, false); }
+        if (const auto by = movers (id); by.isNotEmpty() || proof) { g.setColour (P.dim); g.setFont (sk::gm::italic (12.0f)); g.drawText (by.isNotEmpty() ? "moved by " + by : juce::String ("kept from the fire"), juce::Rectangle<float> (r.getX() + 38.0f, r.getBottom() - 18.0f, r.getWidth() - 76.0f, 14.0f), juce::Justification::centred, false); }
         g.setColour (P.dim); g.setFont (sk::gm::book (14.0f));
         if (pages (id) > 1) g.drawText (juce::String (pageOf (id) + 1) + " of " + juce::String (pages (id)) + " \xc2\xbb", pageBox (r), juce::Justification::centred, false);
         if (chain.serial) { g.setFont (sk::gm::book (19.0f)); g.drawText (juce::String::fromUTF8 ("\xc3\x97"), closeBox (r), juce::Justification::centred, false); }

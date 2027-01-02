@@ -29,7 +29,7 @@ int main()
     {
         Graph g; g.prepare (48000.0); loadStarter (g, s); const std::string nm = starters()[(size_t) s].name, before = g.saveText();
         const auto c = chain::read (g); ++all; if (c.serial) ++straight;
-        if (s >= (int) (starters().size() - transitionList().size())) check (c.serial, nm + ": a straight chain");
+        check (c.serial, nm + ": a straight chain");
         if (c.serial) { const std::string was = names (g, c); chain::Chain same = c; Graph::Batch b (g); chain::wire (g, same); check (names (g, chain::read (g)) == was, nm + ": wiring again changes no order"); }
         const int id = chain::insert (g, "echo", 99); check (id < 0 || g.isLive (id), nm + ": an added echo is heard");
     }

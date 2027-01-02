@@ -163,3 +163,8 @@ A patch's own hot place per dial (line `h`, there since 0.15), now set in the wi
 
 ## 0.24.0 (2027-01-02): the rack
 What the window opens on (`RackPanel` in `ConflagrationViews.h`; patch view is a button away, and the session remembers which). Add, remove and move work only when one audio line runs from Input to one Out (`ConflagrationChain.h`, `tests/t_chain.cpp`): 45 of the 112 presets. Other patches show their cards and dials, and a new card goes in before the Out. Source cards (Siren, Static) and control cards are not in the picker.
+
+## 0.25.0 (2027-01-02): motion modes, every preset one line
+- **Motion** (`ConflagrationMotion.h`, `tests/t_motion.cpp`): parameters 22 to 31. Sequencer and Gate are the match (`setWays`); LFO and Follower set the fire each sample. Not built: sidechain (no kit bus), a drawn step sequencer (Transit's Sequencer is a trigger mode).
+- **One line** (`ConflagrationLines.h`): 32 presets rebuilt. "One line" allows a sound card at the head (Siren, Static, Stair) and a "key" input that only listens. The older books still hold the replaced versions, unused: edit `ConflagrationLines.h` for those numbers.
+- `chain::read` also backs the rack: all 112 presets can be rearranged there.

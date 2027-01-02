@@ -18,7 +18,7 @@ namespace cfl
             { { 4.3f, 5.9f, 5.9f, 2.1f, -0.7f, -1.3f } },    // Solo Candle
             { { -8.8f, -8.3f, -8.5f, -6.7f, -7.3f, -6.9f } },    // Solo Morse
             { { -5.8f, -5.4f, -6.0f, -5.6f, -4.5f, -3.8f } },    // Solo Beads
-            { { 4.3f, 5.9f, 6.0f, 6.9f, 8.0f, 8.9f } },    // Solo Bell
+            { { 1.5f, 2.8f, 2.7f, 2.9f, -1.5f, -0.7f } },    // Solo Bell
             { { -3.4f, -2.1f, -2.5f, -1.8f, -1.1f, -0.8f } },    // Solo Runes
             { { -11.1f, -10.2f, -10.1f, -9.5f, -8.9f, -8.7f } },    // Solo Sigil
             { { -3.3f, -2.1f, -2.1f, -7.8f, -11.7f, -13.4f } },    // Solo Ember
@@ -26,9 +26,9 @@ namespace cfl
             { { -8.4f, -7.6f, -6.8f, -7.4f, -7.7f, -7.5f } },    // Solo Drive
             { { 4.3f, 4.0f, 3.1f, -3.3f, -9.6f, -11.1f } },    // Solo Shroud
             { { 12.0f, 12.0f, 12.0f, 12.0f, 1.1f, -3.1f } },    // Solo Vigil
-            { { -6.1f, -4.8f, -4.9f, -5.2f, -1.9f, -7.1f } },    // Solo Offering
-            { { -7.7f, -6.0f, -6.2f, -5.3f, -4.5f, -4.1f } },    // Solo Gathering
-            { { -0.8f, 0.1f, 0.0f, 0.5f, 1.8f, 2.5f } },    // Solo Altar
+            { { 7.5f, 6.3f, 8.9f, 9.1f, 7.3f, 2.4f } },    // Solo Offering
+            { { 6.0f, 7.9f, 7.1f, 8.0f, 8.8f, 9.3f } },    // Solo Gathering
+            { { -1.1f, 0.2f, 0.1f, 1.0f, 2.3f, 3.4f } },    // Solo Altar
             { { -11.1f, -9.6f, -10.0f, -9.0f, -10.4f, -10.2f } },    // Solo Scythe
             { { -9.8f, -8.6f, -8.7f, -9.5f, -10.2f, -9.5f } },    // Solo Scorch
             { { 1.5f, 1.9f, 1.8f, 3.0f, 6.8f, 5.9f } },    // Solo Echo
@@ -38,10 +38,10 @@ namespace cfl
             { { 8.7f, 10.0f, 8.8f, 4.7f, 5.5f, 5.5f } },    // Solo Mimic
             { { 7.5f, 8.6f, 8.5f, 9.2f, 10.2f, 10.3f } },    // Solo Canticle
             { { 6.6f, 8.3f, 6.9f, 9.0f, 7.3f, 7.0f } },    // Solo Crypt
-            { { -8.7f, -7.9f, -7.8f, -7.2f, -7.5f, -8.0f } },    // Solo Sunder
+            { { -9.3f, -8.0f, -8.2f, -8.0f, -8.0f, -7.8f } },    // Solo Sunder
             { { 1.1f, 2.3f, 2.3f, 2.9f, -0.9f, -4.8f } },    // Solo Atten
-            { { 5.5f, 6.2f, 6.6f, 7.2f, 1.1f, -0.3f } },    // Solo Invert
-            { { -6.6f, -6.6f, -7.3f, -7.2f, -7.3f, -7.6f } },    // Solo Nave
+            { { 2.5f, 3.4f, 3.7f, -0.2f, -2.6f, -3.2f } },    // Solo Invert
+            { { 3.3f, 4.6f, 4.4f, 5.2f, 6.0f, 6.4f } },    // Solo Nave
             { { -12.9f, -12.5f, -12.5f, -13.5f, -13.8f, -13.7f } },    // First Light
             { { -8.6f, -8.2f, -10.7f, -11.1f, -11.0f, -10.9f } },    // Morse Code
             { { 0.7f, 0.7f, 1.6f, 0.7f, -1.8f, -4.2f } },    // Breathing Bed
@@ -50,49 +50,49 @@ namespace cfl
             { { -8.1f, -7.3f, -7.8f, -8.6f, -8.4f, -8.4f } },    // Rosary
             { { -1.7f, -2.4f, -1.8f, -5.5f, -5.2f, -12.0f } },    // Siren Lab
             { { 1.6f, 3.7f, 3.1f, 4.4f, 6.0f, 1.9f } },    // Meridian Sweep
-            { { -7.1f, -6.8f, -6.1f, -13.9f, -11.2f, -11.9f } },    // Dub Tape
-            { { 12.0f, 12.0f, 12.0f, 12.0f, -5.8f, -6.3f } },    // Gated Pad
+            { { 0.7f, -1.1f, -1.7f, -5.1f, -8.2f, -11.5f } },    // Dub Tape
+            { { 12.0f, 12.0f, 12.0f, 12.0f, 12.0f, 12.0f } },    // Gated Pad
             { { 4.7f, 6.6f, 4.2f, -1.0f, -2.7f, -4.0f } },    // Stutter Gun
-            { { -1.2f, -1.0f, -0.1f, -0.1f, -0.3f, -0.4f } },    // Choir of One
+            { { 6.6f, 6.9f, 7.5f, 8.4f, 8.5f, 7.3f } },    // Choir of One
             { { -2.7f, 0.2f, -3.1f, -1.0f, -2.0f, -2.2f } },    // Telegraph
-            { { -10.6f, -10.5f, -10.2f, -9.8f, -10.2f, -8.7f } },    // Rot
+            { { -16.4f, -16.6f, -16.0f, -15.0f, -14.3f, -14.0f } },    // Rot
             { { 10.4f, 10.5f, 11.2f, 9.6f, 3.3f, 3.1f } },    // Auto-Wah
-            { { -3.6f, -4.3f, -2.3f, -1.4f, -4.5f, -8.2f } },    // Cathedral Swell
+            { { 2.0f, 2.0f, 2.8f, -0.2f, -5.6f, -6.7f } },    // Cathedral Swell
             { { -3.0f, -2.3f, -3.2f, -6.6f, -6.5f, -9.5f } },    // Instrument
             { { 3.2f, 3.5f, -3.6f, -5.0f, -3.8f, -3.8f } },    // Played by Runes
             { { -4.4f, -5.0f, -5.1f, -3.8f, -7.6f, -6.8f } },    // Tone Shop
-            { { -3.2f, -2.9f, -2.5f, -1.9f, -1.9f, -2.4f } },    // Space Lab
+            { { 0.7f, -2.0f, -3.2f, -4.7f, -7.5f, -17.0f } },    // Space Lab
             { { -0.9f, -6.1f, -6.2f, -6.4f, -6.4f, -6.7f } },    // Sigil Wah
-            { { -4.6f, -3.8f, -4.0f, -3.2f, -5.4f, -8.8f } },    // Clockwork Orchestra
+            { { -5.0f, -5.8f, -4.8f, -4.7f, -6.1f, -8.4f } },    // Clockwork Orchestra
             { { -10.5f, -10.4f, -13.4f, -15.9f, -17.1f, -21.7f } },    // Drowned Bell
-            { { 2.8f, 1.5f, -0.2f, -0.1f, -0.0f, -1.4f } },    // Glass Cathedral
-            { { -4.4f, -3.9f, -4.2f, -3.5f, -1.7f, -2.0f } },    // Hex Drums
+            { { 2.9f, 1.1f, 0.6f, 0.6f, 0.5f, -4.5f } },    // Glass Cathedral
+            { { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f } },    // Hex Drums
             { { -11.8f, -10.5f, -10.6f, -10.5f, -9.9f, -9.7f } },    // Wasp Nest
-            { { -4.8f, -1.9f, -4.6f, -4.2f, 3.3f, -7.5f } },    // Machine Choir
+            { { 1.2f, 2.5f, 0.1f, 3.0f, -0.3f, -2.5f } },    // Machine Choir
             { { 3.0f, 3.2f, 3.5f, 4.0f, 3.7f, 3.2f } },    // Tape Ghost
-            { { -8.5f, -8.8f, -8.6f, -8.7f, -5.9f, -5.6f } },    // Breathing Machine
+            { { -5.3f, -5.2f, -5.3f, -6.5f, -5.2f, -6.1f } },    // Breathing Machine
             { { -1.6f, -6.0f, -9.4f, -9.6f, -7.8f, -1.0f } },    // Tape Pyre
             { { -2.1f, -5.5f, -7.3f, -12.5f, -11.3f, -11.1f } },    // Kindling Drums
-            { { -2.7f, -3.4f, -8.9f, -9.1f, -8.2f, -16.9f } },    // Choir on Fire
-            { { 0.1f, -1.7f, -6.1f, -9.0f, -9.0f, -15.4f } },    // Iron Rain
+            { { -0.6f, 0.8f, -6.0f, -6.5f, -5.6f, -9.1f } },    // Choir on Fire
+            { { -1.6f, -2.0f, -5.4f, -6.8f, -7.2f, -11.8f } },    // Iron Rain
             { { 9.4f, 8.6f, 9.8f, 10.7f, 10.9f, 4.2f } },    // Last Breath
-            { { -2.7f, 2.0f, -4.1f, -5.2f, -3.9f, -6.0f } },    // Burning Litany
+            { { 2.8f, 0.9f, -9.7f, -11.3f, -9.0f, -8.5f } },    // Burning Litany
             { { -3.8f, -5.2f, -8.0f, -3.7f, -2.8f, -6.7f } },    // Radio Martyr
-            { { -0.1f, 1.3f, -2.5f, -6.1f, -6.9f, -11.4f } },    // Possession
+            { { 2.3f, 3.8f, 3.1f, 1.9f, -4.5f, -9.3f } },    // Possession
             { { -3.3f, -1.8f, -0.8f, 0.0f, 1.5f, 0.9f } },    // Ash Whisper
-            { { -3.6f, -3.2f, -3.1f, -3.1f, -3.9f, -7.8f } },    // Powder Keg
+            { { -3.3f, -2.4f, -4.7f, -4.9f, -4.3f, -7.0f } },    // Powder Keg
             { { -5.1f, -12.3f, -12.7f, -13.1f, -12.6f, -11.0f } },    // Hammer and Embers
-            { { -1.0f, -0.8f, -3.9f, -5.0f, -5.0f, 1.7f } },    // Chain Gang
-            { { -5.1f, -4.4f, -6.1f, -6.3f, -3.3f, -1.6f } },    // Sparks off the Anvil
-            { { 0.8f, -2.0f, -4.0f, -5.8f, -5.5f, -6.0f } },    // Coal Seam
+            { { -2.5f, -8.1f, -8.1f, -7.1f, -4.5f, 4.2f } },    // Chain Gang
+            { { -6.6f, -5.3f, -7.2f, -8.1f, -6.9f, -7.7f } },    // Sparks off the Anvil
+            { { -0.3f, -4.3f, -6.2f, -7.9f, -8.2f, -9.3f } },    // Coal Seam
             { { -8.5f, -10.0f, -7.0f, -10.7f, -9.9f, -15.5f } },    // Amp on Fire
-            { { -4.3f, -7.0f, -7.4f, -11.8f, -11.9f, -16.9f } },    // Molten Strings
+            { { -1.6f, -7.0f, -6.7f, -10.9f, -10.2f, -13.4f } },    // Molten Strings
             { { 0.7f, -3.0f, -6.6f, -8.5f, -10.7f, -15.9f } },    // Wick and Wire
-            { { -6.9f, -3.7f, -7.0f, -2.9f, 1.3f, 0.0f } },    // Organ of Hell
+            { { 1.2f, -2.5f, -9.1f, -5.2f, -2.3f, -0.8f } },    // Organ of Hell
             { { 1.9f, 0.8f, -4.8f, -5.9f, -7.7f, -14.1f } },    // Slow Cremation
             { { 0.1f, -3.9f, -8.8f, -12.3f, -11.6f, -14.1f } },    // Pilgrim's Torch
-            { { -0.1f, -0.5f, -0.9f, -0.0f, 2.1f, -2.4f } },    // Melting Windows
-            { { -2.8f, -2.1f, -6.0f, -0.1f, 1.9f, -5.9f } },    // Meteor
+            { { -1.6f, -0.4f, -1.3f, -0.8f, -1.6f, -4.6f } },    // Melting Windows
+            { { -0.7f, 2.2f, 0.0f, 1.4f, 2.8f, -1.1f } },    // Meteor
             { { -2.1f, -0.1f, -0.5f, -0.8f, 4.0f, -0.1f } },    // Scorched Earth
             { { 0.4f, -1.7f, -3.1f, -7.3f, -10.0f, -19.4f } },    // Burn the Bridge
             { { 0.5f, -0.6f, -2.9f, -6.5f, -6.7f, -12.3f } },    // Final Judgement

@@ -10,6 +10,7 @@
 #include "ConflagrationRack.h"
 #include "ConflagrationStarters.h"
 #include "ConflagrationMatch.h"
+#include "ConflagrationMotion.h"
 #include <atomic>
 
 namespace cfl
@@ -22,7 +23,7 @@ namespace cfl
 
         Dsp() : sh (std::make_shared<Graph>()) {}
         Dsp (const Dsp&) = default;
-        Dsp& operator= (const Dsp& o) { if (this != &o) { bpm = o.bpm; sh->restart(); match = o.match; reset(); } sinceBlock = 0; return *this; }   // the patch stays; its modules start over, so a locked play repeats
+        Dsp& operator= (const Dsp& o) { if (this != &o) { bpm = o.bpm; sh->restart(); match = o.match; motion = o.motion; motion.reset(); mode = o.mode; reset(); } sinceBlock = 0; return *this; }   // the patch stays; its modules start over, so a locked play repeats
 
         void prepare (double sampleRate)
         {
@@ -34,7 +35,7 @@ namespace cfl
             unsigned need = 1024; while ((int) need < maxLatencySamples() + 1024) need <<= 1;
             dry.assign (need, { 0.0, 0.0 }); dryW = 0; mix = mixTo = 1.0; mixK = 1.0 - std::exp (-1.0 / (0.01 * sr));
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
-            gain = 1.0; hotGain = -1.0; match.prepare (sr);
+            gain = 1.0; hotGain = -1.0; match.prepare (sr); motion.prepare (sr);
         }
         void reset() { level = 0.0; std::fill (dry.begin(), dry.end(), std::array<double, 2> { 0.0, 0.0 }); lim.reset(); limC.reset(); limS.reset(); limR.reset(); }
         void regenerate (unsigned int) {}
@@ -52,7 +53,11 @@ namespace cfl
             hand = std::clamp ((double) v[pFire] * 0.01, 0.0, 1.0);
             match.setLength ((int) std::lround (v[pLength])); match.setThen ((int) std::lround (v[pThen])); strikeOn = v[pStrike] > 0.5f;
             mixTo = std::clamp ((double) v[pMix] * 0.01, 0.0, 1.0);
-            match.setWays (v[pAtOnce] > 0.5f, v[pHold] > 0.5f, v[pBack] > 0.5f, v[pRepeat] > 0.5f); sh->setTails (v[pTails] > 0.5f);
+            const int was = mode; mode = (int) std::lround (v[pMode]);
+            if (mode != was && ! Motion::triggered (mode)) match.cool();
+            match.setWays (mode == Motion::gate, mode == Motion::gate, v[pBack] > 0.5f, v[pRepeat] > 0.5f);
+            motion.set ((int) std::lround (v[pRate]), (int) std::lround (v[pShape]), v[pReach] * 0.01, v[pSens] * 0.01, v[pAttack], v[pRelease]);
+            sh->setTails (v[pTails] > 0.5f || mode == Motion::lfo || mode == Motion::follower);   // (a fire that keeps falling must not cut the echoes every time)
         }
 
         inline void process (double inL, double inR, double* out)
@@ -61,8 +66,9 @@ namespace cfl
             if (! std::isfinite (inR)) inR = 0.0;
             Context c; c.sr = sr; c.inL = inL; c.inR = inR; c.bpm = bpm; c.playing = playing;
             c.ppq = ppqBlock + (playing ? (double) sinceBlock * bpm / 60.0 / sr : 0.0);
-            if (sinceBlock == 0) { match.setSwitch (strikeOn, playing); if (newPreset != nullptr && newPreset->exchange (false)) match.cool(); }
-            sh->setFire ((float) std::max (hand, match.tick (bpm, playing, c.ppq, barStart, barLength)));
+            if (sinceBlock == 0) { match.setSwitch (strikeOn && Motion::triggered (mode), playing); if (newPreset != nullptr && newPreset->exchange (false)) match.cool(); }
+            const double struck = match.tick (bpm, playing, c.ppq, barStart, barLength);
+            sh->setFire ((float) (Motion::triggered (mode) ? std::max (hand, struck) : motion.tick (mode, hand, inL, inR, bpm, playing, c.ppq, barLength)));
             ++sinceBlock;
             double l, r; sh->process (c, l, r);
             // the stereo Outs and, if the patch has a Nave, its eight channels, added
@@ -145,7 +151,7 @@ namespace cfl
         sk::Limiter lim, limC, limS, limR;
         sk::OutMode outMode = sk::OutMode::stereo;
         double sr = 48000.0, bpm = 120.0, ppqBlock = 0.0, gain = 1.0, level = 0.0, levelDb = 0.0, hotGain = -1.0;
-        Match match; double hand = 0.0, barStart = 0.0, barLength = 4.0; bool strikeOn = false;
+        Match match; Motion motion; int mode = 0; double hand = 0.0, barStart = 0.0, barLength = 4.0; bool strikeOn = false;
         std::shared_ptr<std::atomic<bool>> newPreset = std::make_shared<std::atomic<bool>> (false);   // a new preset puts the match out
         bool playing = false, started = false;
         long long sinceBlock = 0;

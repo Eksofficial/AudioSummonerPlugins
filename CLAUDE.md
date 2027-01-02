@@ -88,7 +88,7 @@ Still to build or decide:
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
 - Glacier is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Palisade, Springald, Testudo. Sanctum 2: price, bundle, licence product 65 not wired. Bonecrawl may become paid.
-- **Conflagration** 0.24.0 (`docs/CONFLAGRATION.md`): the rack, Kindle and Timing in a DAW; tune Fire, the match, the window, the 24 transition and 25 burn patches from my notes; left for release: price, bundle, its key and a build.
+- **Conflagration** 0.25.0 (`docs/CONFLAGRATION.md`): the rack, the Drive modes and the 32 rebuilt presets by ear; tune Fire, the match, the window, the 24 transition and 25 burn patches from my notes; left for release: price, bundle, its key and a build.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Marks for Puppeteer's movement on sliders, choices and switches (only knobs show it now): a later round.
 - Warband (keep its current art): a polish pass was offered (parameter smoothing, click-free bypass and preset switches first), and its manual PDF needs a rebuild for Recruits.

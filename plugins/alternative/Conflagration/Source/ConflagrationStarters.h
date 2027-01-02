@@ -7,6 +7,7 @@
 #include "ConflagrationLayouts.h"
 #include "ConflagrationBurns.h"
 #include "ConflagrationTrims.h"
+#include "ConflagrationLines.h"
 
 namespace cfl
 {
@@ -234,6 +235,7 @@ namespace cfl
             for (const auto& c : classicList()) v.push_back (c);
             for (const auto& c : creativeList()) v.push_back ({ c.name, c.about });
             for (const auto& c : burnList()) v.push_back ({ c.name, c.about });
+            for (size_t i = 0; i < v.size(); ++i) if (const char* a = lineAbout ((int) i)) v[i].about = a;
             return v;
         }();
         return all;
@@ -244,6 +246,7 @@ namespace cfl
     {
         const int ns = (int) soloList().size(), nc = (int) classicList().size();
         if (which < 0) which = 0;
+        if (lineAbout (which) != nullptr) { Graph::Batch batched (g); g.removeAll(); return loadLine (g, which); }
         if (which < ns) { Graph::Batch batched (g); g.removeAll(); return loadSolo (g, which); }
         if (which < ns + nc) return loadClassic (g, which - ns);
         const int nl = (int) creativeList().size();
