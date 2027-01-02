@@ -14,6 +14,7 @@
 #include "SkLicenseUI.h"
 #include "SkHelp.h"
 #include "SkSigilUI.h"
+#include "SkPresetPanel.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <algorithm>
 #include <functional>
@@ -1816,8 +1817,7 @@ namespace sk::ui
             menu.addItem (kReveal, "Show presets folder");
 
             menu.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
-            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth() - 76),
-                                [safe = juce::Component::SafePointer<PresetBar> (this)] (int result)
+            sk::presetPanel::show (menu, *this, [safe = juce::Component::SafePointer<PresetBar> (this)] (int result)
                                 {
                                     if (safe != nullptr && result > 0) safe->menuChosen (result);
                                 });

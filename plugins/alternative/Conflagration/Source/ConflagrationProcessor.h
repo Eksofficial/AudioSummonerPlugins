@@ -14,7 +14,7 @@ struct ConflagrationTraits
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;                                   // Summoner Link: Puppeteer can move the Slots
     static constexpr int kCeilingParam = -1;
-    // a session saved before 0.25 may lack the motion settings: it burns as it did
+    // a session saved before 0.26 may lack the motion settings: it burns as it did
     static void upgradeState (juce::ValueTree& state)
     {
         for (int i = cfl::pMode; i < cfl::kNumParams; ++i)

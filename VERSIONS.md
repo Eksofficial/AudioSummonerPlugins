@@ -25,47 +25,47 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.9.0 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.9.2 | Castbound (retired) | 1.22.0 |
-| Matterize | 1.16.0 | Leviathan | 1.14.0 |
-| Warband | 2.5.3 | Loot | 3.2.1 |
-| Beastiary | 1.37.2 | Lich | 4.1.0 |
-| Siegecraft | 2.18.0 |  |  |
+| QuickSolo71 | 1.10.0 | Gauntlet | 1.16.10 |
+| Upmix71 | 2.10.0 | Castbound (retired) | 1.22.0 |
+| Matterize | 1.17.0 | Leviathan | 1.14.0 |
+| Warband | 2.6.0 | Loot | 3.3.0 |
+| Beastiary | 1.38.0 | Lich | 4.2.0 |
+| Siegecraft | 2.19.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.16.0 |
-| Hearth | 1.5.1 | Mimic | 1.17.1 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.19.0 |
+| Incant | 1.3.1 | Gnomicide | 1.17.0 |
+| Hearth | 1.5.1 | Mimic | 1.18.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.20.0 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.16.1 |
+|  |  | GoblinGate | 1.17.0 |
 |  |  | Bramble (retired) | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.17.1 |
-| Legion | 3.8.0 | Corruption | 1.19.3 |
-| Inferno | 1.6.0 | Congregation | 1.18.3 |
-| Liturgy | 1.22.0 | Ono | 2.1.0 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.4 |
+|  |  | SirLongbody | 1.18.0 |
+| Legion | 3.8.0 | Corruption | 1.20.0 |
+| Inferno | 1.6.0 | Congregation | 1.19.0 |
+| Liturgy | 1.23.0 | Ono | 2.2.0 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.20.0 |
 | | | Tongues (retired) | 1.17.1 |
-| | | Ouroboros | 1.22.4 |
-| | | Farcall | 4.1.0 |
+| | | Ouroboros | 1.23.0 |
+| | | Farcall | 4.2.0 |
 | | | Changeling (retired) | 1.17.1 |
-| | | Wayfarer | 1.15.1 |
+| | | Wayfarer | 1.16.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux (retired) | 1.23.4 |
-| | | Vessel | 2.13.1 |
-| | | Exorcist | 2.6.0 |
-| | | Herald | 1.10.0 |
-| | | Coven | 1.12.0 |
+| | | Vessel | 2.14.0 |
+| | | Exorcist | 2.7.0 |
+| | | Herald | 1.11.0 |
+| | | Coven | 1.13.0 |
 | | | Masquerade (retired) | 2.5.1 |
-| | | Aether | 1.24.4 |
-| | | Reaver | 2.6.0 |
-| | | Revenant | 2.9.0 |
-| | | Slumber | 1.0.0 |
+| | | Aether | 1.25.0 |
+| | | Reaver | 2.7.0 |
+| | | Revenant | 2.10.0 |
+| | | Slumber | 1.1.0 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.11.0 |
+| | | Leyline | 1.12.0 |
 | | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
@@ -77,19 +77,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 2.2.0 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 2.0.0 |
+| | | Puppeteer | 2.1.0 |
 | | |  |  |
-| | | Atlas | 1.31.0 |
-| | | Cataclysm | 3.1.0 |
-| | | Orbit | 1.6.1 |
-| | | Biome | 2.8.0 |
-| | | Colosseum | 0.2.0 |
-| | | Glacier | 0.2.0 |
+| | | Atlas | 1.32.0 |
+| | | Cataclysm | 3.2.0 |
+| | | Orbit | 1.7.0 |
+| | | Biome | 2.9.0 |
+| | | Colosseum | 0.3.0 |
+| | | Glacier | 0.3.0 |
 | | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.8.1 |
-| | | Horizon | 1.7.1 |
-| | | Reach | 2.0.0 |
+| | | Starchaser | 1.9.0 |
+| | | Horizon | 1.8.0 |
+| | | Reach | 2.1.0 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.4.0 |
 | | | Vane | 1.29.0 |
@@ -103,45 +103,45 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.18.0 |
 | | | Thud | 1.19.0 |
 | | | Throng (retired) | 1.3.1 |
-| | | Conflagration | 0.25.0 |
+| | | Conflagration | 0.26.0 |
 | | | Sanctum (retired) | 0.16.0 |
-| | | Sanctum2 | 2.1.1 |
+| | | Sanctum2 | 2.2.0 |
 | | | Gurdy (retired) | 0.8.0 |
-| | | Forged | 0.8.0 |
+| | | Forged | 0.9.0 |
 | | | Pestilence (retired) | 0.8.0 |
 | | | Carrion (retired) | 0.9.0 |
-| | | Blinkstep | 0.8.3 |
-| | | Crema | 2.3.2 |
+| | | Blinkstep | 0.9.0 |
+| | | Crema | 2.4.0 |
 | | | Thalassa | 1.1.0 |
 | | | Ashes (retired) | 0.8.0 |
 | | | AshesFX (retired) | 0.8.0 |
 | | | Cabal | 1.27.0 |
 | | | CabalFX (retired) | 1.3.1 |
-| | | Trim | 0.6.0 |
-| | | Scour | 0.8.0 |
+| | | Trim | 0.7.0 |
+| | | Scour | 0.9.0 |
 | | | Effigy (retired) | 0.4.0 |
-| | | Gradient | 0.3.2 |
-| | | Tank | 0.3.0 |
-| | | Forsaken | 0.4.1 |
-| | | Deadfall | 0.13.0 |
-| | | Caltrop | 0.11.0 |
-| | | Springald | 0.11.0 |
-| | | Testudo | 0.11.0 |
-| | | Palisade | 0.8.0 |
-| DownmixCheck | 1.16.4 | Behemoth | 1.11.0 |
+| | | Gradient | 0.4.0 |
+| | | Tank | 0.4.0 |
+| | | Forsaken | 0.5.0 |
+| | | Deadfall | 0.14.0 |
+| | | Caltrop | 0.12.0 |
+| | | Springald | 0.12.0 |
+| | | Testudo | 0.12.0 |
+| | | Palisade | 0.9.0 |
+| DownmixCheck | 1.17.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
-| Apothecary | 1.13.0 | | |
-| Masonry | 1.29.1 | | |
-| Hollow | 1.28.0 | | |
-| Pan71 | 1.15.0 | Sieve | 1.15.0 |
+| Apothecary | 1.14.0 | | |
+| Masonry | 1.30.0 | | |
+| Hollow | 1.29.0 | | |
+| Pan71 | 1.16.0 | Sieve | 1.16.0 |
 | Conjure | 1.16.9 | | |
-| Scribe | 1.7.0 | | |
-| | | Acolyte | 0.3.3 |
-| | | Deathwatch | 0.1.4 |
-| | | Shade | 0.1.1 |
+| Scribe | 1.8.0 | | |
+| | | Acolyte | 0.4.0 |
+| | | Deathwatch | 0.2.0 |
+| | | Shade | 0.2.0 |
 | | | CabalBench (test tool) | 0.2.0 |
 | | | CabalBenchFX (test tool) | 0.2.0 |
-| | | Crone | 0.7.0 |
+| | | Crone | 0.8.0 |
 
 ## Crone
 
@@ -168,11 +168,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
-### Conflagration 0.25.0 (2027-01-02): motion modes, every preset one line
+### Conflagration 0.26.0 (2027-01-02): motion modes, every preset one line
 - **Drive:** Sequencer (strike, from the next bar), Gate (hold a length; it burns while held), LFO (8 bars to 1/16, five shapes), Follower (sensitivity, attack, release) and Macro. LFO and Follower move between the Fire dial and Reach, and let tails ring.
 - "Start at once" and "Hold to burn" are now the Gate. Five new host settings.
 - **Every preset is one line of effects.** 32 that split their sound were rebuilt at the same numbers, so they sound different; all loudness numbers were measured again.
 - Rack: a Nave shows as a card, and a card moved by a control card says so. Test `t_motion.cpp`.
+
+### Aether 1.25.0, Atlas 1.32.0, Biome 2.9.0, Cataclysm 3.2.0, Colosseum 0.3.0, Conflagration 0.25.0, Coven 1.13.0, Exorcist 2.7.0, Glacier 0.3.0, Herald 1.11.0, Orbit 1.7.0, Puppeteer 2.1.0, Revenant 2.10.0, Shade 0.2.0, Vessel 2.14.0, Beastiary 1.38.0, Siegecraft 2.19.0, Lich 4.2.0, Loot 3.3.0, Liturgy 1.23.0, Bonecrawl 1.20.0, Crema 2.4.0, Gnomicide 1.17.0, GoblinGate 1.17.0, Leyline 1.12.0, Mimic 1.18.0, Sieve 1.16.0, SirLongbody 1.18.0, Slumber 1.1.0, Congregation 1.19.0, Corruption 1.20.0, Farcall 4.2.0, Grindstone 1.20.0, Ono 2.2.0, Ouroboros 1.23.0, Wayfarer 1.16.0, Blinkstep 0.9.0, Forsaken 0.5.0, Gradient 0.4.0, Horizon 1.8.0, Reach 2.1.0, Reaver 2.7.0, Scour 0.9.0, Starchaser 1.9.0, Tank 0.4.0, Trim 0.7.0, Acolyte 0.4.0, Caltrop 0.12.0, Crone 0.8.0, Deadfall 0.14.0, Deathwatch 0.2.0, Forged 0.9.0, Palisade 0.9.0, Springald 0.12.0, Testudo 0.12.0, Sanctum2 2.2.0, Apothecary 1.14.0, DownmixCheck 1.17.0, Hollow 1.29.0, Masonry 1.30.0, Matterize 1.17.0, Pan71 1.16.0, QuickSolo71 1.10.0, Scribe 1.8.0, Upmix71 2.10.0, Warband 2.6.0 (2027-01-02): one preset panel
+- The preset list is now a panel of one size, **640 x 720**, in two columns with larger names (21 px, was about 15), in place of a drop-down that was as big as its contents. Each plugin keeps its colours, lettering and sigils. Save, Delete and the preset folder stand along the bottom; long lists scroll, and it closes on Esc or a click elsewhere. Pillars keep their grouped menu and Cabal its own browser. No sound, preset or parameter changes.
+- Grouped lists (Atlas, and plugins that had preset submenus) are now headings in the one list.
+- Kit: `SkPresetPanel.h` (`sk::presetPanel::show`), used by `PresetBar`, the Cantrip chip and the Rite chip.
 
 ### Conflagration 0.24.0 (2027-01-02): the rack
 - The window opens on a rack (after Transit 2's layout): the fire as one big dial, the effects in signal order four to a row, and a + slot with a picture picker. It replaces Simple view.

@@ -11,6 +11,7 @@
 #include "SummonerKit/SkTactile.h"
 #include "SummonerKit/SkAnim.h"
 #include "SummonerKit/SkSigilUI.h"
+#include "SummonerKit/SkPresetPanel.h"
 
 #if __has_include ("BinaryData.h")
  #include "BinaryData.h"
@@ -684,8 +685,7 @@ public:
         menu.addItem (kReveal, "Show presets folder");
 
         menu.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth() - 76),
-                            [safe = juce::Component::SafePointer<WtPresetBar> (this)] (int result)
+        sk::presetPanel::show (menu, *this, [safe = juce::Component::SafePointer<WtPresetBar> (this)] (int result)
                             {
                                 if (safe != nullptr && result > 0) safe->menuChosen (result);
                             });

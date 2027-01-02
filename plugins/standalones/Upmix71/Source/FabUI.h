@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <cmath>
 #include "SummonerKit/SkSigilUI.h"
+#include "SummonerKit/SkPresetPanel.h"
 #include "SummonerKit/SkTactile.h"
 #include "SummonerKit/SkAnim.h"
 #include "SummonerKit/SkLicenseUI.h"
@@ -478,13 +479,12 @@ public:
             sk::sigilui::menuItem (m, i + 1, names[i], i == index && overrideName.isEmpty(), grimoire::on() ? grimoire::col::ember : fab::blue);
         if (addExtraItems) addExtraItems (m);
         m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-                         [safe = juce::Component::SafePointer<FabPresetBar> (this)] (int result)
+        sk::presetPanel::show (m, *this, [safe = juce::Component::SafePointer<FabPresetBar> (this)] (int result)
                          {
                              if (safe == nullptr || result <= 0) return;
                              if (result >= 1000) { if (safe->onExtra) safe->onExtra (result); return; }
                              { if (grimoire::on()) sk::motion::presetLoaded(); if (safe->onSelect) safe->onSelect (result - 1); }
-                         });
+                         }, &fab::lnf());
     }
 
 private:

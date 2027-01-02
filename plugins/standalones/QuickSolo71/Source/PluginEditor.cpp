@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "SkText.h"
+#include "SummonerKit/SkPresetPanel.h"
 
 namespace
 {
@@ -73,8 +74,7 @@ void QuickSolo71AudioProcessorEditor::presetMenu()
     juce::PopupMenu m;
     sk::extra::addUserPresetItems (m, userPresets, proc.userPreset, 1000);
     m.setLookAndFeel (&getLookAndFeel());
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetKey),
-                     [safe = juce::Component::SafePointer<QuickSolo71AudioProcessorEditor> (this)] (int r)
+    sk::presetPanel::show (m, presetKey, [safe = juce::Component::SafePointer<QuickSolo71AudioProcessorEditor> (this)] (int r)
     {
         if (safe == nullptr || r <= 0) return;
         juce::StringArray ids;

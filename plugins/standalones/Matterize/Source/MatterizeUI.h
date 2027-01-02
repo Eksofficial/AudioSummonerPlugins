@@ -10,6 +10,7 @@
 #include "SkMotion.h"
 #include "SummonerKit/SkTactile.h"
 #include "SummonerKit/SkSigil.h"
+#include "SummonerKit/SkPresetPanel.h"
 
 // Palette. Classic: soft light panel on the left (white knobs, pale-blue arcs)
 // and a graphite-to-navy panel on the right. Grimoire: the Audio Summoner
@@ -517,8 +518,7 @@ public:
         if (addExtraItems) addExtraItems (menu);
 
         menu.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
-                            [safe = juce::Component::SafePointer<MzPresetBar> (this)] (int result)
+        sk::presetPanel::show (menu, *this, [safe = juce::Component::SafePointer<MzPresetBar> (this)] (int result)
                             {
                                 if (safe == nullptr || result <= 0) return;
                                 if (result >= 1000) { if (safe->onExtra) safe->onExtra (result); return; }

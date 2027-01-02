@@ -3,6 +3,7 @@
 #include "ConflagrationDocs.h"
 #include "ConflagrationLayout.h"
 #include "ConflagrationStarters.h"
+#include "SkPresetPanel.h"
 #include <algorithm>
 #include <thread>
 #include <cmath>
@@ -2359,8 +2360,6 @@ void ConflagrationEditor::myPresetsMenu()
     juce::PopupMenu m; m.setLookAndFeel (&lnf);
     auto files = userDir().findChildFiles (juce::File::findFiles, false, "*.cflpatch");
     files.sort();
-    m.addItem (1, "Save this patch as...");
-    m.addSeparator();
     if (files.isEmpty()) m.addSectionHeader ("No presets of your own yet");
     else m.addSectionHeader ("Your presets");
     for (int i = 0; i < files.size(); ++i) m.addItem (100 + i, files[i].getFileNameWithoutExtension());
@@ -2370,9 +2369,9 @@ void ConflagrationEditor::myPresetsMenu()
         for (int i = 0; i < files.size(); ++i) del.addItem (1000 + i, files[i].getFileNameWithoutExtension());
         m.addSeparator(); m.addSubMenu ("Delete a preset", del);
     }
-    m.addSeparator(); m.addItem (2, "Show the folder");
+    m.addSeparator(); m.addItem (1, "Save this patch as..."); m.addItem (2, "Show the folder");
     juce::Component::SafePointer<ConflagrationEditor> self (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetComponent (moreB),
+    sk::presetPanel::show (m, *moreB,
                      [self, files] (int r)
                      {
                          if (self == nullptr || r <= 0) return;
@@ -2384,7 +2383,7 @@ void ConflagrationEditor::myPresetsMenu()
                              if (self->canvas.loadPatchText (files[r - 100].loadFileAsString().toStdString())) self->canvas.notify ("Loaded: " + files[r - 100].getFileNameWithoutExtension());
                              else self->canvas.notify ("That file is not a Conflagration patch.");
                          }
-                     });
+                     }, &lnf);
 }
 
 void ConflagrationEditor::rollMenu()

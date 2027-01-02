@@ -88,7 +88,7 @@ Still to build or decide:
 - Blinkstep 0.7.1 (redesigned; `docs/BLINKSTEP.md`): tune the failures, Ticks, preset levels and the Damage curve. Crema: a sidechain.
 - The kit has no sidechain bus yet (wanted by the Prism duck, the Chisel detector and Crema).
 - Glacier is free for now. Free or paid: Cabal, Caltrop, Colosseum, Deadfall, Scour, Forged, Palisade, Springald, Testudo. Sanctum 2: price, bundle, licence product 65 not wired. Bonecrawl may become paid.
-- **Conflagration** 0.25.0 (`docs/CONFLAGRATION.md`): the rack, the Drive modes and the 32 rebuilt presets by ear; tune Fire, the match, the window, the 24 transition and 25 burn patches from my notes; left for release: price, bundle, its key and a build.
+- **Conflagration** 0.26.0 (`docs/CONFLAGRATION.md`): the rack, the Drive modes and the 32 rebuilt presets by ear; tune Fire, the match, the window, the 24 transition and 25 burn patches from my notes; left for release: price, bundle, its key and a build.
 - Conflagration is meant to be paid (product 54), but its key is off while testing: restore the `product` line in `ConflagrationProcessor.h`.
 - Marks for Puppeteer's movement on sliders, choices and switches (only knobs show it now): a later round.
 - Warband (keep its current art): a polish pass was offered (parameter smoothing, click-free bypass and preset switches first), and its manual PDF needs a rebuild for Recruits.
@@ -102,6 +102,7 @@ Known and left:
 ## Where things are
 - UI look: `docs/design-system/README.md` (and `light-skin.md` for the parchment Light skin) (tokens in `tokens.json`, a page per control in `components/`). Read it before any editor or UI work and use its token names. Don't restyle existing plugins unprompted.
 - Docs in `docs/`: most plugins have `<NAME>.md` (design, API, verdict rules); small ones are in `CANTRIPS.md`, the ones without the kit in `STANDALONES.md`, Pillars II in `CONSOLE2.md`, older books in `NEW_PLUGINS.md`, `BATCH2_PLUGINS.md` and `BATCH4_PLUGINS.md`. Also `KIT.md`, `DAW_SETUP.md` (VST3 categories, descriptions, REAPER and Live tags), `AUDIT_ROOMS.md`. `VERSIONS.md` (versions and changelog) stays at root. The React studio app lives in `web/`.
+- Preset lists (all but Pillars and Cabal) open as one 640 x 720 two-column panel: build a `juce::PopupMenu` and hand it to `sk::presetPanel::show` (`SkPresetPanel.h`). The kit selectors already do.
 - Text size and window size: `sk::kTextScale` (`Common/Source/SkText.h`) and `sk::kDefaultUiScale` scale every window.
 - Plugins live in `plugins/<group>/<Plugin>/` (list the folder for what is in a group); each group has a workflow `Build <group>`. `console` is sold as Pillars (bundle key `console` 206), `console2` as Pillars II (`console2` 207), both 25 USD a plugin. Retired plugins live in `retired/<Plugin>/`, are never built, and some engines there are still included by live plugins (Farcall, Upmix71, Conflagration, Cabal), so don't delete them.
 - Cabal FX is retired; its `CABAL_FX` code is still in `Cabal/Source` and is not built.
