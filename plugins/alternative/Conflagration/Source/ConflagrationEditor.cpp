@@ -104,6 +104,7 @@ namespace
     const char* const kAbout =
         "Strike the match and the fire climbs by itself: it starts on the next bar line and lands on a bar line, as many bars later as you choose. Then your patch drops back, burns out to silence or stays lit.\n\n"
         "Fire: turn it up and a flame runs along the fuses toward the Out. Every card it reaches goes wild, and your dials stay as you set them. Automate Fire in your host to build up to a drop: back at 0, the patch is as it was. Right-click a card to keep the fire off it. Mix sets how much of the patch you hear against your own sound.\n\n"
+        "Kindle: light it and drag a dial to where the fire should take it. The dial stays as you set it. Double-click for the usual place; right-click a dial for its curve, to swap rest and hot, or to keep the fire off it. Mix and Output can be sent somewhere too.\n\n"
         "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.\n\n"
         "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
         "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.\n\n"
@@ -216,7 +217,7 @@ PatchCanvas::PatchCanvas (cfl::Graph& g, ConflagrationLnf& look) : graph (g), ln
     startTimerHz (30);
 }
 
-PatchCanvas::~PatchCanvas() { stopTimer(); rollStop = true; if (roller.joinable()) roller.join(); }
+PatchCanvas::~PatchCanvas() { stopTimer(); rollStop = true; levelStop = true; if (roller.joinable()) roller.join(); if (leveller.joinable()) leveller.join(); }
 
 // every cord is a damped spring (about 1.6 swings a second, gone in two or three seconds); the bend goes to the audio thread
 void PatchCanvas::stepRopes()
@@ -248,6 +249,7 @@ void PatchCanvas::stepRopes()
 void PatchCanvas::timerCallback()
 {
     stepRopes();
+    stepLevel();
     graph.collect();
     refreshInfo();
     repaint();
@@ -270,6 +272,7 @@ void PatchCanvas::refreshInfo()
 juce::String PatchCanvas::statusText() const
 {
     if (juce::Time::getMillisecondCounterHiRes() < toastUntil) return toast;
+    if (kindle) return "Kindle: drag a dial to set where the fire takes it   .   double-click: the usual place   .   right-click: curve, swap, stays put";
     if (graph.moduleCount() == 0) return "An empty patch: choose Add a card and drag one in, or pick a preset for a starter patch";
     if (graph.fire() > 0.0f && graph.fireSteps() == 0) return "Nothing in this patch can burn: add a Filter and a Drive between your sound and the Out";
     for (int id : graph.ids()) if (graph.isLive (id) && std::strcmp (graph.get (id)->type(), "input") == 0 && graph.levelOut (id, 0) < 1.0e-4f)
@@ -651,7 +654,9 @@ void PatchCanvas::drawCompact (juce::Graphics& g, int id)
         juce::Graphics::ScopedSaveState keep (g);
         g.addTransform (juce::AffineTransform::scale (lay::kCompDial, lay::kCompDial, c.x, c.y));
         if (choice && pd.nNames == 2) drawToggle (g, c, v > 0.5f, txt, "", id == lastM && k == lastK, 0.0f);
+        else if (kindle) drawDial (g, c, v, drag == Drag::kindle && dragM == id && dragK == k ? dialText (m, pd, k, m->hotShown (k) < 0.0f ? v : m->hotShown (k)) : txt, "", false, false, choice, 0.0f, v, false);
         else drawDial (g, c, v, txt, "", drag == Drag::knob && dragM == id && dragK == k, id == lastM && k == lastK, choice, 0.0f, cur, patched);
+        if (kindle) drawKindle (g, id, k, c);
     }
 }
 
@@ -739,7 +744,13 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
             if (txt != tk.text) { if (tk.text.isNotEmpty()) tk.at = nowMs; tk.text = txt; }
             const float tick = (float) juce::jlimit (0.0, 1.0, 1.0 - (nowMs - tk.at) / (choice ? 0.55 : 0.2));
             if (choice && pd.nNames == 2) drawToggle (g, knobPos (id, k), v > 0.5f, txt, pd.name, id == lastM && k == lastK, tick);
+            else if (kindle)                                                          // (the outer ring shows the way to hot, not where the dial is now)
+            {
+                const bool held = drag == Drag::kindle && dragM == id && dragK == k;
+                drawDial (g, knobPos (id, k), v, held && m->hotShown (k) >= 0.0f ? dialText (m, pd, k, m->hotShown (k)) : txt, pd.name, held, false, choice, 0.0f, v, false);
+            }
             else drawDial (g, knobPos (id, k), v, txt, pd.name, drag == Drag::knob && dragM == id && dragK == k, id == lastM && k == lastK, choice, tick, cur, patched);
+            if (kindle) drawKindle (g, id, k, knobPos (id, k));
         }
         if (in->type == "morse")
         {
@@ -1155,6 +1166,7 @@ void PatchCanvas::paint (juce::Graphics& g)
         if (fuseFrom.isOut) drawCord (g, from, w, fuseType, 0.0f, 0.7f, true, true, now, 5); else drawCord (g, w, from, fuseType, 0.0f, 0.7f, true, true, now, 5);
     }
     g.restoreState();
+    if (kindle) drawChips (g);
 
     if (graph.moduleCount() == 0)
     {
@@ -1232,7 +1244,8 @@ juce::String PatchCanvas::getTooltip()
         const float v = m->base (kk);
         const auto vt = pd.names != nullptr ? std::string() : m->valueText (kk, v);
         const juce::String val = pd.names != nullptr ? juce::String (pd.names[stepOf (v, pd.nNames)]) : (vt.empty() ? juce::String() : juce::String (vt) + "  (") + juce::String (juce::roundToInt (v * 100.0f)) + " %" + (vt.empty() ? "" : ")");
-        return juce::String (in->title) + " . " + pd.name + "   " + val + "\n" + paramHelp (in->type, kk) + "\nDrag to turn, double-click to reset.";
+        return juce::String (in->title) + " . " + pd.name + "   " + val + "\n" + paramHelp (in->type, kk) + "\n" + fireWords (km, kk)
+             + (kindle ? "\nDrag to set where the fire takes it, double-click for the usual place, right-click for more." : "\nDrag to turn, double-click to reset, right-click for the fire.");
     }
     const int fi = hitFuse (w);
     if (fi >= 0)
@@ -1293,6 +1306,28 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
         drag = Drag::fuse; return;
     }
     int km, kk;
+    if (kindle)
+        for (int i = 0; i < 2; ++i)
+            if (chipRect (i).contains (e.position))
+            {
+                if (e.mods.isPopupMenu()) { if (i == 0) graph.setMixHot (-1.0f); else graph.setOutHot (cfl::Graph::kNoHot); repaint(); return; }
+                const float now = i == 0 ? graph.mixHot() : graph.outHot();
+                chip = i; drag = Drag::chip;
+                dragVal0 = now > cfl::Graph::kNoHot ? now : restOf == nullptr ? 0.0f : i == 0 ? restOf (cfl::pMix) * 0.01f : restOf (cfl::pLevel);
+                return;
+            }
+    if (hitKnob (w, km, kk) && e.mods.isPopupMenu()) { dialMenu (km, kk, e.getScreenPosition()); return; }
+    if (kindle && hitKnob (w, km, kk))
+    {
+        lastM = km; lastK = kk;
+        auto* mm = graph.get (km);
+        if (auto* in = info (km); in != nullptr && in->params[(size_t) kk].names != nullptr && in->params[(size_t) kk].nNames == 2)       // a switch: the fire flips it, or not
+        {
+            if (graph.hotPlace (km, kk) >= 0.0f) graph.usualHot (km, kk); else graph.setHotPlace (km, kk, mm->base (kk) > 0.5f ? 0.25f : 0.75f);
+            relevel(); repaint(); return;
+        }
+        drag = Drag::kindle; dragM = km; dragK = kk; dragVal0 = mm->hotShown (kk) >= 0.0f ? mm->hotShown (kk) : mm->base (kk); return;
+    }
     if (hitKnob (w, km, kk) && ! e.mods.isPopupMenu())
     {
         if (auto* in = info (km); in != nullptr && in->params[(size_t) kk].names != nullptr && in->params[(size_t) kk].nNames == 2)       // a switch: a click flips it
@@ -1363,6 +1398,22 @@ void PatchCanvas::mouseDrag (const juce::MouseEvent& e)
                 m->setParam (dragK, v);
             }
             break;
+        case Drag::kindle:
+            if (didDrag && graph.get (dragM) != nullptr)
+            {
+                float v = juce::jlimit (0.0f, 1.0f, dragVal0 + (dragScreen0.y - e.position.y) / 150.0f);
+                if (auto* in = info (dragM); in != nullptr && in->params[(size_t) dragK].names != nullptr)
+                    { const int n = in->params[(size_t) dragK].nNames; v = stepValue (stepOf (v, n), n); }
+                graph.setHotPlace (dragM, dragK, v);
+            }
+            break;
+        case Drag::chip:
+            if (didDrag)
+            {
+                const float by = (dragScreen0.y - e.position.y) / 150.0f;
+                if (chip == 0) graph.setMixHot (juce::jlimit (0.0f, 1.0f, dragVal0 + by)); else graph.setOutHot (juce::jlimit (-24.0f, 12.0f, dragVal0 + by * 36.0f));
+            }
+            break;
         case Drag::widget: widgetDrag (toWorld (e.position)); break;
         case Drag::rope:
             if (auto it = ropes.find (heldRope); it != ropes.end())
@@ -1389,6 +1440,7 @@ void PatchCanvas::mouseUp (const juce::MouseEvent& e)
         else if (didDrag) dropMenu (e.position, from);
     }
     if (drag == Drag::widget) widgetUp();
+    if (drag == Drag::kindle && didDrag) relevel();
     guides.clear();
     if (drag == Drag::rope) { if (auto it = ropes.find (heldRope); it != ropes.end()) it->second.held = false; heldRope = -1; }
     drag = Drag::none;
@@ -1399,6 +1451,10 @@ void PatchCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const auto w = toWorld (e.position);
     int km, kk;
+    if (kindle)
+        for (int i = 0; i < 2; ++i)
+            if (chipRect (i).contains (e.position)) { if (i == 0) graph.setMixHot (-1.0f); else graph.setOutHot (cfl::Graph::kNoHot); repaint(); return; }
+    if (kindle && hitKnob (w, km, kk)) { graph.usualHot (km, kk); relevel(); repaint(); return; }
     if (hitKnob (w, km, kk))
     {
         auto* in = info (km); if (in != nullptr) { graph.mark(); graph.get (km)->setParam (kk, in->params[(size_t) kk].def); }
@@ -1409,6 +1465,118 @@ void PatchCanvas::mouseDoubleClick (const juce::MouseEvent& e)
     if (cid >= 0) { if (info (cid)->type == "morse") editText (cid); return; }
     const int fi = hitFuse (w);
     if (fi >= 0) { const auto f = graph.allFuses()[(size_t) fi]; graph.disconnect (f.tm, f.tp); say ("Fuse removed."); }
+}
+
+//==============================================================================
+// Kindle
+void PatchCanvas::setKindle (bool on)
+{
+    if (kindle == on) return;
+    kindle = on; drag = Drag::none;
+    if (on) say ("Kindle: drag a dial to set where the fire takes it. The dial itself stays as it is.");
+    if (kindleChanged) kindleChanged();
+    repaint();
+}
+
+// the way from where a dial is set to where the fire takes it, outside the dial; a pin where the fire may not move it
+void PatchCanvas::drawKindle (juce::Graphics& g, int id, int k, juce::Point<float> c) const
+{
+    auto* m = graph.get (id);
+    auto* in = info (id);
+    if (m == nullptr || in == nullptr) return;
+    const float R = kDialR + 4.0f, from = -kPi * 0.75f, span = kPi * 1.5f, dim = graph.isFireproof (id) || graph.isOff (id) ? 0.35f : 1.0f;
+    const juce::Colour ember = juce::Colour (0xffff7a2e).withAlpha (dim);
+    if (graph.staysPut (id, k)) { g.setColour (pal().ink.withAlpha (0.8f * dim)); g.fillRect (c.x + kDialR - 1.0f, c.y - kDialR - 2.0f, 6.0f, 6.0f); return; }
+    const float to = m->hotShown (k);
+    if (to < 0.0f) return;
+    const auto& pd = in->params[(size_t) k];
+    if (pd.names != nullptr && pd.nNames == 2) { sk::gm::diamond (g, { c.x + 22.0f, c.y - 9.0f }, 4.0f, ember); return; }
+    const float a = from + span * m->base (k), b = from + span * to;
+    juce::Path p; p.addCentredArc (c.x, c.y, R, R, 0.0f, std::min (a, b), std::max (a, b), true);
+    g.setColour (ember); g.strokePath (p, juce::PathStrokeType (3.0f));
+    sk::gm::diamond (g, sk::rite::onCircle (c, R, b), 4.2f, juce::Colour (0xffffe6b4).withAlpha (dim));
+    if (const int cv = graph.hotCurve (id, k); cv != 0) { g.setColour (ember); g.setFont (italic (11.0f)); g.drawText (cv == 1 ? "late" : "early", juce::Rectangle<float> (c.x + 8.0f, c.y + 8.0f, 30.0f, 11.0f), juce::Justification::centred, false); }
+}
+
+void PatchCanvas::drawChips (juce::Graphics& g) const
+{
+    const auto& P = table();
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto r = chipRect (i);
+        const float hot = i == 0 ? graph.mixHot() : graph.outHot();
+        const bool on = hot > cfl::Graph::kNoHot;
+        g.setColour (P.bg.withAlpha (0.94f)); g.fillPath (sk::gm::cut (r, 5.0f));
+        g.setColour (on ? juce::Colour (0xffff7a2e) : sk::gm::gold (0.5f)); g.strokePath (sk::gm::cut (r, 5.0f), juce::PathStrokeType (1.2f));
+        const float rest = restOf != nullptr ? restOf (i == 0 ? cfl::pMix : cfl::pLevel) : 0.0f;
+        const juce::String was = i == 0 ? juce::String (juce::roundToInt (rest)) + " %" : juce::String (rest, 1) + " dB";
+        const juce::String now = ! on ? juce::String() : i == 0 ? juce::String (juce::roundToInt (hot * 100.0f)) + " %" : juce::String (hot, 1) + " dB";
+        g.setColour (P.ink); g.setFont (book (15.0f));
+        g.drawText (juce::String (i == 0 ? "Mix " : "Output ") + was + (on ? "  ->  " + now : juce::String ("   (drag to kindle)")), r.reduced (10.0f, 0.0f), juce::Justification::centredLeft, true);
+    }
+}
+
+// what the fire does with a dial, in words
+juce::String PatchCanvas::fireWords (int id, int k) const
+{
+    auto* m = graph.get (id); auto* in = info (id);
+    if (m == nullptr || in == nullptr) return {};
+    if (graph.staysPut (id, k)) return "Fire: stays put.";
+    const float to = m->hotShown (k);
+    if (to < 0.0f) return "Fire: leaves it alone.";
+    const auto& pd = in->params[(size_t) k];
+    const juce::String val = pd.names != nullptr ? juce::String (pd.names[stepOf (to, pd.nNames)]) : [&] { const auto t = m->valueText (k, to); return t.empty() ? juce::String (juce::roundToInt (to * 100.0f)) + " %" : juce::String (t); } ();
+    static const char* const curves[3] = { "", ", late", ", early" };
+    return "Fire: to " + val + curves[juce::jlimit (0, 2, graph.hotCurve (id, k))] + (graph.hotPlace (id, k) >= 0.0f ? " (set in this patch)." : " (the usual place).");
+}
+
+void PatchCanvas::dialMenu (int id, int k, juce::Point<int> screen)
+{
+    auto* in = info (id); auto* m = graph.get (id);
+    if (in == nullptr || m == nullptr) return;
+    const auto& pd = in->params[(size_t) k];
+    const int cv = graph.hotCurve (id, k);
+    const bool hot = m->hotShown (k) >= 0.0f, stays = graph.staysPut (id, k), own = graph.hotPlace (id, k) >= 0.0f || stays || cv != 0;
+    juce::PopupMenu menu; menu.setLookAndFeel (&lnf);
+    menu.addSectionHeader (juce::String (in->title) + " . " + pd.name);
+    if (! kindle) menu.addItem (7, "Kindle: set where the fire takes it");
+    menu.addItem (1, "Curve: even", hot && pd.names == nullptr, cv == 0);
+    menu.addItem (2, "Curve: late (holds back, then rushes)", hot, cv == 1);
+    menu.addItem (3, "Curve: early (rushes, then settles)", hot, cv == 2);
+    menu.addItem (4, "Swap rest and hot", hot && pd.names == nullptr);
+    menu.addSeparator();
+    menu.addItem (5, "Stays put: the fire leaves it", true, stays);
+    menu.addItem (6, "Back to the usual", own);
+    juce::Component::SafePointer<PatchCanvas> self (this);
+    const std::string type = in->type;
+    menu.showMenuAsync (menuOptions().withTargetScreenArea (juce::Rectangle<int> (screen.x, screen.y, 1, 1)), [self, id, k, type, stays] (int r)
+    {
+        if (self == nullptr || r <= 0 || self->info (id) == nullptr || self->info (id)->type != type) return;
+        auto& gr = self->graph;
+        if (r == 7) self->setKindle (true);
+        else if (r <= 3) gr.setHotCurve (id, k, r - 1);
+        else if (r == 4) gr.swapHot (id, k);
+        else if (r == 5) gr.setStaysPut (id, k, ! stays);
+        else if (r == 6) gr.usualHot (id, k);
+        if (r != 7) self->relevel();
+        self->repaint();
+    });
+}
+
+void PatchCanvas::stepLevel()
+{
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    if (levelling)
+    {
+        if (! levelDone) return;
+        leveller.join(); levelling = false;
+        if (graph.saveText() != levelText) { if (++levelTries < 3) levelAt = now + 700.0; return; }     // changed meanwhile: again (but not for ever, under automation)
+        if (levelResult != cfl::Graph::Trim {}) { levelResult[0] = graph.getTrim()[0]; graph.setTrim (levelResult); }   // at rest the patch stays exactly as loud as it was
+        return;
+    }
+    if (levelAt <= 0.0 || now < levelAt) return;
+    levelAt = 0.0; levelText = graph.saveText(); levelDone = false; levelling = true;
+    leveller = std::thread ([this, text = levelText] { levelResult = cfl::level::measure (text, &levelStop); levelDone = true; });
 }
 
 // right-click on a fuse: how much a swing of the cord moves its signal, or take the fuse out
@@ -2066,6 +2234,10 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     undoB = button ("Undo", [this] { canvas.undo(); }); undoB->setTooltip ("Take back the last change (Ctrl+Z, or Cmd+Z)");
     redoB = button ("Redo", [this] { canvas.redo(); }); redoB->setTooltip ("Put back what was taken back (Ctrl+Shift+Z, or Ctrl+Y)");
     fitB = button ("Fit", [this] { canvas.fit(); }); fitB->setTooltip ("Fit the whole patch in the window");
+    kindleB = button ("Kindle", [this] { canvas.setKindle (! canvas.kindling()); });
+    kindleB->setTooltip ("Set where the fire takes each dial, and Mix and Output: drag them while this is lit. The dials themselves stay as they are.");
+    canvas.kindleChanged = [this] { kindleB->setToggleState (canvas.kindling(), juce::dontSendNotification); };
+    canvas.restOf = [this] (int i) { return typed.state->getRawParameterValue (cfl::kParams[i].id)->load(); };
     moreB = button ("More", [this] { moreMenu(); });
     moreB->setTooltip ("Tidy the cards, the matrix of every fuse, the Slots for your host, and your own presets");
     lookB = button (sk::lightmode::on() ? "Dark" : "Light", [this]
@@ -2091,7 +2263,7 @@ void ConflagrationEditor::resized()
     stageR = { 20, 66, W - 40, H - 66 - 44 - 134 };                                   // the patch; the strip stands under it
     sk::rite::Editor::resized();
     int x = 332;
-    const std::pair<sk::rite::RiteButton*, int> keys[] = { { addB, 104 }, { rollB, 66 }, { undoB, 66 }, { redoB, 66 }, { fitB, 54 }, { moreB, 66 }, { lookB, 66 } };
+    const std::pair<sk::rite::RiteButton*, int> keys[] = { { addB, 104 }, { rollB, 66 }, { undoB, 66 }, { redoB, 66 }, { fitB, 54 }, { kindleB, 72 }, { moreB, 66 }, { lookB, 66 } };
     for (const auto& k : keys) if (k.first != nullptr) { k.first->setBounds (x, 14, k.second, 31); x += k.second + 8; }
     auto r = stageR;
     if (match != nullptr) match->setBounds (stageR.getX(), stageR.getBottom() + 7, stageR.getWidth(), 126);

@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.18.0 |
 | | | Thud | 1.19.0 |
 | | | Throng (retired) | 1.3.1 |
-| | | Conflagration | 0.18.2 |
+| | | Conflagration | 0.19.0 |
 | | | Sanctum (retired) | 0.16.0 |
 | | | Sanctum2 | 2.1.1 |
 | | | Gurdy (retired) | 0.8.0 |
@@ -153,6 +153,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2027-01-02): new, the sound engine only: two oscillators, ladder filter, envelope, LFO, high-pass and patch jacks. No window and no build yet.
 
 ## Shade
+
+### Conflagration 0.19.0 (2027-01-02): Kindle
+- **Kindle** (a key in the header): drag a dial to where the fire should take it. The dial stays as it is; an ember arc shows the way. Double-click: the usual hot place.
+- Right-click a dial: curve (even, late, early), swap rest and hot, stays put, back to the usual. Switches and rows of steps can be kindled too: they jump as the card catches.
+- Mix and Output can be sent somewhere by the fire. A copied or duplicated card keeps its hot places.
+- After such an edit a patch that has loudness numbers is measured again; at rest it stays as loud as before.
+- Untouched patches sound the same. Older versions skip the new lines. Test `tests/t_kindle.cpp`.
 
 ### Liturgy 1.22.0 (2027-01-02): a wavetable voice, real scales and finishing tools
 - **Tune To:** your voice can snap to Chromatic, Major, Minor, Harmonic Minor, Dorian, Phrygian, the two pentatonics or Blues on the Root, or to twelve keys of your own (**Own Notes**). **As Scale** is the old behaviour. The choir, cant and drones keep to Root and Scale.
