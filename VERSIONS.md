@@ -138,8 +138,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.7.0 | | |
 | | | Acolyte | 0.3.3 |
 | | | Deathwatch | 0.1.4 |
+| | | Shade | 0.1.0 |
 | | | CabalBench (test tool) | 0.2.0 |
 | | | CabalBenchFX (test tool) | 0.2.0 |
+
+## Shade
+
+### Shade 0.1.0 (2027-01-01): new
+- Always records its input; GRAB keeps the last 2 to 30 s and reads it as notes (with bend and volume lanes), chords, drum hits, the movement of a sound effect, or the MIDI keys you played into it. Keys play 16 slices, the grab repitched, or Shade's replay (which also goes out as MIDI). Drag out MIDI, audio or the replay; drop a file to read it instead. Working name; free for now.
+- Chords are read by Spotify's Basic Pitch model (Apache 2.0, see docs/licenses).
 
 ## Acolyte
 

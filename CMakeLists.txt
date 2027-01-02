@@ -106,6 +106,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Conflagration/plugin.cma
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Biome/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Colosseum/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Glacier/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Shade/plugin.cmake)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Puppeteer/plugin.cmake)
 
