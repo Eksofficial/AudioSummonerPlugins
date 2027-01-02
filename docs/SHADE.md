@@ -11,6 +11,9 @@ Always listening; GRAB keeps the last 2 to 30 s of what came in and reads it. An
 - **Out**: drag MIDI (notes: pitch bend range 12 and CC11; effect: a held C with bend range 24, CC11, 74, 20, 21, 22, 1, 23),
   the grab as WAV, or a rendered ghost. The ghost also sends MIDI live.
 - LOAD, or a file dropped on the window, reads a sound as if it had just been grabbed (first 30 s).
+- A MIDI file dropped in (first 60 s) becomes what was heard: notes with pitch bend (range from the file, up to 12 st)
+  and CC11, chords if notes overlap, drums on channel 10, or movement if it has CC20 to 22 (Shade's own effect MIDI).
+  There is no audio then: every key plays the ghost.
 
 ## Files
 | File | What |

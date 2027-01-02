@@ -138,11 +138,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.7.0 | | |
 | | | Acolyte | 0.3.3 |
 | | | Deathwatch | 0.1.4 |
-| | | Shade | 0.1.0 |
+| | | Shade | 0.1.1 |
 | | | CabalBench (test tool) | 0.2.0 |
 | | | CabalBenchFX (test tool) | 0.2.0 |
 
 ## Shade
+
+### Shade 0.1.1 (2027-01-01): MIDI files drop in
+- Drop (or LOAD) a MIDI file: notes with their pitch bend and CC11, chords, drums (channel 10), or the movement MIDI Shade writes. The keys and GHOST play it; drag it out again quantized or tuned.
 
 ### Shade 0.1.0 (2027-01-01): new
 - Always records its input; GRAB keeps the last 2 to 30 s and reads it as notes (with bend and volume lanes), chords, drum hits, the movement of a sound effect, or the MIDI keys you played into it. Keys play 16 slices, the grab repitched, or Shade's replay (which also goes out as MIDI). Drag out MIDI, audio or the replay; drop a file to read it instead. Working name; free for now.

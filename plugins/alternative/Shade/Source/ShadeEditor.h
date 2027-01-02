@@ -68,7 +68,7 @@ public:
     explicit ShadeEditor (ShadeProcessor&);
     ~ShadeEditor() override;
 
-    bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
+    bool isInterestedInFileDrag (const juce::StringArray& files) override { for (auto& f : files) if (isMidi (f)) return true; return sk::rite::wantsAudio (files); }
     void filesDropped (const juce::StringArray& files, int x, int y) override;
 
 private:
@@ -112,6 +112,9 @@ private:
     void browse (bool body);
     void loadTake (const juce::File&);
     void loadBody (const juce::File&);
+    void loadMidi (const juce::File&);
+    void putTake (const std::vector<float>& L, const std::vector<float>& R, double sr, float peak, unsigned number);
+    static bool isMidi (const juce::String& path) { return path.endsWithIgnoreCase (".mid") || path.endsWithIgnoreCase (".midi"); }
     void say (const juce::String& t) { msg = t; msgTicks = 60; repaint(); }
 
     ShadeProcessor& typed;
@@ -130,7 +133,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 
     juce::uint64 asked = 0, midiHash = 0;
-    unsigned waveTake = 0, lastBeat = 0;
+    unsigned waveTake = 0, lastBeat = 0, awaited = 0;   // awaited: the number of a file just dropped, until the engine has it
     int waveLen = -1, msgTicks = 0, still = 0, renderNo = 0, keptQuant = -1;
     unsigned keptTake = 0; int keptRead = -1, keptSense = -1;
     juce::String msg;

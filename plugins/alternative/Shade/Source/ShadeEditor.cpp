@@ -15,7 +15,8 @@ namespace
         "MIDI IN: the keys you played into Shade, exactly.\n\n"
         "MIDI keys then play the grab: cut into slices (from note 36), repitched (middle C is as it was), or as the ghost, Shade's own replay "
         "of what it heard. Drag out the MIDI, the audio or the ghost.\n\n"
-        "Drop a sound on the window to read it as if you had just grabbed it. In EFFECT, SOUND picks what the movement is played on.";
+        "Drop a sound on the window to read it as if you had just grabbed it, or a MIDI file to play it (with its pitch bend and CC11). "
+        "In EFFECT, SOUND picks what the movement is played on.";
 
     void shadePalette()
     {
@@ -154,7 +155,7 @@ void ShadeScreen::drawWave (juce::Graphics& g, juce::Rectangle<float> r)
             g.fillRect (r.getX() + (float) i * w, cy - h, juce::jmax (1.0f, w - 0.4f), h * 2.0f);
         }
     }
-    else label (g, "played keys", r, kFaint, juce::Justification::centred);
+    else label (g, "MIDI only: there is no audio", r, kFaint, juce::Justification::centred);
     const float len = seen.waveSeconds > 0.0f ? seen.waveSeconds : seen.score.length;
     if (len <= 0.0f) return;
     for (size_t i = 0; i < seen.score.slices.size(); ++i)
@@ -372,7 +373,7 @@ ShadeEditor::ShadeEditor (ShadeProcessor& p)
     choice (pQuant, { 570, 108, 290, 24 }, false);
 
     at (screen, { 20, 140, 840, 264 });
-    screen.setTooltip ("Drop a sound here to read it as if you had just grabbed it.");
+    screen.setTooltip ("Drop a sound here to read it as if you had just grabbed it, or a MIDI file to play it.");
     at (keys, { 20, 409, 840, 34 });
     keys.setTooltip ("The slices of the grab, as MIDI notes 36 up play them.");
 
@@ -389,7 +390,7 @@ ShadeEditor::ShadeEditor (ShadeProcessor& p)
     grab.onClick = [this] { typed.postEvent (Dsp::evGrab); seen.view.copying = true; repaint(); };
     hearKey = key ("HEAR", { 162, 531, 70, 36 }, [this] { typed.postEvent (Dsp::evHear, seen.view.hearing ? 0.0f : 1.0f); }, "Play the grab as it is.");
     ghostKey = key ("GHOST", { 236, 531, 78, 36 }, [this] { typed.postEvent (Dsp::evGhost, seen.view.ghosting ? 0.0f : 1.0f); }, "Play Shade's replay of what it heard (MIDI goes out with it).");
-    loadKey = key ("LOAD", { 318, 531, 70, 36 }, [this] { browse (false); }, "Read a sound from a file, as if you had just grabbed it.");
+    loadKey = key ("LOAD", { 318, 531, 70, 36 }, [this] { browse (false); }, "Open a sound (read as if you had just grabbed it) or a MIDI file.");
     bodyKey = key ("SOUND", { 392, 531, 78, 36 }, [this]
     {
         if (seen.view.bodyLen <= 0) { browse (true); return; }
@@ -473,6 +474,7 @@ void ShadeEditor::look()
 {
     const auto& v = seen.view;
     const int read = juce::jlimit (0, (int) kReads - 1, juce::roundToInt (typed.getParam (pRead)));
+    if (awaited != 0) { if (v.take < awaited) return; awaited = 0; }
     const int sense = juce::roundToInt (typed.getParam (pSense));
     if (v.take == 0 || v.copying || sk::rite::wide::mouseHeld()) return;
     const bool fresh = v.scoreTake != v.take || v.scoreRead != read || (read != rMidiIn && v.scoreSense != sense);
@@ -513,7 +515,7 @@ void ShadeEditor::readWave()
     if (v.copying || (v.take == waveTake && v.takeLen == waveLen)) return;
     waveTake = v.take; waveLen = v.takeLen;
     seen.wave.clear(); seen.waveSeconds = 0.0f;
-    if (v.takeLen <= 0) return;
+    if (v.takeLen <= 0) { std::lock_guard<std::mutex> l (out->m); out->audio = juce::File(); return; }
     std::vector<float> audio, meta;
     if (! typed.readMemory (audio, meta) || meta.size() < 8) { waveLen = -1; return; }
     const size_t n = (size_t) juce::jmax (0.0f, meta[2]);
@@ -581,12 +583,15 @@ void ShadeEditor::renderGhost()
 
 void ShadeEditor::browse (bool body)
 {
-    chooser = std::make_unique<juce::FileChooser> (body ? "A sound to play the movement on" : "A sound to read", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    chooser = std::make_unique<juce::FileChooser> (body ? "A sound to play the movement on" : "A sound or MIDI file", juce::File(),
+                                                   body ? "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3" : "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.mid;*.midi");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [safe = juce::Component::SafePointer<ShadeEditor> (this), body] (const juce::FileChooser& c)
                           {
                               if (safe == nullptr || ! c.getResult().existsAsFile()) return;
-                              if (body) safe->loadBody (c.getResult()); else safe->loadTake (c.getResult());
+                              if (body) safe->loadBody (c.getResult());
+                              else if (isMidi (c.getResult().getFullPathName())) safe->loadMidi (c.getResult());
+                              else safe->loadTake (c.getResult());
                           });
 }
 
@@ -609,7 +614,14 @@ void ShadeEditor::loadTake (const juce::File& f)
     float peak = 0.0f;
     for (int i = 0; i < m; ++i) peak = juce::jmax (peak, std::abs (L[(size_t) i]), std::abs (R[(size_t) i]));
 
-    // the body stays as it is
+    putTake (L, R, sr, peak, seen.view.take + 1);
+    asked = 0;
+    say ("Reading " + f.getFileName() + ".");
+}
+
+// a new grab in the engine's memory; the SOUND stays as it is
+void ShadeEditor::putTake (const std::vector<float>& L, const std::vector<float>& R, double sr, float peak, unsigned number)
+{
     std::vector<float> audio, meta, body;
     float bodyPeak = 0.0f, bodyFlag = 0.0f;
     if (typed.readLatestMemory (audio, meta) && meta.size() >= 11)
@@ -623,13 +635,47 @@ void ShadeEditor::loadTake (const juce::File& f)
             bodyPeak = meta[9]; bodyFlag = meta[10];
         }
     }
-    const float number = (float) (seen.view.take + 1);
-    std::vector<float> na (L), nm { (float) sr, (float) Dsp::kSlots, (float) m, peak, number, (float) m, peak, number, (float) body.size(), bodyPeak, bodyFlag };
+    std::vector<float> na (L), nm { (float) sr, (float) Dsp::kSlots, (float) L.size(), peak, (float) number, (float) R.size(), peak, (float) number, (float) body.size(), bodyPeak, bodyFlag };
     na.insert (na.end(), R.begin(), R.end());
     na.insert (na.end(), body.begin(), body.end());
     typed.loadMemory (std::move (na), std::move (nm));
+}
+
+// a MIDI file in place of a grab: nothing to listen to, its notes (or movement) are what was heard
+void ShadeEditor::loadMidi (const juce::File& f)
+{
+    juce::FileInputStream in (f);
+    juce::MidiFile file;
+    if (! in.openedOk() || f.getSize() > 8 * 1024 * 1024 || ! file.readFrom (in)) { say ("That file isn't MIDI I can read."); return; }
+    float bpm = (float) typed.hostBpm.load();
+    {
+        juce::MidiMessageSequence tempos;
+        file.findAllTempoEvents (tempos);
+        if (tempos.getNumEvents() > 0)
+            if (const double q = tempos.getEventPointer (0)->message.getTempoSecondsPerQuarterNote(); q > 0.0) bpm = (float) (60.0 / q);
+    }
+    file.convertTimestampTicksToSeconds();
+    std::vector<MidiEv> ev;
+    for (int t = 0; t < file.getNumTracks(); ++t)
+        for (const auto* e : *file.getTrack (t))
+        {
+            const auto& m = e->message;
+            if (m.getChannel() <= 0 || m.getRawDataSize() < 3 || ev.size() >= 200000) continue;
+            const auto* d = m.getRawData();
+            ev.push_back ({ m.getTimeStamp(), d[0], d[1], d[2] });
+        }
+    const unsigned number = seen.view.take + 1;
+    const auto s = scoreFromMidi (std::move (ev), bpm, juce::roundToInt (typed.getParam (pSense)), number);
+    if (s.empty()) { say ("There are no notes in that MIDI file."); return; }
+    analyst.request ([] (juce::File&, const std::atomic<bool>&) { return false; });   // (whatever was being listened to is out of date)
+    { std::lock_guard<std::mutex> l (out->m); out->ready = false; }
+    awaited = number;
+    putTake ({}, {}, typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0, 0.0f, number);
+    typed.putExtra (save (s));
+    typed.setParamFromUi (pRead, (float) s.read);
+    typed.setParamFromUi (pKeys, (float) kGhost);
     asked = 0;
-    say ("Reading " + f.getFileName() + ".");
+    say ("Loaded " + f.getFileName() + ". Keys play it.");
 }
 
 void ShadeEditor::loadBody (const juce::File& f)
@@ -644,7 +690,10 @@ void ShadeEditor::filesDropped (const juce::StringArray& files, int x, int y)
 {
     const bool body = bodyKey != nullptr && bodyKey->getBounds().expanded (6).contains (x, y);
     for (auto& path : files)
+    {
+        if (isMidi (path)) { loadMidi (juce::File (path)); break; }
         if (sk::render::isAudioFile (path)) { if (body) loadBody (juce::File (path)); else loadTake (juce::File (path)); break; }
+    }
 }
 
 // ten times a second
@@ -661,7 +710,7 @@ void ShadeEditor::follow()
     {
         std::unique_ptr<Score> found;
         { std::lock_guard<std::mutex> l (out->m); if (out->ready) { found = std::make_unique<Score> (std::move (out->score)); out->ready = false; } }
-        if (found != nullptr) typed.putExtra (save (*found));
+        if (found != nullptr && found->take >= std::max (v.take, awaited)) typed.putExtra (save (*found));
     }
     // and what the engine holds is what is drawn
     const int quant = juce::roundToInt (typed.getParam (pQuant));
@@ -700,6 +749,7 @@ void ShadeEditor::status (juce::String& s)
     else if (v.copying) s = "Grabbing...";
     else if (seen.working) s = "Listening to the grab...";
     else if (v.take == 0) s = "Always listening. Press GRAB when you have played something worth keeping.";
+    else if (v.takeLen == 0 && ! seen.score.empty() && seen.score.take == v.take && read != rMidiIn) s = "MIDI only: the keys and GHOST play it.";
     else if (read != rMidiIn && v.takeLen == 0) s = "Nothing came in during that stretch.";
     else if (read == rMidiIn && seen.score.empty()) s = "No keys were played into Shade during that stretch.";
     else if (seen.score.read == rEffect) s = "Keys set to GHOST play the movement. SOUND picks what it moves.";

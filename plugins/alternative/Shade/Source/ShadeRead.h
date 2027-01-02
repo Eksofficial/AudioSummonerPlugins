@@ -106,4 +106,123 @@ namespace shd
         s.quantize (0);
         return s;
     }
+    //==========================================================================
+    // A MIDI file in place of a grab: its notes (with pitch bend and CC11 as the lanes), its drums (channel 10), or the
+    // movement Shade itself writes (CC20 to 22 and the rest). Times in seconds; at most the first 60 s.
+    struct MidiEv { double time; int status, d1, d2; };
+
+    inline Score scoreFromMidi (std::vector<MidiEv> ev, float bpm, int sense, unsigned id)
+    {
+        constexpr double kMost = 60.0;
+        Score s;
+        s.take = id; s.bpm = bpm; s.sense = sense;
+        std::stable_sort (ev.begin(), ev.end(), [] (const MidiEv& a, const MidiEv& b) { return a.time < b.time; });
+
+        // the notes
+        struct On { double at = -1.0; int vel = 0; };
+        std::vector<On> down (16 * 128);
+        std::vector<SNote> tuned, hits;
+        double last = 0.0;
+        bool movement = false;
+        for (const auto& e : ev)
+        {
+            const int kind = e.status & 0xF0, ch = e.status & 15, d1 = e.d1 & 127;
+            if (e.time > kMost + 30.0) break;
+            last = std::max (last, e.time);
+            if (kind == 0xB0 && (d1 == 20 || d1 == 21 || d1 == 22)) movement = true;
+            if (kind != 0x90 && kind != 0x80) continue;
+            auto& n = down[(size_t) (ch * 128 + d1)];
+            if (n.at >= 0.0)
+            {
+                (ch == 9 ? hits : tuned).push_back ({ (float) n.at, (float) std::max (e.time, n.at + 0.02), d1, n.vel, (float) n.at });
+                n.at = -1.0;
+            }
+            if (kind == 0x90 && e.d2 > 0) n = { e.time, std::min (127, e.d2) };
+        }
+        for (int i = 0; i < 16 * 128; ++i)
+            if (down[(size_t) i].at >= 0.0)
+                (i / 128 == 9 ? hits : tuned).push_back ({ (float) down[(size_t) i].at, (float) std::max (last, down[(size_t) i].at + 0.1), i % 128, down[(size_t) i].vel, (float) down[(size_t) i].at });
+        auto byTime = [] (const SNote& a, const SNote& b) { return a.start != b.start ? a.start < b.start : a.midi < b.midi; };
+        std::sort (tuned.begin(), tuned.end(), byTime);
+        std::sort (hits.begin(), hits.end(), byTime);
+        const bool drums = ! movement && hits.size() > tuned.size();
+        const auto& used = drums ? hits : tuned;
+        if (used.empty() && ! movement) return s;
+
+        // it starts with the first note
+        const double t0 = used.empty() ? 0.0 : used.front().start;
+        const double length = std::max (0.1, std::min (kMost, last - t0));
+        s.length = (float) length;
+
+        // what the controllers say over time: the wheel (in semitones) and CC values
+        auto lane = [&] (double step, int cc, double rest, auto&& out)
+        {
+            int range = 2, msb = 127, lsb = 127;
+            double value = rest;
+            size_t k = 0;
+            const int n = (int) (length / step) + 1;
+            for (int i = 0; i < n; ++i)
+            {
+                const double t = t0 + i * step + 1.0e-6;
+                for (; k < ev.size() && ev[k].time <= t; ++k)
+                {
+                    const auto& e = ev[k];
+                    const int kind = e.status & 0xF0;
+                    if ((e.status & 15) == 9) continue;
+                    if (kind == 0xB0 && e.d1 == 101) msb = e.d2;
+                    if (kind == 0xB0 && e.d1 == 100) lsb = e.d2;
+                    if (kind == 0xB0 && e.d1 == 6 && msb == 0 && lsb == 0) range = std::max (1, std::min (96, e.d2));
+                    if (cc < 0 && kind == 0xE0) value = ((e.d1 & 127) + 128 * (e.d2 & 127) - 8192) / 8191.0 * range;
+                    if (cc >= 0 && kind == 0xB0 && e.d1 == cc) value = (e.d2 & 127) / 127.0;
+                }
+                out (value);
+            }
+        };
+        bool wheel = false, express = false;
+        for (const auto& e : ev) { if ((e.status & 0xF0) == 0xE0) wheel = true; if ((e.status & 0xF0) == 0xB0 && e.d1 == 11) express = true; }
+
+        if (movement)
+        {
+            s.read = rEffect;
+            s.move.top = 0.25f;
+            const double step = kMoveHop / kAsr;
+            auto& m = s.move.c;
+            lane (step, -1, 0.0, [&] (double v) { m[Movement::bend].push_back ((float) std::max (-24.0, std::min (24.0, v))); });
+            lane (step, 11, 1.0, [&] (double v) { m[Movement::level].push_back ((float) (v * 48.0 - 48.0)); });
+            lane (step, 20, 0.0, [&] (double v) { m[Movement::low].push_back ((float) v); });
+            lane (step, 21, 0.0, [&] (double v) { m[Movement::mid].push_back ((float) v); });
+            lane (step, 22, 0.0, [&] (double v) { m[Movement::high].push_back ((float) v); });
+            lane (step, 1, 0.0, [&] (double v) { m[Movement::grit].push_back ((float) (v * 0.4)); });
+            lane (step, 23, 0.0, [&] (double v) { m[Movement::width].push_back ((float) v); });
+            lane (step, 74, 0.6, [&] (double v) { m[Movement::bright].push_back ((float) (30.0 * std::pow (400.0, v))); });
+            return s;
+        }
+        for (auto n : used)
+        {
+            n.start -= (float) t0; n.end -= (float) t0; n.src = n.start;
+            if (n.start >= kMost || s.notes.size() + s.drums.size() >= 4000) break;
+            n.end = std::min (n.end, (float) kMost);
+            if (drums) { n.midi = n.midi == 35 || n.midi == 36 ? 0 : n.midi >= 38 && n.midi <= 40 ? 1 : 2; s.drums.push_back (n); }
+            else s.notes.push_back (n);
+        }
+        if (drums) s.read = rDrums;
+        else
+        {
+            // notes that sound together are chords
+            float end = 0.0f;
+            s.read = rNotes;
+            for (const auto& n : s.notes) { if (n.start < end - 0.03f) s.read = rChords; end = std::max (end, n.end); }
+            if (s.read == rNotes && (wheel || express))
+            {
+                const double step = kHop / kAsr;
+                lane (step, -1, 0.0, [&] (double v) { s.bend.push_back ((float) std::max (-12.0, std::min (12.0, v))); });
+                if (express) lane (step, 11, 1.0, [&] (double v) { s.vol.push_back ((float) v); });
+                else s.vol.clear();
+            }
+        }
+        s.played.reserve (s.notes.size());
+        s.quantize (0);
+        return s;
+    }
+
 }

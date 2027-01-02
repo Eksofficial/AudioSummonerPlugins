@@ -87,7 +87,9 @@ namespace shd
         put ((long long) s.slices.size());
         for (const auto& x : s.slices) { t ((float) x.start); t ((float) x.end); }
         put ((long long) s.bend.size());
-        for (size_t i = 0; i < s.bend.size(); ++i) { m (s.bend[i]); m (i < s.vol.size() ? s.vol[i] : 0.0f); }
+        for (float v : s.bend) m (v);
+        put ((long long) s.vol.size());
+        for (float v : s.vol) m (v);
         put (s.move.size()); m (s.move.top);
         for (int i = 0; i < s.move.size(); ++i) for (int c = 0; c < Movement::kCurves; ++c) m (s.move.c[(size_t) c][(size_t) i]);
         return o;
@@ -118,7 +120,8 @@ namespace shd
         for (long long i = count (4096); i > 0 && ok; --i) { SNote n; n.start = t(); n.end = t(); n.midi = (int) num(); n.vel = (int) num(); n.src = t(); s.notes.push_back (n); }
         for (long long i = count (4096); i > 0 && ok; --i) { SNote n; n.start = t(); n.midi = (int) num(); n.vel = (int) num(); n.end = n.start + 0.1f; n.src = n.start; s.drums.push_back (n); }
         for (long long i = count (256); i > 0 && ok; --i) { Slice x; x.start = t(); x.end = t(); s.slices.push_back (x); }
-        for (long long i = count (20000); i > 0 && ok; --i) { s.bend.push_back (m()); s.vol.push_back (m()); }
+        for (long long i = count (20000); i > 0 && ok; --i) s.bend.push_back (m());
+        for (long long i = count (20000); i > 0 && ok; --i) s.vol.push_back (m());
         const long long moves = count (6000);
         s.move.top = m();
         for (long long i = 0; i < moves && ok; ++i) for (int c = 0; c < Movement::kCurves; ++c) s.move.c[(size_t) c].push_back (m());

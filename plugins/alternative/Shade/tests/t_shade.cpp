@@ -174,6 +174,49 @@ int main()
         check (m.view().takeLen > 40000, "and is recorded");
     }
 
+    // MIDI files: what Shade writes comes back, and drums and chords are told apart
+    {
+        std::printf ("-- MIDI files\n");
+        auto events = [] (const std::vector<uint8_t>& f)   // (the writer's own format: one track, 960 ticks, one tempo)
+        {
+            std::vector<MidiEv> ev;
+            size_t i = 22; long long tick = 0; double us = 500000.0;
+            while (i < f.size())
+            {
+                long long d = 0; uint8_t b; do { b = f[i++]; d = (d << 7) | (b & 127); } while (b & 128);
+                tick += d;
+                const int st = f[i++];
+                if (st == 0xFF) { const int type = f[i++], len = f[i++]; if (type == 0x51) us = (f[i] << 16) | (f[i + 1] << 8) | f[i + 2]; i += (size_t) len; continue; }
+                ev.push_back ({ (double) tick * us / 960.0 / 1.0e6, st, f[i], f[i + 1] }); i += 2;
+            }
+            return ev;
+        };
+        Score a; a.read = rNotes; a.take = 1; a.length = 1.2f;
+        a.notes = { { 0.0f, 0.5f, 57, 100, 0.0f }, { 0.6f, 1.2f, 60, 80, 0.6f } };
+        for (int i = 0; i < 220; ++i) { a.bend.push_back (i < 100 ? 0.0f : 1.0f); a.vol.push_back (i < 100 ? 0.5f : 1.0f); }
+        a.quantize (0);
+        const auto b = scoreFromMidi (events (toMidi (a, GhostSettings {}, 120.0f)), 120.0f, 50, 2);
+        check (b.read == rNotes && b.notes.size() == 2 && b.notes[1].midi == 60 && std::abs (b.notes[1].start - 0.6f) < 0.005f, "notes come back from MIDI");
+        check (std::abs (b.laneAt (b.bend, 0.9f) - 1.0f) < 0.02f && std::abs (b.laneAt (b.vol, 0.2f) - 0.5f) < 0.02f, "with their bend and volume lanes");
+        Score back; check (load (save (b), back) && save (back) == save (b), "and survive saving");
+        const auto c = scoreFromMidi ({ { 1.0, 0x90, 60, 90 }, { 1.0, 0x90, 64, 90 }, { 2.0, 0x80, 60, 0 }, { 2.0, 0x80, 64, 0 } }, 120.0f, 50, 3);
+        check (c.read == rChords && c.notes.size() == 2 && c.notes[0].start == 0.0f, "notes together are chords, from the first note");
+        const auto d = scoreFromMidi ({ { 0.0, 0x99, 36, 100 }, { 0.1, 0x89, 36, 0 }, { 0.5, 0x99, 38, 100 }, { 0.6, 0x89, 38, 0 } }, 120.0f, 50, 4);
+        check (d.read == rDrums && d.drums.size() == 2 && d.drums[0].midi == 0 && d.drums[1].midi == 1, "channel 10 is drums");
+        Rig e (48000.0); e.set (pLast, 2); e.run (3.0, line); e.quiet (0.3);
+        const auto fx = e.grabAndRead (rEffect);
+        const auto g = scoreFromMidi (events (toMidi (fx, GhostSettings {}, 120.0f)), 120.0f, 50, 5);
+        check (g.read == rEffect && std::abs (g.move.size() - fx.move.size()) < 8, "the movement MIDI comes back as movement");
+        check (scoreFromMidi ({}, 120.0f, 50, 6).empty(), "an empty file gives nothing");
+        // in the engine: no audio, the keys play the notes
+        Rig m (48000.0);
+        std::vector<float>& meta = m.d->memMeta();
+        meta[2] = meta[5] = 7.0f; m.d->memorySwapped();
+        Score f7 = b; f7.take = 7;
+        check (m.d->loadExtra (save (f7)), "a MIDI score goes in");
+        m.set (pKeys, kSlices); m.d->midiEvent (1, 1, 60, 100); m.quiet (0.3); check (m.peak > 0.05f, "and any key plays it");
+    }
+
     // a damaged or foreign saved state
     Score bad;
     check (! load ("nonsense", bad) && ! load ("SHADE1 1 50 1 10 20 9999999", bad) && ! load ("SHADE1 0 50", bad), "a broken score is refused");

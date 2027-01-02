@@ -356,6 +356,7 @@ namespace shd
             const float v = 0.25f + 0.75f * (float) vel / 127.0f;
             int mode = (int) std::lround (p[pKeys]);
             if (mode == kGhost && score.empty()) mode = kPitched;
+            if (takeLen() <= 0 && ! score.empty() && score.take == takeNo) mode = kGhost;   // a MIDI file: there is no sound to cut or repitch
             if (mode == kSlices)
             {
                 if (key >= 36) startSlice (key, key - 36, v);
