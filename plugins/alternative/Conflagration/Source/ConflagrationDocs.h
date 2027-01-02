@@ -46,6 +46,8 @@ namespace cfl
             { "invert",   "A tiny inverter: a control signal turned over; in Gate mode, on becomes off. Fits between modules." },
             { "gathering", "A four channel mixer: level and balance, two sends, two returns." },
             { "labyrinth", "Eight delay lines that tangle: with the Plexus down they are separate echoes, with it up they are one reverb." },
+            { "gutter", "A tape that stops: Pull slows it until it stands still, then it jumps back or spins up." },
+            { "seize", "Grabs the last beat on the grid and repeats it: shorten it into a roll, play it backwards, at half or double speed." },
             { "mimic", "A stereo repeater in four zones, from a plucked-string ring to a ten second loop. Skew, halo, color, and a reverse." },
             { "canticle", "An echo with a pitch shifter in its feedback, two octaves either way, a saturating loop, a freeze and tempo sync." },
             { "crypt", "A reverb with no presets: from a coffin to the heavens, to infinite decay, with absorption, modulation, tilt and a reversed tail." },
@@ -94,6 +96,8 @@ namespace cfl
             { "scythe", { "How fast it grabs, 0.1 to 100 ms.", "How fast it lets go, 10 ms to 2 s.", "Lower this and more of the sound is squeezed.", "How hard. All the way up goes past infinity: a louder hit gets quieter.", "Makeup gain.", "A filter on the key, so low notes do not pump it.", "The key filter's frequency.", "Adds a little tube warmth." } },
             { "scorch", { "How hard it is pushed.", "Soft clip, then a wavefolder, then a RAT-style distortion.", "Adds 12 dB more drive.", "Cuts the low end before the distortion so it stays tight.", "A DJ filter after: left closes the top, right closes the bottom.", "How much distortion against the clean sound.", "The output level." } },
             { "labyrinth", { "How many paths and how tangled: down is separate echoes, up is a reverb.", "The time between the paths: tight room to long echoes.", "How long it lasts. All the way up is forever.", "Smears the echoes.", "Darkens or brightens what comes back.", "How much left and right mix.", "How much is heard." } },
+            { "gutter", { "How far the tape is slowed. At 100 % it stands still.", "How long a full stop takes.", "How it slows: low dives at once, high holds on and then falls.", "Cut: back to the present at once. Spin: the tape runs up to speed first." } },
+            { "seize", { "On: the last beat is held and repeats. It starts on the grid.", "How much is held, as a note length.", "Halves the repeat, up to three times.", "Half, normal or double speed.", "Backwards.", "Rounds the edges of the repeat.", "How much of the repeat replaces the sound." } },
             { "mimic", { "Which range of repeat times: A is a ring, B a flange, C an echo, D a loop.", "The repeat time inside the zone. A clock patched in locks it to the beat.", "Makes left and right repeat at different times.", "How many repeats. Past the top they never end.", "Smears the repeats between left and right.", "Darkens or thins the repeats as they go.", "Fwd or Back: backwards repeats.", "How much is heard." } },
             { "canticle", { "The echo time, 7 ms to 1.7 s. A clock patched in locks it to the beat.", "How many repeats.", "Moves every repeat up or down, two octaves either way. A control on Pitch CV adds up to an octave.", "How much is heard.", "On: the echo holds and plays on, shifting each time round.", "Pushes the feedback into saturation.", "How dark the repeats are." } },
             { "crypt", { "From a coffin to the heavens.", "How long it lasts. All the way up is forever.", "Time before the reverb starts, 7 to 500 ms.", "Plays the tail backwards: it swells into the sound.", "How quickly the highs die.", "How much the lines wobble: chorus, doppler, shimmer.", "Down: warm and dark. Up: thin and bright.", "How much is heard." } },
@@ -113,7 +117,7 @@ namespace cfl
     {
         static const std::map<std::string, const char*> m =
         {
-            { "filter.in", "The sound to filter." }, { "filter.cv", "Moves the cutoff: positive opens it, negative closes it." }, { "filter.ping", "A gate here rings the filter, and opens the low-pass gate." },
+            { "filter.in", "The sound to filter." }, { "gutter.in", "The sound on the tape." }, { "seize.in", "The sound to seize." }, { "filter.cv", "Moves the cutoff: positive opens it, negative closes it." }, { "filter.ping", "A gate here rings the filter, and opens the low-pass gate." },
             { "drive.in", "The sound to heat." }, { "drive.cv", "Adds to the Amount dial." }, { "echo.in", "The sound to repeat." }, { "echo.cv", "Doubles or halves the echo time (a tape bend)." },
             { "reverb.in", "The sound to put in a room." }, { "pitch.in", "The sound to move in pitch." }, { "pitch.cv", "Bends the pitch: 1.0 is a whole octave." },
             { "siren.pitch", "Bends the note: 1.0 is two octaves. A gate or a sequencer can play it." }, { "siren.gate", "A gate plays a note: the built-in VCA opens on it and closes when it lets go." },

@@ -35,6 +35,8 @@ namespace cfl::fire
             { "bones",     { { "chaos", 0.90f, 1 } } },
             { "beads",     { { "prayers", 0.90f, 1 } } },
             { "atten",     { { "amount", 0.90f, 1 } } },
+            { "gutter",    { { "pull", 1.0f, 1 } } },
+            { "seize",     { { "hold", 0.75f, 0 }, { "shorten", 0.9f, 1 } } },
         };
         static const std::vector<Hot> none;
         for (const auto& r : all) if (std::strcmp (r.type, type) == 0) return r.hot;

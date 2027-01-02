@@ -52,6 +52,7 @@ namespace cfl
             hand = std::clamp ((double) v[pFire] * 0.01, 0.0, 1.0);
             match.setLength ((int) std::lround (v[pLength])); match.setThen ((int) std::lround (v[pThen])); strikeOn = v[pStrike] > 0.5f;
             mixTo = std::clamp ((double) v[pMix] * 0.01, 0.0, 1.0);
+            match.setWays (v[pAtOnce] > 0.5f, v[pHold] > 0.5f, v[pBack] > 0.5f, v[pRepeat] > 0.5f); sh->setTails (v[pTails] > 0.5f);
         }
 
         inline void process (double inL, double inR, double* out)

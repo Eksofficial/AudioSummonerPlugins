@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.18.0 |
 | | | Thud | 1.19.0 |
 | | | Throng (retired) | 1.3.1 |
-| | | Conflagration | 0.19.0 |
+| | | Conflagration | 0.23.0 |
 | | | Sanctum (retired) | 0.16.0 |
 | | | Sanctum2 | 2.1.1 |
 | | | Gurdy (retired) | 0.8.0 |
@@ -167,6 +167,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Conflagration 0.23.0 (2027-01-02): the rest of the transition plan
+- **Ways to burn:** start on the bar or at once; hold to burn; there and back; repeat; tails ring out. Five new host settings; older sessions open with them off.
+- **Gutter** (tape stop: Pull, Time, Curve, Return) and **Seize** (beat repeat: Hold, Length, Shorten, Speed, Flip, Smooth, Mix), both bit for bit at rest.
+- **Timing view:** a start and an end per burning card (line `w` in the patch; older versions skip it). **Simple view:** the burning cards without cables.
+- **24 transition patches** in six groups (build-ups, washes, stops, rolls, backwards, breakdowns), added at the end of the list: 112 presets.
+- Tests `t_ways.cpp`, `t_cuts.cpp`.
+
 ### Conflagration 0.19.0 (2027-01-02): Kindle
 - **Kindle** (a key in the header): drag a dial to where the fire should take it. The dial stays as it is; an ember arc shows the way. Double-click: the usual hot place.
 - Right-click a dial: curve (even, late, early), swap rest and hot, stays put, back to the usual. Switches and rows of steps can be kindled too: they jump as the card catches.

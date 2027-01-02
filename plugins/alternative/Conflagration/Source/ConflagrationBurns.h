@@ -5,6 +5,7 @@
 
 #include "ConflagrationPresets.h"
 #include "ConflagrationBurns2.h"
+#include "ConflagrationTransitions.h"
 
 namespace cfl
 {
@@ -21,6 +22,7 @@ namespace cfl
                 { "Last Breath",    "For ambience and textures: a dark, slowly moving filter begins to howl, a low voice rises under it, and long tails take over." },
             };
             v.insert (v.end(), burnList2().begin(), burnList2().end());
+            v.insert (v.end(), transitionList().begin(), transitionList().end());
             return v;
         }();
         return s;
@@ -28,6 +30,8 @@ namespace cfl
 
     inline bool loadBurn (Graph& g, int which)
     {
+        const int t = which - 5 - (int) burnList2().size();
+        if (t >= 0) return loadTransition (g, t);
         if (which >= 5) return loadBurn2 (g, which - 5);
         Pat p (g);
         const float X[8] = { 20, 270, 520, 770, 1020, 1270, 1520, 1770 };

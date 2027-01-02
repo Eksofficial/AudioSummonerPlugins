@@ -16,6 +16,7 @@
 #include "SkRite.h"
 #include "ConflagrationLayout.h"
 #include "ConflagrationGenerator.h"
+#include "ConflagrationViews.h"
 #include <atomic>
 #include <map>
 #include <set>
@@ -91,6 +92,8 @@ public:
     // Kindle: dials are dragged to where the fire takes them, and Mix and Output can be sent somewhere too
     void setKindle (bool on);
     bool kindling() const { return kindle; }
+    void fireEdited() { relevel(); }
+    void openDialMenu (int id, int k, juce::Point<int> screen) { refreshInfo(); dialMenu (id, k, screen); }
     std::function<void()> kindleChanged;
     std::function<float (int)> restOf;                        // a host parameter as it is set (Mix, Output)
     int moduleCount() const { return graph.moduleCount(); }
@@ -314,6 +317,9 @@ private:
     DragGhost ghost;
     bool sidebarOpen = false;
     std::unique_ptr<MatchStrip> match;
+    ViewHost viewHost; std::unique_ptr<TimingPanel> timingView; std::unique_ptr<SimplePanel> simpleView;
+    int viewNow = 0;                                           // 0 the patch, 1 timing, 2 simple
+    void showView (int v);
     sk::rite::RiteButton* addB = nullptr; sk::rite::RiteButton* fitB = nullptr; sk::rite::RiteButton* moreB = nullptr; sk::rite::RiteButton* lookB = nullptr; sk::rite::RiteButton* kindleB = nullptr;
     sk::rite::RiteButton* undoB = nullptr; sk::rite::RiteButton* redoB = nullptr; sk::rite::RiteButton* rollB = nullptr;
     int shownPreset = -2;

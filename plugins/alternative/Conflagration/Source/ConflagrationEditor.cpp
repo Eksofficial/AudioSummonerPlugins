@@ -26,7 +26,7 @@ namespace
             { "tide", "slow movement" }, { "hound", "follows the sound" }, { "bones", "dice and chaos" }, { "relics", "your hands" },
             { "candle", "burns down" }, { "morse", "sends a word" }, { "beads", "a rosary rhythm" }, { "vigil", "ducks on a key" },
             { "offering", "a mix and a tithe" }, { "static", "noise and crackle" }, { "stair", "climbs forever" }, { "echo", "a tape, if you wish" },
-            { "nave", "7.1 from any sound" }, { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a test tone" }, { "runes", "eight steps" }, { "sigil", "a drawn wave" }, { "ember", "two envelopes" }, { "bell", "divides the pulse" }, { "shroud", "a clean VCA" }, { "gathering", "the mix" }, { "altar", "EQ and squeeze" }, { "scythe", "cuts the peaks" }, { "scorch", "three fires" }, { "labyrinth", "echo into reverb" }, { "mimic", "repeats in zones" }, { "canticle", "echo that sings" }, { "crypt", "a hiding place" }, { "sunder", "splits the sound" }, { "atten", "turns it down" }, { "invert", "turns it over" }
+            { "nave", "7.1 from any sound" }, { "gutter", "the tape stops" }, { "seize", "holds the beat" }, { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a test tone" }, { "runes", "eight steps" }, { "sigil", "a drawn wave" }, { "ember", "two envelopes" }, { "bell", "divides the pulse" }, { "shroud", "a clean VCA" }, { "gathering", "the mix" }, { "altar", "EQ and squeeze" }, { "scythe", "cuts the peaks" }, { "scorch", "three fires" }, { "labyrinth", "echo into reverb" }, { "mimic", "repeats in zones" }, { "canticle", "echo that sings" }, { "crypt", "a hiding place" }, { "sunder", "splits the sound" }, { "atten", "turns it down" }, { "invert", "turns it over" }
         };
         auto it = m.find (t); return it == m.end() ? "" : it->second;
     }
@@ -77,7 +77,7 @@ namespace
             { "tide", Fam::Control }, { "hound", Fam::Control }, { "bones", Fam::Control }, { "relics", Fam::Control }, { "ember", Fam::Control }, { "sigil", Fam::Control },
             { "candle", Fam::Control }, { "morse", Fam::Control }, { "beads", Fam::Control }, { "bell", Fam::Control }, { "runes", Fam::Control }, { "atten", Fam::Control }, { "invert", Fam::Control },
             { "filter", Fam::Shape }, { "drive", Fam::Shape }, { "vigil", Fam::Shape }, { "altar", Fam::Shape }, { "scythe", Fam::Shape }, { "scorch", Fam::Shape }, { "sunder", Fam::Shape }, { "shroud", Fam::Shape },
-            { "echo", Fam::Time }, { "reverb", Fam::Time }, { "pitch", Fam::Time }, { "labyrinth", Fam::Time }, { "mimic", Fam::Time }, { "canticle", Fam::Time }, { "crypt", Fam::Time },
+            { "echo", Fam::Time }, { "reverb", Fam::Time }, { "pitch", Fam::Time }, { "labyrinth", Fam::Time }, { "mimic", Fam::Time }, { "canticle", Fam::Time }, { "gutter", Fam::Time }, { "seize", Fam::Time }, { "crypt", Fam::Time },
             { "out", Fam::Mix }, { "nave", Fam::Mix }, { "offering", Fam::Mix }, { "return", Fam::Mix }, { "gathering", Fam::Mix }
         };
         auto it = m.find (t); return it == m.end() ? Fam::Shape : it->second;
@@ -105,6 +105,7 @@ namespace
         "Strike the match and the fire climbs by itself: it starts on the next bar line and lands on a bar line, as many bars later as you choose. Then your patch drops back, burns out to silence or stays lit.\n\n"
         "Fire: turn it up and a flame runs along the fuses toward the Out. Every card it reaches goes wild, and your dials stay as you set them. Automate Fire in your host to build up to a drop: back at 0, the patch is as it was. Right-click a card to keep the fire off it. Mix sets how much of the patch you hear against your own sound.\n\n"
         "Kindle: light it and drag a dial to where the fire should take it. The dial stays as you set it. Double-click for the usual place; right-click a dial for its curve, to swap rest and hot, or to keep the fire off it. Mix and Output can be sent somewhere too.\n\n"
+        "Under the match: start on the bar or at once, hold to burn, there and back, repeat, and whether tails ring out. Timing sets when each card catches; Simple view shows the fire and a few dials without the cables. Gutter stops the tape, Seize repeats the beat.\n\n"
         "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.\n\n"
         "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
         "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.\n\n"
@@ -2226,7 +2227,7 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     // the header's keys: what is used all the time; the rest is under More
     addB = button ("Add a card", [this]
     {
-        sidebarOpen = ! sidebarOpen; sidebar.setVisible (sidebarOpen); addB->setToggleState (sidebarOpen, juce::dontSendNotification); resized(); if (sidebarOpen) canvas.fit();
+        if (viewNow != 0) showView (0); sidebarOpen = ! sidebarOpen; sidebar.setVisible (sidebarOpen); addB->setToggleState (sidebarOpen, juce::dontSendNotification); resized(); if (sidebarOpen) canvas.fit();
     });
     addB->setTooltip ("A sidebar with a picture of every card: drag one into the patch, or click it");
     rollB = button ("Roll", [this] { rollMenu(); });
@@ -2246,8 +2247,17 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     });
     lookB->setTooltip ("The window on dark slate or on paper. It is kept for every Audio Summoner plugin that has both.");
 
-    for (int q : { cfl::pFire, cfl::pMix, cfl::pStrike, cfl::pLength, cfl::pThen }) claimMain (q);
+    for (int q : { cfl::pFire, cfl::pMix, cfl::pStrike, cfl::pLength, cfl::pThen, cfl::pAtOnce, cfl::pHold, cfl::pBack, cfl::pRepeat, cfl::pTails }) claimMain (q);
     match = std::make_unique<MatchStrip> (p); match->note = [this] { return canvas.statusText(); }; addAndMakeVisible (*match);
+    viewHost.kindling = [this] { return canvas.kindling(); };
+    viewHost.edited = [this] { canvas.fireEdited(); };
+    viewHost.close = [this] { showView (0); };
+    viewHost.dialMenu = [this] (int id, int k, juce::Point<int> s) { canvas.openDialMenu (id, k, s); };
+    timingView = std::make_unique<TimingPanel> (p.engineForUi().graph(), viewHost);
+    simpleView = std::make_unique<SimplePanel> (p.engineForUi().graph(), viewHost);
+    addChildComponent (*timingView); addChildComponent (*simpleView);
+    match->showView = [this] (int v) { showView (v == viewNow ? 0 : v); };
+    match->viewNow = [this] { return viewNow; };
     setting (cfl::pLevel, "Output");
     settingButton ("Copy the patch", [this] { canvas.copyPatch(); });
     settingButton ("Paste a patch", [this] { canvas.pastePatch(); });
@@ -2260,20 +2270,32 @@ ConflagrationEditor::~ConflagrationEditor() = default;
 
 void ConflagrationEditor::resized()
 {
-    stageR = { 20, 66, W - 40, H - 66 - 44 - 134 };                                   // the patch; the strip stands under it
+    stageR = { 20, 66, W - 40, H - 66 - 44 - 166 };                                   // the patch; the strip stands under it
     sk::rite::Editor::resized();
     int x = 332;
     const std::pair<sk::rite::RiteButton*, int> keys[] = { { addB, 104 }, { rollB, 66 }, { undoB, 66 }, { redoB, 66 }, { fitB, 54 }, { kindleB, 72 }, { moreB, 66 }, { lookB, 66 } };
     for (const auto& k : keys) if (k.first != nullptr) { k.first->setBounds (x, 14, k.second, 31); x += k.second + 8; }
     auto r = stageR;
-    if (match != nullptr) match->setBounds (stageR.getX(), stageR.getBottom() + 7, stageR.getWidth(), 126);
+    if (match != nullptr) match->setBounds (stageR.getX(), stageR.getBottom() + 7, stageR.getWidth(), 158);
     if (sidebarOpen) { sidebar.setBounds (r.removeFromLeft (300)); r.removeFromLeft (6); }
     canvas.setBounds (r);
     matrix.setBounds (stageR);
+    if (timingView != nullptr) timingView->setBounds (stageR);
+    if (simpleView != nullptr) simpleView->setBounds (stageR);
+}
+
+void ConflagrationEditor::showView (int v)
+{
+    viewNow = v;
+    if (v != 0) matrix.setVisible (false);
+    canvas.setVisible (v == 0); sidebar.setVisible (v == 0 && sidebarOpen);
+    timingView->setVisible (v == 1); simpleView->setVisible (v == 2);
+    match->repaint();
 }
 
 void ConflagrationEditor::showMatrix (bool show)
 {
+    if (show && viewNow != 0) showView (0);
     matrix.setVisible (show);
     if (show) { matrix.toFront (false); matrix.grabKeyboardFocus(); }
 }

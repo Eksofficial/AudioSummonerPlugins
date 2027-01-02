@@ -11,12 +11,15 @@
 #include "ConflagrationDynamics.h"
 #include "ConflagrationSpace.h"
 #include "ConflagrationSurround.h"
+#include "ConflagrationCuts.h"
 
 namespace cfl
 {
     inline std::unique_ptr<Module> makeModule (const std::string& type)
     {
         if (type == "input") return std::make_unique<InputModule>();
+        if (type == "gutter") return std::make_unique<GutterModule>();
+        if (type == "seize") return std::make_unique<SeizeModule>();
         if (type == "out") return std::make_unique<OutModule>();
         if (type == "return") return std::make_unique<ReturnModule>();
         if (type == "filter") return std::make_unique<FilterModule>();
@@ -57,6 +60,6 @@ namespace cfl
     }
     inline std::vector<std::string> moduleTypes()
     {
-        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch", "siren", "ember", "shroud", "gathering", "bell", "runes", "sigil", "altar", "scythe", "scorch", "labyrinth", "mimic", "canticle", "crypt", "sunder", "atten", "invert", "nave" };
+        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch", "siren", "ember", "shroud", "gathering", "bell", "runes", "sigil", "altar", "scythe", "scorch", "labyrinth", "mimic", "canticle", "crypt", "gutter", "seize", "sunder", "atten", "invert", "nave" };
     }
 }

@@ -153,4 +153,10 @@ A sink of eight channels. `NaveModule` (`ConflagrationSurround.h`) runs Canopy's
 ## 0.19.0 (2027-01-02): Kindle, step 1 of the transition plan
 A patch's own hot place per dial (line `h`, there since 0.15), now set in the window; curve (`hc`), stays put (`hs`), Mix and Output (`x m`, `x o`). `tests/t_kindle.cpp`.
 
-**Still planned** (after Baby Audio's Transit 2): 2) the match: start at once, hold to burn, there and back, repeat, tails ring out; 3) a tape-stop card (Gutter) and a loop card (Seize: length, shorten, half/normal/double speed, backwards, smooth); 4) a start and end per card; 5) 24 transition patches and a Simple view without cables. Sidechain waits for a kit bus; the names are proposals.
+## 0.23.0 (2027-01-02): the rest of the transition plan (after Baby Audio's Transit 2)
+- **Match** (`ConflagrationMatch.h`, `tests/t_ways.cpp`): at once, held (burns only while Strike is on), there and back, repeat; tails (the graph does not cut echoes at the drop). Host parameters 22 to 26.
+- **Cuts** (`ConflagrationCuts.h`, `tests/t_cuts.cpp`): Gutter and Seize. Gutter held part way keeps falling behind, up to about 20 s, until Pull returns to 0.
+- **Timing:** `Graph::setTiming`: heat climbs straight from 0 at the start to full at the end. Untouched cards follow the cables as before.
+- **Views** (`ConflagrationViews.h`): Timing and Simple, over the canvas, opened from the match strip.
+- **Transition patches** (`ConflagrationTransitions.h`): 24, at the end of the preset list. Length and the ways to burn are the session's, not the preset's. A stop patch held with Stay lit is silent.
+- Not built: sidechain (the kit has no bus), LFO or follower as a Fire driver, MIDI triggers, timing per dial.

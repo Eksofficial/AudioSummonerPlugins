@@ -54,6 +54,14 @@ int main()
         check (near (at (g, fl, type, 0.0f), g.get (fl)->base (type)) && ! near (at (g, fl, type, 1.0f), was), "a row of steps jumps when the patch says so");
     }
 
+    g.usualHot (fl, cut); g.setHotPlace (fl, cut, 0.6f); if (type >= 0) g.usualHot (fl, type);
+    g.setTiming (fl, 0.5f, 0.75f);
+    check (near (at (g, fl, cut, 0.5f), 0.2f) && near (at (g, fl, cut, 0.625f), 0.4f) && near (at (g, fl, cut, 0.75f), 0.6f) && near (at (g, fl, cut, 1.0f), 0.6f), "own timing: from there to there");
+    { Graph t; t.prepare (48000.0); t.loadText (g.saveText(), makeModule); float a = 0, b = 0; check (t.timing (fl, a, b) && a == 0.5f && b == 0.75f, "timing is saved");
+      const int c2 = t.pasteCard (t.cardText (fl), makeModule, 5, 5); check (c2 >= 0 && t.timing (c2, a, b) && a == 0.5f, "and copied"); }
+    g.setTiming (fl, -1.0f, -1.0f);
+    float a = 0, b = 0; check (! g.timing (fl, a, b) && near (at (g, fl, cut, 1.0f), 0.6f), "back to the cables");
+
     g.setHotPlace (fl, cut, 0.5f); g.setHotCurve (fl, cut, 1); g.setStaysPut (fl, dialOf (fl, "res"), true); g.setMixHot (0.25f); g.setOutHot (-9.0f);
     const std::string saved = g.saveText();
     Graph h; h.prepare (48000.0); h.loadText (saved, makeModule);
