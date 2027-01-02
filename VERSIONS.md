@@ -154,6 +154,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Shade
 
+### Shade 0.1.1 (2027-01-01): MIDI files drop in
+- Drop (or LOAD) a MIDI file: notes with their pitch bend and CC11, chords, drums (channel 10), or the movement MIDI Shade writes. The keys and GHOST play it; drag it out again quantized or tuned.
+
+### Shade 0.1.0 (2027-01-01): new
+- Always records its input; GRAB keeps the last 2 to 30 s and reads it as notes (with bend and volume lanes), chords, drum hits, the movement of a sound effect, or the MIDI keys you played into it. Keys play 16 slices, the grab repitched, or Shade's replay (which also goes out as MIDI). Drag out MIDI, audio or the replay; drop a file to read it instead. Working name; free for now.
+- Chords are read by Spotify's Basic Pitch model (Apache 2.0, see docs/licenses).
+
+## Acolyte
+
+- **0.2.0** (2026-12-26): four melodies per style (56 in all), chosen with the new melody keys, and Cycle to play a style's four in turn.
+- **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
+
+## Changelog
 ### Conflagration 0.19.0 (2027-01-02): Kindle
 - **Kindle** (a key in the header): drag a dial to where the fire should take it. The dial stays as it is; an ember arc shows the way. Double-click: the usual hot place.
 - Right-click a dial: curve (even, late, early), swap rest and hot, stays put, back to the usual. Switches and rows of steps can be kindled too: they jump as the card catches.
@@ -169,19 +182,6 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **100 presets:** 52 new, and the older ones (all but **Ancient Core**) reworked with the new tools and trimmed to an even level, so they sound different from 1.21.
 - The new controls are off by default: the defaults and Ancient Core are bit-identical (the engine was checked on all 48 old presets before they were reworked), and older sessions open with them off. Reach is unchanged.
 
-### Shade 0.1.1 (2027-01-01): MIDI files drop in
-- Drop (or LOAD) a MIDI file: notes with their pitch bend and CC11, chords, drums (channel 10), or the movement MIDI Shade writes. The keys and GHOST play it; drag it out again quantized or tuned.
-
-### Shade 0.1.0 (2027-01-01): new
-- Always records its input; GRAB keeps the last 2 to 30 s and reads it as notes (with bend and volume lanes), chords, drum hits, the movement of a sound effect, or the MIDI keys you played into it. Keys play 16 slices, the grab repitched, or Shade's replay (which also goes out as MIDI). Drag out MIDI, audio or the replay; drop a file to read it instead. Working name; free for now.
-- Chords are read by Spotify's Basic Pitch model (Apache 2.0, see docs/licenses).
-
-## Acolyte
-
-- **0.2.0** (2026-12-26): four melodies per style (56 in all), chosen with the new melody keys, and Cycle to play a style's four in turn.
-- **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
-
-## Changelog
 ### Anvil 1.24.0, Vane 1.29.0, Chisel 1.32.0, Chantry 2 2.4.0, Nimbus 1.28.0, Prism 4.4.0 (2027-01-01): drag on the picture, A and B, your own presets
 - **Your own presets**: the preset list of these windows has Save as new preset, Save over and Delete.
 - **A and B**: two settings to compare, at the bottom. A click switches; a right-click copies the one you hear to the other.
