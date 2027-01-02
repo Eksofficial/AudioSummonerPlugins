@@ -5,6 +5,7 @@
 #include "ConflagrationProcessor.h"
 #include "SkRite.h"
 #include "ConflagrationFlame.h"
+#include "ConflagrationSkin.h"
 
 class MatchStrip : public juce::Component, public juce::TooltipClient, private juce::Timer
 {
@@ -46,7 +47,10 @@ public:
         const auto v = view; const bool hot = v.match != cfl::Match::cold;
         const float at = juce::jlimit (0.0f, 1.0f, graph.fire());
         const juce::Colour ember (0xffff6a24), hotInk = sk::gm::day() ? P.accent : juce::Colour (0xffffc27a);
-        sk::gm::panel (g, getLocalBounds().toFloat().reduced (2.0f), 12.0f, juce::Colour (T.panel), 0.66f, 0.2f, hot || at > 0.0f ? ember : juce::Colour(), false);
+        juce::ignoreUnused (T);
+        cfl::skin::faceplate (g, getLocalBounds().toFloat().reduced (2.0f), 5);
+        if (hot || at > 0.0f) { g.setColour (ember.withAlpha (0.6f)); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (3.5f), 3.0f, 1.2f); }
+        for (float sx : { 12.0f, (float) getWidth() - 12.0f }) for (float sy : { 10.0f, (float) getHeight() - 10.0f }) { g.setColour (juce::Colour (0xff050404)); g.fillEllipse (sx - 3.5f, sy - 3.5f, 7.0f, 7.0f); g.setColour (cfl::skin::etch (0.7f)); g.drawEllipse (sx - 3.5f, sy - 3.5f, 7.0f, 7.0f, 0.8f); }
         // ---- the match: a paper key when there is something to put out
         sk::gm::key (g, matchR, hot, over == kMatch);
         const juce::Point<float> tail (matchR.getX() + 22.0f, matchR.getBottom() - 14.0f), head (matchR.getX() + 50.0f, matchR.getY() + 36.0f);
@@ -105,7 +109,7 @@ public:
         for (const auto& s : stops)
         {
             const float x = x0 + (x1 - x0) * s.at; const bool lit = at > s.at || (s.at >= 1.0f && at >= 1.0f);
-            sk::gm::diamond (g, { x, y }, 5.5f, lit ? juce::Colour (0xffffe6b4) : juce::Colour (sk::gm::screenTheme().dim));
+            cfl::skin::jack (g, { x, y }, 9.0f, lit);
             const float w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), s.name) + 8.0f, tx = juce::jlimit (x0 - 5.0f, x1 + 5.0f - w, x - w * 0.5f);
             if (tx < free) continue;
             g.setColour (lit ? hotInk : P.ink); g.drawText (s.name, juce::Rectangle<float> (tx, y + 9.0f, w, 18.0f), juce::Justification::centred, false); free = tx + w;

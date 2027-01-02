@@ -27,7 +27,7 @@ namespace
             { "tide", "slow movement" }, { "hound", "follows the sound" }, { "bones", "dice and chaos" }, { "relics", "your hands" },
             { "candle", "burns down" }, { "morse", "sends a word" }, { "beads", "a rosary rhythm" }, { "vigil", "ducks on a key" },
             { "offering", "a mix and a tithe" }, { "static", "noise and crackle" }, { "stair", "climbs forever" }, { "echo", "a tape, if you wish" },
-            { "nave", "7.1 from any sound" }, { "gutter", "the tape stops" }, { "seize", "holds the beat" }, { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a test tone" }, { "runes", "eight steps" }, { "sigil", "a drawn wave" }, { "ember", "two envelopes" }, { "bell", "divides the pulse" }, { "shroud", "a clean VCA" }, { "gathering", "the mix" }, { "altar", "EQ and squeeze" }, { "scythe", "cuts the peaks" }, { "scorch", "three fires" }, { "labyrinth", "echo into reverb" }, { "mimic", "repeats in zones" }, { "canticle", "echo that sings" }, { "crypt", "a hiding place" }, { "sunder", "splits the sound" }, { "atten", "turns it down" }, { "invert", "turns it over" }
+            { "nave", "7.1 from any sound" }, { "gutter", "the tape stops" }, { "noise", "air over your sound" }, { "tone", "a note over it" }, { "seize", "holds the beat" }, { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a test tone" }, { "runes", "eight steps" }, { "sigil", "a drawn wave" }, { "ember", "two envelopes" }, { "bell", "divides the pulse" }, { "shroud", "a clean VCA" }, { "gathering", "the mix" }, { "altar", "EQ and squeeze" }, { "scythe", "cuts the peaks" }, { "scorch", "three fires" }, { "labyrinth", "echo into reverb" }, { "mimic", "repeats in zones" }, { "canticle", "echo that sings" }, { "crypt", "a hiding place" }, { "sunder", "splits the sound" }, { "atten", "turns it down" }, { "invert", "turns it over" }
         };
         auto it = m.find (t); return it == m.end() ? "" : it->second;
     }
@@ -52,7 +52,7 @@ namespace
     juce::String signed2 (float v) { return (v >= 0.0f ? "+" : "-") + juce::String (std::abs (v), 2); }
 
     // the grimoire look with Conflagration's fire. The patch lies on a dark table in both looks; the cards on it take the paper in Light.
-    void conflagrationPalette() { sk::rite::grimoirePalette (juce::Colour (0xffe8683f), juce::Colour (0xffff9a55)); }
+    void conflagrationPalette() { cfl::skin::setTheme(); sk::rite::grimoirePalette (juce::Colour (0xffc4341f), juce::Colour (0xffe8602f)); }
     const sk::rite::Palette& table() { return sk::rite::screenPal(); }
     juce::Colour well() { return juce::Colour (sk::gm::screenTheme().well); }
     // a signal's colour on a card: the pale ones a shade deeper on paper
@@ -61,11 +61,7 @@ namespace
     // the mark beside the title: a fuse with a spark
     void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
     {
-        g.setColour (c);
-        juce::Path p; p.startNewSubPath (r.getX(), r.getBottom()); p.cubicTo (r.getX() + r.getWidth() * 0.2f, r.getY() + r.getHeight() * 0.4f, r.getRight() - r.getWidth() * 0.5f, r.getBottom(), r.getRight() - 2.0f, r.getY() + 5.0f);
-        g.strokePath (p, juce::PathStrokeType (1.6f));
-        const auto s = juce::Point<float> (r.getRight() - 2.0f, r.getY() + 5.0f);
-        for (int i = 0; i < 4; ++i) { const float a = kPi * 0.5f * (float) i; g.drawLine (s.x + std::cos (a) * 2.0f, s.y + std::sin (a) * 2.0f, s.x + std::cos (a) * 5.0f, s.y + std::sin (a) * 5.0f, 1.2f); }
+        cfl::skin::sigil (g, r.getCentre().translated (0.0f, 1.0f), r.getWidth() * 0.52f, 0, c, 1.6f);
     }
 
     // ---- the families: a tint, a grain and a word for every kind of module (sources, control, shapers, time and space, mix and output)
@@ -78,7 +74,7 @@ namespace
             { "tide", Fam::Control }, { "hound", Fam::Control }, { "bones", Fam::Control }, { "relics", Fam::Control }, { "ember", Fam::Control }, { "sigil", Fam::Control },
             { "candle", Fam::Control }, { "morse", Fam::Control }, { "beads", Fam::Control }, { "bell", Fam::Control }, { "runes", Fam::Control }, { "atten", Fam::Control }, { "invert", Fam::Control },
             { "filter", Fam::Shape }, { "drive", Fam::Shape }, { "vigil", Fam::Shape }, { "altar", Fam::Shape }, { "scythe", Fam::Shape }, { "scorch", Fam::Shape }, { "sunder", Fam::Shape }, { "shroud", Fam::Shape },
-            { "echo", Fam::Time }, { "reverb", Fam::Time }, { "pitch", Fam::Time }, { "labyrinth", Fam::Time }, { "mimic", Fam::Time }, { "canticle", Fam::Time }, { "gutter", Fam::Time }, { "seize", Fam::Time }, { "crypt", Fam::Time },
+            { "echo", Fam::Time }, { "reverb", Fam::Time }, { "pitch", Fam::Time }, { "labyrinth", Fam::Time }, { "mimic", Fam::Time }, { "canticle", Fam::Time }, { "gutter", Fam::Time }, { "noise", Fam::Time }, { "tone", Fam::Time }, { "seize", Fam::Time }, { "crypt", Fam::Time },
             { "out", Fam::Mix }, { "nave", Fam::Mix }, { "offering", Fam::Mix }, { "return", Fam::Mix }, { "gathering", Fam::Mix }
         };
         auto it = m.find (t); return it == m.end() ? Fam::Shape : it->second;
@@ -110,7 +106,7 @@ namespace
         "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.\n\n"
         "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
         "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.\n\n"
-        "The window opens on the rack: the fire as one dial, then the effects in order. Set a dial in its middle and drag its outer ring to where the fire should take it. The + slot adds an effect; drag a card by its name to move it. Patch view shows the same patch with its cables.\n\nIn the patch view, Add a card opens the sidebar: drag a card into the patch. Under More: the matrix of every fuse and its amount, and Slots, which gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer). The presets are the starter patches. Hover anything to read what it does.";
+        "The window opens on the rack: the fire as one dial, then the effects in order. Set a dial in its middle and drag its outer ring to where the fire should take it. The + slot adds an effect, Noise and Tone lay a sound over your track, and a card moves by dragging its name; click the name to swap the effect. The die on a card or on the Fire tile rolls settings and keeps the cards; S solos; right-click a card to lock it or save its settings, and a dial to hand it to your host. The Fire tile also sets where the fire takes Mix and Output. Patch view shows the same patch with its cables.\n\nIn the patch view, Add a card opens the sidebar: drag a card into the patch. Under More: the matrix of every fuse and its amount, and Slots, which gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer). The presets are the starter patches. Hover anything to read what it does.";
 }
 
 //==============================================================================
@@ -1541,7 +1537,7 @@ void PatchCanvas::dialMenu (int id, int k, juce::Point<int> screen)
     const bool hot = m->hotShown (k) >= 0.0f, stays = graph.staysPut (id, k), own = graph.hotPlace (id, k) >= 0.0f || stays || cv != 0;
     juce::PopupMenu menu; menu.setLookAndFeel (&lnf);
     menu.addSectionHeader (juce::String (in->title) + " . " + pd.name);
-    if (! kindle) menu.addItem (7, "Kindle: set where the fire takes it");
+    if (! kindle && isVisible()) menu.addItem (7, "Kindle: set where the fire takes it");
     menu.addItem (1, "Curve: even", hot && pd.names == nullptr, cv == 0);
     menu.addItem (2, "Curve: late (holds back, then rushes)", hot, cv == 1);
     menu.addItem (3, "Curve: early (rushes, then settles)", hot, cv == 2);
@@ -1549,12 +1545,22 @@ void PatchCanvas::dialMenu (int id, int k, juce::Point<int> screen)
     menu.addSeparator();
     menu.addItem (5, "Stays put: the fire leaves it", true, stays);
     menu.addItem (6, "Back to the usual", own);
+    lastM = id; lastK = k;                                   // (More, Slots gives this one too)
+    juce::PopupMenu hostMenu;
+    for (int q = 0; q < kSlots; ++q)
+    {
+        juce::String label = "Slot " + juce::String (q + 1);
+        if (graph.slotModule (q) >= 0 && info (graph.slotModule (q)) != nullptr) label += "   (now " + juce::String (info (graph.slotModule (q))->title) + " . " + info (graph.slotModule (q))->params[(size_t) graph.slotParam (q)].name + ")";
+        hostMenu.addItem (200 + q, label, true, graph.slotModule (q) == id && graph.slotParam (q) == k);
+    }
+    menu.addSeparator(); menu.addSubMenu ("Automate from your host", hostMenu);
     juce::Component::SafePointer<PatchCanvas> self (this);
     const std::string type = in->type;
     menu.showMenuAsync (menuOptions().withTargetScreenArea (juce::Rectangle<int> (screen.x, screen.y, 1, 1)), [self, id, k, type, stays] (int r)
     {
         if (self == nullptr || r <= 0 || self->info (id) == nullptr || self->info (id)->type != type) return;
         auto& gr = self->graph;
+        if (r >= 200) { gr.assignSlot (r - 200, id, k); self->say ("Slot " + juce::String (r - 199) + " now moves that dial. Automate it in your host."); self->repaint(); return; }
         if (r == 7) self->setKindle (true);
         else if (r <= 3) gr.setHotCurve (id, k, r - 1);
         else if (r == 4) gr.swapHot (id, k);
@@ -2257,6 +2263,18 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     viewHost.setFireValue = [this] (float v) { if (auto* q = proc.state->getParameter ("fire")) q->setValueNotifyingHost (v); };
     viewHost.fireGesture = [this] (bool begin) { if (auto* q = proc.state->getParameter ("fire")) { if (begin) q->beginChangeGesture(); else q->endChangeGesture(); } };
     viewHost.dialMenu = [this] (int id, int k, juce::Point<int> s) { canvas.openDialMenu (id, k, s); };
+    viewHost.isLocked = [this] (int id) { return canvas.isLocked (id); };
+    viewHost.toggleLock = [this] (int id) { canvas.refreshNow(); canvas.toggleLock (id); };
+    viewHost.cardFolder = [this] { return proc.userPresetFolder().getChildFile ("Cards"); };
+    viewHost.askName = [this] (const juce::String& title, std::function<void (juce::String)> done)
+    {
+        auto* w = new juce::AlertWindow (title, "Name it. It is kept for this effect, whichever project you open.", juce::MessageBoxIconType::NoIcon, this);
+        w->setLookAndFeel (&lnf); w->addTextEditor ("name", {});
+        w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey)); w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        struct Done : juce::ModalComponentManager::Callback { std::function<void (int)> f; void modalStateFinished (int r) override { if (f) f (r); } };
+        auto* cb = new Done(); cb->f = [w, done] (int r) { if (r == 1) done (w->getTextEditorContents ("name")); };
+        w->enterModalState (true, cb, true);
+    };
     timingView = std::make_unique<TimingPanel> (p.engineForUi().graph(), viewHost);
     rackView = std::make_unique<RackPanel> (p.engineForUi().graph(), viewHost);
     addChildComponent (*timingView); addChildComponent (*rackView);
@@ -2476,6 +2494,26 @@ void ConflagrationEditor::endDrag (const std::string& type, juce::Point<int> scr
     ghost.setVisible (false);
     const auto local = canvas.getLocalPoint (nullptr, screen);
     if (canvas.getLocalBounds().contains (local)) canvas.dropModule (type, local);
+}
+
+// the window itself: the black panel on its red cloth, and the name in thin letters set wide apart
+void ConflagrationEditor::paint (juce::Graphics& g)
+{
+    const float w = (float) getWidth(), h = (float) getHeight();
+    sk::gm::ground (g, getWidth(), getHeight(), 2, [w, h] (juce::Graphics& q) { cfl::skin::ground (q, w, h); });
+    const juce::Point<float> c (39.0f, 31.0f);
+    g.setColour (cfl::skin::etch (0.8f)); g.drawEllipse (c.x - 19.0f, c.y - 19.0f, 38.0f, 38.0f, 1.2f);
+    g.setColour (cfl::skin::etch (0.35f)); g.drawEllipse (c.x - 23.0f, c.y - 23.0f, 46.0f, 46.0f, 1.0f);
+    drawMark (g, juce::Rectangle<float> (24.0f, 24.0f).withCentre (c), cfl::skin::bone());
+    brand::mark (brand::logo, { 16.0f, 10.0f, 46.0f, 42.0f });
+    brand::mark (brand::name, {});
+    brand::mark (brand::versionTag, {});
+    g.setColour (cfl::skin::bone()); g.setFont (sk::gm::book (21.0f).withExtraKerningFactor (0.24f));
+    g.drawText ("CONFLAGRATION", juce::Rectangle<float> (72.0f, 12.0f, 300.0f, 30.0f), juce::Justification::centredLeft, false);
+    g.setColour (cfl::skin::etch()); g.setFont (sk::gm::italic (10.5f)); g.drawText ("a fire you patch", juce::Rectangle<float> (75.0f, 40.0f, 240.0f, 13.0f), juce::Justification::centredLeft, false);
+    g.setColour (cfl::skin::etch (0.4f)); g.fillRect (18.0f, 58.0f, w - 36.0f, 1.0f); g.fillRect (18.0f, h - 38.0f, w - 36.0f, 1.0f);
+    juce::String left, right; footer (left, right);
+    sk::gm::footer (g, w, h - 20.0f, right);
 }
 
 void ConflagrationEditor::status (juce::String&) {}                                     // (the strip says it)

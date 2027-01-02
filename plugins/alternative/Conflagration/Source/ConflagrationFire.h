@@ -36,6 +36,8 @@ namespace cfl::fire
             { "beads",     { { "prayers", 0.90f, 1 } } },
             { "atten",     { { "amount", 0.90f, 1 } } },
             { "gutter",    { { "pull", 1.0f, 1 } } },
+            { "noise",     { { "level", 0.62f, 1 }, { "colour", 0.85f, 1 } } },
+            { "tone",      { { "level", 0.55f, 1 }, { "pitch", 0.85f, 1 } } },
             { "seize",     { { "hold", 0.75f, 0 }, { "shorten", 0.9f, 1 } } },
         };
         static const std::vector<Hot> none;

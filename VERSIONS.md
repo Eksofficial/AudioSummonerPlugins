@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.18.0 |
 | | | Thud | 1.19.0 |
 | | | Throng (retired) | 1.3.1 |
-| | | Conflagration | 0.26.0 |
+| | | Conflagration | 0.27.0 |
 | | | Sanctum (retired) | 0.16.0 |
 | | | Sanctum2 | 2.2.0 |
 | | | Gurdy (retired) | 0.8.0 |
@@ -168,6 +168,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Conflagration 0.27.0 (2027-01-02): card tools and a new face
+- **Cards:** click a name to swap the effect, a die for that card's settings, **S** to solo, and on right-click: lock, back to usual, save and load the effect's settings.
+- **Noise** and **Tone**: two new cards that lay a riser over your track; silent at rest.
+- **Dice** on the Fire tile: new settings and fire places on every unlocked card; the chain stays.
+- **From the rack:** "Automate from your host" on a dial's right-click, and two bars for where the fire takes Mix and Output.
+- **Look:** a scratched black panel in a red surround, engraved rings, element sigils, a ringed pentagram with a ram behind the fire (drawn in code). Light stays parchment. Test `t_rack.cpp`.
+
 ### Conflagration 0.26.0 (2027-01-02): motion modes, every preset one line
 - **Drive:** Sequencer (strike, from the next bar), Gate (hold a length; it burns while held), LFO (8 bars to 1/16, five shapes), Follower (sensitivity, attack, release) and Macro. LFO and Follower move between the Fire dial and Reach, and let tails ring.
 - "Start at once" and "Hold to burn" are now the Gate. Five new host settings.

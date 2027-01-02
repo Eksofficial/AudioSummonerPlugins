@@ -168,3 +168,8 @@ What the window opens on (`RackPanel` in `ConflagrationViews.h`; patch view is a
 - **Motion** (`ConflagrationMotion.h`, `tests/t_motion.cpp`): parameters 22 to 31. Sequencer and Gate are the match (`setWays`); LFO and Follower set the fire each sample. Not built: sidechain (no kit bus), a drawn step sequencer (Transit's Sequencer is a trigger mode).
 - **One line** (`ConflagrationLines.h`): 32 presets rebuilt. "One line" allows a sound card at the head (Siren, Static, Stair) and a "key" input that only listens. The older books still hold the replaced versions, unused: edit `ConflagrationLines.h` for those numbers.
 - `chain::read` also backs the rack: all 112 presets can be rearranged there.
+
+## 0.27.0 (2027-01-02): card tools, Noise and Tone, the new face
+- **Rack** (`ConflagrationViews.h`): swap is `chain::replace`; dice is `ConflagrationDice.h` (leaves levels, Pull, Hold, Freeze); saved settings are card text under the presets folder, `Cards/<type>/<name>.card`, loaded by `Graph::applyCard`. Solo switches the other cards off and back, and is not saved as a solo: a session saved while soloed keeps them off.
+- **Noise, Tone** (`ConflagrationLayer.h`): pass the input through and add to it; usual fire places raise Level and Colour or Pitch.
+- **Look** (`ConflagrationSkin.h`): after two photographs of a hardware panel the user sent, with our own art. The window uses `summoner_grimoire_keep` and sets its own dark theme (`skin::setTheme`); the editor paints its own header. No other plugin is touched.

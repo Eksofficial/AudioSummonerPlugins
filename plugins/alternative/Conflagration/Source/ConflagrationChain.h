@@ -102,6 +102,21 @@ namespace cfl::chain
         return true;
     }
 
+    // another effect in this one's place (straight chains; the card that makes the sound at the head stays)
+    inline int replace (Graph& g, int id, const char* type)
+    {
+        Graph::OneStep step (g); Graph::Batch batched (g);
+        Chain c = read (g);
+        const auto it = std::find (c.ids.begin(), c.ids.end(), id);
+        if (! c.serial || it == c.ids.end() || it - c.ids.begin() < lead (c)) return -1;
+        auto module = makeModule (type); if (module == nullptr) return -1;
+        const size_t at = (size_t) (it - c.ids.begin());
+        float x = 0.0f, y = 0.0f; g.getPos (id, x, y);
+        g.remove (id); const int made = g.add (std::move (module)); if (made < 0) return -1;
+        c.ids[at] = made; wire (g, c);
+        return made;
+    }
+
     inline bool move (Graph& g, int id, int to)
     {
         Graph::OneStep step (g); Graph::Batch batched (g);

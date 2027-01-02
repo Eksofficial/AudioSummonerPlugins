@@ -94,6 +94,7 @@ public:
     bool kindling() const { return kindle; }
     void fireEdited() { relevel(); }
     void openDialMenu (int id, int k, juce::Point<int> screen) { refreshInfo(); dialMenu (id, k, screen); }
+    void refreshNow() { refreshInfo(); }
     std::function<void()> kindleChanged;
     std::function<float (int)> restOf;                        // a host parameter as it is set (Mix, Output)
     int moduleCount() const { return graph.moduleCount(); }
@@ -294,6 +295,7 @@ public:
     explicit ConflagrationEditor (ConflagrationProcessor& p);
     ~ConflagrationEditor() override;
     void resized() override;
+    void paint (juce::Graphics& g) override;
 
 private:
     void status (juce::String& s) override;

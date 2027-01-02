@@ -555,6 +555,27 @@ namespace cfl
             { NoMark quiet (*this); for (const auto& h : hots) setHotPlace (id, h.first, h.second); for (const auto& c : curves) setHotCurve (id, c.first, c.second); for (int k : stays) setStaysPut (id, k, true); if (wa >= 0.0f) setTiming (id, wa, wb); }
             return id;
         }
+        // the dials and fire places of a saved card of the same type, onto this one (its cables and place stay)
+        bool applyCard (int id, const std::string& text)
+        {
+            if (! valid (id) || text.rfind ("CFLM1", 0) != 0) return false;
+            std::istringstream in (text); std::string line; std::getline (in, line);
+            std::vector<float> pv; std::vector<std::pair<int, float>> hots; std::vector<std::pair<int, int>> curves; std::vector<int> stays; bool mine = false;
+            while (std::getline (in, line))
+            {
+                std::istringstream ls (line); std::string tag; ls >> tag;
+                if (tag == "m") { int i; std::string type; float x, y, v; ls >> i >> type >> x >> y; mine = type == slots[(size_t) id].m->type(); while (ls >> v) pv.push_back (v); }
+                else if (tag == "h") { int i, k; float to; if (ls >> i >> k >> to) hots.push_back ({ k, to }); }
+                else if (tag == "hc") { int i, k, c; if (ls >> i >> k >> c) curves.push_back ({ k, c }); }
+                else if (tag == "hs") { int i, k; if (ls >> i >> k) stays.push_back (k); }
+            }
+            if (! mine) return false;
+            OneStep step (*this); mark(); Batch batched (*this); NoMark quiet (*this);
+            auto& m = *slots[(size_t) id].m;
+            for (int k = 0; k < m.paramCount(); ++k) { usualHot (id, k); if (k < (int) pv.size()) m.setParam (k, pv[(size_t) k]); }
+            for (const auto& h : hots) setHotPlace (id, h.first, h.second); for (const auto& c : curves) setHotCurve (id, c.first, c.second); for (int k : stays) setStaysPut (id, k, true);
+            return true;
+        }
         int duplicate (int id, const Factory& make) { return pasteCard (cardText (id), make, 36.0f, 36.0f); }
 
         // false (and the patch untouched) if the text is not a patch

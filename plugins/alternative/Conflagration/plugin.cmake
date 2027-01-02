@@ -18,6 +18,9 @@ summoner_add_plugin(Conflagration Cflg "Fx|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationChain.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationLines.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationMotion.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationLayer.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationDice.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationSkin.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationViews.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationStarters.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationFire.h
@@ -30,4 +33,4 @@ summoner_add_plugin(Conflagration Cflg "Fx|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationMatchUI.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationFlame.h
 )
-summoner_grimoire(Conflagration)
+summoner_grimoire_keep(Conflagration)

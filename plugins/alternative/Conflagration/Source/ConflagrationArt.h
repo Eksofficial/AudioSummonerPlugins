@@ -227,6 +227,16 @@ namespace cfl
             }
             juce::Path a; a.addEllipse (cx - rx, cy - ry, rx * 2.0f, ry * 2.0f); line (a, P.line, false);
         }
+        else if (type == "noise")
+        {
+            for (int i = 0; i < 40; ++i) { const float t = (float) i / 39.0f, a = std::sin ((float) i * 12.9898f) * 43758.5453f, n = (a - std::floor (a)) * 2.0f - 1.0f; g.setColour (i % 3 == 0 ? P.accent2 : P.accent); g.fillRect (x + 8.0f + (w - 16.0f) * t, cy - std::abs (n) * h * 0.34f * (0.25f + 0.75f * t), 1.5f, std::abs (n) * h * 0.68f * (0.25f + 0.75f * t) + 1.0f); }
+        }
+        else if (type == "tone")
+        {
+            juce::Path p; const int n = 80;
+            for (int i = 0; i <= n; ++i) { const float t = (float) i / (float) n, px = x + 6 + (w - 12) * t, py = cy - h * 0.3f * std::sin (sk::rite::kTwoPi * (0.8f * t + 2.6f * t * t)); if (i == 0) p.startNewSubPath (px, py); else p.lineTo (px, py); }
+            line (p, P.accent, true);
+        }
         else if (type == "gutter")
         {
             juce::Path a; a.startNewSubPath (x + 8, cy - h * 0.3f); a.cubicTo (cx, cy - h * 0.3f, cx + w * 0.2f, cy, x + w - 10, cy + h * 0.32f); line (a, P.accent, true);
