@@ -55,7 +55,7 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
 
-    static constexpr int kW = 380, kH = 400;
+    static constexpr int kW = 380, kH = 448;   // the shape of the suite's tall window; drawn 560 wide (createEditor)
 
 private:
     void timerCallback() override;

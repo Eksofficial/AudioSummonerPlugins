@@ -1311,6 +1311,8 @@ namespace sk::rite
     {
     public:
         static constexpr int kW = 560, kH = 612;
+        // a window that gives no size of its own opens at the suite's tall size (as SkRite2.h), its stage lowered into the extra height
+        static constexpr int kTallH = 660, kTallDrop = 18, kTallButtonsY = 530;
         static inline const juce::Rectangle<int> stageRect { 20, 70, 520, 420 };
 
         Editor (SkProcessorBase& p, Spec s) : proc (p), spec (std::move (s)), chip (p), tips (this, 600)
@@ -1338,6 +1340,7 @@ namespace sk::rite
             about.text = spec.about;
             drawer.close.onClick = [this] { drawer.setVisible (false); };
             if (spec.w > 0 && spec.h > 0) { W = spec.w; H = spec.h; stageR = { 20, 70, W - 40, H - 192 }; }
+            else { H = kTallH; stageR = stageRect.translated (0, kTallDrop); tall = true; }
             setSize (W, H);
             startTimerHz (10);
         }
@@ -1357,7 +1360,7 @@ namespace sk::rite
             claimMain (param);
             nodes.push_back (std::make_unique<Node> (proc, param, label));
             addAndMakeVisible (*nodes.back());
-            const auto pt = onCircle ({ stageRect.getX() + Stage::kCx, stageRect.getY() + Stage::kCy }, radius, degrees * kPi / 180.0f);
+            const auto pt = onCircle ({ stageR.getX() + Stage::kCx, stageR.getY() + Stage::kCy }, radius, degrees * kPi / 180.0f);
             nodes.back()->setBounds ((int) pt.x - 42, (int) pt.y - 33, 84, 84);
             return nodes.back().get();
         }
@@ -1484,7 +1487,7 @@ namespace sk::rite
             // the buttons keep clear of the drag chip: narrower when there is not room for 150 each
             const int nb = (int) buttons.size();
             const int room = (dragSet != nullptr ? W - 18 - 214 - 10 : W - 18) - 18;
-            const int by = stageR.getBottom() + 10;
+            const int by = tall ? kTallButtonsY : stageR.getBottom() + 10;
             int fixedW = 0, nFree = 0;
             for (auto& b : buttons) { if (b->wantW > 0) fixedW += b->wantW; else ++nFree; }
             const int bw = nb > 0 ? juce::jlimit (60, dragSet != nullptr ? 150 : 200, (room - 8 * (nb - 1) - fixedW) / juce::jmax (1, nFree)) : 150;   // with no drag chip the buttons fill more of the row (up to 200 each)
@@ -1499,7 +1502,7 @@ namespace sk::rite
         {
             if (spec.rings)
             {
-                const juce::Point<float> c (280.0f, 269.6f);
+                const juce::Point<float> c (280.0f, 269.6f + (float) (stageR.getY() - stageRect.getY()));
                 g.setColour (sk::gm::gold (0.34f)); g.drawEllipse (c.x - 228.7f, c.y - 228.7f, 457.4f, 457.4f, 1.0f);
                 g.setColour (sk::gm::gold (0.20f)); g.drawEllipse (c.x - 246.0f, c.y - 246.0f, 492.0f, 492.0f, 1.0f);
             }
@@ -1659,6 +1662,7 @@ namespace sk::rite
         SkProcessorBase& proc;
         int W = kW, H = kH;                                          // this window's size (kW x kH unless Spec asks for a wider one)
         juce::Rectangle<int> stageR = stageRect;
+        bool tall = false;
 
         std::vector<std::unique_ptr<Node>> nodes;
         std::vector<std::unique_ptr<RiteButton>> buttons;

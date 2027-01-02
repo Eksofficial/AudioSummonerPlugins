@@ -32,20 +32,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.37.2 | Lich | 4.1.0 |
 | Siegecraft | 2.18.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.16.0 |
-| Hearth | 1.5.1 | Mimic | 1.17.1 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.19.0 |
+| Incant | 1.3.1 | Gnomicide | 1.17.0 |
+| Hearth | 1.5.1 | Mimic | 1.18.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.20.0 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.16.1 |
+|  |  | GoblinGate | 1.17.0 |
 |  |  | Bramble (retired) | 1.11.1 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.17.1 |
-| Legion | 3.8.0 | Corruption | 1.19.3 |
-| Inferno | 1.6.0 | Congregation | 1.18.3 |
-| Liturgy | 1.22.0 | Ono | 2.1.0 |
-| Harbinger (retired) | 1.24.3 | Grindstone | 1.19.4 |
+|  |  | SirLongbody | 1.18.0 |
+| Legion | 3.8.0 | Corruption | 1.20.0 |
+| Inferno | 1.6.0 | Congregation | 1.19.0 |
+| Liturgy | 1.22.0 | Ono | 2.2.0 |
+| Harbinger (retired) | 1.24.3 | Grindstone | 1.20.0 |
 | | | Tongues (retired) | 1.17.1 |
-| | | Ouroboros | 1.22.4 |
+| | | Ouroboros | 1.23.0 |
 | | | Farcall | 4.1.0 |
 | | | Changeling (retired) | 1.17.1 |
 | | | Wayfarer | 1.15.1 |
@@ -60,12 +60,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.10.0 |
 | | | Coven | 1.12.0 |
 | | | Masquerade (retired) | 2.5.1 |
-| | | Aether | 1.24.4 |
+| | | Aether | 1.25.0 |
 | | | Reaver | 2.6.0 |
 | | | Revenant | 2.9.0 |
-| | | Slumber | 1.0.0 |
+| | | Slumber | 1.1.0 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.11.0 |
+| | | Leyline | 1.12.0 |
 | | | Hallmark (retired) | 1.7.3 |
 | | | BellOfSilence (retired) | 1.8.1 |
 | | | Aeolus | 1.5.3 |
@@ -80,7 +80,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 2.0.0 |
 | | |  |  |
 | | | Atlas | 1.31.0 |
-| | | Cataclysm | 3.1.0 |
+| | | Cataclysm | 3.2.0 |
 | | | Orbit | 1.6.1 |
 | | | Biome | 2.8.0 |
 | | | Colosseum | 0.2.0 |
@@ -88,8 +88,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hailstone (retired) | 0.1.1 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.8.1 |
-| | | Horizon | 1.7.1 |
-| | | Reach | 2.0.0 |
+| | | Horizon | 1.8.0 |
+| | | Reach | 2.1.0 |
 | | | Delve (retired) | 1.4.0 |
 | | | Prism | 4.4.0 |
 | | | Vane | 1.29.0 |
@@ -133,7 +133,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Apothecary | 1.13.0 | | |
 | Masonry | 1.29.1 | | |
 | Hollow | 1.28.0 | | |
-| Pan71 | 1.15.0 | Sieve | 1.15.0 |
+| Pan71 | 1.15.0 | Sieve | 1.16.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.7.0 | | |
 | | | Acolyte | 0.3.3 |
@@ -176,6 +176,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+
+### Bonecrawl 1.20.0, Gnomicide 1.17.0, GoblinGate 1.17.0, Leyline 1.12.0, Mimic 1.18.0, Sieve 1.16.0, SirLongbody 1.18.0, Slumber 1.1.0, Cataclysm 3.2.0, Aether 1.25.0, Congregation 1.19.0, Corruption 1.20.0, Grindstone 1.20.0, Ono 2.2.0, Ouroboros 1.23.0, Horizon 1.8.0, Reach 2.1.0 (2027-01-02): one tall window size
+- These windows now open at 644 x 759, the size of Blinkstep, Tank and the other newest ones. No sound, preset or parameter changes.
+- **Cantrips** (kit, `SkCantrip.h`): the pixel scene is drawn 7/6 as large; the controls run the full width under it with the big button centred below. The window now resizes smoothly instead of in half steps, so the pixels are no longer all exactly the same width.
+- **Rites** (kit, `SkRite.h`): the stage sits a little lower and the buttons and status line use the extra 48 px.
+- **Cataclysm**: drawn 560 wide instead of 380, with the dial and the bar spread over the extra height.
+
 ### Anvil 1.24.0, Vane 1.29.0, Chisel 1.32.0, Chantry 2 2.4.0, Nimbus 1.28.0, Prism 4.4.0 (2027-01-01): drag on the picture, A and B, your own presets
 - **Your own presets**: the preset list of these windows has Save as new preset, Save over and Delete.
 - **A and B**: two settings to compare, at the bottom. A click switches; a right-click copies the one you hear to the other.

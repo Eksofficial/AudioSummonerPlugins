@@ -8,7 +8,7 @@ namespace gm = sk::gm;
 namespace
 {
     constexpr float kPi = juce::MathConstants<float>::pi;
-    const juce::Point<float> kDial { 190.0f, 158.0f };   // the dial's middle, in the window
+    const juce::Point<float> kDial { 190.0f, 174.0f };   // the dial's middle, in the window
 
     void cataclysmPalette() { sk::rite::grimoirePalette (juce::Colour (0xffe8742a), juce::Colour (0xffff9a50)); }
 
@@ -34,7 +34,18 @@ namespace
 juce::AudioProcessorEditor* CataclysmTraits::createEditor (sk::SkProcessorBase& p)
 {
     cataclysmPalette();
-    return sk::rite::makeEditor<CataclysmEditor> (static_cast<CataclysmProcessor&> (p));
+    // the editor is drawn at 380 wide and shown 560 wide, the suite's tall window (vectors: it stays sharp)
+    struct Sized : juce::Component
+    {
+        explicit Sized (CataclysmProcessor& proc) : editor (proc)
+        {
+            setSize (560, 660);
+            addAndMakeVisible (editor);
+            editor.setTransform (juce::AffineTransform::scale (560.0f / (float) CataclysmEditor::kW));
+        }
+        CataclysmEditor editor;
+    };
+    return sk::rite::makeEditor<Sized> (static_cast<CataclysmProcessor&> (p));
 }
 
 //==============================================================================
@@ -267,11 +278,11 @@ void CataclysmEditor::resized()
     bypass.setBounds (kW - 18 - 28 - 6 - 28 - 6 - 66, 16, 66, 28);
     help.setBounds (kW - 18 - 28 - 6 - 28, 16, 28, 28);
     gear.setBounds (kW - 18 - 28, 16, 28, 28);
-    bar.setBounds (20, 284, kW - 40, 82);
-    useNew.setBounds (kW / 2 - 85, 320, 170, 32);
-    key.setBounds (kW - 18 - 78, 371, 78, 24);
+    bar.setBounds (20, 316, kW - 40, 82);
+    useNew.setBounds (kW / 2 - 85, 352, 170, 32);
+    key.setBounds (kW - 18 - 78, 419, 78, 24);
 
-    const auto sheet = juce::Rectangle<int> (14, 62, kW - 28, 306);
+    const auto sheet = juce::Rectangle<int> (14, 62, kW - 28, 354);
     settings.setBounds (sheet); about.setBounds (sheet);
     int y = 48;
     const bool was2x = isClassic() || (bool) proc.state->state.getProperty (CataclysmTraits::from2x(), false);
@@ -309,7 +320,7 @@ void CataclysmEditor::paint (juce::Graphics& g)
     brand::mark (brand::logo, { 16.0f, 10.0f, 42.0f, 40.0f }); brand::mark (brand::name, {}); brand::mark (brand::versionTag, {});
     gm::rule (g, 18.0f, (float) kW - 18.0f, 57.5f, 0.42f, 0.0f);
     g.setColour (P.ink); g.setFont (gm::book (20.0f));
-    g.drawText (classicShown ? "Amount" : "Heavier", juce::Rectangle<float> (120.0f, 252.0f, 140.0f, 26.0f), juce::Justification::centred, false);
+    g.drawText (classicShown ? "Amount" : "Heavier", juce::Rectangle<float> (120.0f, 268.0f, 140.0f, 26.0f), juce::Justification::centred, false);
     static const char* modes[4] = { "Stereo", "Binaural", "5.1", "7.1" };
-    gm::footer (g, (float) kW, 383.0f, key.isVisible() ? juce::String() : juce::String (modes[juce::jlimit (0, 3, proc.getOutputMode())]));
+    gm::footer (g, (float) kW, 431.0f, key.isVisible() ? juce::String() : juce::String (modes[juce::jlimit (0, 3, proc.getOutputMode())]));
 }
