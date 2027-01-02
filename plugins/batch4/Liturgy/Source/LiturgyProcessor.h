@@ -19,11 +19,13 @@ struct LiturgyTraits
     // a session saved before 1.20 has no Singer: it opens with the original one, whatever preset this instance had before
     static void upgradeState (juce::ValueTree& state)
     {
-        for (const char* id : { "singer", "singerSize" })
+        // ... and one saved before 1.22 opens with the wavetable voice, the note scales and the finishing tools off
+        for (int i = ltg::pSinger; i < ltg::kNumParams; ++i)
         {
+            const char* id = ltg::kParams[i].id;
             if (state.getChildWithProperty ("id", id).isValid()) continue;
             juce::ValueTree p ("PARAM");
-            p.setProperty ("id", id, nullptr); p.setProperty ("value", 0.0, nullptr);
+            p.setProperty ("id", id, nullptr); p.setProperty ("value", (double) ltg::kParams[i].def, nullptr);
             state.appendChild (p, nullptr);
         }
     }

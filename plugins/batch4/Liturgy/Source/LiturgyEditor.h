@@ -99,6 +99,25 @@ private:
 };
 
 //==============================================================================
+// 1.22: twelve note keys, C to B. A lit key is a note your voice may be tuned to. Pressing one takes the notes that are lit now
+// into Tune To "Own Notes" and flips that key.
+class LiturgyKeys : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+{
+public:
+    explicit LiturgyKeys (sk::SkProcessorBase& p);
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+private:
+    void timerCallback() override;
+    unsigned lit() const;
+    juce::Rectangle<float> key (int note) const;
+    void set (int param, float value);
+
+    sk::SkProcessorBase& proc;
+    unsigned shown = 0xffffffffu;
+};
+
+//==============================================================================
 class LiturgyEditor : public sk::ui::Editor
 {
 public:
@@ -108,4 +127,6 @@ private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 
     LiturgyMap map;
+    juce::Button* pageKey = nullptr;
+    bool tunePage = false;
 };

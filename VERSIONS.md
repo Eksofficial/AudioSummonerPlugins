@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.17.1 |
 | Legion | 3.8.0 | Corruption | 1.19.3 |
 | Inferno | 1.6.0 | Congregation | 1.18.3 |
-| Liturgy | 1.21.0 | Ono | 2.1.0 |
+| Liturgy | 1.22.0 | Ono | 2.1.0 |
 | Harbinger (retired) | 1.24.3 | Grindstone | 1.19.4 |
 | | | Tongues (retired) | 1.17.1 |
 | | | Ouroboros | 1.22.4 |
@@ -154,6 +154,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2027-01-02): new, the sound engine only: two oscillators, ladder filter, envelope, LFO, high-pass and patch jacks. No window and no build yet.
 
 ## Shade
+
+### Liturgy 1.22.0 (2027-01-02): a wavetable voice, real scales and finishing tools
+- **Tune To:** your voice can snap to Chromatic, Major, Minor, Harmonic Minor, Dorian, Phrygian, the two pentatonics or Blues on the Root, or to twelve keys of your own (**Own Notes**). **As Scale** is the old behaviour. The choir, cant and drones keep to Root and Scale.
+- **Wavetable voice:** **Wave** rebuilds your voice from single-cycle waves at the tuned note, with your vowels, and your consonants between them. Six tables (Buzz, Square, Pulse, Glass, Organ, Bell), **Position** and **FM**. No added latency, no MIDI.
+- **Motion and finishing:** Vibrato and its rate, Widen, Low Cut, High Cut, De-ess and Clean Gate.
+- A second row of cards, on the **TUNE & WAVE** key on the plate.
+- **100 presets:** 52 new, and the older ones (all but **Ancient Core**) reworked with the new tools and trimmed to an even level, so they sound different from 1.21.
+- The new controls are off by default: the defaults and Ancient Core are bit-identical (the engine was checked on all 48 old presets before they were reworked), and older sessions open with them off. Reach is unchanged.
 
 ### Shade 0.1.1 (2027-01-01): MIDI files drop in
 - Drop (or LOAD) a MIDI file: notes with their pitch bend and CC11, chords, drums (channel 10), or the movement MIDI Shade writes. The keys and GHOST play it; drag it out again quantized or tuned.
