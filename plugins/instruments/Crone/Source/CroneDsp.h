@@ -329,10 +329,10 @@ namespace crone
             jack.fill (0.0);
             held = 0; lfoPhase = 0.0; highPassState = 0.0; dcIn = dcOut = 0.0;
             pitch = target = 60.0; started = false; velocity = 0.0; wheel = 0.0; bend = 0.0;
-            patchedGate = false; amp = 0.0; cutoffSmooth = p.cutoff;
+            patchedGate = false; amp = 0.0; snap = true; synced = false;
             driftNow.fill (0.0); driftTo.fill (0.0); driftCount = 0;
             chance.seed (seedValue * 69069u + 5u);
-            downCount = poolCount = 0; arpWas = false; arpNote = -1; arpStep = -1; arpPos = 0.0;
+            downCount = poolCount = 0; arpWas = false; arpNote = -1; arpStep = noStep; arpPos = 0.0; arpCount = 0;
         }
 
         // ---- keys -------------------------------------------------------------
@@ -350,7 +350,7 @@ namespace crone
             if (fresh) poolCount = 0;
             take (pool, poolCount, note);
             add (pool, poolCount, note);
-            if (wasEmpty) { arpPos = 0.0; arpStep = -1; }   // the first step sounds now
+            if (wasEmpty) startArp();
         }
 
         void noteOff (int note)
@@ -371,17 +371,27 @@ namespace crone
         // ---- audio ------------------------------------------------------------
         void render (float* out, int n)
         {
-            for (int i = 0; i < n; ++i)
-            {
-                for (int o = 0; o < over; ++o) down.push (tick());
-                double x = over == 2 ? down.read() : jack[numOutsInternal - 1];
-                // block DC from the pulse waves, then round off anything over
-                const double r = 1.0 - 2.0 * 3.14159265358979323846 * 5.0 / host;
-                const double y = x - dcIn + r * dcOut;
-                dcIn = x; dcOut = y;
-                out[i] = (float) softClip (y);
-            }
+            for (int i = 0; i < n; ++i) out[i] = (float) sample();
         }
+
+        double sample()
+        {
+            for (int o = 0; o < over; ++o) down.push (tick());
+            const double x = over == 2 ? down.read() : jack[numOutsInternal - 1];
+            // block DC from the pulse waves, then round off anything over
+            const double r = 1.0 - 2.0 * 3.14159265358979323846 * 5.0 / host;
+            const double y = x - dcIn + r * dcOut;
+            dcIn = x; dcOut = y;
+            return softClip (y);
+        }
+
+        // lock the arpeggiator to a song position (in beats); call every block while the host plays
+        void syncArp (double beats)
+        {
+            arpPos = beats * std::max (0.25, (double) p.arpRate);
+            synced = true;
+        }
+        void freeArp() { synced = false; }
 
         // what the envelope and LFO are doing, for lights on the panel
         double envelopeLevel() const { return env.level; }
@@ -448,7 +458,13 @@ namespace crone
                 if (p.arp) add (pool, poolCount, keysDown[(size_t) i]);
                 else keyOn (keysDown[(size_t) i]);
             }
-            arpPos = 0.0; arpStep = -1;
+            startArp();
+        }
+
+        void startArp()     // free running, the first step sounds now
+        {
+            if (! synced) arpPos = 0.0;
+            arpStep = noStep; arpCount = 0;
         }
 
         // the note for step number `step` of the pattern over the pool
@@ -486,15 +502,16 @@ namespace crone
                 }
             if (poolCount == 0) { hush(); return; }
 
-            const long step = (long) arpPos;
-            if (step != arpStep)
+            const long step = (long) std::floor (arpPos);
+            const double into = arpPos - (double) step;
+            const double gate = std::min (0.97, std::max (0.05, (double) p.arpGate));
+            if (step > arpStep || step < arpStep - 1)   // (a host's small correction backwards is no new step)
             {
                 arpStep = step;
                 hush();
-                arpNote = arpPick (step);
-                keyOn (arpNote);
+                if (into < gate) { arpNote = arpPick (arpCount++); keyOn (arpNote); }
             }
-            else if (arpPos - (double) step >= std::min (0.97, std::max (0.05, (double) p.arpGate)))
+            else if (step == arpStep && into >= gate)
                 hush();
             arpPos += std::max (1.0, (double) p.tempo) / 60.0 * std::max (0.25, (double) p.arpRate) / rate;
         }
@@ -518,6 +535,12 @@ namespace crone
             for (size_t i = 0; i < driftNow.size(); ++i) driftNow[i] += (driftTo[i] - driftNow[i]) * (6.0 / rate);
 
             arpTick();
+
+            const double ease = snap ? 1.0 : 1.0 - std::exp (-1.0 / (0.003 * rate));
+            snap = false;
+            cutoffSmooth += (p.cutoff - cutoffSmooth) * ease;
+            const double knobs[6] = { p.mix1, p.mix2, p.noise, p.resonance, p.drive, p.volume };
+            for (size_t i = 0; i < 6; ++i) soft[i] += (knobs[i] - soft[i]) * ease;
 
             // glide
             if (p.glide > 0.0f) pitch += (target - pitch) * (1.0 - std::exp (-3.0 / (p.glide * rate)));
@@ -572,7 +595,7 @@ namespace crone
             jack[oOsc2] = o2;
             jack[oNoise] = nz;
 
-            const double mix = o1 * p.mix1 + o2 * p.mix2 + nz * p.noise + in (iMix, 0.0);
+            const double mix = o1 * soft[0] + o2 * soft[1] + nz * soft[2] + in (iMix, 0.0);
             jack[oMix] = mix;
 
             // high-pass (only heard through its jack)
@@ -584,7 +607,6 @@ namespace crone
             jack[oHighPass] = hx - lp;
 
             // ladder
-            cutoffSmooth += (p.cutoff - cutoffSmooth) * (1.0 - std::exp (-1.0 / (0.003 * rate)));
             const double octaves = p.envAmount * 8.0 * e
                                  + p.keyTrack * keys
                                  + lfo * p.lfoCutoff * p.lfoCutoff * 5.0
@@ -592,10 +614,10 @@ namespace crone
                                  + driftNow[2] * p.drift * 0.04;
             const double fc = std::min (std::min (20000.0, rate * 0.45),
                                         std::max (12.0, cutoffSmooth * std::pow (2.0, octaves)));
-            const double k = 4.4 * p.resonance;
+            const double k = 4.4 * soft[3];
             // the louder it sings, the more the stages' saturation flattens it: tune that out
             const double g = std::tan (pi * std::min (rate * 0.46, fc * std::pow (2.0, std::max (0.0, k - 4.0) * 0.075)) / rate);
-            const double gain = 0.35 + 2.4 * (double) p.drive * p.drive;
+            const double gain = 0.35 + 2.4 * soft[4] * soft[4];
             // a trace of noise, so a singing filter starts by itself
             const double fin = in (iFilter, mix) * gain + nz * 1.0e-4;
             const double lad = ladder.process (fin, g, k);
@@ -607,7 +629,7 @@ namespace crone
             const double normal = p.vcaMode == vcaDrone ? 1.0 : p.vcaMode == vcaKeys ? jack[oGate] : e;
             const double wanted = std::min (1.0, std::max (0.0, in (iAmp, normal)));
             amp += (wanted - amp) * (1.0 - std::exp (-1.0 / (0.0006 * rate)));
-            const double voice = in (iVca, filt) * amp * p.volume * p.volume;
+            const double voice = in (iVca, filt) * amp * soft[5] * soft[5];
             jack[numOutsInternal - 1] = voice;
             return voice;
         }
@@ -626,10 +648,12 @@ namespace crone
         Notes stack {}, keysDown {}, pool {};
         int held = 0, downCount = 0, poolCount = 0, driftCount = 0;
         Noise chance;
-        bool arpWas = false;
+        static constexpr long noStep = -1000000000L;
+        bool arpWas = false, synced = false, snap = true;
         int arpNote = -1;
-        long arpStep = -1;
+        long arpStep = noStep, arpCount = 0;
         double arpPos = 0.0;
+        std::array<double, 6> soft {};   // the mixer, resonance, drive and volume, eased
         std::array<double, 3> driftNow {}, driftTo {};
         double pitch = 60.0, target = 60.0, velocity = 0.0, wheel = 0.0, bend = 0.0;
         double lfoPhase = 0.0, highPassState = 0.0, cutoffSmooth = 1200.0, amp = 0.0;

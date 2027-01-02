@@ -1,8 +1,8 @@
-// g++ -std=c++17 -O2 -I plugins/instruments/Crone/Source plugins/instruments/Crone/tests/crone_test.cpp -o /tmp/crone_test
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Crone/Source plugins/instruments/Crone/tests/crone_test.cpp -o /tmp/crone_test
 // crone_test           checks tuning, aliasing, the filter, cables, extremes and CPU
 // crone_test <folder>  also writes the demo sounds there as WAV files
 
-#include "CroneDsp.h"
+#include "CroneKit.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -350,6 +350,43 @@ int main (int argc, char** argv)
         }
         check (finite, "random patches stay finite", 300.0);
         check (worst <= 1.0, "random patches, peak", worst);
+    }
+
+    {   // the plugin's side: every preset makes a sound at a sane level, MIDI and the host clock work
+        const auto& list = presets();
+        double loudest = -200.0, quietest = 100.0, worstPeak = 0.0;
+        for (const auto& preset : list)
+        {
+            const auto v = sk::presetValues (preset, kParams, kNumParams);
+            Dsp d; d.prepare (48000.0); d.setParams (v.data());
+            std::vector<float> b; double out[8];
+            d.midiEvent (1, 1, 48, 100);
+            for (int i = 0; i < 96000; ++i) { d.process (0, 0, out); b.push_back ((float) out[0]); }
+            const double db = 20.0 * std::log10 (rms (b) + 1.0e-12);
+            std::printf ("      preset %-18s rms %6.1f dB  peak %.2f\n", preset.name, db, peak (b));
+            loudest = std::max (loudest, db); quietest = std::min (quietest, db); worstPeak = std::max (worstPeak, peak (b));
+        }
+        check (quietest > -40.0, "quietest preset, dB rms", quietest);
+        check (loudest < -10.0, "loudest preset, dB rms", loudest);
+        check (worstPeak < 0.99, "preset peaks", worstPeak);
+
+        auto v = sk::presetValues (list[0], kParams, kNumParams);
+        v[pArp] = 1.0f;
+        Dsp d; d.prepare (48000.0); d.setParams (v.data());
+        double out[8]; Dsp::View view;
+        const auto run = [&] (int n) { for (int i = 0; i < n; ++i) d.process (0, 0, out); d.fillView (view); };
+        d.midiEvent (1, 1, 60, 100); d.midiEvent (1, 1, 64, 100);
+        // 90 beats a minute, sixteenths, starting on beat 8: a step every 8000 samples
+        d.setTransport (90.0, 8.0, true); run (100);
+        const int first = view.arpNote; run (8000); const int second = view.arpNote;
+        check (first == 60 && second == 64, "arp follows the host clock", second);
+        d.setTransport (90.0, 8.5 + 0.9 / 4.0, true); run (10);
+        check (view.arpNote < 0, "the gate closes at the host's position", view.arpNote);
+        d.midiEvent (3, 1, 0, 0); v[pArp] = 0.0f; d.setParams (v.data()); d.setTransport (90.0, 0.0, false);
+        d.midiEvent (4, 1, 64, 127); d.midiEvent (1, 1, 60, 100); d.midiEvent (2, 1, 60, 0); run (24000);
+        check (view.env > 0.3f, "the sustain pedal holds a note", view.env);
+        d.midiEvent (4, 1, 64, 0); run (48000);
+        check (view.env < 0.01f, "and lets it go", view.env);
     }
 
     for (double rate : { 48000.0, 96000.0 })

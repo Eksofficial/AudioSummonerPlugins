@@ -72,6 +72,10 @@ on:
         description: 'Acolyte'
         type: boolean
         default: false
+      crone:
+        description: 'Crone'
+        type: boolean
+        default: false
       deathwatch:
         description: 'Deathwatch'
         type: boolean
@@ -223,6 +227,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Acolyte
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  crone:
+    if: ${{ inputs.crone }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Crone
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
