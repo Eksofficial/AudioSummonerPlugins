@@ -4,6 +4,7 @@
 
 #include "CroneDsp.h"
 #include "CroneParams.h"
+#include "CroneSpring.h"
 #include "SkSpatial.h"
 
 namespace crone
@@ -17,11 +18,17 @@ namespace crone
             int arpNote = -1, arpLetter = -1;
         };
 
-        void prepare (double sampleRate) { sr = sampleRate; reset(); }
+        Dsp() { steps.tuned = true; steps.note.store (36); }
+        Dsp (const Dsp&) = delete;
+        // Lock Randomness restarts the engine with `dsp = pristine`: silence; the pattern and the settings stay
+        Dsp& operator= (const Dsp& o) { if (this != &o) { seed = o.seed; reset(); } return *this; }
+
+        void prepare (double sampleRate) { sr = sampleRate; player.prepare (sr); spring.prepare (sr); reset(); }
         void reset()
         {
             synth.prepare (sr, seed);
             pedal = false; sustained.fill (false);
+            player.reset(); spring.reset(); wet = -1.0;
         }
         void regenerate (unsigned s) { seed = s; reset(); }
         int getLatencySamples() const { return sr < 80000.0 ? 24 : 0; }   // the decimator and the band-limiting
@@ -40,6 +47,10 @@ namespace crone
             p.keyTrack = 0.5f * (float) choice (pKeyTrack);
             p.attack = v[pAttack] * 0.001f; p.decay = v[pDecay] * 0.001f; p.sustain = part (pSustain); p.release = v[pRelease] * 0.001f;
             p.vcaMode = choice (pVca); p.retrigger = v[pRetrigger] > 0.5f;
+            p.velFilter = part (pVelFilter); p.velVolume = part (pVelVolume);
+            p.lfoBeats = kLfoBeats[std::min (9, std::max (0, choice (pLfoSync)))];
+            springMix = part (pSpring);
+            if (const float length = part (pSpringLength); length != springLength) { springLength = length; spring.setLength (length); }
             p.lfoShape = choice (pLfoShape); p.lfoRate = v[pLfoRate];
             p.lfoPitch = part (pLfoPitch); p.lfoCutoff = part (pLfoCutoff); p.lfoWidth = part (pLfoWidth);
             p.glide = v[pGlide] * 0.001f; p.bendRange = v[pBend]; p.volume = part (pVolume);
@@ -59,9 +70,15 @@ namespace crone
         {
             hostTempo = bpm;
             synth.p.tempo = followHost && bpm > 0.0 ? (float) bpm : ownTempo;
-            if (followHost && playing && bpm > 0.0) synth.syncArp (ppq);
+            if (followHost && playing && bpm > 0.0) { synth.syncArp (ppq); synth.syncLfo (ppq); }
             else synth.freeArp();
+            player.begin (steps, followHost && bpm > 0.0 ? bpm : (double) ownTempo, ppq, playing);
         }
+
+        // the step sequencer's pattern (SkSteps.h): the window writes it, it is saved with the session
+        sk::steps::Pattern& pattern() const { return steps; }
+        std::string saveExtra() const { return steps.save(); }
+        bool loadExtra (const std::string& s) { steps.load (s); return true; }
 
         void midiEvent (int type, int, int d1, int d2)
         {
@@ -91,12 +108,21 @@ namespace crone
 
         void process (double, double, double* out)
         {
+            player.tick (steps, [this] (const sk::steps::Hit& h) { synth.stepOn (h.note, h.velocity, h.slide); },
+                                [this] (int note) { synth.stepOff (note); });
             const double x = synth.sample();
-            for (int c = 0; c < 8; ++c) out[c] = c < 2 ? x : 0.0;
+            const auto tank = spring.process (x);
+            wet = wet < 0.0 ? springMix : wet + (springMix - wet) * 0.002;
+            for (int c = 0; c < 8; ++c) out[c] = c < 2 ? std::max (-1.0, std::min (1.0, x + tank[(size_t) c] * wet)) : 0.0;
         }
 
     private:
         Synth synth;
+        mutable sk::steps::Pattern steps;
+        sk::steps::Player player;
+        SpringTank spring;
+        double wet = -1.0;
+        float springMix = 0.0f, springLength = -1.0f;
         double sr = 48000.0, hostTempo = 0.0;
         unsigned seed = 1;
         float ownTempo = 120.0f;

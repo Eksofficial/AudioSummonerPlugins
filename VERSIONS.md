@@ -141,10 +141,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shade | 0.1.1 |
 | | | CabalBench (test tool) | 0.2.0 |
 | | | CabalBenchFX (test tool) | 0.2.0 |
-| | | Crone | 0.5.0 |
+| | | Crone | 0.6.0 |
 
 ## Crone
 
+- **0.6.0** (2027-01-02): a two-spring tank, a step sequencer with three tunes, LFO sync to the tempo, velocity to filter and volume, and 31 presets levelled against each other.
 - **0.5.0** (2027-01-02): a patch bay with cables you drag between jacks; High-pass and Attenuator dials; two patched presets.
 - **0.4.0** (2027-01-02): type a word and the arpeggiator plays it, a note a letter; a tidier window.
 - **0.3.0** (2027-01-02): the plugin: window, ten presets, MIDI with sustain and wheels, the arpeggiator on the host's tempo.

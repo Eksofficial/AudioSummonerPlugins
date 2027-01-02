@@ -3,6 +3,8 @@
 // Crone's controls, presets and help. Plain C++.
 
 #include "SkParams.h"
+#include "SkSteps.h"
+#include <string>
 #include <vector>
 
 namespace crone
@@ -21,6 +23,7 @@ namespace crone
         pHighPass, pAttenuator,
         pCable,                                 // twelve in a row, one an input jack: 0 = none, else the output + 1
         pCableLast = pCable + 11,
+        pSpring, pSpringLength, pLfoSync, pVelFilter, pVelVolume,
         kNumParams
     };
 
@@ -40,6 +43,9 @@ namespace crone
     inline const char* const kInNames[] = { "Pitch I", "Pitch II", "Width", "Mix in", "Filter in", "Cutoff", "HP in", "Amp in",
                                             "Amp level", "Env gate", "LFO rate", "Atten in" };
     #define CRONE_LETTER(n) hidden (sk::cont ("word" n, "Word letter " n, 0, 27, 1, 0, 0, ""))
+
+    inline const char* const kLfoSyncNames[] = { "Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T" };
+    inline constexpr double kLfoBeats[] = { 0.0, 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0 };
 
     inline constexpr float kStepsPerBeat[] = { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f };
 
@@ -90,6 +96,11 @@ namespace crone
         sk::cont ("attenuator", "Attenuator", -5.0f, 5.0f, 0.01f, 1.0f, 2, ""),
         CRONE_CABLE ("1"), CRONE_CABLE ("2"), CRONE_CABLE ("3"), CRONE_CABLE ("4"),  CRONE_CABLE ("5"),  CRONE_CABLE ("6"),
         CRONE_CABLE ("7"), CRONE_CABLE ("8"), CRONE_CABLE ("9"), CRONE_CABLE ("10"), CRONE_CABLE ("11"), CRONE_CABLE ("12"),
+        sk::cont ("spring", "Spring", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("springlength", "Spring length", 0, 100, 1, 50, 0, "%"),
+        sk::choice ("lfosync", "LFO sync", kLfoSyncNames, 0),
+        sk::cont ("velfilter", "Velocity to filter", 0, 100, 1, 0, 0, "%"),
+        sk::cont ("velvolume", "Velocity to volume", 0, 100, 1, 0, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -97,33 +108,107 @@ namespace crone
         static const std::vector<sk::Preset> list {
             { "Init", {} },
             { "Hearth Bass", { {pOctave1,0}, {pOctave2,0}, {pMix2,80}, {pCutoff,180}, {pResonance,30}, {pDrive,55}, {pEnvAmount,45},
-                               {pAttack,2}, {pDecay,220}, {pSustain,15}, {pRelease,100}, {pRetrigger,1}, {pVolume,80} } },
+                               {pAttack,2}, {pDecay,220}, {pSustain,15}, {pRelease,100}, {pRetrigger,1}, {pVolume,100} } },
             { "Deep Well", { {pOctave1,0}, {pWave2,2}, {pOctave2,0}, {pDetune,0}, {pMix1,60}, {pMix2,70}, {pCutoff,140}, {pResonance,15},
-                             {pDrive,45}, {pEnvAmount,30}, {pDecay,600}, {pSustain,50}, {pGlide,60}, {pVolume,80} } },
+                             {pDrive,45}, {pEnvAmount,30}, {pDecay,600}, {pSustain,50}, {pGlide,60}, {pVolume,70} } },
             { "Kettle Lead", { {pSync,1}, {pMix1,0}, {pMix2,90}, {pDetune,7}, {pCutoff,3200}, {pEnvAmount,20}, {pGlide,80},
-                               {pDecay,900}, {pSustain,60}, {pRetrigger,1}, {pLfoPitch,8}, {pLfoRate,5.5f} } },
+                               {pDecay,900}, {pSustain,60}, {pRetrigger,1}, {pLfoPitch,8}, {pLfoRate,5.5f}, {pVolume,96} } },
             { "Old Lace Pad", { {pWave1,2}, {pWave2,2}, {pDetune,0.12f}, {pMix1,60}, {pMix2,60}, {pLfoRate,0.45f}, {pLfoWidth,75},
-                                {pEnvAmount,20}, {pAttack,900}, {pDecay,2000}, {pSustain,70}, {pRelease,1400}, {pDrift,60} } },
+                                {pEnvAmount,20}, {pAttack,900}, {pDecay,2000}, {pSustain,70}, {pRelease,1400}, {pDrift,60}, {pVolume,66} } },
             { "Thimble Pluck", { {pWave1,0}, {pWave2,3}, {pOctave2,2}, {pMix1,90}, {pMix2,35}, {pCutoff,250}, {pResonance,55},
-                                 {pEnvAmount,60}, {pKeyTrack,2}, {pAttack,1}, {pDecay,300}, {pSustain,0}, {pRelease,300}, {pRetrigger,1}, {pVolume,85} } },
+                                 {pEnvAmount,60}, {pKeyTrack,2}, {pAttack,1}, {pDecay,300}, {pSustain,0}, {pRelease,300}, {pRetrigger,1}, {pVolume,100} } },
             { "Singing Stone", { {pMix1,0}, {pMix2,0}, {pResonance,100}, {pCutoff,262}, {pKeyTrack,2}, {pEnvAmount,0}, {pGlide,150},
-                                 {pAttack,50}, {pDecay,1000}, {pSustain,80}, {pRelease,800}, {pLfoPitch,0}, {pLfoCutoff,9}, {pLfoRate,5}, {pVolume,85} } },
+                                 {pAttack,50}, {pDecay,1000}, {pSustain,80}, {pRelease,800}, {pLfoPitch,0}, {pLfoCutoff,9}, {pLfoRate,5}, {pVolume,81} } },
             { "Spinning Wheel", { {pArp,1}, {pLatch,1}, {pArpMode,2}, {pArpOctaves,1}, {pArpGate,55}, {pWave2,2}, {pDetune,0.1f}, {pMix1,75}, {pMix2,60},
-                                  {pCutoff,450}, {pResonance,60}, {pDrive,40}, {pEnvAmount,50}, {pAttack,2}, {pDecay,180}, {pSustain,10}, {pRelease,150}, {pVolume,80} } },
+                                  {pCutoff,450}, {pResonance,60}, {pDrive,40}, {pEnvAmount,50}, {pAttack,2}, {pDecay,180}, {pSustain,10}, {pRelease,150}, {pVolume,93} } },
             { "Knitting", { {pArp,1}, {pLatch,1}, {pArpMode,0}, {pArpRate,1}, {pArpGate,35}, {pOctave1,0}, {pOctave2,0}, {pCutoff,300},
-                            {pResonance,35}, {pDrive,60}, {pEnvAmount,40}, {pDecay,160}, {pSustain,0}, {pRetrigger,1} } },
+                            {pResonance,35}, {pDrive,60}, {pEnvAmount,40}, {pDecay,160}, {pSustain,0}, {pRetrigger,1}, {pVolume,99} } },
             { "Broom Wind", { {pMix1,0}, {pMix2,0}, {pNoise,70}, {pResonance,75}, {pCutoff,700}, {pKeyTrack,2}, {pEnvAmount,10},
-                              {pAttack,600}, {pSustain,100}, {pRelease,1500}, {pLfoRate,0.2f}, {pLfoCutoff,30} } },
+                              {pAttack,600}, {pSustain,100}, {pRelease,1500}, {pLfoRate,0.2f}, {pLfoCutoff,30}, {pVolume,100} } },
             { "Her Name", { {pArp,1}, {pLatch,1}, {pArpRate,1}, {pArpGate,70}, {pWord,3}, {pWord+1,18}, {pWord+2,15}, {pWord+3,14}, {pWord+4,5},
-                            {pWord+5,27}, {pCutoff,700}, {pResonance,45}, {pEnvAmount,40}, {pDecay,300}, {pSustain,20}, {pRelease,300} } },
+                            {pWord+5,27}, {pCutoff,700}, {pResonance,45}, {pEnvAmount,40}, {pDecay,300}, {pSustain,20}, {pRelease,300}, {pVolume,98} } },
             { "Bent Reed", { {pSync,1}, {pMix1,0}, {pMix2,90}, {pDetune,7}, {pCutoff,5000}, {pResonance,15}, {pEnvAmount,10}, {pGlide,80},
                              {pDecay,900}, {pSustain,25}, {pRetrigger,1}, {pAttenuator,2},
-                             {pCable+11,7}, {pCable+1,13} } },                   // envelope -> atten -> pitch II
+                             {pCable+11,7}, {pCable+1,13}, {pVolume,100} } },                   // envelope -> atten -> pitch II
             { "Moth at the Lamp", { {pMix1,80}, {pMix2,0}, {pOctave2,0}, {pWave2,0}, {pCutoff,600}, {pResonance,65}, {pEnvAmount,20},
                                     {pAttenuator,0.4f}, {pCable+11,2}, {pCable+5,13},       // osc II -> atten -> cutoff
-                                    {pHighPass,300}, {pCable+6,4}, {pCable+4,6} } },        // mixer -> high-pass -> filter
+                                    {pHighPass,300}, {pCable+6,4}, {pCable+4,6}, {pVolume,100} } },        // mixer -> high-pass -> filter
+            // the spring
+            { "Cellar Spring", { {pWave2,2}, {pOctave2,0}, {pMix2,45}, {pCutoff,500}, {pResonance,40}, {pEnvAmount,40}, {pDecay,250}, {pSustain,10},
+                                 {pSpring,45}, {pSpringLength,65}, {pVolume,100} } },
+            { "Bell Jar", { {pWave1,0}, {pWave2,0}, {pOctave1,2}, {pOctave2,3}, {pDetune,7}, {pMix1,80}, {pMix2,35}, {pCutoff,4000}, {pEnvAmount,0},
+                            {pAttack,2}, {pDecay,900}, {pSustain,0}, {pRelease,900}, {pRetrigger,1}, {pSpring,40}, {pSpringLength,75}, {pVolume,100} } },
+            { "Fog on the Fen", { {pWave1,0}, {pWave2,1}, {pDetune,0.15f}, {pCutoff,650}, {pAttack,1500}, {pDecay,3000}, {pSustain,80}, {pRelease,2500},
+                                  {pLfoCutoff,22}, {pLfoRate,0.12f}, {pDrift,70}, {pSpring,55}, {pSpringLength,85}, {pVolume,59} } },
+            // tempo-locked movement
+            { "Churn", { {pOctave1,0}, {pOctave2,0}, {pWave2,2}, {pCutoff,220}, {pResonance,55}, {pDrive,55}, {pEnvAmount,0}, {pSustain,100},
+                         {pLfoCutoff,55}, {pLfoSync,6}, {pVolume,53} } },
+            { "Slow Tide", { {pWave1,2}, {pDetune,0.1f}, {pCutoff,400}, {pResonance,50}, {pAttack,400}, {pSustain,90}, {pRelease,1200},
+                             {pLfoCutoff,45}, {pLfoSync,2}, {pSpring,25}, {pVolume,60} } },
+            { "Clock Tremor", { {pWave1,3}, {pWave2,3}, {pOctave2,2}, {pMix2,40}, {pCutoff,1800}, {pEnvAmount,0}, {pSustain,100},
+                                {pLfoShape,3}, {pLfoPitch,0}, {pLfoCutoff,35}, {pLfoSync,8}, {pSpring,20}, {pVolume,66} } },
+            // played with touch
+            { "Soft Hands", { {pWave1,0}, {pWave2,1}, {pCutoff,900}, {pResonance,20}, {pDecay,600}, {pSustain,35}, {pRelease,400},
+                              {pVelFilter,70}, {pVelVolume,70}, {pSpring,15}, {pVolume,94} } },
+            { "Rapped Knuckles", { {pOctave1,0}, {pOctave2,0}, {pCutoff,520}, {pResonance,45}, {pDrive,65}, {pEnvAmount,55}, {pDecay,220}, {pSustain,0},
+                                   {pRetrigger,1}, {pVelFilter,60}, {pVelVolume,40}, {pVolume,100} } },
+            // leads, basses and odd ones
+            { "Wire Whistle", { {pWave1,3}, {pWave2,1}, {pOctave1,2}, {pOctave2,2}, {pDetune,0.2f}, {pCutoff,2600}, {pResonance,40}, {pGlide,120},
+                                {pSustain,85}, {pLfoPitch,7}, {pLfoRate,5.2f}, {pSpring,25}, {pVolume,74} } },
+            { "Iron Kettle", { {pWave1,2}, {pWave2,2}, {pOctave1,0}, {pOctave2,0}, {pDetune,-5}, {pSync,1}, {pCutoff,900}, {pResonance,35}, {pDrive,85},
+                               {pEnvAmount,30}, {pDecay,300}, {pSustain,40}, {pVolume,58} } },
+            { "Root Cellar", { {pWave1,0}, {pWave2,0}, {pOctave1,0}, {pOctave2,0}, {pDetune,0}, {pMix1,90}, {pMix2,60}, {pCutoff,260}, {pDrive,40},
+                               {pEnvAmount,10}, {pSustain,90}, {pGlide,40}, {pVolume,90} } },
+            { "Hornet", { {pWave1,1}, {pWave2,2}, {pDetune,6.8f}, {pCutoff,1500}, {pResonance,70}, {pDrive,70}, {pEnvAmount,15}, {pSustain,80},
+                          {pLfoPitch,4}, {pLfoRate,11}, {pAttenuator,0.25f}, {pCable+11,2}, {pCable+5,13}, {pVolume,65} } },
+            // patched
+            { "Owl Call", { {pMix1,0}, {pMix2,0}, {pResonance,100}, {pCutoff,523}, {pKeyTrack,2}, {pEnvAmount,0}, {pAttack,120}, {pDecay,700},
+                            {pSustain,60}, {pRelease,600}, {pGlide,90}, {pSpring,40}, {pAttenuator,0.12f}, {pCable+11,7}, {pCable+5,13}, {pVolume,62} } },
+            { "Rain on Slate", { {pMix1,0}, {pNoise,60}, {pMix2,0}, {pCutoff,1800}, {pResonance,85}, {pEnvAmount,25}, {pDecay,60}, {pSustain,0},
+                                 {pArp,1}, {pLatch,1}, {pArpMode,4}, {pArpOctaves,2}, {pArpRate,5}, {pArpGate,30}, {pKeyTrack,2}, {pSpring,45}, {pVolume,100} } },
+            { "Bramble", { {pWave2,2}, {pMix2,50}, {pCutoff,700}, {pResonance,45}, {pEnvAmount,35}, {pLfoShape,1}, {pLfoRate,2.3f},
+                           {pAttenuator,0.6f}, {pCable+11,8}, {pCable+2,13}, {pVolume,88} } },
+            // sequences: press Play on the step strip, or play the project
+            { "Loom Song", { {pOctave1,0}, {pOctave2,0}, {pWave2,2}, {pCutoff,350}, {pResonance,50}, {pDrive,45}, {pEnvAmount,45},
+                             {pDecay,200}, {pSustain,10}, {pRelease,120}, {pSpring,15}, {pVolume,89} } },
+            { "Bone Dance", { {pOctave1,0}, {pOctave2,0}, {pCutoff,240}, {pResonance,65}, {pDrive,60}, {pEnvAmount,60}, {pDecay,160}, {pSustain,0},
+                              {pVelFilter,60}, {pVolume,100} } },
+            { "Lantern Walk", { {pWave1,0}, {pWave2,3}, {pOctave2,2}, {pMix2,30}, {pCutoff,900}, {pEnvAmount,30}, {pDecay,400}, {pSustain,20},
+                                {pRelease,500}, {pSpring,40}, {pSpringLength,60}, {pVolume,100} } },
         };
         return list;
+    }
+
+    // What a factory preset puts on the step strip: rows of a minor scale above the key (0 = the key, 7 = an octave up,
+    // -1 = a rest). A preset without a tune brings an empty strip.
+    struct Tune { const char* preset; int key, rate, swing; const char* rows; const char* accents; const char* slides; };
+
+    inline void presetPattern (int index, sk::steps::Pattern& pattern)
+    {
+        static const Tune tunes[] = {
+            { "Loom Song",    36, 3, 0,  "0 . 0 7  . 4 0 .  2 . 0 7  6 4 . 2",  "x . . .  . x . .  . . . .  x . . .", ". . . .  . . . .  . . . .  . x . ." },
+            { "Bone Dance",   33, 3, 30, "0 0 . 0  7 . 0 3  0 0 . 4  . 7 6 4",  "x . . x  . . x .  x . . x  . x . .", ". . . .  . . . x  . . . .  . . x ." },
+            { "Lantern Walk", 45, 1, 0,  "0 2 4 7  6 4 2 .  3 5 7 9  8 6 4 .",  "x . . x  . . . .  x . . x  . . . .", ". . . .  . . . .  . . . .  . . . ." },
+        };
+        const auto& list = presets();
+        if (index < 0 || index >= (int) list.size()) return;
+        for (const auto& tune : tunes)
+        {
+            if (std::string (tune.preset) != list[(size_t) index].name) continue;
+            const auto cells = [] (const char* text) { std::string s; for (; *text != 0; ++text) if (*text != ' ') s += *text; return s; };
+            const auto rows = cells (tune.rows), accents = cells (tune.accents), slides = cells (tune.slides);
+            pattern.note.store (tune.key); pattern.rate.store (tune.rate); pattern.swing.store (tune.swing);
+            pattern.length.store ((int) rows.size());
+            for (size_t i = 0; i < rows.size(); ++i)
+            {
+                if (rows[i] == '.') continue;
+                const int c = (int) i;
+                pattern.on[c].store (1);
+                pattern.row[c].store ((std::uint8_t) (rows[i] - '0'));
+                pattern.velocity[c].store ((std::uint8_t) (accents[i] == 'x' ? 127 : 90));
+                pattern.slide[c].store ((std::uint8_t) (slides[i] == 'x' ? 1 : 0));
+            }
+        }
     }
 
     inline const char* help (int i)
@@ -134,6 +219,11 @@ namespace crone
         if (i == pAttenuator) return "Scales what is patched into Atten in, up to five times, or turns it upside down. With nothing patched, Atten is a steady value.";
         switch (i)
         {
+            case pSpring:       return "How much of the spring tank is heard.";
+            case pSpringLength: return "How long the springs ring.";
+            case pLfoSync:      return "Lock the LFO to the tempo: one turn every so many bars or notes. Free: the Rate dial.";
+            case pVelFilter:    return "How much softer playing closes the filter.";
+            case pVelVolume:    return "How much softer playing is quieter.";
             case pWave1: case pWave2:     return "The shape of this oscillator: triangle is soft, saw is bright, square is hollow, pulse is thin.";
             case pOctave1: case pOctave2: return "The octave, named as organ pipe lengths: 32' is lowest, 2' highest.";
             case pDetune:    return "How far oscillator II is tuned from oscillator I. A little makes them beat.";

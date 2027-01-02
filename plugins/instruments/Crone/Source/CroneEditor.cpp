@@ -17,6 +17,7 @@ namespace
         { "Filter",      { 448, 70, 196, 262 } }, { "Envelope", { 652, 70, 232, 262 } },
         { "Slow spirit", { 16, 342, 308, 284 } }, { "Hands",    { 332, 342, 152, 284 } },
         { "Spinning arp", { 492, 342, 392, 284 } }, { "Patch bay", { 900, 70, 244, 556 } },
+        { "Step loom",    { 16, 634, 868, 116 } }, { "Spring", { 900, 634, 244, 116 } },
     };
 
     // a spindle wound with thread
@@ -57,6 +58,8 @@ namespace
         "Spinning arp: switch on Arp and hold a chord. With Latch the pattern runs on after you let go, and the next chord replaces it. With Host tempo it follows the project.\n\n"
         "Word: type one and the arp plays it, a note a letter: A to G are those notes, H is the next A, and on up. A space is a rest. Hold C to hear the letters as written; another key moves them all.\n\n"
         "Patch bay: drag from a jack on the left to a jack on the right. A cable replaces that input's usual connection. Take a plugged input to move its cable; drop it on nothing, double-click the cord or right-click the input to pull it.\n\n"
+        "Step loom: click a step to switch it on, drag the little sliders for how hard it is struck, and use the wheel over a step to change its note. Play runs it by itself; while the project plays it follows the project. Right-click a step for slide, chance and repeats.\n\n"
+        "Spring adds the tank. Sync locks the LFO to the tempo. The Vel dials let softer playing close the filter or drop the level.\n\n"
         "Drive pushes the mixer into the filter. Near the top of Resonance the filter sings by itself; with both mixer dials at zero and Key tracking on Full it plays in tune.";
 }
 
@@ -224,9 +227,9 @@ int CroneBay::cordAt (juce::Point<float> at) const
         if (const int o = cable (i); o >= 0)
         {
             const auto p = cord (jack (true, o), jack (false, i));
-            juce::Point<float> near;
-            p.getNearestPoint (at, near);
-            if (near.getDistanceFrom (at) < 6.0f) return i;
+            juce::Point<float> closest;
+            p.getNearestPoint (at, closest);
+            if (closest.getDistanceFrom (at) < 6.0f) return i;
         }
     return -1;
 }
@@ -379,7 +382,7 @@ void CroneEditor::toggle (int param, const juce::String& text, juce::Rectangle<i
     attachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (*proc.state->getParameter (proc.info (param).id), b, nullptr));
 }
 
-CroneEditor::CroneEditor (CroneProcessor& p) : proc (p), chip (p), word (p), bay (p), tips (this, 600)
+CroneEditor::CroneEditor (CroneProcessor& p) : proc (p), chip (p), word (p), bay (p), strip (p, p.engineForUi().pattern()), tips (this, 600)
 {
     setLookAndFeel (&lnf);
 
@@ -411,14 +414,34 @@ CroneEditor::CroneEditor (CroneProcessor& p) : proc (p), chip (p), word (p), bay
     keys (pVca, { 664, 288, 208, 28 });
 
     keys (pLfoShape, { 30, 386, 280, 32 });
-    dial (pLfoRate, "Rate", 52, 438);
-    dial (pLfoPitch, "Pitch", 216, 438);
-    dial (pLfoCutoff, "Filter", 52, 528);
-    dial (pLfoWidth, "Width", 216, 528);
+    lfoRate = dial (pLfoRate, "Rate", 44, 438);
+    dial (pLfoSync, "Sync", 134, 438);
+    dial (pLfoPitch, "Pitch", 224, 438);
+    dial (pLfoCutoff, "Filter", 88, 528);
+    dial (pLfoWidth, "Width", 180, 528);
 
-    dial (pGlide, "Glide", 336, 392);
-    dial (pBend, "Bend", 408, 392);
-    dial (pVolume, "Volume", 372, 500);
+    dial (pGlide, "Glide", 336, 368);
+    dial (pBend, "Bend", 408, 368);
+    dial (pVelFilter, "Vel filter", 336, 452);
+    dial (pVelVolume, "Vel volume", 408, 452);
+    dial (pVolume, "Volume", 372, 536);
+
+    dial (pSpring, "Mix", 934, 656);
+    dial (pSpringLength, "Length", 1038, 656);
+
+    // the step sequencer: the kit's strip, on the engine's pattern
+    strip.setBounds (28, 656, 844, sk::steps::Strip::kHeight);
+    strip.ownPattern = [this] { crone::presetPattern (proc.getPresetIndex(), proc.engineForUi().pattern()); };
+    {
+        std::vector<int> tunes;
+        for (int i = 0; i < (int) crone::presets().size(); ++i)
+        {
+            sk::steps::Pattern t; t.tuned = true; crone::presetPattern (i, t);
+            if (! t.empty()) { tunes.push_back (i); strip.patternNames.add (crone::presets()[(size_t) i].name); }
+        }
+        strip.patternOf = [this, tunes] (int i) { if (i >= 0 && i < (int) tunes.size()) crone::presetPattern (tunes[(size_t) i], proc.engineForUi().pattern()); };
+    }
+    addAndMakeVisible (strip);
 
     toggle (pArp, "Arp", { 504, 368, 70, 30 });
     toggle (pLatch, "Latch", { 580, 368, 70, 30 });
@@ -462,7 +485,7 @@ void CroneEditor::resized()
     chip.setBounds (kW - 18 - 28 - 8 - 66 - 10 - 220, 16, 220, 28);
     light.setBounds (kW - 18 - 28 - 8 - 66, 16, 66, 28);
     help.setBounds (kW - 18 - 28, 16, 28, 28);
-    about.setBounds (270, 78, kW - 540, 500);
+    about.setBounds (270, 78, kW - 540, 560);
 }
 
 void CroneEditor::refreshLook()
@@ -486,6 +509,8 @@ void CroneEditor::timerCallback()
     bay.poll();
     const int now = have ? v.arpNote : -1;
     if (now != note) { note = now; repaint (noteR.toNearestInt()); }
+    const bool ownRate = proc.getParam (pLfoSync) < 0.5f;
+    if (lfoRate->isEnabled() != ownRate) { lfoRate->setEnabled (ownRate); lfoRate->setAlpha (ownRate ? 1.0f : 0.4f); }
     const bool free = proc.getParam (pHostTempo) < 0.5f;
     if (tempo->isEnabled() != free) { tempo->setEnabled (free); tempo->setAlpha (free ? 1.0f : 0.4f); }
     if (proc.getPresetIndex() != presetSeen || proc.presetIsEdited() != editedSeen)
@@ -528,5 +553,5 @@ void CroneEditor::paint (juce::Graphics& g)
     g.drawText (note >= 0 ? juce::String (names[note % 12]) + juce::String (note / 12 - 1) : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x93")),
                 noteR.withTrimmedTop (14.0f), juce::Justification::centred, false);
 
-    gm::footer (g, (float) kW, 642.0f, "Mono voice");
+    gm::footer (g, (float) kW, 758.0f, "Mono voice");
 }

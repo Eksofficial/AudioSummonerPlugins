@@ -15,6 +15,7 @@ struct CroneTraits
     static constexpr int kCeilingParam = -1;
     static const sk::ParamInfo* params() { return crone::kParams; }
     static const std::vector<sk::Preset>& presets() { return crone::presets(); }
+    static void presetPattern (int i, sk::steps::Pattern& p) { crone::presetPattern (i, p); }   // a preset brings its tune
     static const char* name() { return "Crone"; }
     static double tailSeconds() { return 8.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

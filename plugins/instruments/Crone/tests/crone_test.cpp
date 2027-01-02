@@ -359,6 +359,65 @@ int main (int argc, char** argv)
         check (sound (v) != plain, "a cable parameter reaches the engine", 1.0);
     }
 
+    {   // the spring rings on after the note and dies; off, it adds nothing
+        const auto tail = [] (float mix, double from, double to)
+        {
+            auto v = sk::presetValues (presets()[0], kParams, kNumParams);
+            v[pSpring] = mix; v[pRelease] = 5.0f;
+            Dsp d; d.prepare (48000.0); d.setParams (v.data());
+            double out[8]; std::vector<float> b;
+            d.midiEvent (1, 1, 60, 100);
+            for (int i = 0; i < 12000; ++i) d.process (0, 0, out);
+            d.midiEvent (2, 1, 60, 0);
+            for (int i = 0; i < (int) (to * 48000.0); ++i) { d.process (0, 0, out); if (i >= (int) (from * 48000.0)) b.push_back ((float) (out[0] + out[1])); }
+            return peak (b);
+        };
+        check (tail (0.0f, 0.3, 0.6) < 1.0e-3, "no spring, no tail", tail (0.0f, 0.3, 0.6));
+        check (tail (60.0f, 0.3, 0.6) > 0.005, "the spring rings on", tail (60.0f, 0.3, 0.6));
+        check (tail (60.0f, 6.0, 6.5) < 1.0e-3, "and dies away", tail (60.0f, 6.0, 6.5));
+    }
+
+    {   // LFO sync, velocity, and the step sequencer
+        const auto locked = [] (double songBeat)
+        {
+            Synth s; s.p.lfoBeats = 1.0; s.p.tempo = 120.0f; s.p.lfoPitch = 0.5f; s.p.drift = 0.0f;
+            s.prepare (48000.0, 1); s.syncLfo (songBeat); s.noteOn (60, 100);
+            return play (s, 48000.0, 0.2);
+        };
+        const auto gap = [] (const std::vector<float>& a, const std::vector<float>& b) { double d = 0.0; for (size_t i = 0; i < a.size(); ++i) d = std::max (d, (double) std::abs (a[i] - b[i])); return d; };
+        check (gap (locked (3.25), locked (7.25)) < 1.0e-6, "synced LFO: the same place in the beat sounds the same", gap (locked (3.25), locked (7.25)));
+        check (gap (locked (3.25), locked (3.75)) > 0.05, "synced LFO: another place does not", gap (locked (3.25), locked (3.75)));
+
+        const auto level = [] (int vel, float filterAmount, float volumeAmount)
+        {
+            Synth q; q.p.velFilter = filterAmount; q.p.velVolume = volumeAmount; q.p.envAmount = 0.0f; q.p.cutoff = 3000.0f;
+            q.prepare (48000.0); q.noteOn (60, vel); play (q, 48000.0, 0.1);
+            return rms (play (q, 48000.0, 0.3));
+        };
+        check (std::abs (level (30, 0.0f, 0.0f) - level (127, 0.0f, 0.0f)) < 1.0e-6, "velocity dials at zero change nothing", 0.0);
+        check (level (30, 0.0f, 1.0f) < 0.5 * level (127, 0.0f, 1.0f), "velocity to volume", level (30, 0.0f, 1.0f) / level (127, 0.0f, 1.0f));
+        check (level (30, 1.0f, 0.0f) < 0.9 * level (127, 1.0f, 0.0f), "velocity to filter", level (30, 1.0f, 0.0f) / level (127, 1.0f, 0.0f));
+
+        auto v = sk::presetValues (presets()[0], kParams, kNumParams);
+        Dsp d; d.prepare (48000.0); d.setParams (v.data());
+        d.pattern().length.store (4); d.pattern().rate.store (3);
+        for (int i : { 0, 2 }) { d.pattern().on[i].store (1); d.pattern().row[i].store ((std::uint8_t) (i == 0 ? 0 : 7)); }
+        double out[8]; std::vector<float> b;
+        d.pattern().play.store (true);
+        for (int i = 0; i < 48000; ++i) { if (i % 128 == 0) d.setTransport (120.0, 0.0, false); d.process (0, 0, out); b.push_back ((float) out[0]); }
+        check (rms (b) > 0.01, "the step strip plays by itself", rms (b));
+        Dsp e; e.prepare (48000.0); e.loadExtra (d.saveExtra());
+        check (e.saveExtra() == d.saveExtra() && ! e.pattern().empty(), "the pattern is saved and loaded", 1.0);
+        d.pattern().play.store (false);
+        for (int i = 0; i < 96000; ++i) { if (i % 128 == 0) d.setTransport (120.0, 0.0, false); d.process (0, 0, out); }
+        d.process (0, 0, out);
+        check (std::abs (out[0]) < 1.0e-3, "and stops clean", std::abs (out[0]));
+
+        int tuned = 0;
+        for (int i = 0; i < (int) presets().size(); ++i) { sk::steps::Pattern p; p.tuned = true; presetPattern (i, p); if (! p.empty()) ++tuned; }
+        check (tuned == 3, "three presets bring a tune", tuned);
+    }
+
     {   // release ends in silence
         Synth s; s.prepare (48000.0); s.noteOn (60, 100); play (s, 48000.0, 0.3); s.noteOff (60);
         play (s, 48000.0, 1.5);
@@ -399,14 +458,24 @@ int main (int argc, char** argv)
             const auto v = sk::presetValues (preset, kParams, kNumParams);
             Dsp d; d.prepare (48000.0); d.setParams (v.data());
             std::vector<float> b; double out[8];
-            d.midiEvent (1, 1, 48, 100);
-            for (int i = 0; i < 96000; ++i) { d.process (0, 0, out); b.push_back ((float) out[0]); }
-            const double db = 20.0 * std::log10 (rms (b) + 1.0e-12);
-            std::printf ("      preset %-18s rms %6.1f dB  peak %.2f\n", preset.name, db, peak (b));
+            const int index = (int) (&preset - list.data());
+            sk::steps::Pattern tune; tune.tuned = true; presetPattern (index, tune);
+            if (! tune.empty()) { d.pattern().load (tune.save()); d.pattern().play.store (true); }
+            else d.midiEvent (1, 1, 48, 100);
+            for (int i = 0; i < 192000; ++i)
+            {
+                if (i % 256 == 0) d.setTransport (120.0, 0.0, false);
+                d.process (0, 0, out); b.push_back ((float) out[0]);
+            }
+            double most = 0.0;   // the loudest 0.4 s: a short pluck is judged by how loud it is, not by its silence
+            for (size_t from = 0; from + 19200 <= b.size(); from += 4800)
+                most = std::max (most, rms (std::vector<float> (b.begin() + (long) from, b.begin() + (long) from + 19200)));
+            const double db = 20.0 * std::log10 (most + 1.0e-12);
+            std::printf ("      preset %-18s loud %6.1f dB  peak %.2f\n", preset.name, db, peak (b));
             loudest = std::max (loudest, db); quietest = std::min (quietest, db); worstPeak = std::max (worstPeak, peak (b));
         }
-        check (quietest > -40.0, "quietest preset, dB rms", quietest);
-        check (loudest < -10.0, "loudest preset, dB rms", loudest);
+        check (quietest > -26.0, "quietest preset, loudest 0.4 s, dB", quietest);
+        check (loudest < -10.0, "loudest preset, dB", loudest);
         check (worstPeak < 0.99, "preset peaks", worstPeak);
 
         auto v = sk::presetValues (list[0], kParams, kNumParams);

@@ -2,6 +2,7 @@
 
 #include "CroneProcessor.h"
 #include "SkRite.h"
+#include "SkStepsUI.h"
 #include <memory>
 #include <vector>
 
@@ -87,7 +88,7 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
 
-    static constexpr int kW = 1160, kH = 660;
+    static constexpr int kW = 1160, kH = 768;
 
 private:
     void timerCallback() override;
@@ -118,7 +119,8 @@ private:
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> attachments;
     CroneWord word;
     CroneBay bay;
-    sk::rite::Node *cutoff = nullptr, *tempo = nullptr;
+    sk::steps::Strip strip;
+    sk::rite::Node *cutoff = nullptr, *tempo = nullptr, *lfoRate = nullptr;
     juce::Rectangle<float> noteR;
     int note = -1, presetSeen = -2;
     bool editedSeen = false;

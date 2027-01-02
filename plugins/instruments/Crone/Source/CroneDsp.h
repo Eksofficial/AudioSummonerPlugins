@@ -64,6 +64,9 @@ namespace crone
         float attack = 0.005f, decay = 0.35f, sustain = 0.6f, release = 0.25f;  // s, s, 0..1, s
         int   vcaMode = vcaEnv;
         bool  retrigger = false;             // restart the envelope on every key
+        float velFilter = 0.0f;              // 0..1: softer playing closes the filter
+        float velVolume = 0.0f;              // 0..1: softer playing is quieter
+        double lfoBeats = 0.0;               // beats for one turn of the LFO at `tempo`; 0 = its own rate
         // LFO
         int   lfoShape = lfoSine;
         float lfoRate = 4.0f;                // Hz
@@ -331,7 +334,7 @@ namespace crone
             jack.fill (0.0);
             held = 0; lfoPhase = 0.0; highPassState = 0.0; dcIn = dcOut = 0.0;
             pitch = target = 60.0; started = false; velocity = 0.0; wheel = 0.0; bend = 0.0;
-            patchedGate = false; gateCabled = false; amp = 0.0; snap = true; synced = false;
+            patchedGate = false; gateCabled = false; sliding = false; amp = 0.0; snap = true; synced = false;
             driftNow.fill (0.0); driftTo.fill (0.0); driftCount = 0;
             chance.seed (seedValue * 69069u + 5u);
             downCount = poolCount = 0; arpWas = false; arpNote = -1; arpStep = noStep; arpPos = 0.0; arpCount = 0; letterAt = -1;
@@ -342,6 +345,7 @@ namespace crone
         {
             if (vel <= 0) { noteOff (note); return; }
             followArpSwitch();
+            sliding = false;
             // latched: the first key after all were let go starts a new chord
             const bool fresh = p.latch && downCount == 0;
             take (keysDown, downCount, note);
@@ -410,6 +414,23 @@ namespace crone
             synced = true;
         }
         void freeArp() { synced = false; }
+        // lock the LFO to the song too; call every block while the host plays
+        void syncLfo (double beats)
+        {
+            if (p.lfoBeats <= 0.0) return;
+            const double turns = beats / p.lfoBeats;
+            lfoPhase = turns - std::floor (turns);
+        }
+
+        // ---- the step sequencer's keys: every step strikes the envelope, a slide glides without it ----
+        void stepOn (int note, int vel, bool slide)
+        {
+            velocity = std::min (127, std::max (1, vel)) / 127.0;
+            sliding = slide;
+            keyOn (note);
+            if (! slide && p.patch[iGate] < 0) env.start();
+        }
+        void stepOff (int note) { keyOff (note); }
 
         // what the envelope and LFO are doing, for lights on the panel
         double envelopeLevel() const { return env.level; }
@@ -447,7 +468,7 @@ namespace crone
             take (stack, held, note);
             add (stack, held, note);
             target = note;
-            if (! started || p.glide <= 0.0f) { pitch = target; started = true; }
+            if (! started || (p.glide <= 0.0f && ! sliding)) { pitch = target; started = true; }
             if (p.patch[iGate] < 0 && (! wasHeld || p.retrigger)) env.start();
         }
 
@@ -582,11 +603,13 @@ namespace crone
             for (size_t i = 0; i < 6; ++i) soft[i] += (knobs[i] - soft[i]) * ease;
 
             // glide
-            if (p.glide > 0.0f) pitch += (target - pitch) * (1.0 - std::exp (-3.0 / (p.glide * rate)));
+            const double glide = sliding ? std::max (0.08, (double) p.glide) : (double) p.glide;
+            if (glide > 0.0) pitch += (target - pitch) * (1.0 - std::exp (-3.0 / (glide * rate)));
             else pitch = target;
 
             // LFO
-            const double lfoHz = std::min (rate * 0.4, (double) p.lfoRate * std::pow (2.0, 2.0 * in (iLfoRate, 0.0)));
+            const double ownHz = p.lfoBeats > 0.0 ? std::max (1.0, (double) p.tempo) / 60.0 / p.lfoBeats : (double) p.lfoRate;
+            const double lfoHz = std::min (rate * 0.4, ownHz * std::pow (2.0, 2.0 * in (iLfoRate, 0.0)));
             lfoPhase += lfoHz / rate;
             lfoPhase -= std::floor (lfoPhase);
             const double lfo = p.lfoShape == lfoSine   ? std::sin (2.0 * pi * lfoPhase)
@@ -656,6 +679,7 @@ namespace crone
                                  + p.keyTrack * keys
                                  + lfo * p.lfoCutoff * p.lfoCutoff * 5.0
                                  + 3.0 * in (iCutoff, 0.0)
+                                 - 4.0 * p.velFilter * (1.0 - velocity)
                                  + driftNow[2] * p.drift * 0.04;
             const double fc = std::min (std::min (20000.0, rate * 0.45),
                                         std::max (12.0, cutoffSmooth * std::pow (2.0, octaves)));
@@ -674,7 +698,8 @@ namespace crone
             const double normal = p.vcaMode == vcaDrone ? 1.0 : p.vcaMode == vcaKeys ? jack[oGate] : e;
             const double wanted = std::min (1.0, std::max (0.0, in (iAmp, normal)));
             amp += (wanted - amp) * (1.0 - std::exp (-1.0 / (0.0006 * rate)));
-            const double voice = in (iVca, filt) * amp * soft[5] * soft[5];
+            const double loud = 1.0 - p.velVolume * (1.0 - velocity);
+            const double voice = in (iVca, filt) * amp * soft[5] * soft[5] * loud;
             jack[numOutsInternal - 1] = voice;
             return voice;
         }
@@ -694,7 +719,7 @@ namespace crone
         int held = 0, downCount = 0, poolCount = 0, driftCount = 0;
         Noise chance;
         static constexpr long noStep = -1000000000L;
-        bool arpWas = false, synced = false, snap = true;
+        bool arpWas = false, synced = false, snap = true, sliding = false;
         int arpNote = -1, letterAt = -1;
         long arpStep = noStep, arpCount = 0;
         double arpPos = 0.0;
