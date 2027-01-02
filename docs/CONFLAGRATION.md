@@ -173,3 +173,7 @@ What the window opens on (`RackPanel` in `ConflagrationViews.h`; patch view is a
 - **Rack** (`ConflagrationViews.h`): swap is `chain::replace`; dice is `ConflagrationDice.h` (leaves levels, Pull, Hold, Freeze); saved settings are card text under the presets folder, `Cards/<type>/<name>.card`, loaded by `Graph::applyCard`. Solo switches the other cards off and back, and is not saved as a solo: a session saved while soloed keeps them off.
 - **Noise, Tone** (`ConflagrationLayer.h`): pass the input through and add to it; usual fire places raise Level and Colour or Pitch.
 - **Look** (`ConflagrationSkin.h`): after two photographs of a hardware panel the user sent, with our own art. The window uses `summoner_grimoire_keep` and sets its own dark theme (`skin::setTheme`); the editor paints its own header. No other plugin is touched.
+
+## 0.28.0 (2027-01-02): the fire in the middle, the Blender ram
+- **Layout** (`RackPanel::cell`): the fire is a fixed centre column over both rows; cards read across, two each side, and scroll past eight. Chosen to be less like Transit 2.
+- **Ram:** `Art/ram.png` (white, the engraving in its alpha) is bundled as `ConflagrationAssets`. Make it again with `python -I tools/engravings/ram.py OUT.png 900 64` (needs `pip install bpy numpy pillow`).

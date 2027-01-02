@@ -34,3 +34,8 @@ summoner_add_plugin(Conflagration Cflg "Fx|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationFlame.h
 )
 summoner_grimoire_keep(Conflagration)
+
+# the ram behind the fire (made by tools/engravings/ram.py)
+juce_add_binary_data(ConflagrationAssets HEADER_NAME ConflagrationAssets.h NAMESPACE cflart SOURCES ${CMAKE_CURRENT_LIST_DIR}/Art/ram.png)
+set_target_properties(ConflagrationAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+target_link_libraries(Conflagration PRIVATE ConflagrationAssets)

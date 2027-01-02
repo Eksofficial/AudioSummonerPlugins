@@ -1,9 +1,10 @@
 #pragma once
 
 // Conflagration's own look: a scratched black faceplate in an oxblood surround, thin engraved grey lines, element sigils, a ringed pentagram and
-// a ram's head. All drawn here (no pictures to ship). Only Conflagration uses it.
+// a ram's head. All drawn here but the ram, which is an engraving from Art/. Only Conflagration uses it.
 
 #include "SkRite.h"
+#include "ConflagrationAssets.h"
 
 namespace cfl::skin
 {
@@ -102,64 +103,14 @@ namespace cfl::skin
         }
     }
 
-    // a ram's head seen from the front, engraved: curled horns with their ridges, the long face, slit eyes, fur in short strokes. s: half the width
+    // the ram: an engraving of our own (tools/engravings/ram.py, sculpted and lit in Blender), white in the file's alpha. s: half its width
     inline void ram (juce::Graphics& g, juce::Point<float> c, float s, float alpha)
     {
-        using P = juce::Point<float>;
-        auto at = [&] (float x, float y) { return P (c.x + x * s, c.y + y * s); };
-        juce::Random rnd (31);
-        const float pi = juce::MathConstants<float>::pi;
-        for (float side : { -1.0f, 1.0f })
-        {
-            // the horn: from the brow up and out, round and down, curling in to its tip
-            const P hub = at (side * 0.62f, -0.12f);
-            juce::Path outer, inner; std::vector<P> o, in;
-            for (int i = 0; i <= 60; ++i)
-            {
-                const float t = (float) i / 60.0f, a = -2.62f + t * 1.72f * pi, rad = s * (0.50f - 0.33f * t), wid = s * (0.23f * (1.0f - t) + 0.012f);
-                const P dir (side * std::cos (a), std::sin (a));
-                o.push_back (hub + dir * (rad + wid * 0.5f)); in.push_back (hub + dir * juce::jmax (s * 0.02f, rad - wid * 0.5f));
-            }
-            outer.startNewSubPath (o[0]); inner.startNewSubPath (in[0]);
-            for (size_t i = 1; i < o.size(); ++i) { outer.lineTo (o[i]); inner.lineTo (in[i]); }
-            juce::Path body (outer); for (size_t i = in.size(); i-- > 0;) body.lineTo (in[i]); body.closeSubPath();
-            g.setColour (etch (0.14f * alpha)); g.fillPath (body);
-            g.setColour (etch (alpha)); g.strokePath (outer, juce::PathStrokeType (1.3f)); g.strokePath (inner, juce::PathStrokeType (1.0f));
-            for (size_t i = 2; i + 3 < o.size(); i += 3)
-            {
-                juce::Path ridge; ridge.startNewSubPath (o[i]); ridge.quadraticTo ((o[i + 2] + in[i + 2]) * 0.5f + (o[i + 2] - o[i]) * 0.6f, in[i]);
-                g.setColour (etch ((0.75f - 0.4f * (float) i / (float) o.size()) * alpha)); g.strokePath (ridge, juce::PathStrokeType (0.9f));
-            }
-            // the ear, out and down under the horn
-            juce::Path ear; ear.startNewSubPath (at (side * 0.25f, -0.12f)); ear.quadraticTo (at (side * 0.50f, -0.08f), at (side * 0.60f, 0.12f)); ear.quadraticTo (at (side * 0.40f, 0.12f), at (side * 0.25f, 0.02f));
-            g.setColour (etch (0.8f * alpha)); g.strokePath (ear, juce::PathStrokeType (1.0f));
-            // the eye with its level pupil
-            const P eye = at (side * 0.165f, -0.07f);
-            juce::Path lid; lid.startNewSubPath (eye.x - s * 0.065f, eye.y); lid.quadraticTo (eye.x, eye.y - s * 0.052f, eye.x + s * 0.065f, eye.y); lid.quadraticTo (eye.x, eye.y + s * 0.040f, eye.x - s * 0.065f, eye.y); lid.closeSubPath();
-            g.setColour (bone (alpha)); g.strokePath (lid, juce::PathStrokeType (1.0f)); g.fillRect (eye.x - s * 0.032f, eye.y - s * 0.008f, s * 0.064f, s * 0.018f);
-            // the nostril
-            juce::Path nose; nose.startNewSubPath (at (side * 0.022f, 0.50f)); nose.quadraticTo (at (side * 0.09f, 0.44f), at (side * 0.085f, 0.53f));
-            g.setColour (bone (0.8f * alpha)); g.strokePath (nose, juce::PathStrokeType (1.2f));
-        }
-        juce::Path face; face.startNewSubPath (at (0.0f, -0.38f));
-        face.quadraticTo (at (0.27f, -0.36f), at (0.28f, -0.10f)); face.cubicTo (at (0.28f, 0.10f), at (0.13f, 0.24f), at (0.14f, 0.48f)); face.quadraticTo (at (0.13f, 0.64f), at (0.0f, 0.65f));
-        face.quadraticTo (at (-0.13f, 0.64f), at (-0.14f, 0.48f)); face.cubicTo (at (-0.13f, 0.24f), at (-0.28f, 0.10f), at (-0.28f, -0.10f)); face.quadraticTo (at (-0.27f, -0.36f), at (0.0f, -0.38f));
-        g.setColour (etch (0.9f * alpha)); g.strokePath (face, juce::PathStrokeType (1.1f));
-        g.strokePath ([&] { juce::Path m; m.startNewSubPath (at (0.0f, 0.52f)); m.lineTo (at (0.0f, 0.58f)); m.quadraticTo (at (0.05f, 0.62f), at (0.09f, 0.59f)); m.startNewSubPath (at (0.0f, 0.58f)); m.quadraticTo (at (-0.05f, 0.62f), at (-0.09f, 0.59f)); return m; }(), juce::PathStrokeType (1.0f));
-        // fur: strokes falling away from the middle, and the beard
-        for (int i = 0; i < 260; ++i)
-        {
-            const float x = rnd.nextFloat() * 0.5f - 0.25f, y = rnd.nextFloat() * 0.95f - 0.34f;
-            if (! face.contains (at (x, y)) || (std::abs (std::abs (x) - 0.165f) < 0.09f && std::abs (y + 0.07f) < 0.08f)) continue;
-            g.setColour (etch ((0.22f + 0.38f * rnd.nextFloat()) * alpha));
-            g.drawLine ({ at (x, y), at (x * 1.16f, y + 0.035f + 0.03f * rnd.nextFloat()) }, 0.8f);
-        }
-        for (int i = 0; i < 34; ++i)
-        {
-            const float x = rnd.nextFloat() * 0.22f - 0.11f, len = 0.14f + rnd.nextFloat() * 0.24f * (1.0f - std::abs (x) * 5.0f);
-            juce::Path hair; hair.startNewSubPath (at (x, 0.62f)); hair.quadraticTo (at (x * 1.2f + 0.03f * (rnd.nextFloat() - 0.5f), 0.62f + len * 0.6f), at (x * 0.5f, 0.62f + len));
-            g.setColour (etch ((0.25f + 0.35f * rnd.nextFloat()) * alpha)); g.strokePath (hair, juce::PathStrokeType (0.8f));
-        }
+        const auto im = juce::ImageCache::getFromMemory (cflart::ram_png, cflart::ram_pngSize);
+        juce::Graphics::ScopedSaveState keep (g);
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.setColour (juce::Colour (0xffded8cd).withAlpha (alpha));
+        g.drawImage (im, juce::Rectangle<float> (s * 2.0f, s * 2.0f).withCentre (c), juce::RectanglePlacement::centred, true);
     }
 
     // a black cap with its white line, as on a hardware panel
