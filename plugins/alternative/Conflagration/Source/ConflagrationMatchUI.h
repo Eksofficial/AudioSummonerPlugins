@@ -46,11 +46,10 @@ public:
         const auto& P = sk::rite::pal(); const auto& T = sk::gm::theme();
         const auto v = view; const bool hot = v.match != cfl::Match::cold;
         const float at = juce::jlimit (0.0f, 1.0f, graph.fire());
-        const juce::Colour ember (0xffff6a24), hotInk = sk::gm::day() ? P.accent : juce::Colour (0xffffc27a);
+        const juce::Colour ember (0xffe8304a), hotInk = sk::gm::day() ? P.accent : juce::Colour (0xffff8a98);
         juce::ignoreUnused (T);
-        cfl::skin::faceplate (g, getLocalBounds().toFloat().reduced (2.0f), 5);
-        if (hot || at > 0.0f) { g.setColour (ember.withAlpha (0.6f)); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (3.5f), 3.0f, 1.2f); }
-        for (float sx : { 12.0f, (float) getWidth() - 12.0f }) for (float sy : { 10.0f, (float) getHeight() - 10.0f }) { g.setColour (juce::Colour (0xff050404)); g.fillEllipse (sx - 3.5f, sy - 3.5f, 7.0f, 7.0f); g.setColour (cfl::skin::etch (0.7f)); g.drawEllipse (sx - 3.5f, sy - 3.5f, 7.0f, 7.0f, 0.8f); }
+        cfl::skin::faceplate (g, getLocalBounds().toFloat().reduced (2.0f));
+        if (hot || at > 0.0f) { g.setColour (ember.withAlpha (0.45f)); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (2.5f), 11.0f, 1.0f); }
         // ---- the match: a paper key when there is something to put out
         sk::gm::key (g, matchR, hot, over == kMatch);
         const juce::Point<float> tail (matchR.getX() + 22.0f, matchR.getBottom() - 14.0f), head (matchR.getX() + 50.0f, matchR.getY() + 36.0f);
@@ -101,7 +100,7 @@ public:
         g.setColour (sk::gm::gold (0.5f)); g.strokePath (sk::gm::cut (groove, 4.0f), juce::PathStrokeType (1.0f));
         if (at > 0.0f)
         {
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff7a2412), x0, y, ember, juce::jmax (x0 + 1.0f, xf), y, false)); g.fillRect (x0 - 2.0f, y - 5.0f, xf - x0 + 2.0f, 10.0f);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5a1024), x0, y, ember, juce::jmax (x0 + 1.0f, xf), y, false)); g.fillRect (x0 - 2.0f, y - 5.0f, xf - x0 + 2.0f, 10.0f);
             if (xf - x0 > 8.0f) cfl::FlameSheet::get().draw (g, { x0 - 2.0f, y - 13.0f, xf - x0 + 2.0f, 18.0f }, 2, 0.95f);
             sk::rite::glow (g, { xf, y }, 24.0f, ember, 0.95f); sk::rite::glow (g, { xf, y }, 11.0f, juce::Colour (0xffffe6b4), 1.0f);
         }
@@ -124,7 +123,7 @@ public:
         const float at = juce::jlimit (0.0f, 1.0f, graph.fire()), set = proc.getParam (cfl::pFire) * 0.01f;
         if (at <= set + 0.002f) return;
         const auto c = fire.getBounds().toFloat().withHeight (100.0f).getCentre(); const float a = sk::rite::kPi * 0.75f;
-        sk::rite::arc (g, c, 38.5f, -a + 2.0f * a * set, -a + 2.0f * a * at, juce::Colour (0xffff7a2e), 3.0f);
+        sk::rite::arc (g, c, 38.5f, -a + 2.0f * a * set, -a + 2.0f * a * at, juce::Colour (0xffe8304a), 3.0f);
         sk::gm::diamond (g, sk::rite::onCircle (c, 38.5f, -a + 2.0f * a * at), 4.5f, sk::rite::pal().ink);
     }
 
@@ -187,7 +186,7 @@ private:
     {
         auto* p = proc.state->getParameter (cfl::kParams[param].id); const float v = p->getValue();
         g.setColour (juce::Colour (sk::gm::screenTheme().well)); g.fillPath (sk::gm::cut (r, 4.0f));
-        g.setColour (juce::Colour (0xff8a3418)); g.fillRect (r.getX() + 2.0f, r.getY() + 2.0f, (r.getWidth() - 4.0f) * v, r.getHeight() - 4.0f);
+        g.setColour (juce::Colour (0xff7a1c32)); g.fillRect (r.getX() + 2.0f, r.getY() + 2.0f, (r.getWidth() - 4.0f) * v, r.getHeight() - 4.0f);
         g.setColour (sk::gm::gold (0.5f)); g.strokePath (sk::gm::cut (r, 4.0f), juce::PathStrokeType (1.0f));
         const float raw = proc.state->getRawParameterValue (cfl::kParams[param].id)->load();
         const juce::String val = juce::String (juce::roundToInt (raw)) + (param == cfl::pAttack || param == cfl::pRelease ? " ms" : " %");

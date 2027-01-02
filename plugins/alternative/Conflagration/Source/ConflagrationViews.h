@@ -26,6 +26,9 @@ struct ViewHost
     std::function<juce::File()> cardFolder;                                         // where an effect's saved settings live
     std::function<void (const juce::String& title, std::function<void (juce::String)>)> askName;
     std::function<float()> fireValue; std::function<void (float)> setFireValue; std::function<void (bool)> fireGesture;
+    // the plugin's own knobs by id, 0..1, for the ones on the star
+    std::function<float (const char*)> value; std::function<void (const char*, float)> setValue; std::function<void (const char*, bool)> gesture;
+    std::function<float (const char*)> real, usual;   // in the knob's own units, and its default as 0..1 
 };
 
 class ViewPanel : public juce::Component, public juce::TooltipClient, private juce::Timer
@@ -38,7 +41,7 @@ public:
 
 protected:
     static constexpr float kEmberA = 0.95f;
-    static juce::Colour ember() { return juce::Colour (0xffd9481f).withAlpha (kEmberA); }
+    static juce::Colour ember() { return juce::Colour (0xffd02c46).withAlpha (kEmberA); }
     juce::Rectangle<int> closeRect() const { return { getWidth() - 146, 14, 128, 28 }; }
     void frame (juce::Graphics& g, const char* title, const char* words)
     {
@@ -158,8 +161,7 @@ public:
             else if (t <= n) paintCard (g, r, chain.ids[(size_t) (t - 1)]);
             else
             {
-                cfl::skin::faceplate (g, r, 100 + t, 0.55f);
-                if (t != n + 1) cfl::skin::sigil (g, r.getCentre(), 22.0f, t % 5, cfl::skin::etch (0.16f));
+                cfl::skin::faceplate (g, r, 0.55f);
                 if (t == n + 1)
                 {
                     g.setColour (over == kPlus ? P.ink : P.dim); g.setFont (sk::gm::book (54.0f)); g.drawText ("+", r.translated (0.0f, -14.0f), juce::Justification::centred, false);
@@ -194,10 +196,12 @@ public:
         }
         if (plusHit (e.position)) { openPicker(); return; }
         if (diceAllBox (cell (0)).contains (e.position)) { diceAll(); return; }
-        for (int b = 0; b < 2; ++b) if (takeBar (cell (0), b).contains (e.position))
+        if (const int i = knobHit (e.position); i >= 0)
         {
-            if (e.mods.isPopupMenu()) { if (b == 0) graph.setMixHot (-1.0f); else graph.setOutHot (cfl::Graph::kNoHot); host.edited(); repaint(); return; }
-            part = b == 0 ? kMixBar : kOutBar; setBar (e.position.x); return;
+            if (e.mods.isPopupMenu() && toBar (i) >= 0) { clearTake (toBar (i)); return; }
+            if (i == kKnobFire) { part = kFire; v0 = host.fireValue(); host.fireGesture (true); return; }
+            if (i == kKnobMix || i == kKnobOut) { part = kParam; heldParam = knobId (i); v0 = host.value (heldParam); host.gesture (heldParam, true); return; }
+            part = toBar (i) == 0 ? kMixBar : kOutBar; v0 = takeValue (toBar (i)); if (v0 < 0.0f) v0 = toBar (i) == 0 ? host.real ("mix") / 100.0f : (host.real ("level") + 24.0f) / 36.0f; return;
         }
         if (macroHit (e.position)) { part = kFire; v0 = host.fireValue(); host.fireGesture (true); return; }
         const int t = cardAt (e.position); if (t < 0) return;
@@ -235,9 +239,10 @@ public:
             const int t = cardAt (e.position); if (t >= 0) dropAt = t;
             repaint(); return;
         }
-        if (part == kMixBar || part == kOutBar) { setBar (e.position.x); return; }
         if (part == 0 || e.getDistanceFromDragStart() < 3) return;
         float v = juce::jlimit (0.0f, 1.0f, v0 - (float) e.getDistanceFromDragStartY() / 160.0f);
+        if (part == kMixBar || part == kOutBar) { setTake (part == kMixBar ? 0 : 1, v); return; }
+        if (part == kParam) { host.setValue (heldParam, v); repaint(); return; }
         if (part == kFire) { host.setFireValue (v); repaint(); return; }
         auto* m = graph.get (held); if (m == nullptr) return;
         const auto pd = m->params();
@@ -250,7 +255,8 @@ public:
     {
         if (part == kFire) host.fireGesture (false);
         if (part == kRing && e.getDistanceFromDragStart() >= 3) host.edited();
-        if (part == kMixBar || part == kOutBar) host.edited();
+        if (part == kParam) host.gesture (heldParam, false);
+        if ((part == kMixBar || part == kOutBar) && e.getDistanceFromDragStart() >= 3) host.edited();
         if (dragId >= 0 && moved && cfl::chain::move (graph, dragId, dropAt)) host.edited();
         else if (dragId >= 0 && ! moved && canSwap (dragId) && e.position.x < diceBox (cell (cardAt (e.position) + 1)).getX() - 2.0f) { const int id = dragId; dragId = -1; part = 0; openPicker (id); return; }
         part = 0; held = -1; dragId = -1; moved = false; repaint();
@@ -258,8 +264,10 @@ public:
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
-        if (macroHit (e.position)) { host.fireGesture (true); host.setFireValue (0.0f); host.fireGesture (false); repaint(); return; }
-        for (int b = 0; b < 2; ++b) if (takeBar (cell (0), b).contains (e.position)) { if (b == 0) graph.setMixHot (-1.0f); else graph.setOutHot (cfl::Graph::kNoHot); host.edited(); repaint(); return; }
+        const int i = knobHit (e.position);
+        if (i >= 0 && toBar (i) >= 0) { clearTake (toBar (i)); return; }
+        if (i == kKnobMix || i == kKnobOut) { const char* p = knobId (i); host.gesture (p, true); host.setValue (p, host.usual (p)); host.gesture (p, false); repaint(); return; }
+        if (i == kKnobFire || macroHit (e.position)) { host.fireGesture (true); host.setFireValue (0.0f); host.fireGesture (false); repaint(); return; }
         const int t = cardAt (e.position); if (t < 0) return;
         const int id = chain.ids[(size_t) t]; int k; bool ring;
         if (! dialHit (e.position, cell (t + 1), id, k, ring)) return;
@@ -275,8 +283,11 @@ public:
         const auto p = getMouseXYRelative().toFloat();
         if (picking) { const int i = pickAt (p); return i >= 0 ? juce::String (cfl::blurbOf (kEffects[i])) : juce::String(); }
         if (diceAllBox (cell (0)).contains (p)) return "Dice the settings: new dials and new places for the fire on every card that is not locked. The cards and their order stay.";
-        if (takeBar (cell (0), 0).contains (p)) return "Drag: where the fire takes Mix. Double-click or right-click: Mix stays put.";
-        if (takeBar (cell (0), 1).contains (p)) return "Drag: where the fire takes Output. Double-click or right-click: Output stays put.";
+        if (const int i = knobHit (p); i >= 0)
+        {
+            static const char* const tips[5] = { "The fire. Drag it up and every dial travels toward its ring.", "Where the fire takes Mix: drag to set it. Double-click or right-click: Mix stays put.", "Mix: how much of the patch you hear. Double-click: all of it.", "Output level. Double-click: 0 dB.", "Where the fire takes Output: drag to set it. Double-click or right-click: Output stays put." };
+            return tips[i];
+        }
         if (macroHit (p)) return "The fire. Drag it up and every dial travels toward its ring.";
         const auto c = line(); const int t = cardAt (p);
         if (t < 0 || t >= (int) c.ids.size()) return {};
@@ -292,14 +303,14 @@ public:
     }
 
 private:
-    static constexpr int kGap = 10, kHeadH = 38, kPlus = 100, kDial = 1, kRing = 2, kFire = 3, kMixBar = 4, kOutBar = 5, kDiceAll = 101, kCount = 16;
+    static constexpr int kGap = 10, kHeadH = 38, kPlus = 100, kDial = 1, kRing = 2, kFire = 3, kMixBar = 4, kOutBar = 5, kParam = 6, kKnobFire = 0, kKnobToMix = 1, kKnobMix = 2, kKnobOut = 3, kKnobToOut = 4, kDiceAll = 101, kCount = 16;
     static inline const char* const kEffects[kCount] = { "filter", "drive", "scorch", "altar", "scythe", "pitch", "echo", "canticle", "mimic", "reverb", "crypt", "labyrinth", "seize", "gutter", "noise", "tone" };
 
     int cellH() const { return juce::jmax (220, (getHeight() - 20 - kGap) / 2); }
     // the fire stands as a column in the middle; the cards fill two columns on each side of it, read across, row by row
     juce::Rectangle<float> cell (int t) const
     {
-        const float w = (float) (getWidth() - 6 * kGap) / 5.4f, fw = w * 1.4f;
+        const float w = (float) (getWidth() - 6 * kGap) / 5.6f, fw = w * 1.6f;
         if (t == 0) return { (float) kGap * 3.0f + w * 2.0f, (float) kGap, fw, (float) (cellH() * 2 + kGap) };
         const int s = t - 1, c = s % 4;
         const float x = (float) kGap + (float) c * (w + (float) kGap) + (c > 1 ? fw + (float) kGap : 0.0f);
@@ -311,7 +322,7 @@ private:
         for (int t = 1; t <= n; ++t)
         {
             const auto r = cell (t); const float y = r.getCentreY();
-            if ((t - 1) % 4 != 3 && t < n) { const float to = (t - 1) % 4 == 1 ? r.getRight() + (float) kGap : cell (t + 1).getX(); g.setColour (ember().withAlpha (0.85f)); g.fillRect (r.getRight() - 2.0f, y - 1.5f, to - r.getRight() + 4.0f, 3.0f); }
+            if ((t - 1) % 4 != 3 && t < n) { const float to = (t - 1) % 4 == 1 ? r.getRight() + (float) kGap : cell (t + 1).getX(); g.setColour (cfl::skin::spark (0.55f)); g.fillRect (r.getRight() - 2.0f, y - 0.75f, to - r.getRight() + 4.0f, 1.5f); }
             cfl::skin::jack (g, { r.getX() + 1.0f, y }, 6.0f, ! graph.isOff (chain.ids[(size_t) (t - 1)]));
             cfl::skin::jack (g, { r.getRight() - 1.0f, y }, 6.0f, ! graph.isOff (chain.ids[(size_t) (t - 1)]));
         }
@@ -322,7 +333,6 @@ private:
     static juce::Rectangle<float> diceBox (juce::Rectangle<float> r) { return { r.getRight() - 82.0f, r.getY() + 8.0f, 24.0f, 24.0f }; }
     static juce::Rectangle<float> pageBox (juce::Rectangle<float> r) { return { r.getRight() - 46.0f, r.getBottom() - 17.0f, 42.0f, 15.0f }; }
     static juce::Rectangle<float> diceAllBox (juce::Rectangle<float> r) { return { r.getRight() - 38.0f, r.getY() + 8.0f, 26.0f, 24.0f }; }
-    static juce::Rectangle<float> takeBar (juce::Rectangle<float> r, int b) { return { r.getX() + 16.0f, r.getBottom() - 58.0f + (float) b * 26.0f, r.getWidth() - 32.0f, 21.0f }; }
     static void drawDie (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
     {
         const auto r = box.withSizeKeepingCentre (14.0f, 14.0f); g.setColour (c); g.drawRoundedRectangle (r, 3.0f, 1.3f);
@@ -354,12 +364,14 @@ private:
         }
         host.edited(); repaint();
     }
-    void setBar (float x)
-    {
-        const auto r = takeBar (cell (0), part == kMixBar ? 0 : 1); const float v = juce::jlimit (0.0f, 1.0f, (x - r.getX()) / r.getWidth());
-        if (part == kMixBar) graph.setMixHot (v); else graph.setOutHot (-24.0f + 36.0f * v);
-        repaint();
-    }
+    // the five knobs on the star's points: the fire at the foot, Mix and Output above, and below each where the fire takes it
+    static const char* knobId (int i) { return i == kKnobMix ? "mix" : i == kKnobOut ? "level" : "fire"; }
+    static int toBar (int i) { return i == kKnobToMix ? 0 : i == kKnobToOut ? 1 : -1; }
+    float takeValue (int b) const { if (b == 0) return graph.mixHot() > cfl::Graph::kNoHot ? graph.mixHot() : -1.0f; return graph.outHot() > cfl::Graph::kNoHot ? (graph.outHot() + 24.0f) / 36.0f : -1.0f; }
+    void setTake (int b, float v) { if (b == 0) graph.setMixHot (v); else graph.setOutHot (-24.0f + 36.0f * v); repaint(); }
+    void clearTake (int b) { if (b == 0) graph.setMixHot (-1.0f); else graph.setOutHot (cfl::Graph::kNoHot); host.edited(); repaint(); }
+    juce::Point<float> knobAt (int i) const { return cfl::skin::starPoint (macroCentre (cell (0)), macroR (cell (0)), i); }
+    int knobHit (juce::Point<float> p) const { for (int i = 0; i < 5; ++i) if (knobAt (i).getDistanceFrom (p) < 25.0f) return i; return -1; }
 
     cfl::chain::Chain line() const
     {
@@ -420,56 +432,60 @@ private:
         return -1;
     }
     bool plusHit (juce::Point<float> p) const { return cell ((int) line().ids.size() + 1).contains (p); }
-    juce::Point<float> macroCentre (juce::Rectangle<float> r) const { return { r.getCentreX(), r.getY() + (r.getHeight() - 30.0f) * 0.49f }; }
-    float macroR (juce::Rectangle<float> r) const { return juce::jmin (r.getWidth() * 0.44f, (r.getHeight() - 170.0f) * 0.5f); }
+    juce::Point<float> macroCentre (juce::Rectangle<float> r) const { return { r.getCentreX(), r.getY() + (r.getHeight() + 22.0f) * 0.5f }; }
+    float macroR (juce::Rectangle<float> r) const { return juce::jmin (r.getWidth() * 0.39f, (r.getHeight() - 180.0f) * 0.5f); }
     bool macroHit (juce::Point<float> p) const { const auto r = cell (0); return macroCentre (r).getDistanceFrom (p) < macroR (r) + 20.0f; }
 
     void paintMacro (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        const auto& P = sk::rite::pal();
-        cfl::skin::faceplate (g, r, 3);
-        g.setColour (P.ink); g.setFont (sk::gm::book (20.0f).withExtraKerningFactor (0.4f)); g.drawText ("FIRE", r.withHeight ((float) kHeadH).reduced (12.0f, 0.0f), juce::Justification::centred, false);
-        drawDie (g, diceAllBox (r), over == kDiceAll ? P.ink : P.dim);
-        for (int b = 0; b < 2; ++b)
-        {
-            const auto bar = takeBar (r, b); const float mv = graph.mixHot(), ov = graph.outHot();
-            const bool on = b == 0 ? mv > cfl::Graph::kNoHot : ov > cfl::Graph::kNoHot;
-            const float v = ! on ? 0.0f : b == 0 ? mv : (ov + 24.0f) / 36.0f;
-            g.setColour (juce::Colour (sk::gm::screenTheme().well)); g.fillPath (sk::gm::cut (bar, 3.0f));
-            if (on) { g.setColour (ember().withAlpha (0.45f)); g.fillRect (bar.getX() + 2.0f, bar.getY() + 2.0f, (bar.getWidth() - 4.0f) * v, bar.getHeight() - 4.0f); }
-            g.setColour (sk::gm::gold (on ? 0.6f : 0.3f)); g.strokePath (sk::gm::cut (bar, 3.0f), juce::PathStrokeType (1.0f));
-            g.setFont (sk::gm::italic (13.0f)); g.setColour (on ? juce::Colour (0xfff2e6c8) : juce::Colour (0xffa9a08c));
-            g.drawText (b == 0 ? "Fire takes Mix" : "Fire takes Output", bar.reduced (8.0f, 0.0f), juce::Justification::centredLeft, false);
-            g.drawText (! on ? juce::String ("nowhere") : b == 0 ? juce::String (juce::roundToInt (mv * 100.0f)) + " %" : juce::String (ov, 1) + " dB", bar.reduced (8.0f, 0.0f), juce::Justification::centredRight, false);
-        }
+        // the screen: black, with a red dusk at its foot, in Dark and in Light alike
+        const juce::Colour white (0xffd8d8db), grey (0xff8a8a90);
+        juce::Path glass; glass.addRoundedRectangle (r, 16.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRoundedRectangle (r.translated (0.0f, 3.0f).expanded (1.5f), 17.0f);
         const auto c = macroCentre (r); const float rad = macroR (r), fire = juce::jlimit (0.0f, 1.0f, graph.fire()), from = -sk::rite::kPi * 0.75f, span = sk::rite::kPi * 1.5f;
-        if (fire > 0.0f) sk::rite::glow (g, c, rad, cfl::skin::blood(), 0.2f + 0.5f * fire);
-        if (cfl::skin::day()) { g.setColour (juce::Colour (0xff141211)); g.fillEllipse (c.x - rad - 14.0f, c.y - rad - 14.0f, rad * 2.0f + 28.0f, rad * 2.0f + 28.0f); }
-        cfl::skin::pentagram (g, c, rad, fire);
-        cfl::skin::ram (g, c.translated (0.0f, rad * 0.02f), rad * 1.0f, 0.9f + 0.1f * fire);
-        if (fire > 0.0f) sk::rite::arc (g, c, rad + 10.0f, from, from + span * fire, juce::Colour (0xffff7a3a), 3.5f);
-        static const int element[5] = { 0, 1, 3, 2, 4 };
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        {
+            juce::Graphics::ScopedSaveState keep (g); g.reduceClipRegion (glass);
+            g.setColour (juce::Colour (0xff09090a)); g.fillRect (r);
+            juce::ColourGradient dusk (juce::Colour (0xff4a1230).withAlpha (0.55f + 0.35f * fire), r.getCentreX(), r.getBottom() + 40.0f, juce::Colour (0x004a1230), r.getCentreX(), r.getY() + r.getHeight() * 0.38f, false);
+            g.setGradientFill (dusk); g.fillRect (r);
+            sk::rite::glow (g, c, rad * 1.35f, cfl::skin::blood(), 0.10f + 0.38f * fire);
+            cfl::skin::sparks (g, c, rad * 1.12f, fire, now, false);
+            cfl::skin::ram (g, c.translated (0.0f, -rad * 0.02f), rad * 1.22f, fire);
+            cfl::skin::pentagram (g, c, rad, fire);
+            cfl::skin::sparks (g, c, rad * 1.12f, fire, now, true);
+        }
+        g.setColour (juce::Colours::white.withAlpha (0.08f)); g.strokePath (glass, juce::PathStrokeType (1.0f));
+        const auto pill = juce::Rectangle<float> (150.0f, 24.0f).withCentre ({ r.getCentreX(), r.getY() + 22.0f });
+        g.setColour (grey.withAlpha (0.6f)); g.drawRoundedRectangle (pill, 12.0f, 1.0f);
+        g.setColour (white); g.setFont (sk::gm::book (14.0f).withExtraKerningFactor (0.3f)); g.drawText ("FIRE", pill, juce::Justification::centred, false);
+        drawDie (g, diceAllBox (r), over == kDiceAll ? white : grey);
+
+        static const char* const names[5] = { "FIRE", "MIX TO", "MIX", "OUTPUT", "OUTPUT TO" };
         for (int i = 0; i < 5; ++i)
         {
-            const auto at = cfl::skin::starPoint (c, rad, i); const bool lit = fire >= 0.2f * (float) i + 0.001f;
-            g.setColour (juce::Colour (0xff070606)); g.fillEllipse (at.x - 10.0f, at.y - 10.0f, 20.0f, 20.0f);
-            g.setColour (lit ? juce::Colour (0xffff7a3a) : cfl::skin::etch (0.8f)); g.drawEllipse (at.x - 10.0f, at.y - 10.0f, 20.0f, 20.0f, 1.0f);
-            cfl::skin::sigil (g, at, 5.0f, element[i], lit ? juce::Colour (0xffffc9a0) : juce::Colour (0xffb9b2a8), 1.0f);
+            const auto at = knobAt (i); const int b = toBar (i);
+            const float v = i == kKnobFire ? fire : b >= 0 ? takeValue (b) : host.value (knobId (i));
+            const juce::String text = i == kKnobFire ? juce::String (juce::roundToInt (v * 100.0f)) + " %" : i == kKnobMix ? juce::String (juce::roundToInt (host.real ("mix"))) + " %" : i == kKnobOut ? juce::String (host.real ("level"), 1) + " dB"
+                                    : v < 0.0f ? juce::String ("stays") : b == 0 ? juce::String (juce::roundToInt (v * 100.0f)) + " %" : juce::String (graph.outHot(), 1) + " dB";
+            cfl::skin::cap (g, at, i == kKnobFire ? 23.0f : 19.0f, from + span * juce::jmax (0.0f, v), b >= 0 && v < 0.0f ? 0.7f : 1.0f);
+            // its name and reading under the knob (over it for the top two)
+            const bool up = i == kKnobMix || i == kKnobOut;
+            const auto tab = juce::Rectangle<float> (78.0f, 30.0f).withCentre ({ at.x, at.y + (up ? -45.0f : i == kKnobFire ? 49.0f : 45.0f) });
+            g.setColour (juce::Colour (0xff09090a).withAlpha (0.7f)); g.fillRoundedRectangle (tab.withSizeKeepingCentre (62.0f, 30.0f), 8.0f);
+            g.setColour (white); g.setFont (sk::gm::book (11.5f).withExtraKerningFactor (0.08f)); g.drawText (names[i], tab.withHeight (15.0f), juce::Justification::centred, false);
+            g.setColour (grey); g.setFont (sk::gm::italic (11.5f)); g.drawText (text, tab.withTrimmedTop (15.0f), juce::Justification::centred, false);
         }
-        const auto box = juce::Rectangle<float> (72.0f, 27.0f).withCentre ({ c.x, juce::jmin (c.y + rad + 30.0f, r.getBottom() - 78.0f) });
-        g.setColour (juce::Colour (0xff070606).withAlpha (0.92f)); g.fillRoundedRectangle (box, 3.0f); g.setColour (cfl::skin::etch (0.7f)); g.drawRoundedRectangle (box, 3.0f, 1.0f);
-        g.setColour (juce::Colour (0xffded8cd)); g.setFont (sk::gm::book (18.0f)); g.drawText (juce::String (juce::roundToInt (fire * 100.0f)) + " %", box, juce::Justification::centred, false);
     }
 
     void paintCard (juce::Graphics& g, juce::Rectangle<float> r, int id)
     {
         const auto& P = sk::rite::pal();
         auto* m = graph.get (id); const bool off = graph.isOff (id), proof = graph.isFireproof (id); const float heat = graph.heatOf (id);
-        cfl::skin::faceplate (g, r, 11 + id);
-        if (heat > 0.01f && ! off) { g.setColour (ember().withAlpha (0.2f + 0.7f * heat)); g.drawRoundedRectangle (r.reduced (1.0f), 3.0f, 2.0f); }
+        cfl::skin::faceplate (g, r);
+        if (heat > 0.01f && ! off) { g.setColour (cfl::skin::spark (0.15f + 0.6f * heat)); g.drawRoundedRectangle (r.reduced (1.0f), 12.0f, 1.4f); }
         const auto pb = powerBox (r).reduced (5.5f);
-        g.setColour (juce::Colour (0xff070606)); g.fillEllipse (pb.expanded (2.5f)); g.setColour (cfl::skin::etch (0.9f)); g.drawEllipse (pb.expanded (2.5f), 1.0f);
-        if (! off) { sk::rite::glow (g, pb.getCentre(), 12.0f, cfl::skin::blood(), 0.6f); g.setColour (juce::Colour (0xffe0412a)); g.fillEllipse (pb.reduced (1.5f)); }
+        cfl::skin::jack (g, pb.getCentre(), 8.0f, ! off);
         const float titleW = r.getWidth() - 38.0f - 90.0f;
         g.setColour (off ? P.dim : P.ink); g.setFont (sk::gm::book (21.0f)); g.drawText (m->title(), juce::Rectangle<float> (r.getX() + 38.0f, r.getY() + 6.0f, titleW, 28.0f), juce::Justification::centredLeft, true);
         if (host.isLocked (id))
@@ -483,36 +499,20 @@ private:
         g.setColour (P.dim); g.setFont (sk::gm::book (14.0f));
         if (pages (id) > 1) g.setFont (sk::gm::book (12.5f)); g.drawText (juce::String (pageOf (id) + 1) + " of " + juce::String (pages (id)) + " \xc2\xbb", pageBox (r), juce::Justification::centred, false);
         if (chain.serial) { g.setFont (sk::gm::book (19.0f)); g.drawText (juce::String::fromUTF8 ("\xc3\x97"), closeBox (r), juce::Justification::centred, false); }
-        g.setColour (sk::gm::gold (0.25f)); g.fillRect (r.getX() + 10.0f, r.getY() + (float) kHeadH - 1.0f, r.getWidth() - 20.0f, 1.0f);
 
         const auto pd = m->params(); const auto ks = shown (id);
         const float a = off ? 0.4f : 1.0f, from = -sk::rite::kPi * 0.75f, span = sk::rite::kPi * 1.5f;
-        // the dials stand on a ring, with the card's element in the middle
-        if (! ks.empty())
-        {
-            juce::Point<float> mid; for (int j = 0; j < (int) ks.size(); ++j) mid += dialAt (r, j, (int) ks.size()); mid /= (float) ks.size();
-            if (ks.size() == 1) mid.y = dialAt (r, 0, 1).y;
-            const float ring = ks.size() == 1 ? 62.0f : mid.getDistanceFrom (dialAt (r, 0, (int) ks.size()));
-            g.setColour (cfl::skin::etch (0.26f * a)); g.drawEllipse (mid.x - ring, mid.y - ring, ring * 2.0f, ring * 2.0f, 1.0f); g.drawEllipse (mid.x - ring - 4.0f, mid.y - ring - 4.0f, ring * 2.0f + 8.0f, ring * 2.0f + 8.0f, 0.8f);
-            for (int j = 0; j < (int) ks.size() && ks.size() > 2; ++j) g.drawLine ({ mid, dialAt (r, j, (int) ks.size()) }, 0.8f);
-            if (ks.size() > 1) { g.setColour (cfl::skin::plate()); g.fillEllipse (mid.x - 19.0f, mid.y - 19.0f, 38.0f, 38.0f); }
-            cfl::skin::sigil (g, ks.size() == 1 ? mid.translated (0.0f, -ring - 2.0f) : mid, ks.size() == 1 ? 9.0f : 13.0f, cfl::skin::elementOf (m->type()), cfl::skin::bone (0.55f * a));
-        }
         for (int j = 0; j < (int) ks.size(); ++j)
         {
             const int k = ks[(size_t) j]; const auto c = dialAt (r, j, (int) ks.size());
             const float v = m->base (k), now = m->param (k), to = m->hotShown (k);
-            g.setColour (cfl::skin::plate()); g.fillEllipse (c.x - 38.0f, c.y - 38.0f, 76.0f, 76.0f);
-            sk::rite::arc (g, c, 28.0f, from, from + span, cfl::skin::etch (0.35f * a), 1.2f);
-            sk::rite::arc (g, c, 28.0f, from, from + span * v, cfl::skin::bone (0.65f * a), 2.0f);
-            sk::rite::arc (g, c, 36.0f, from, from + span, cfl::skin::etch (0.18f * a), 1.0f);
-            if (to >= 0.0f) { sk::rite::arc (g, c, 36.0f, from + span * std::min (v, to), from + span * std::max (v, to), ember().withAlpha (a), 4.0f); sk::gm::diamond (g, sk::rite::onCircle (c, 36.0f, from + span * to), 5.0f, juce::Colour (0xffffe6b4).withAlpha (a)); }
             cfl::skin::cap (g, c, 23.0f, from + span * now, a);
+            if (to >= 0.0f) { const float hot = a * (0.45f + 0.55f * juce::jlimit (0.0f, 1.0f, graph.fire())); sk::rite::arc (g, c, 35.0f, from + span * std::min (v, to), from + span * std::max (v, to), cfl::skin::spark (hot), 2.0f); const auto dot = sk::rite::onCircle (c, 35.0f, from + span * to); g.setColour (cfl::skin::spark (juce::jmin (1.0f, hot + 0.3f))); g.fillEllipse (dot.x - 3.0f, dot.y - 3.0f, 6.0f, 6.0f); }
             const float value = part == kRing && held == id && heldK == k && to >= 0.0f ? to : v;
             const auto text = m->valueText (k, value);
             const juce::String val = pd[(size_t) k].names != nullptr ? juce::String (pd[(size_t) k].names[cfl::stepOf (value, pd[(size_t) k].nNames)]) : text.empty() ? juce::String (juce::roundToInt (value * 100.0f)) + "%" : juce::String (text);
-            g.setColour (juce::Colour (0xffded8cd).withAlpha (a)); g.setFont (sk::gm::book (13.5f)); g.drawFittedText (val, juce::Rectangle<float> (c.x - 21.0f, c.y - 9.0f, 42.0f, 18.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
-            g.setColour (P.ink.withAlpha (a)); g.setFont (sk::gm::book (14.5f)); g.drawText (pd[(size_t) k].name, juce::Rectangle<float> (c.x - 55.0f, c.y + 36.0f, 110.0f, 17.0f), juce::Justification::centred, true);
+            g.setColour (cfl::skin::bone (0.85f * a)); g.setFont (sk::gm::book (12.5f)); g.drawFittedText (val, juce::Rectangle<float> (c.x - 21.0f, c.y - 9.0f, 42.0f, 18.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+            g.setColour (P.dim.withAlpha (a)); g.setFont (sk::gm::book (12.0f).withExtraKerningFactor (0.08f)); g.drawText (juce::String (pd[(size_t) k].name).toUpperCase(), juce::Rectangle<float> (c.x - 55.0f, c.y + 36.0f, 110.0f, 17.0f), juce::Justification::centred, true);
         }
     }
 
@@ -530,7 +530,7 @@ private:
         for (int i = 0; i < kCount; ++i)
         {
             const auto r = pickBox (i);
-            cfl::skin::faceplate (g, r, 40 + i, over == i ? 1.6f : 0.9f);
+            cfl::skin::faceplate (g, r, over == i ? 1.6f : 0.9f);
             cfl::drawModuleArt (g, kEffects[i], r.withTrimmedBottom (28.0f).reduced (10.0f, 6.0f));
             const auto m = cfl::makeModule (kEffects[i]);
             g.setColour (P.ink); g.setFont (sk::gm::book (17.0f)); g.drawText (m->title(), r.withTrimmedTop (r.getHeight() - 28.0f), juce::Justification::centred, false);
@@ -594,6 +594,6 @@ private:
 
     cfl::chain::Chain chain; std::map<int, int> page;
     bool picking = false, moved = false, marked = false;
-    int swapId = -1, soloId = -1; std::map<int, bool> wasOff; unsigned seed = 1;
+    const char* heldParam = "mix"; int swapId = -1, soloId = -1; std::map<int, bool> wasOff; unsigned seed = 1;
     int over = -1, part = 0, held = -1, heldK = -1, dragId = -1, dropAt = 0; float v0 = 0.0f;
 };

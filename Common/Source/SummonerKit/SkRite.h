@@ -256,6 +256,19 @@ namespace sk::rite
             const bool hot = isMouseOverOrDragging(), big = gmR > 28.0f;
             const float from = -kPi * 0.75f, to = kPi * 0.75f, R = gmR, r = gmR - (big ? 5.0f : 2.5f);
             const auto face = juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (c);
+           #ifdef SK_GRIMOIRE_SLEEK
+            if (info.kind != 2)
+            {
+                sk::gm::softKnob (g, c, r - 4.0f, from, to, from + (to - from) * norm);
+                arc (g, c, R + 4.5f, from, from + (to - from) * norm, P.accent.withAlpha (hot ? 0.95f : 0.7f), 2.0f);
+                if (ringOff != 0.0f) { const float a0 = from + (to - from) * norm, a1 = from + (to - from) * juce::jlimit (0.0f, 1.0f, norm + ringOff); arc (g, c, R + 8.0f, juce::jmin (a0, a1), juce::jmax (a0, a1), P.accent.withAlpha (0.85f), 2.0f); }
+                g.setColour (P.ink); g.setFont (sk::gm::book (big ? 13.0f : 10.5f));
+                g.drawFittedText (valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue()), juce::Rectangle<float> (r * 1.4f, 16.0f).withCentre (c).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                g.setColour (P.dim); g.setFont (sk::gm::book ((big ? 12.5f : 11.0f) / gmScale));
+                g.drawFittedText (labelFn ? labelFn() : name, juce::Rectangle<float> (b.getWidth() + 12.0f, 16.0f).withCentre ({ c.x, gmLabelY }).toNearestInt(), juce::Justification::centred, 1, 0.75f);
+                return;
+            }
+           #endif
 
             g.setColour (juce::Colours::black.withAlpha (sk::gm::day() ? 0.07f : 0.16f)); g.fillEllipse (face.expanded (5.0f).translated (0.0f, 4.0f));
             g.setColour (juce::Colours::black.withAlpha (sk::gm::day() ? 0.08f : 0.22f)); g.fillEllipse (face.expanded (2.0f).translated (0.0f, 3.0f));

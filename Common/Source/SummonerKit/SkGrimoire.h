@@ -19,7 +19,12 @@ namespace sk::gm
 {
     struct Theme { juce::uint32 bg, panel, card, well, track, ink, dim, gold, ember, emberHi, fill, fillInk; };
     inline const Theme kDark  { 0xff1f2028, 0xff171a21, 0xff21252d, 0xff101318, 0xff4c4d52, 0xffe8dcbc, 0xffa9a08c, 0xffbf9f5f, 0xffc23b2b, 0xffe8683f, 0xffe0d4b4, 0xff1f2028 };
+   #ifdef SK_GRIMOIRE_SLEEK
+    // Opt-in (SK_GRIMOIRE_SLEEK): matte soft panels, pills and round marks in place of the cut corners and diamonds; the light look is soft grey.
+    inline const Theme kLight { 0xffdddde1, 0xffe9e9ec, 0xffe4e4e8, 0xff101012, 0xffc4c4ca, 0xff232327, 0xff6c6c74, 0xff9a9aa2, 0xffb01f38, 0xffd02c46, 0xff34343a, 0xfff4f4f6 };
+   #else
     inline const Theme kLight { 0xffeae0c8, 0xfff8f2e3, 0xffefe5cc, 0xff1d2129, 0xffb4a685, 0xff2b2018, 0xff66553f, 0xff946f2b, 0xffc0491a, 0xffc0491a, 0xff33271f, 0xfff8f2e3 };
+   #endif
     // what a screen draws with in the light look: the dark theme on slate
     inline const Theme kSlate { 0xff1d2129, 0xff1d2129, 0xff262b35, 0xff101318, 0xff4c4d52, 0xffe8dcbc, 0xffa9a08c, 0xffbf9f5f, 0xffc23b2b, 0xffe8683f, 0xffe0d4b4, 0xff1f2028 };
 
@@ -75,6 +80,9 @@ namespace sk::gm
     {
         c = juce::jmax (0.0f, juce::jmin (c, r.getHeight() * 0.5f, r.getWidth() * 0.5f));
         juce::Path p;
+       #ifdef SK_GRIMOIRE_SLEEK
+        p.addRoundedRectangle (r, juce::jmin (c * 1.8f, r.getHeight() * 0.5f, r.getWidth() * 0.5f)); return p;
+       #endif
         p.startNewSubPath (r.getX() + c, r.getY()); p.lineTo (r.getRight() - c, r.getY()); p.lineTo (r.getRight(), r.getY() + c);
         p.lineTo (r.getRight(), r.getBottom() - c); p.lineTo (r.getRight() - c, r.getBottom()); p.lineTo (r.getX() + c, r.getBottom());
         p.lineTo (r.getX(), r.getBottom() - c); p.lineTo (r.getX(), r.getY() + c); p.closeSubPath();
@@ -82,7 +90,11 @@ namespace sk::gm
     }
     inline juce::Path diamondPath (juce::Point<float> c, float r)
     {
-        juce::Path p; p.addQuadrilateral (c.x, c.y - r, c.x + r, c.y, c.x, c.y + r, c.x - r, c.y); return p;
+        juce::Path p;
+       #ifdef SK_GRIMOIRE_SLEEK
+        p.addEllipse (c.x - r * 0.75f, c.y - r * 0.75f, r * 1.5f, r * 1.5f); return p;
+       #endif
+        p.addQuadrilateral (c.x, c.y - r, c.x + r, c.y, c.x, c.y + r, c.x - r, c.y); return p;
     }
     inline void diamond (juce::Graphics& g, juce::Point<float> c, float r, juce::Colour fill) { g.setColour (fill); g.fillPath (diamondPath (c, r)); }
     inline void hollowDiamond (juce::Graphics& g, juce::Point<float> c, float r, juce::Colour line, juce::Colour ground)
@@ -107,6 +119,16 @@ namespace sk::gm
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, float c, juce::Colour fill, float line = 0.62f, float inner = 0.2f,
                        juce::Colour lit = {}, bool shadow = true)
     {
+       #ifdef SK_GRIMOIRE_SLEEK
+        {
+            juce::ignoreUnused (inner);
+            if (shadow) { g.setColour (juce::Colours::black.withAlpha (day() ? 0.10f : 0.40f)); g.fillPath (cut (r.translated (0.0f, 3.0f).expanded (1.0f), c + 1.0f)); }
+            g.setGradientFill (juce::ColourGradient (fill.brighter (0.05f), r.getX(), r.getY(), fill.darker (0.08f), r.getX(), r.getBottom(), false)); g.fillPath (cut (r, c));
+            g.setColour ((day() ? juce::Colours::white : juce::Colours::white.withAlpha (0.07f)).withMultipliedAlpha (line + 0.4f)); g.strokePath (cut (r.reduced (0.5f), c), juce::PathStrokeType (1.0f));
+            if (! lit.isTransparent()) { g.setColour (lit.withAlpha (0.85f)); g.strokePath (cut (r.reduced (1.5f), c), juce::PathStrokeType (1.2f)); }
+            return;
+        }
+       #endif
         if (shadow)
         {
             g.setColour (juce::Colours::black.withAlpha (day() ? 0.05f : 0.12f)); g.fillPath (cut (r.expanded (2.5f).translated (0.0f, 2.5f), c + 2.0f));
@@ -117,12 +139,39 @@ namespace sk::gm
         g.setColour (gold (line)); g.strokePath (cut (r.reduced (0.5f), c), juce::PathStrokeType (1.0f));
         if (! lit.isTransparent()) { g.setColour (lit.withAlpha (0.85f)); g.strokePath (cut (r.reduced (2.2f), c - 1.0f), juce::PathStrokeType (1.3f)); }
     }
+   #ifdef SK_GRIMOIRE_SLEEK
+    // a quiet matte knob: a ring of small marks, a soft cap, one white line. Angles run clockwise from the top.
+    inline void softKnob (juce::Graphics& g, juce::Point<float> c, float r, float from, float to, float angle, float alpha = 1.0f, int marks = 15)
+    {
+        auto at = [c] (float d, float a) { return juce::Point<float> (c.x + std::sin (a) * d, c.y - std::cos (a) * d); };
+        g.setColour (col (theme().dim, 0.55f * alpha));
+        for (int i = 0; i < marks; ++i) { const float a = from + (to - from) * (float) i / (float) (marks - 1); g.drawLine ({ at (r + 5.0f, a), at (r + 8.5f, a) }, 1.0f); }
+        for (float k : { 7.0f, 4.0f, 2.0f }) { g.setColour (juce::Colours::black.withAlpha ((day() ? 0.05f : 0.16f) * alpha)); g.fillEllipse (c.x - r - k * 0.5f, c.y - r - k * 0.5f + 3.0f, r * 2.0f + k, r * 2.0f + k); }
+        const auto face = col (theme().card);
+        g.setGradientFill (juce::ColourGradient (face.brighter (day() ? 0.3f : 0.16f).withMultipliedAlpha (alpha), c.x, c.y - r, face.darker (day() ? 0.08f : 0.35f).withMultipliedAlpha (alpha), c.x, c.y + r, false));
+        g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+        g.setColour (juce::Colours::black.withAlpha ((day() ? 0.12f : 0.5f) * alpha)); g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 1.2f);
+        g.setColour (juce::Colours::white.withAlpha ((day() ? 0.6f : 0.07f) * alpha)); g.drawEllipse (c.x - r * 0.78f, c.y - r * 0.78f, r * 1.56f, r * 1.56f, 1.0f);
+        g.setColour (col (theme().ink, alpha)); g.drawLine ({ at (r - juce::jmax (6.0f, r * 0.28f), angle), at (r - 2.0f, angle) }, 2.0f);
+    }
+   #endif
+
     // a key (button, segment, tab): raised, cut corners; chosen, a solid fill with the words in fillInk
     inline juce::Colour keyInk (bool chosen) { return col (chosen ? theme().fillInk : theme().ink); }
     inline void key (juce::Graphics& g, juce::Rectangle<float> r, bool chosen, bool over = false, bool down = false, float alpha = 1.0f)
     {
         const auto& t = theme();
         const float c = juce::jmin (7.0f, r.getHeight() * 0.28f, r.getWidth() * 0.16f);
+       #ifdef SK_GRIMOIRE_SLEEK
+        {
+            g.setColour (juce::Colours::black.withAlpha ((day() ? 0.14f : 0.45f) * alpha)); g.fillPath (cut (r.translated (0.0f, down ? 0.8f : 2.2f), c));
+            auto base = col (chosen ? t.fill : t.card); if (over && ! chosen) base = base.brighter (0.07f);
+            g.setGradientFill (juce::ColourGradient (base.brighter (0.06f).withMultipliedAlpha (alpha), r.getX(), r.getY(), base.darker (0.10f).withMultipliedAlpha (alpha), r.getX(), r.getBottom(), false));
+            g.fillPath (cut (r, c));
+            g.setColour ((chosen ? col (t.emberHi, 0.75f) : juce::Colours::white.withAlpha (day() ? 0.8f : over ? 0.16f : 0.08f)).withMultipliedAlpha (alpha)); g.strokePath (cut (r.reduced (0.5f), c), juce::PathStrokeType (1.0f));
+            return;
+        }
+       #endif
         g.setColour (juce::Colours::black.withAlpha ((day() ? 0.10f : 0.22f) * alpha)); g.fillPath (cut (r.translated (0.0f, down ? 0.6f : 1.8f), c));
         auto fill = col (chosen ? t.fill : t.card);
         if (over && ! chosen) fill = day() ? col (t.panel) : fill.brighter (0.08f);

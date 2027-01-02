@@ -35,7 +35,9 @@ summoner_add_plugin(Conflagration Cflg "Fx|Modulation"
 )
 summoner_grimoire_keep(Conflagration)
 
-# the ram behind the fire (made by tools/engravings/ram.py)
-juce_add_binary_data(ConflagrationAssets HEADER_NAME ConflagrationAssets.h NAMESPACE cflart SOURCES ${CMAKE_CURRENT_LIST_DIR}/Art/ram.png)
+# the skull behind the fire (made by tools/engravings/ram.py) and the sans the window is lettered in
+juce_add_binary_data(ConflagrationAssets HEADER_NAME ConflagrationAssets.h NAMESPACE cflart SOURCES ${CMAKE_CURRENT_LIST_DIR}/Art/ram.png ${CMAKE_CURRENT_LIST_DIR}/Art/ram_ember.png
+    ${CMAKE_SOURCE_DIR}/Common/Fonts/IBMPlexSansCondensed-Medium.ttf ${CMAKE_SOURCE_DIR}/Common/Fonts/IBMPlexSansCondensed-Regular.ttf)
 set_target_properties(ConflagrationAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 target_link_libraries(Conflagration PRIVATE ConflagrationAssets)
+target_compile_definitions(Conflagration PUBLIC SK_GRIMOIRE_SLEEK=1)      # the matte, quiet skin

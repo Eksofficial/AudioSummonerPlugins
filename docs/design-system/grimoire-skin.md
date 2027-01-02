@@ -1,5 +1,7 @@
 # Grimoire skin
 
+One exception: Conflagration sets `SK_GRIMOIRE_SLEEK`, an opt-in matte skin over the same drawing calls (`docs/CONFLAGRATION.md`, 0.29.0).
+
 The look from the 2026-12-27 mock-ups: nearly flat slate (or parchment), cut-corner panels with a fine gold line, Cormorant Garamond.
 (The thrown blot of ink behind the screen or the machine is gone since 2026-12-28, at Kristoff's wish; do not bring it back. Cataclysm, Beastiary and Cabal draw one themselves and keep it: his choice of the same day.)
 Drawing only: a plugin keeps its machine, its screen, its controls and its accent.

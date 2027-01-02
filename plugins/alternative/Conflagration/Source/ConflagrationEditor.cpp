@@ -52,7 +52,7 @@ namespace
     juce::String signed2 (float v) { return (v >= 0.0f ? "+" : "-") + juce::String (std::abs (v), 2); }
 
     // the grimoire look with Conflagration's fire. The patch lies on a dark table in both looks; the cards on it take the paper in Light.
-    void conflagrationPalette() { cfl::skin::setTheme(); sk::rite::grimoirePalette (juce::Colour (0xffc4341f), juce::Colour (0xffe8602f)); }
+    void conflagrationPalette() { cfl::skin::setTheme(); sk::rite::grimoirePalette (juce::Colour (0xffb01f38), juce::Colour (0xffe8304a)); }
     const sk::rite::Palette& table() { return sk::rite::screenPal(); }
     juce::Colour well() { return juce::Colour (sk::gm::screenTheme().well); }
     // a signal's colour on a card: the pale ones a shade deeper on paper
@@ -61,7 +61,9 @@ namespace
     // the mark beside the title: a fuse with a spark
     void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
     {
-        cfl::skin::sigil (g, r.getCentre().translated (0.0f, 1.0f), r.getWidth() * 0.52f, 0, c, 1.6f);
+        const auto m = r.getCentre().translated (0.0f, 1.0f); const float s = r.getWidth() * 0.52f;
+        juce::Path t; t.addTriangle (m.x, m.y - s * 0.82f, m.x + s * 0.9f, m.y + s * 0.66f, m.x - s * 0.9f, m.y + s * 0.66f);
+        g.setColour (c); g.strokePath (t, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
     }
 
     // ---- the families: a tint, a grain and a word for every kind of module (sources, control, shapers, time and space, mix and output)
@@ -106,7 +108,7 @@ namespace
         "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.\n\n"
         "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
         "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.\n\n"
-        "The window opens on the rack: the fire as one dial, then the effects in order. Set a dial in its middle and drag its outer ring to where the fire should take it. The + slot adds an effect, Noise and Tone lay a sound over your track, and a card moves by dragging its name; click the name to swap the effect. The die on a card or on the Fire tile rolls settings and keeps the cards; S solos; right-click a card to lock it or save its settings, and a dial to hand it to your host. The Fire tile also sets where the fire takes Mix and Output. Patch view shows the same patch with its cables.\n\nIn the patch view, Add a card opens the sidebar: drag a card into the patch. Under More: the matrix of every fuse and its amount, and Slots, which gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer). The presets are the starter patches. Hover anything to read what it does.";
+        "The window opens on the rack: the fire as one dial, then the effects in order. Set a dial in its middle and drag its outer ring to where the fire should take it. The + slot adds an effect, Noise and Tone lay a sound over your track, and a card moves by dragging its name; click the name to swap the effect. The die on a card or on the Fire tile rolls settings and keeps the cards; S solos; right-click a card to lock it or save its settings, and a dial to hand it to your host. The knobs on the star are Fire, Mix, Output and, at the sides, where the fire takes Mix and Output. Patch view shows the same patch with its cables.\n\nIn the patch view, Add a card opens the sidebar: drag a card into the patch. Under More: the matrix of every fuse and its amount, and Slots, which gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer). The presets are the starter patches. Hover anything to read what it does.";
 }
 
 //==============================================================================
@@ -2262,6 +2264,11 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     viewHost.fireValue = [this] { auto* q = proc.state->getParameter ("fire"); return q != nullptr ? q->getValue() : 0.0f; };
     viewHost.setFireValue = [this] (float v) { if (auto* q = proc.state->getParameter ("fire")) q->setValueNotifyingHost (v); };
     viewHost.fireGesture = [this] (bool begin) { if (auto* q = proc.state->getParameter ("fire")) { if (begin) q->beginChangeGesture(); else q->endChangeGesture(); } };
+    viewHost.value = [this] (const char* id) { auto* q = proc.state->getParameter (id); return q != nullptr ? q->getValue() : 0.0f; };
+    viewHost.setValue = [this] (const char* id, float v) { if (auto* q = proc.state->getParameter (id)) q->setValueNotifyingHost (v); };
+    viewHost.gesture = [this] (const char* id, bool begin) { if (auto* q = proc.state->getParameter (id)) { if (begin) q->beginChangeGesture(); else q->endChangeGesture(); } };
+    viewHost.real = [this] (const char* id) { auto* q = proc.state->getParameter (id); return q != nullptr ? q->convertFrom0to1 (q->getValue()) : 0.0f; };
+    viewHost.usual = [this] (const char* id) { auto* q = proc.state->getParameter (id); return q != nullptr ? static_cast<juce::AudioProcessorParameter*> (q)->getDefaultValue() : 0.0f; };
     viewHost.dialMenu = [this] (int id, int k, juce::Point<int> s) { canvas.openDialMenu (id, k, s); };
     viewHost.isLocked = [this] (int id) { return canvas.isLocked (id); };
     viewHost.toggleLock = [this] (int id) { canvas.refreshNow(); canvas.toggleLock (id); };
@@ -2496,22 +2503,17 @@ void ConflagrationEditor::endDrag (const std::string& type, juce::Point<int> scr
     if (canvas.getLocalBounds().contains (local)) canvas.dropModule (type, local);
 }
 
-// the window itself: the black panel on its red cloth, and the name in thin letters set wide apart
+// the window itself: flat and nearly black, the name in thin grey sans
 void ConflagrationEditor::paint (juce::Graphics& g)
 {
     const float w = (float) getWidth(), h = (float) getHeight();
     sk::gm::ground (g, getWidth(), getHeight(), 2, [w, h] (juce::Graphics& q) { cfl::skin::ground (q, w, h); });
-    const juce::Point<float> c (39.0f, 31.0f);
-    g.setColour (cfl::skin::etch (0.8f)); g.drawEllipse (c.x - 19.0f, c.y - 19.0f, 38.0f, 38.0f, 1.2f);
-    g.setColour (cfl::skin::etch (0.35f)); g.drawEllipse (c.x - 23.0f, c.y - 23.0f, 46.0f, 46.0f, 1.0f);
-    drawMark (g, juce::Rectangle<float> (24.0f, 24.0f).withCentre (c), cfl::skin::bone());
-    brand::mark (brand::logo, { 16.0f, 10.0f, 46.0f, 42.0f });
+    drawMark (g, juce::Rectangle<float> (22.0f, 22.0f).withCentre ({ 33.0f, 31.0f }), cfl::skin::bone (0.8f));
+    brand::mark (brand::logo, { 16.0f, 10.0f, 38.0f, 42.0f });
     brand::mark (brand::name, {});
     brand::mark (brand::versionTag, {});
-    g.setColour (cfl::skin::bone()); g.setFont (sk::gm::book (21.0f).withExtraKerningFactor (0.24f));
-    g.drawText ("CONFLAGRATION", juce::Rectangle<float> (72.0f, 12.0f, 300.0f, 30.0f), juce::Justification::centredLeft, false);
-    g.setColour (cfl::skin::etch()); g.setFont (sk::gm::italic (10.5f)); g.drawText ("a fire you patch", juce::Rectangle<float> (75.0f, 40.0f, 240.0f, 13.0f), juce::Justification::centredLeft, false);
-    g.setColour (cfl::skin::etch (0.4f)); g.fillRect (18.0f, 58.0f, w - 36.0f, 1.0f); g.fillRect (18.0f, h - 38.0f, w - 36.0f, 1.0f);
+    g.setColour (cfl::skin::bone (0.85f)); g.setFont (sk::gm::book (19.0f).withExtraKerningFactor (0.16f));
+    g.drawText ("CONFLAGRATION", juce::Rectangle<float> (54.0f, 16.0f, 300.0f, 30.0f), juce::Justification::centredLeft, false);
     juce::String left, right; footer (left, right);
     sk::gm::footer (g, w, h - 20.0f, right);
 }
@@ -2528,6 +2530,6 @@ void ConflagrationEditor::footer (juce::String& left, juce::String& right)
 //==============================================================================
 juce::AudioProcessorEditor* ConflagrationTraits::createEditor (sk::SkProcessorBase& p)
 {
-    conflagrationPalette();
+    cfl::skin::setFaces(); conflagrationPalette();
     return sk::rite::makeEditor<ConflagrationEditor> (static_cast<ConflagrationProcessor&> (p));
 }

@@ -177,3 +177,8 @@ What the window opens on (`RackPanel` in `ConflagrationViews.h`; patch view is a
 ## 0.28.0 (2027-01-02): the fire in the middle, the Blender ram
 - **Layout** (`RackPanel::cell`): the fire is a fixed centre column over both rows; cards read across, two each side, and scroll past eight. Chosen to be less like Transit 2.
 - **Ram:** `Art/ram.png` (white, the engraving in its alpha) is bundled as `ConflagrationAssets`. Make it again with `python -I tools/engravings/ram.py OUT.png 900 64` (needs `pip install bpy numpy pillow`).
+
+## 0.29.0 (2027-01-02): the skull, and the matte skin
+- **Fire column** (`RackPanel::paintMacro`): a black screen with sparks; Fire (foot), Mix and Output (top), "Mix to" and "Output to" (sides, "stays" when unset) on the points of a hairline pentagram. Double-click sets a knob to its default; on the side knobs, double or right-click clears the place.
+- **Creature:** `tools/engravings/ram.py OUTDIR 900 64` writes `ram.png` (in the dark) and `ram_ember.png` (what the fire lights); both ship in `ConflagrationAssets`. Our own design, after mood pictures the user sent.
+- **Skin:** `SK_GRIMOIRE_SLEEK` (set in `plugin.cmake`) turns the kit's cut corners, diamonds and dials into soft panels, pills, round marks and matte knobs; `ConflagrationSkin.h` sets the colours and the IBM Plex Sans Condensed faces. The look follows a clip of another maker's plugin: its manner only, not its name, logo or art. This replaces the black faceplate and red surround of 0.27.0.

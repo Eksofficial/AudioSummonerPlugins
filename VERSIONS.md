@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vault | 1.18.0 |
 | | | Thud | 1.19.0 |
 | | | Throng (retired) | 1.3.1 |
-| | | Conflagration | 0.28.0 |
+| | | Conflagration | 0.29.0 |
 | | | Sanctum (retired) | 0.16.0 |
 | | | Sanctum2 | 2.2.0 |
 | | | Gurdy (retired) | 0.8.0 |
@@ -168,6 +168,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0.1.0** (2026-12-26): new. A free phrase player that sends MIDI to Cabal (or any instrument after it): one style per Cabal preset type, key, scale, octave, space, strength, length, variation, tempo, mod wheel, free-running or with the host. The kit gained an opt-in MIDI output for it (`Traits::kMidiOutput`); no other plugin changes.
 
 ## Changelog
+### Conflagration 0.29.0 (2027-01-02): a skull in the fire, and a quiet matte window
+- **The creature:** a cracked horned skull with a third eye, two pairs of horns, fanged and full of tentacles, sculpted in Blender and printed in stipple. The fire lights it red from below and wakes its eyes.
+- **The window:** matte charcoal panels, soft knobs ringed with marks, a thin sans, pill buttons; the fire stands in a black screen with a red dusk and drifting sparks. Light is soft grey.
+- **Five knobs on the star:** Fire, Mix, Output, and where the fire takes Mix and Output.
+- Kit: a new opt-in switch `SK_GRIMOIRE_SLEEK` (only Conflagration uses it; other plugins are unchanged).
+
 ### Conflagration 0.28.0 (2027-01-02): the fire in the middle
 - **Rack layout:** the fire is a tall column in the middle with two columns of cards on each side, joined by short patch leads that show the signal's road.
 - **The ram** is now an engraving sculpted and lit in Blender (`tools/engravings/ram.py`), in a dark medallion in Light.
