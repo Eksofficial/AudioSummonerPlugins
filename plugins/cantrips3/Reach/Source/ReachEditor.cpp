@@ -298,7 +298,7 @@ ReachEditor::ReachEditor (ReachProcessor& p)
     sk::rite::dialsOnCard() = true;
     enableLightMode (reachPalette);   // the Light mode row, first in the settings
 
-    auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) ((float) stageR.getY() + cy - 42.0f), 84, 84); return n; };
+    auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); return n; };
     place (pReach,   "Reach",          46.0f, 372.0f);
     place (pPitch,   "Pitch",         118.0f, 372.0f);
     pixelDials[0] = place (pBands,   "Bands",   190.0f, 372.0f);

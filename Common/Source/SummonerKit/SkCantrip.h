@@ -737,9 +737,7 @@ namespace sk::cantrip
     class Editor : public juce::Component, private juce::Timer
     {
     public:
-        static constexpr int kW = 480, kH = 566;
-        // the window itself is the suite's tall size (560 x 660, see SkRite2.h): the design above is drawn 7/6 as large inside it
-        static constexpr int kWindowW = 560, kWindowH = 660;
+        static constexpr int kW = 480, kH = 420;
         static inline const juce::Rectangle<int> sceneRect { 16, 52, Scene::W * 2, Scene::H * 2 };
 
         Editor (SkProcessorBase& p, Spec s) : proc (p), spec (std::move (s)), presets (p), tips (this, 600)
@@ -849,15 +847,13 @@ namespace sk::cantrip
             if (scene != nullptr) scene->setBounds (sceneRect);
             drawer.setBounds (sceneRect.withBottom (kH - 30));   // (over the scene and the controls)
             about.setBounds (sceneRect);
-            // the controls: rows across the whole width, then the big button, the block centred between the scene and the footer
-            const bool hasUnder = under != nullptr || underComp != nullptr;
-            const int n = (int) rows.size(), pitch = 30, block = n * pitch + 10 + 44 + (hasUnder ? 28 : 0);
-            const int top = sceneRect.getBottom() + juce::jmax (6, (kH - 30 - sceneRect.getBottom() - block) / 2);
-            for (size_t i = 0; i < rows.size(); ++i) rows[i]->setBounds (16, top + (int) i * pitch, kW - 32, 22);
-            const int bigY = top + n * pitch + 10;
-            big.setBounds (kW / 2 - 140, bigY, 280, 44);
-            if (under != nullptr) under->setBounds (kW / 2 - 140, bigY + 50, 280, 22);
-            if (underComp != nullptr) underComp->setBounds (kW / 2 - 140, bigY + 50, 280, 22);
+            // four or more rows would run into the footer line: tighter rows start a little higher
+            const bool tight = rows.size() > 3;
+            const int top = sceneRect.getBottom() + (tight ? 6 : 10), pitch = tight ? 19 : 24, rowH = tight ? 18 : 22;
+            for (size_t i = 0; i < rows.size(); ++i) rows[i]->setBounds (16, top + (int) i * pitch, 262, rowH);
+            big.setBounds (294, top, 170, 40);
+            if (under != nullptr) under->setBounds (294, top + 48, 170, 22);
+            if (underComp != nullptr) underComp->setBounds (294, top + 48, 170, 22);
         }
 
        #ifdef SK_GRIMOIRE_CANTRIP
@@ -1202,21 +1198,21 @@ namespace sk::cantrip
     };
 
     //==========================================================================
-    // The window: the suite's tall size, scaled smoothly to whatever size you drag it to (fixed shape, 70 % .. 250 %).
+    // The window: scales in half steps (1x, 1.5x, 2x...) so the pixel art stays crisp.
     class Window : public juce::AudioProcessorEditor
     {
     public:
         Window (SkProcessorBase& p, std::unique_ptr<juce::Component> c)
             : juce::AudioProcessorEditor (&p), proc (p), content (std::move (c))
         {
-            const float sc = juce::jlimit (0.7f, 2.5f, p.uiScale);
+            const float sc = snap (p.uiScale < 0.99f ? 1.0f : p.uiScale);
             content->setBounds (0, 0, Editor::kW, Editor::kH);
             addAndMakeVisible (*content);
-            setResizable (true, true);
-            setResizeLimits (juce::roundToInt (Editor::kWindowW * 0.7f), juce::roundToInt (Editor::kWindowH * 0.7f),
-                             juce::roundToInt (Editor::kWindowW * 2.5f), juce::roundToInt (Editor::kWindowH * 2.5f));
-            if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) Editor::kWindowW / (double) Editor::kWindowH);
-            setSize (juce::roundToInt (Editor::kWindowW * sc), juce::roundToInt (Editor::kWindowH * sc));
+            setResizable (true, false);
+            setConstrainer (&cons);
+            cons.setSizeLimits (Editor::kW, Editor::kH, Editor::kW * 3, Editor::kH * 3);
+            cons.setFixedAspectRatio ((double) Editor::kW / (double) Editor::kH);
+            setSize (juce::roundToInt (Editor::kW * sc), juce::roundToInt (Editor::kH * sc));
             ready = true;
         }
         void parentHierarchyChanged() override { sk::useSoftwareRenderer (*this); }
@@ -1224,14 +1220,26 @@ namespace sk::cantrip
         void resized() override
         {
             sk::useSoftwareRenderer (*this);   // see SkRenderer.h
-            const float sc = (float) getWidth() / (float) Editor::kWindowW;
-            content->setTransform (juce::AffineTransform::scale (sc * (float) Editor::kWindowW / (float) Editor::kW));
+            const float sc = (float) getWidth() / (float) Editor::kW;
+            content->setTransform (juce::AffineTransform::scale (sc));
             if (ready) proc.uiScale = sc;
         }
 
     private:
+        static float snap (float s) { return juce::jlimit (1.0f, 3.0f, std::round (s * 2.0f) / 2.0f); }
+        struct Snapper : public juce::ComponentBoundsConstrainer
+        {
+            void checkBounds (juce::Rectangle<int>& b, const juce::Rectangle<int>& prev, const juce::Rectangle<int>& limits,
+                              bool top, bool left, bool bottom, bool right) override
+            {
+                juce::ComponentBoundsConstrainer::checkBounds (b, prev, limits, top, left, bottom, right);
+                const float sc = snap ((float) b.getWidth() / (float) Editor::kW);
+                b.setSize (juce::roundToInt (Editor::kW * sc), juce::roundToInt (Editor::kH * sc));
+            }
+        };
         SkProcessorBase& proc;
         std::unique_ptr<juce::Component> content;
+        Snapper cons;
         bool ready = false;
     };
 
