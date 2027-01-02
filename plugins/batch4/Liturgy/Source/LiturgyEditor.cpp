@@ -777,6 +777,81 @@ void LiturgyChip::paintButton (juce::Graphics& g, bool over, bool)
 }
 
 //==============================================================================
+LiturgyKeys::LiturgyKeys (sk::SkProcessorBase& p) : proc (p)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTooltip ("The notes your voice is tuned to. Press a key to make your own set.");
+    startTimerHz (15);
+}
+
+unsigned LiturgyKeys::lit() const
+{
+    const int mode = juce::jlimit (0, kTuneN - 1, juce::roundToInt (proc.getParam (pTune)));
+    const int root = juce::jlimit (0, 11, juce::roundToInt (proc.getParam (pRoot)));
+    unsigned m = 0;
+    if (mode == kTuneOwn) { for (int i = 0; i < 12; ++i) if (proc.getParam (pNote + i) > 0.5f) m |= 1u << i; }
+    else if (mode == 0)
+    {
+        const int scale = juce::jlimit (0, 4, juce::roundToInt (proc.getParam (pScale)));
+        for (int k = 0; k < kScaleN[scale]; ++k) m |= 1u << ((root + kScaleInt[scale][k]) % 12);
+    }
+    else for (int i = 0; i < 12; ++i) if (kTuneMask[mode] & (1u << i)) m |= 1u << ((root + i) % 12);
+    return m;
+}
+
+// a little keyboard: seven white keys below, five black ones above
+juce::Rectangle<float> LiturgyKeys::key (int note) const
+{
+    static constexpr float at[12] = { 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 3.5f, 4.0f, 4.5f, 5.0f, 5.5f, 6.0f };
+    const bool black = note == 1 || note == 3 || note == 6 || note == 8 || note == 10;
+    const float w = (float) getWidth() / 7.0f, h = (float) getHeight() * 0.5f;
+    return juce::Rectangle<float> (at[note] * w, black ? 0.0f : h, w, h).reduced (1.5f);
+}
+
+void LiturgyKeys::paint (juce::Graphics& g)
+{
+    const unsigned m = lit();
+    shown = m;
+    for (int i = 0; i < 12; ++i)
+    {
+        const auto r = key (i);
+        const bool on = (m >> i) & 1u;
+        g.setColour (on ? juce::Colour (skc::brass) : juce::Colour (skc::bg));
+        grimoire::fillBox (g, r, 2.0f);
+        g.setColour (on ? juce::Colour (skc::brass) : juce::Colour (skc::line));
+        grimoire::drawBox (g, r, 2.0f, 1.0f);
+        g.setColour (on ? juce::Colour (skc::bg) : juce::Colour (skc::dim));
+        g.setFont (skc::sans (8.5f, true));
+        g.drawText (kRoots[i], r, juce::Justification::centred, false);
+    }
+}
+
+void LiturgyKeys::set (int param, float value)
+{
+    if (auto* p = proc.state->getParameter (proc.info (param).id))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 (value));
+        p->endChangeGesture();
+    }
+}
+
+void LiturgyKeys::mouseDown (const juce::MouseEvent& e)
+{
+    for (int i = 0; i < 12; ++i)
+    {
+        if (! key (i).expanded (1.5f).contains (e.position)) continue;
+        const unsigned m = lit() ^ (1u << i);
+        for (int k = 0; k < 12; ++k) set (pNote + k, (m >> k) & 1u ? 1.0f : 0.0f);
+        set (pTune, (float) kTuneOwn);
+        repaint();
+        return;
+    }
+}
+
+void LiturgyKeys::timerCallback() { if (lit() != shown) repaint(); }
+
+//==============================================================================
 namespace
 {
     using PBase = sk::SkProcessorBase;
@@ -920,6 +995,67 @@ namespace
                 }
                 break;
             }
+            case 6:   // the wave: one cycle of the chosen table at the chosen position, as the engine builds it (flat vowel)
+            {
+                const float wv = nrm (p, pWave);
+                const int table = juce::jlimit (0, kWaveTables - 1, juce::roundToInt (p.getParam (pTable)));
+                const double pos = nrm (p, pWavePos), fm = nrm (p, pWaveFm);
+                std::array<float, 131> y {};
+                float pk = 1.0e-6f;
+                for (int i = 0; i < (int) y.size(); ++i)
+                {
+                    const double ph0 = (double) i / 65.0;
+                    const double ph = ph0 + fm * 0.12 * std::sin (juce::MathConstants<double>::twoPi * 1.414 * ph0);
+                    double s = 0.0;
+                    for (int h = 1; h <= 40; ++h) { double phase = 0.0; const double a = ltg::WaveVoice::weight (table, h, pos, phase) / h; s += a * std::sin (juce::MathConstants<double>::twoPi * h * ph + phase); }
+                    y[(size_t) i] = (float) s;
+                    pk = juce::jmax (pk, std::abs (y[(size_t) i]));
+                }
+                juce::Path w;
+                for (int i = 0; i < (int) y.size(); ++i)
+                {
+                    const float x = 10.0f + (float) i, yy = 23.0f - 19.0f * y[(size_t) i] / pk;
+                    if (i == 0) w.startNewSubPath (x, yy); else w.lineTo (x, yy);
+                }
+                g.setColour (skc::spark.withAlpha (0.3f + 0.7f * wv));
+                g.strokePath (w, juce::PathStrokeType (1.0f + 0.8f * wv));
+                break;
+            }
+            case 7:   // the motion: Vibrato bends the line, Vibrato Rate packs the bends, Widen splits it in two
+            {
+                const float vd = nrm (p, pVibrato), vr = nrm (p, pVibRate), wd = nrm (p, pWiden);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    juce::Path w;
+                    for (float x = 10.0f; x <= 140.0f; x += 2.0f)
+                    {
+                        const float y = 23.0f + (float) side * 11.0f * wd + 9.0f * vd * std::sin ((x - 10.0f) * (0.08f + 0.4f * vr) + (float) side * wd);
+                        if (x == 10.0f) w.startNewSubPath (x, y); else w.lineTo (x, y);
+                    }
+                    g.setColour (side < 0 ? gld : skc::spark.withAlpha (0.7f));
+                    g.strokePath (w, juce::PathStrokeType (1.2f));
+                }
+                break;
+            }
+            case 8:   // the finish: Low Cut and High Cut close the band, De-ess dips its top, Clean Gate is the line under it
+            {
+                const float lo = nrm (p, pLowCut), hi = nrm (p, pHighCut), ds = nrm (p, pDeEss), cl = nrm (p, pClean);
+                const float x0 = 12.0f + 56.0f * std::sqrt (lo), x1 = 92.0f + 46.0f * std::sqrt (hi);
+                juce::Path w;
+                w.startNewSubPath (x0 - 8.0f, 42.0f);
+                w.lineTo (x0, 10.0f);
+                w.lineTo (x1 - 22.0f, 10.0f);
+                w.quadraticTo (x1 - 11.0f, 10.0f + 22.0f * ds, x1, 10.0f);
+                w.lineTo (x1 + 6.0f, 42.0f);
+                g.setColour (gld.withAlpha (0.14f));
+                g.fillPath (w);
+                g.setColour (gld);
+                g.strokePath (w, juce::PathStrokeType (1.3f));
+                const float dashes[] = { 3.0f, 3.0f };
+                g.setColour (skc::rust.withAlpha (cl > 0.01f ? 0.85f : 0.3f));
+                g.drawDashedLine (juce::Line<float> (8.0f, 42.0f - 28.0f * cl, 142.0f, 42.0f - 28.0f * cl), dashes, 2, 1.0f);
+                break;
+            }
             default:  // the vault: Chamber is the echoes round the arch (Room: the arch is a cathedral), Mix the dry and wet bars,
             {         // Output lifts them, Ceiling is the lid that clips them
                 const float ch = nrm (p, pChamber), mix = nrm (p, pMix), out = nrm (p, pOutput), ce = nrm (p, pCeiling);
@@ -964,7 +1100,7 @@ namespace
 //==============================================================================
 LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     : Editor (p, { "Litur", "gy", "a cold machine voice, intoned on one note",
-                   "LITURGY", "MACHINE CHOIR", { "CHANT" }, sk::ui::Emblem::eye, 3, "BOOK IV", 4, 6 }),
+                   "LITURGY", "MACHINE CHOIR", { "CHANT", "TUNE" }, sk::ui::Emblem::eye, 3, "BOOK IV", 4, 6 }),
       map (p)
 {
     setMap (map);
@@ -995,6 +1131,17 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     strip (pAwakening, "Awakening",   { 204, 176, 280, 32 });
     strip (pSource,    "Generated",   { 502, 176, 172, 32 });
     strip (pLead,      "Tuned Voice", { 692, 176, 154, 32 });
+    // 1.22: the second row of cards (tuning, the wavetable voice, motion, finishing) has its own key on the plate
+    hideTabStrip();
+    auto flip = std::make_unique<sk::ui::TextButton> ("TUNE & WAVE");
+    flip->setTooltip ("Swap the cards: the note scales, the wavetable voice, vibrato and the finishing tools.");
+    flip->onClick = [this]
+    {
+        tunePage = ! tunePage;
+        selectTab (tunePage ? 1 : 0);
+        pageKey->setButtonText (tunePage ? "THE CHANT" : "TUNE & WAVE");
+    };
+    pageKey = plate (std::move (flip), { 228, 4, 70, 20 });
 
     auto art = [this] (int which)
     {
@@ -1037,6 +1184,32 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     row (0, pMix);
     row (0, pOutput);
     row (0, pCeiling);
+
+    // ---- 1.22: the second row
+    wideCard (1, "THE TUNE", "which notes", {}, 2);
+    row (1, pTune, "Tune To");
+    row (1, pRoot);
+    row (1, pScale);
+    custom (1, std::make_unique<LiturgyKeys> (proc), 60);
+    row (1, pIntone);
+
+    wideCard (1, "THE WAVE", "your voice rebuilt", art (6), 2);
+    dial (1, pWave, "Wave", 46);
+    row (1, pTable, "Table");
+    row (1, pWavePos, "Position");
+    row (1, pWaveFm, "FM");
+
+    wideCard (1, "THE MOTION", "and width", art (7));
+    dial (1, pVibrato, "Vibrato", 46);
+    row (1, pVibRate, "Rate");
+    row (1, pWiden);
+
+    wideCard (1, "THE FINISH", "clean it up", art (8));
+    skipRoom (1, 3);
+    row (1, pLowCut);
+    row (1, pHighCut);
+    row (1, pDeEss);
+    row (1, pClean);
 
     enableLightMode();   // the light mode key (SkLight.h)
     finish();

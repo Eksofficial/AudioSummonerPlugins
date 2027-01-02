@@ -56,6 +56,7 @@ Tune from my listening notes:
 - **Cabal** 1.27.0: the six front instruments' sounds by ear (presets, controls, loops, Epic without its hit, how far Surprise me goes); a knob on World takes a few seconds to redraw. Workshop: tune the sounds (100 are new), the swell, the Chant and Wail voices, the composer, Fire/Cloth/Tech/Deep in Flight and CPU with many notes;
   check drag-out in a DAW; state and render tests don't build in one go. 1.1 list: `docs/cabal/HANDOFF.md`.
 - **Aether** 1.24.0 (`docs/AETHER.md`): the new Voice on real singers (against PSOLA with Keep Formants), its consonants, and Listen on real guitar and amp.
+- **Liturgy** 1.22.0 (`docs/BATCH4_PLUGINS.md`): the wavetable voice, the finishing tools and the 100 presets (48 reworked) on a real voice; its manual and site text still describe 1.18.
 - **Prism** 4.2.0 (`docs/PRISM.md`): the new stone by ear (surfaces, Shape, the eight terrain presets), preset levels, Feedback and Reverse.
 - **Nimbus** 1.26.0 (`docs/CANTRIPS.md`): Notes and In a Key on a real voice or lead, how hard Rhythm pulses (12 dB on the dry sound), Follow's Auto Range.
 - **Gradient** 0.1.1 (`docs/GRADIENT.md`): pitch reading, New Steps and preset levels on real recordings; one export rebuilt in Wwise or FMOD.

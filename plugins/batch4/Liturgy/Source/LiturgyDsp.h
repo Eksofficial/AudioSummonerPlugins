@@ -47,12 +47,14 @@
 #include "SkSpatial.h"
 #include "SkDelta.h"
 #include "LiturgyParams.h"
+#include "LiturgyWave.h"
 #include <array>
 #include <cmath>
 #include <vector>
 
 #define LTG_HAS_SOURCE 1
 #define LTG_HAS_SINGER 1  // 1.20: Singer and Singer Size (the Cantor at 0 is the old sound)
+#define LTG_HAS_WAVE 1    // 1.22: Tune To, the wavetable voice, vibrato and the finishing tools (every default is the old sound)
 #define LTG_HAS_PAGE2 1   // 1.9: Choir Spread, Vault Pre-delay, Machine Tone, Glitch types (every default is the old sound)
 
 namespace ltg
@@ -264,6 +266,11 @@ namespace ltg
                 for (int i = 0; i < 4; ++i) { hA[(size_t) i].c = ca[i] * ca[i]; hB[(size_t) i].c = cb[i] * cb[i]; }
             }
             aPow = 1.0 - sk::timeCoef (0.015, sr);
+            wave.prepare (sr, hop);
+            for (auto& r : widRing) r.init ((int) (sr * 0.03) + 4);
+            aDs = 1.0 - std::exp (-sk::twoPi * 5000.0 / sr);
+            dsAtt = 1.0 - sk::timeCoef (0.002, sr); dsRel = 1.0 - sk::timeCoef (0.06, sr);
+            clAtt = 1.0 - sk::timeCoef (0.002, sr); clRel = 1.0 - sk::timeCoef (0.08, sr);
             regenerate (1u);
             reset();
         }
@@ -312,6 +319,13 @@ namespace ltg
             hBz = 0.0; shPh = 0.0; robPh = 0.0; leadPow = 0.0; shX = 0.0;
             spreadApplied = 1.0;   // (the gains just drawn are the original width)
             seedStreams();
+            wave.reset();
+            vibPh = vibSt = 0.0; vibR = 1.0; tuneMask = 0; tuneMode = 0;
+            for (auto& b : cutLo) b.reset();
+            for (auto& b : cutHi) b.reset();
+            lowNow = 20.0; highNow = 20000.0; lowOn = highOn = false;
+            for (auto& r : widRing) r.clear();
+            widPh = 0.0; dsLp = {}; dsHiEnv = dsAllEnv = 0.0; clG = 1.0; clHold = false;
             snap = true; ctl = 0;
         }
 
@@ -420,7 +434,12 @@ namespace ltg
                 const double lp = xLp[1].process (xLp[0].process (mu + dn));
                 xl[(size_t) (wIdx & xMask)] = (float) lp;
                 if (++decCnt >= decF) { decCnt = 0; decBuf[(size_t) (decPos & (decN - 1))] = (float) lp; ++decPos; }
-                if (--hopCnt <= 0) { hopCnt = hop; detect(); }
+                if (--hopCnt <= 0)
+                {
+                    hopCnt = hop; detect();
+                    if (waveOn)
+                        wave.analyse ({ f0, tunedHz, voiced }, xb, xMask, wIdx - dLat + hop / 2, waveTable, sWavePos, gForm, vibR);
+                }
                 dryL.push (inL0); dryR.push (inR0);
             }
             const double inL = dryL.readInt (dLat), inR = dryR.readInt (dLat);
@@ -439,6 +458,7 @@ namespace ltg
             const double rA = rRoomA.step(), rB = rRoomB.step();
             const double kGen = rGen.step(), kIn = rIn.step();
             const double gLead = rLead.step(), gChIn = rChIn.step(), gDepIn = rDepIn.step(), kRob = rRobot.step();
+            const double kWave = rWave.step(), kWiden = rWiden.step(), kDeEss = rDeEss.step();
 
             double vL = 0.0, vR = 0.0, cL = 0.0, cR = 0.0, hL = 0.0, hR = 0.0, sb = 0.0;
 
@@ -447,13 +467,14 @@ namespace ltg
             const bool inOn = kIn > 1.0e-6 || rIn.live();
             if (inOn)
             {
-                const double leadRaw = voiceTick (lead, leadRatio, gForm, 0.0);
+                double leadRaw = voiceTick (lead, leadRatio * vibR, gForm, 0.0);
+                if (waveOn) leadRaw += (wave.process (xb[(size_t) ((wIdx - dLat) & xMask)], sWaveFm) - leadRaw) * kWave;
                 double chL = 0.0, chR = 0.0, chM = 0.0;
                 if (gChIn > 1.0e-6 || rChIn.live())
                 {
                     for (int i = 0; i < nCh; ++i)
                     {
-                        const double y = voiceTick (chV[(size_t) i], chRatio[(size_t) i], chFormNow[(size_t) i], chOff[(size_t) i] * sr);
+                        const double y = voiceTick (chV[(size_t) i], chRatio[(size_t) i] * vibR, chFormNow[(size_t) i], chOff[(size_t) i] * sr);
                         chL += y * chGl[(size_t) i]; chR += y * chGr[(size_t) i]; chM += y;
                     }
                     const double nrm = kTrimChIn / std::sqrt ((double) nCh);
@@ -461,7 +482,7 @@ namespace ltg
                 }
                 else for (auto& v : chV) v.reset();
                 double dep = 0.0;
-                if (gDepIn > 1.0e-6 || rDepIn.live()) dep = voiceTick (depthV, leadRatio * 0.5, gForm * 0.85, 0.0) * kTrimDin;
+                if (gDepIn > 1.0e-6 || rDepIn.live()) dep = voiceTick (depthV, leadRatio * vibR * 0.5, gForm * 0.85, 0.0) * kTrimDin;
                 else depthV.reset();
 
                 // the carrier for the vocoder and the cant: your tuned voice (and its choir), flattened to a buzz
@@ -684,6 +705,16 @@ namespace ltg
             //---------------- 1.15 ARMOUR: helmet, helmet (exactly off at 0) ----------------
             armour (bL, bR);
 
+            //---------------- 1.22 clean gate: the machine falls silent under the threshold (exactly off at -80) ----------------
+            if (cleanLin > 0.0 || clG < 1.0)
+            {
+                if (ef > cleanLin) clHold = true; else if (ef < cleanLin * 0.6) clHold = false;
+                const double t = cleanLin <= 0.0 || clHold ? 1.0 : 0.0;
+                clG += (t - clG) * (t > clG ? clAtt : clRel);
+                if (t >= 1.0 && clG > 0.9999) clG = 1.0;
+                bL *= clG; bR *= clG;
+            }
+
             //---------------- glitch ----------------
             glitchStep (bL, bR);
 
@@ -697,6 +728,8 @@ namespace ltg
                 rvB.process (ri * rB, bL2, bR2);
                 bL += gCh * (aL + bL2); bR += gCh * (aR + bR2);
             }
+
+            finishing (bL, bR, kWiden, kDeEss);
 
             // wet DC, then mix with your own voice
             dcS[0] = dcC * dcS[0] + (1.0 - dcC) * bL; bL -= dcS[0];
@@ -741,6 +774,82 @@ namespace ltg
         }
 
     private:
+        // 1.22: de-ess, widen and the two cuts on the machine voice and its room. Each is skipped exactly while off.
+        inline void finishing (double& L, double& R, double widen, double deEss)
+        {
+            if (deEss > 1.0e-4)
+            {
+                dsLp[0] += (L - dsLp[0]) * aDs; dsLp[1] += (R - dsLp[1]) * aDs;
+                const double hL = L - dsLp[0], hR = R - dsLp[1];
+                const double hi = std::abs (hL) + std::abs (hR), all = std::abs (L) + std::abs (R);
+                dsHiEnv += (hi - dsHiEnv) * (hi > dsHiEnv ? dsAtt : dsRel);
+                dsAllEnv += (all - dsAllEnv) * (all > dsAllEnv ? dsAtt : dsRel);
+                const double limit = 0.35 * dsAllEnv;
+                const double g = dsHiEnv > limit ? std::max (1.0 - 0.8 * deEss, std::pow (limit / dsHiEnv, deEss * 2.0)) : 1.0;
+                L = dsLp[0] + hL * g; R = dsLp[1] + hR * g;
+            }
+            widRing[0].push (L); widRing[1].push (R);
+            if (widen > 1.0e-4)
+            {
+                widPh += 0.35 / sr; if (widPh >= 1.0) widPh -= 1.0;
+                const double m = std::sin (sk::twoPi * widPh);
+                const double dl = widRing[0].read ((0.009 + 0.0025 * m) * sr), dr = widRing[1].read ((0.016 - 0.0025 * m) * sr);
+                const double keep = 1.0 - 0.25 * widen;
+                L = L * keep + 0.55 * widen * (dl - 0.5 * dr);
+                R = R * keep + 0.55 * widen * (dr - 0.5 * dl);
+            }
+            if (lowOn)  { L = cutLo[0].process (L); R = cutLo[1].process (R); }
+            if (highOn) { L = cutHi[0].process (L); R = cutHi[1].process (R); }
+        }
+
+        // 1.22: read at control rate
+        template <class Put> void waveAndFinishControl (const Put& put, double k)
+        {
+            const auto P = [this] (int i) { return (double) prm[(size_t) i]; };
+            const double w = P (pWave) * 0.01;
+            put (rWave, w);
+            const bool was = waveOn;
+            waveOn = w > 1.0e-4 || rWave.live();
+            if (waveOn && ! was) wave.reset();
+            waveTable = juceClampInt ((int) std::lround (P (pTable)), 0, kWaveTables - 1);
+            sWavePos += (P (pWavePos) * 0.01 - sWavePos) * k;
+            sWaveFm += (P (pWaveFm) * 0.01 - sWaveFm) * k;
+            if (sWaveFm < 1.0e-4) sWaveFm = 0.0;
+
+            const double depth = P (pVibrato) * 0.01;
+            vibPh += P (pVibRate) * kCtl / sr; vibPh -= std::floor (vibPh);
+            vibSt = depth > 0.0 ? depth * std::sin (sk::twoPi * vibPh) : 0.0;
+            vibR = vibSt != 0.0 ? std::pow (2.0, vibSt / 12.0) : 1.0;
+
+            put (rWiden, P (pWiden) * 0.01);
+            put (rDeEss, P (pDeEss) * 0.01);
+            const double cl = P (pClean);
+            cleanLin = cl > -79.5 ? sk::dbToLin (cl) : 0.0;
+
+            const double lo = P (pLowCut), hi = P (pHighCut);
+            lowNow = snap ? lo : lowNow * std::pow (std::max (lo, 20.0) / lowNow, 0.07);
+            highNow = snap ? hi : highNow * std::pow (std::max (hi, 1000.0) / highNow, 0.07);
+            const bool lw = lowOn, hw = highOn;
+            lowOn = lo > 20.5 || lowNow > 21.0;
+            highOn = (hi > 0.0 && hi < 19990.0) || (highOn && highNow < 19900.0);
+            for (int c = 0; c < 2; ++c)
+            {
+                if (lowOn && ! lw) cutLo[(size_t) c].reset();
+                if (highOn && ! hw) cutHi[(size_t) c].reset();
+                if (lowOn) cutLo[(size_t) c].highpass (sr, sk::clampd (lowNow, 20.0, sr * 0.4), 0.707);
+                if (highOn) cutHi[(size_t) c].lowpass (sr, sk::clampd (highNow, 200.0, sr * 0.45), 0.707);
+            }
+        }
+
+        // 1.22: which notes (bit = pitch class, C = 0) the tuned voice may snap to under Tune To; 0 = As Scale, or none
+        unsigned noteMask (int mode, int key) const
+        {
+            unsigned m = 0;
+            if (mode == kTuneOwn) { for (int i = 0; i < 12; ++i) if (prm[(size_t) (pNote + i)] > 0.5f) m |= 1u << i; }
+            else for (int i = 0; i < 12; ++i) if (kTuneMask[mode] & (1u << i)) m |= 1u << ((key + i) % 12);
+            return m;
+        }
+
         // 1.20: the buzz of a singer's throat from one oscillator phase (saw is that phase's saw, already made)
         inline double throat (double ph1, double dt, double saw, double ringSine)
         {
@@ -942,14 +1051,24 @@ namespace ltg
                 // hard tune: nearest note of the chord in any octave, held with 0.6 semitone of hysteresis
                 const double midi = 69.0 + 12.0 * std::log2 (f0 / 440.0);
                 int best = -1000; double bd = 1.0e9;
-                for (int o = -1; o <= 10; ++o)
-                    for (int k = 0; k < kScaleN[curScale]; ++k)
-                    {
-                        const int n = 12 * o + curKey + kScaleInt[curScale][k] % 12;
-                        if (std::abs (n - midi) < bd) { bd = std::abs (n - midi); best = n; }
-                    }
+                if (tuneMode == 0)
+                {
+                    for (int o = -1; o <= 10; ++o)
+                        for (int k = 0; k < kScaleN[curScale]; ++k)
+                        {
+                            const int n = 12 * o + curKey + kScaleInt[curScale][k] % 12;
+                            if (std::abs (n - midi) < bd) { bd = std::abs (n - midi); best = n; }
+                        }
+                }
+                else
+                {
+                    const int lo = (int) std::floor (midi) - 12;
+                    for (int n = lo; n <= lo + 25; ++n)
+                        if ((tuneMask >> (((n % 12) + 12) % 12)) & 1u)
+                            if (std::abs (n - midi) < bd) { bd = std::abs (n - midi); best = n; }
+                }
                 if (heldNote < -100 || std::abs (midi - heldNote) > bd + 0.6) heldNote = best;
-                const double want = (heldNote - midi) * sIntone;
+                const double want = heldNote < -100 ? 0.0 : (heldNote - midi) * sIntone;   // (every Own Note off: not tuned)
                 const double glide = 0.04 + 0.96 * sIntone * sIntone * sIntone;
                 tuneSt += (want - tuneSt) * glide;
                 leadRatio = std::pow (2.0, tuneSt / 12.0);
@@ -1193,6 +1312,7 @@ namespace ltg
             carrierType = juceClampInt ((int) std::lround (P (pCarrier)), 0, 3);
 
             singerControl();
+            waveAndFinishControl (put, k);
 
             // the note
             const int key = juceClampInt ((int) std::lround (P (pRoot)), 0, 11);
@@ -1203,6 +1323,12 @@ namespace ltg
             const int nN = kScaleN[scale];
             const double loose = 1.0 - sIntone;
             curKey = key; curScale = scale;
+            {
+                const int mode = juceClampInt ((int) std::lround (P (pTune)), 0, kTuneN - 1);
+                const unsigned mask = mode == 0 ? 0u : noteMask (mode, key);
+                if (mode != tuneMode || mask != tuneMask) heldNote = -1000;
+                tuneMode = mode; tuneMask = mask;
+            }
             robInc = rootHz / sr;
 
             // 1.7 the choir of your voice: Unison copies on the chord tones (odd ones an octave down), Detune spreads them
@@ -1241,7 +1367,7 @@ namespace ltg
                     slotLfoPh[(size_t) i] += slotLfoRate[(size_t) i] * kCtl / sr;
                     slotLfoPh[(size_t) i] -= std::floor (slotLfoPh[(size_t) i]);
                     const double drift = std::sin (sk::twoPi * slotLfoPh[(size_t) i]) * 4.0 * loose;
-                    const double st = kScaleInt[scale][note] + wanderSt * 0.8 + (cents * spread + drift) * 0.01 + sgVib;
+                    const double st = kScaleInt[scale][note] + wanderSt * 0.8 + (cents * spread + drift) * 0.01 + sgVib + vibSt;
                     const double fT = sk::clampd (rootHz * std::pow (2.0, st / 12.0), 20.0, sr * 0.2);
                     const double wgt = note == 0 ? 1.0 : 0.7;
                     const double aT = active ? wgt / std::sqrt ((double) (uni * nN)) : 0.0;
@@ -1271,7 +1397,7 @@ namespace ltg
             // cant voice
             {
                 double degSt = (loose > 0.12 && cur->alt) ? (double) kScaleInt[scale][cur->degree % nN] : 0.0;
-                const double st = degSt + wander * loose * 1.6 + sgVib;
+                const double st = degSt + wander * loose * 1.6 + sgVib + vibSt;
                 double fT = sk::clampd (rootHz * std::pow (2.0, st / 12.0), 20.0, sr * 0.2);
                 // 1.7: the cant sings on your tuned pitch (up to Generated 50 %, then back to its own contour)
                 if (follow > 1.0e-3 && tunedHz > 20.0) fT = std::exp (std::log (fT) * (1.0 - follow) + std::log (sk::clampd (tunedHz, 20.0, sr * 0.2)) * follow);
@@ -1312,7 +1438,7 @@ namespace ltg
                 for (int i = 0; i < 8; ++i)
                 {
                     const int note = i % nN;
-                    const double st = kScaleInt[scale][note] + hDet[(size_t) i] * 0.01 + wanderSt * 0.3 + sgVib;
+                    const double st = kScaleInt[scale][note] + hDet[(size_t) i] * 0.01 + wanderSt * 0.3 + sgVib + vibSt;
                     const double f = sk::clampd (rootHz * std::pow (2.0, st / 12.0) * (i < 4 ? 1.0 : 2.0), 20.0, sr * 0.2);
                     if (snap) hF[(size_t) i] = f; else hF[(size_t) i] += (f - hF[(size_t) i]) * 0.2;
                     hInc[(size_t) i] = hF[(size_t) i] / sr;
@@ -1494,5 +1620,17 @@ namespace ltg
         double sSource = 0.25, sLead = 0.7, sRobot = 0.0, sShift = 0.0, sForm = 0.0, gForm = 1.0, follow = 1.0, sMightPrev = 0.0;
         Ramp rGen, rIn, rLead, rChIn, rDepIn, rRobot;
         static constexpr double kTrimChIn = 0.9, kTrimDin = 0.8;
+        // 1.22
+        WaveVoice wave;
+        bool waveOn = false, lowOn = false, highOn = false, clHold = false;
+        int waveTable = 0, tuneMode = 0;
+        unsigned tuneMask = 0;
+        double sWavePos = 0.0, sWaveFm = 0.0, vibPh = 0.0, vibSt = 0.0, vibR = 1.0;
+        Ramp rWave, rWiden, rDeEss;
+        std::array<sk::Biquad, 2> cutLo, cutHi;
+        double lowNow = 20.0, highNow = 20000.0, widPh = 0.0, cleanLin = 0.0, clG = 1.0, clAtt = 0.01, clRel = 0.001;
+        double aDs = 0.5, dsAtt = 0.01, dsRel = 0.001, dsHiEnv = 0.0, dsAllEnv = 0.0;
+        std::array<double, 2> dsLp {};
+        std::array<sk::Ring, 2> widRing;
     };
 }
